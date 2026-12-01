@@ -50,6 +50,20 @@ Sait de prezentare + editor web pentru randări 3D de case, construit după mode
 - **Porți în gard:** golurile pentru porți se calculează acum după poziția porții, așa că poarta nu se mai suprapune cu gardul.
 - **Proiecte:** salvare automată în browser, anulare/refacere, export/import `.json`, galerie „Randările mele” (IndexedDB).
 
+## Realism (casă modernă, nu machete)
+
+- `js/realism.js`: materiale PBR cu texturi procedurale și normal map (lemn, stofă cu fibre, piele, bumbac, marmură, piatră, inox periat, lac), cutii cu muchii rotunjite, perne bombate, frunze cu nervură.
+- `js/furniture.js`: 36 de piese de mobilier refăcute cu geometrie rotunjită (canapele, fotolii, pat cu plapumă, mese, scaune, bucătărie, baie, plante, lămpi, tablouri, covoare).
+- Uși interioare cu foaie cu panouri în relief, ancadrament pe ambele fețe, clanță de inox și balamale; plinte albe pe pereții dinăuntru.
+- Interior mai luminos (lumină ambientală și expunere crescute când camera e în casă).
+
+## Modele schimbabile și produsele din magazin
+
+- **Schimbă modelul:** selectezi un obiect (lampă, stâlp, copac, flori, piscină, canapea, scaun, masă, poartă etc.) și apeși pe alt model din galerie; îl înlocuiește pe loc. Familiile sunt în `FAMILIES` din `js/catalog.js`.
+- **Mânere:** 16 modele pentru uși (clanțe, pătrate, butoane, bare) și 8 pentru bucătărie/dulapuri (bare, butoane, profil, fără mâner), cu opțiunea „Aplică la toată bucătăria”.
+- **`magazin.json`:** aici pui culorile și produsele actuale din magazin (fațade de bucătărie, faianță, culori de uși/ferestre, vopsea). Editezi doar acest fișier; aplicația le arată automat în panou, fără modificări de cod.
+- **Desface casa:** butonul 🧩 separă acoperișul, etajele și parterul pe verticală.
+
 ## Ce e simulat sau lipsește față de Cedreo
 
 - Randarea nu e fotorealistă cu ray tracing în cloud: e o randare WebGL în browser, îmbunătățită prin acumulare de cadre.

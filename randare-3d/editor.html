@@ -81,6 +81,12 @@ aside.right { border-right: 0; border-left: 1px solid var(--line); }
 .sw { width: 26px; height: 26px; border-radius: 6px; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
 .sw.on { box-shadow: 0 0 0 2px var(--sel); }
 .floors { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.gal { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 8px; }
+.gal button { border: 1px solid var(--line); border-radius: 7px; background: #fff; padding: 5px 8px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.gal button.on { border-color: var(--sel); box-shadow: 0 0 0 1px var(--sel); background: #eef5fd; }
+.sws { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+.sws .sw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #bbb; cursor: pointer; }
+.sws .sw.on { box-shadow: 0 0 0 2px var(--sel); }
 .floors button { border: 1px solid var(--line); border-radius: 7px; background: #fff; padding: 4px; font-size: 11px; display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
 .floors button canvas { width: 100%; height: 34px; border-radius: 4px; display: block; }
 .floors button.on { border-color: var(--sel); box-shadow: 0 0 0 1px var(--sel); }
@@ -305,6 +311,7 @@ table.cost small { display: block; color: var(--muted); font-size: 11px; }
           <button class="chip" id="hqBtn">✨ <span data-i18n>Calitate înaltă</span></button>
           <button class="chip" id="lvlAllBtn" hidden>🏢 <span data-i18n>Toate nivelurile</span></button>
           <button class="chip" id="cutBtn">✂ <span data-i18n>Pereți tăiați</span></button>
+          <button class="chip" id="explodeBtn">🧩 <span data-i18n>Desface casa</span></button>
         </div>
       </div>
       <div class="overlay" style="left:50%;transform:translateX(-50%);bottom:10px" id="viewBtns">

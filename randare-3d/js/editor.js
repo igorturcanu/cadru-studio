@@ -1,10 +1,12 @@
 // Planora 3D: editor de plan 2D + vizualizare 3D + randare foto și 360°, totul în browser.
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { shade, CATALOG, BY_TYPE, buildItem, FLOORS, floorTexture, grassTexture, WALL_COLORS, mat, WALL_FINISHES, finishTexture, roofTexture, STRUCTURES, PARTITIONS, KITCHEN_PALETTES, PATH_MATS, ZONE_TYPES, gardenTexture } from './catalog.js';
+import { shade, CATALOG, BY_TYPE, buildItem, FLOORS, floorTexture, grassTexture, WALL_COLORS, mat, WALL_FINISHES, finishTexture, roofTexture, STRUCTURES, PARTITIONS, KITCHEN_PALETTES, PATH_MATS, ZONE_TYPES, gardenTexture, FAMILIES, familyOf } from './catalog.js';
+import { KIT_HANDLES } from './furniture.js';
 import { REGIONS, PRICES, TOOLS, ROOF_COVERS, PRICE_INFO, applyPriceFile, costLines } from './costs.js';
 import { skyTexture as natureSky, treeLine, grassField } from './nature.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
+import { M, sbox, cylinder, ball } from './realism.js';
 
 const { t, LANG } = window.I18N;
 const $ = (s) => document.querySelector(s);
@@ -949,7 +951,7 @@ function deleteLevel() {
 }
 $('#lvlAllBtn').addEventListener('click', () => { P.env.allLevels = !P.env.allLevels; syncLevelUI(); rebuild3D(); commit(); });
 
-function refreshAll() { syncLevelUI(); $('#hqBtn').classList.toggle('on', !!P.env.hq); $('#cutBtn').classList.toggle('on', !!P.env.cutaway); $('#projName').value = P.name; rebuild3D(); draw2D(); renderProps(); applyEnv(); }
+function refreshAll() { syncLevelUI(); $('#hqBtn').classList.toggle('on', !!P.env.hq); $('#cutBtn').classList.toggle('on', !!P.env.cutaway); $('#explodeBtn').classList.toggle('on', !!P.env.explode); $('#projName').value = P.name; rebuild3D(); draw2D(); renderProps(); applyEnv(); }
 
 // ================= Vizualizarea 2D =================
 const c2d = $('#c2d'), g2 = c2d.getContext('2d');
@@ -1564,16 +1566,16 @@ function applyInterior(force) {
   if (!force && inside === wasInside) return;
   wasInside = inside;
   const d = baseLight.day;
-  hemi.intensity = baseLight.hemi * (inside ? 1.3 : 1);
+  hemi.intensity = baseLight.hemi * (inside ? 1.7 : 1);
   scene.environment = inside || !skyEnv ? roomEnv : skyEnv;
   // în interior lumina reflectată de podea luminează tavanul
   hemi.groundColor.set(inside ? '#cbbfae' : '#8b7b66');
   fill.intensity = baseLight.fill + (inside ? 0.2 * d + 0.04 : 0);
-  renderer.toneMappingExposure = baseLight.exposure * (inside ? 1.1 : 1);
+  renderer.toneMappingExposure = baseLight.exposure * (inside ? 1.25 : 1);
   // tavanul primește lumina reflectată de podea și pereți (simulată cu o ușoară emisie, mai slabă noaptea)
   root.traverse((o) => { if (o.userData.ceiling) { o.visible = P.env.ceiling || inside; o.material.emissiveIntensity = 0.06 + 0.3 * d; } if (o.userData.roof) o.visible = !inside; });
   // intensitatea luminii de mediu: mai mare ziua și în interior, aproape stinsă noaptea
-  const envK = 0.04 + d * (inside ? 0.55 : 0.4);
+  const envK = 0.04 + d * (inside ? 0.95 : 0.4);
   const seen = new Set();
   scene.traverse((m) => { const mm = m.material; if (mm && mm.isMeshStandardMaterial && !seen.has(mm)) { seen.add(mm); mm.envMapIntensity = envK * (mm.userData.envBoost || 1); } });
 }
@@ -1586,12 +1588,14 @@ function rebuild3D() { invalidate();
   lastLights = lightsOn();
   const keep = P.cur, last = P.levels.length - 1;
   // nivelurile de sub cel curent se văd mereu; cele de deasupra doar cu „Toate nivelurile”
-  const show = P.env.allLevels && !P.env.cutaway ? last : keep;
+  const show = (P.env.allLevels || P.env.explode) && !P.env.cutaway ? last : keep;
+  const GAP = P.env.explode ? 2.4 : 0;
   try {
     for (let i = 0; i <= show; i++) {
       P.cur = i;
-      world = new THREE.Group(); world.position.y = levelElev(i); world.userData.level = i; root.add(world);
+      world = new THREE.Group(); world.position.y = levelElev(i) + i * GAP; world.userData.level = i; root.add(world);
       buildLevel3D(i, i === last, i === keep);
+      if (GAP && i === last) world.children.forEach((c) => { if (c.userData.roof) c.position.y += GAP * 1.15; });
       if (i !== keep) world.traverse((o) => { delete o.userData.ref; });
     }
   } finally { P.cur = keep; world = root; }
@@ -1669,6 +1673,13 @@ function buildLevel3D(li, isTop, isCur) {
       u = b;
     }
     piece(u, L / 2 + t / 2, 0, H);
+    // plinte albe pe fețele dinăuntru, întrerupte în dreptul ușilor
+    { const sk = M.lacquer('#f4f3ef', { roughness: 0.5 }); let s0 = -L / 2 + t / 2;
+      const spans = []; for (const o of ops) { if (o.sill > 0.1) continue; spans.push([s0, o.pos - o.w / 2 - L / 2]); s0 = o.pos + o.w / 2 - L / 2; }
+      spans.push([s0, L / 2 - t / 2]);
+      for (const [x0, x1] of spans) { if (x1 - x0 < 0.05) continue;
+        for (const sd of [-1, 1]) { if (outSide && Math.sign(outSide) === sd) continue;
+          grp.add(sbox(x1 - x0, 0.09, 0.014, 0.003, sk, (x0 + x1) / 2, 0, sd * (t / 2 + 0.007), { seg: 1 })); } } }
     if (outSide && !P.env.cutaway) facadeDecor(grp, w, ops, L, t, H, outSide, li);
     world.add(grp);
   }
@@ -1927,7 +1938,17 @@ function buildRoof() {
 // geam termopan: transparent, dar cu reflexia cerului (mai puternică privit din unghi)
 const GLASS = new THREE.MeshPhysicalMaterial({ color: '#b9ccd6', transparent: true, opacity: 0.3, roughness: 0.02, metalness: 0.1, reflectivity: 0.9, clearcoat: 1, clearcoatRoughness: 0, depthWrite: false });
 GLASS.userData.envBoost = 4;
-const FRAME_COLORS = { alb: ['PVC alb', '#f7f7f5'], antracit: ['Antracit', '#3a3d42'], lemn: ['Lemn', '#8a5a35'], negru: ['Negru', '#1f2124'] };
+const FRAME_COLORS = { alb: ['PVC alb', '#f7f7f5'], antracit: ['Antracit', '#3a3d42'], lemn: ['Lemn', '#8a5a35'], negru: ['Negru', '#1f2124'], gri: ['Gri deschis', '#a4a8ad'], salvie: ['Verde salvie', '#8a9a86'], bej: ['Bej', '#d9cdb8'], petrol: ['Albastru petrol', '#2f5560'], bordo: ['Bordo', '#6d2e34'] };
+// produsele din magazin (magazin.json): culori de bucătărie, faianță, uși/ferestre, pereți; se pot schimba fără cod
+const SHOP = { faianta: [], pereti: [] };
+fetch('magazin.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((j) => {
+  if (!j) return;
+  for (const f of j.fatade_bucatarie || []) if (!KITCHEN_PALETTES.some((p) => p[2] === f[2])) KITCHEN_PALETTES.push(f);
+  for (const [id, n, hx] of j.culori_usi_ferestre || []) FRAME_COLORS[id] = [n, hx];
+  for (const c of j.culori_pereti || []) if (!WALL_COLORS.some((w) => w[1] === c[1])) WALL_COLORS.push(c);
+  SHOP.faianta = j.faianta || []; SHOP.pereti = j.culori_pereti || [];
+  renderProps();
+}).catch(() => {});
 const GLAF_TYPES = { antracit: ['Aluminiu antracit', '#3a3d42'], alb: ['Aluminiu alb', '#eeeeec'], maro: ['Aluminiu maro', '#5b4030'], piatra: ['Piatră (travertin)', '#d2c9b8'], tabla: ['Tablă zincată', '#a9adb1'], fara: ['Fără glaf', ''] };
 // soclu din piatră, ancadramente albe în jurul ferestrelor și brâu sub streașină, doar pe fața de afară
 function facadeDecor(grp, w, ops, L, t, H, s, li) {
@@ -2103,26 +2124,70 @@ function buildOpening3D(grp, o, a, b, t, top, outSide = 0, wallMat = null) {
   } else if (o.style === 'dubla') {
     const add = (bw, bh, x, y) => { const k = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, t + 0.02), frame); k.position.set(x, y, 0); k.castShadow = true; grp.add(k); };
     add(fw, top, a + fw / 2, top / 2); add(fw, top, b - fw / 2, top / 2); add(w, fw, mid, top - fw / 2);
+    doorCasing(grp, a, b, top, t, 0.08);
     const leafW = (w - 2 * fw) / 2;
     for (const [px, sgn] of [[a + fw, 1], [b - fw, -1]]) {
       const pivot = new THREE.Group(); pivot.position.set(px, 0, t / 2); pivot.rotation.y = -sgn * 55 * DEG;
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, top - fw - 0.01, 0.04), wood);
-      leaf.position.set(sgn * leafW / 2, (top - fw) / 2, 0.02); leaf.castShadow = true; leaf.receiveShadow = true; pivot.add(leaf);
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), mat('#c9b26b', { metalness: 0.8, roughness: 0.3 })); knob.position.set(sgn * (leafW - 0.08), 1.0, 0.06); pivot.add(knob);
+      const lf = doorLeaf(leafW, top - fw - 0.01, o); if (sgn < 0) lf.scale.x = -1; pivot.add(lf);
       grp.add(pivot);
     }
   } else {
     const add = (bw, bh, x, y) => { const k = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, t + 0.02), frame); k.position.set(x, y, 0); k.castShadow = true; grp.add(k); };
     add(fw, top, a + fw / 2, top / 2); add(fw, top, b - fw / 2, top / 2); add(w, fw, mid, top - fw / 2);
-    // foaia ușii, întredeschisă
+    doorCasing(grp, a, b, top, t);
     const leafW = w - 2 * fw, pivot = new THREE.Group();
     pivot.position.set(a + fw, 0, t / 2); pivot.rotation.y = -65 * DEG;
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, top - fw - 0.01, 0.04), wood);
-    leaf.position.set(leafW / 2, (top - fw) / 2, 0.02); leaf.castShadow = true; leaf.receiveShadow = true; pivot.add(leaf);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), mat('#c9b26b', { metalness: 0.8, roughness: 0.3 }));
-    knob.position.set(leafW - 0.08, 1.0, 0.06); pivot.add(knob);
+    pivot.add(doorLeaf(leafW, top - fw - 0.01, o));
     grp.add(pivot);
   }
+}
+const HANDLES = {
+  inox: ['Clanță inox', 'lever', 'brushed'], negru: ['Clanță neagră mată', 'lever', 'black'], alama: ['Clanță alamă', 'lever', 'brass'], crom: ['Clanță cromată', 'lever', 'chrome'], bronz: ['Clanță bronz antic', 'lever', 'bronze'],
+  patrat_negru: ['Pătrată neagră', 'square', 'black'], patrat_inox: ['Pătrată inox', 'square', 'brushed'], patrat_alama: ['Pătrată alamă', 'square', 'brass'],
+  bila_alama: ['Buton sferic alamă', 'ball', 'brass'], bila_neagra: ['Buton sferic negru', 'ball', 'black'],
+  oval_negru: ['Buton oval negru', 'oval', 'black'], oval_alama: ['Buton oval alamă', 'oval', 'brass'], oval_inox: ['Buton oval inox', 'oval', 'brushed'],
+  bara_inox: ['Mâner bară inox', 'pull', 'brushed'], bara_neagra: ['Mâner bară negru', 'pull', 'black'], bara_alama: ['Mâner bară alamă', 'pull', 'brass'],
+};
+const handleMat = (k) => k === 'black' ? M.blackMetal() : k === 'brass' ? M.brass() : k === 'chrome' ? M.chrome() : k === 'bronze' ? M.metal('#7a5a38', { roughness: 0.4 }) : M.brushed('#c8cbd0', { roughness: 0.3 });
+// ancadrament în jurul golului de ușă, pe ambele fețe ale peretelui
+function doorCasing(grp, a, b, top, t, cw = 0.07) {
+  const m = M.lacquer('#f6f5f1', { roughness: 0.45 });
+  for (const sd of [-1, 1]) {
+    const z = sd * (t / 2 + 0.007);
+    grp.add(sbox(cw, top + cw, 0.016, 0.003, m, a - cw / 2, 0, z, { seg: 1 }));
+    grp.add(sbox(cw, top + cw, 0.016, 0.003, m, b + cw / 2, 0, z, { seg: 1 }));
+    grp.add(sbox(b - a, cw, 0.016, 0.003, m, (a + b) / 2, top, z, { seg: 1 }));
+  }
+}
+// foaie de ușă cu panouri în relief, clanță de inox și balamale; originea la balamale, foaia merge spre +x
+function doorLeaf(leafW, leafH, o) {
+  const g = new THREE.Group(), col = o.frame === 'lemn' ? null : ((FRAME_COLORS[o.frame] || FRAME_COLORS.alb)[1]);
+  const base = col ? M.lacquer(col, { roughness: 0.4, clearcoat: 0.3 }) : M.wood('#c79a63', 'stejar', { roughness: 0.5 });
+  const raised = col ? M.lacquer(col, { roughness: 0.36, clearcoat: 0.35 }) : M.wood('#bf8f58', 'stejar', { roughness: 0.45 });
+  const th = 0.04;
+  g.add(sbox(leafW, leafH, th, 0.003, base, leafW / 2, 0, th / 2, { seg: 1 }));
+  const st = 0.1, rl = 0.12, bot = 0.16, mid = leafH * 0.52;
+  for (const sd of [-1, 1]) {
+    const zz = th / 2 + sd * (th / 2 + 0.004);
+    g.add(sbox(st, leafH - 0.04, 0.012, 0.003, raised, st / 2 + 0.01, 0.02, zz, { seg: 1 }));
+    g.add(sbox(st, leafH - 0.04, 0.012, 0.003, raised, leafW - st / 2 - 0.01, 0.02, zz, { seg: 1 }));
+    g.add(sbox(leafW - 2 * st - 0.02, rl, 0.012, 0.003, raised, leafW / 2, leafH - rl - 0.02, zz, { seg: 1 }));
+    g.add(sbox(leafW - 2 * st - 0.02, bot, 0.012, 0.003, raised, leafW / 2, 0.02, zz, { seg: 1 }));
+    g.add(sbox(leafW - 2 * st - 0.02, 0.09, 0.012, 0.003, raised, leafW / 2, mid, zz, { seg: 1 }));
+  }
+  const [, shape, mk] = HANDLES[o.handle] || HANDLES.inox, hx = leafW - 0.055, hy = 1.0, steel = handleMat(mk);
+  for (const sd of [-1, 1]) {
+    const zb = th / 2 + sd * (th / 2);
+    if (shape === 'ball' || shape === 'oval') { g.add(ball(shape === 'ball' ? 0.03 : 0.028, steel, hx, hy, zb + sd * 0.045, 1, shape === 'oval' ? 1.3 : 1, 1)); const r0 = cylinder(0.022, 0.022, 0.012, steel, hx, hy, zb + sd * 0.012, 16); r0.rotation.x = Math.PI / 2; g.add(r0); continue; }
+    if (shape === 'pull') { g.add(sbox(0.022, 0.5, 0.022, 0.008, steel, hx - 0.04, hy - 0.25, zb + sd * 0.04, { seg: 1 })); continue; }
+    if (shape === 'square') { g.add(sbox(0.05, 0.05, 0.012, 0.002, steel, hx, hy - 0.025, zb + sd * 0.008, { seg: 1 })); g.add(sbox(0.14, 0.018, 0.022, 0.003, steel, hx - 0.05, hy - 0.009, zb + sd * 0.03, { seg: 1 })); continue; }
+    const rose = cylinder(0.026, 0.026, 0.012, steel, 0, 0, 0, 20);
+    rose.rotation.x = Math.PI / 2; rose.position.set(hx, hy, zb + sd * 0.014); g.add(rose);
+    g.add(sbox(0.13, 0.02, 0.018, 0.008, steel, hx - 0.05, hy - 0.01, zb + sd * 0.03, { seg: 1 }));
+  }
+  const hm = M.brushed('#9ea3a8');
+  for (const y of [0.22, 1.05, 1.9]) if (y < leafH) g.add(cylinder(0.009, 0.009, 0.1, hm, 0, y - 0.05, th / 2, 10));
+  return g;
 }
 
 function moveItem3D(it) {
@@ -2393,6 +2458,7 @@ function setCam(kind) {
 }
 $$('#camBtns .chip').forEach((b) => b.addEventListener('click', () => setCam(b.dataset.cam)));
 $('#hqBtn').addEventListener('click', () => { P.env.hq = !P.env.hq; $('#hqBtn').classList.toggle('on', P.env.hq); commit(); });
+$('#explodeBtn').addEventListener('click', () => { P.env.explode = !P.env.explode; if (P.env.explode) { P.env.cutaway = false; $('#cutBtn').classList.remove('on'); } $('#explodeBtn').classList.toggle('on', !!P.env.explode); rebuild3D(); commit(); });
 $('#cutBtn').addEventListener('click', () => { P.env.cutaway = !P.env.cutaway; $('#cutBtn').classList.toggle('on', P.env.cutaway); changed(); });
 
 // ================= Panoul de proprietăți =================
@@ -2422,6 +2488,8 @@ function renderProps() {
       ${c.c2 ? colorRow(t(c.c2n || 'Culoare 2'), 'color2', it.color2 || c.c2) : ''}
       ${c.kitchen ? `<h3 style="margin-top:12px">${t('Palete pentru bucătărie')}</h3><div class="palettes">${KITCHEN_PALETTES.map(([f, b2, n], i) => `<button data-pal="${i}" title="${t(n)}"><span style="background:${f}"></span><span style="background:${b2}"></span></button>`).join('')}</div>
         <label class="chk"><input type="checkbox" id="palAll" checked> ${t('Aplică la toată bucătăria')}</label>` : ''}
+      ${familyOf(it.type) ? `<h3 style="margin-top:12px">${t('Schimbă modelul')}</h3><p class="hint" style="margin-top:0">${t(familyOf(it.type)[0])}: ${t('apeși pe un model și îl înlocuiește pe loc, în același loc din casă.')}</p><div class="gal">${familyOf(it.type)[1].filter((ty) => BY_TYPE[ty]).map((ty) => `<button data-swap="${ty}" class="${ty === it.type ? 'on' : ''}"><span>${BY_TYPE[ty].icon}</span>${esc(t(BY_TYPE[ty].name))}</button>`).join('')}</div>` : ''}
+      ${c.kitchen || ['dulap', 'comoda_tv', 'noptiera', 'mobila_birou', 'birou_mare'].includes(it.type) ? `<h3 style="margin-top:12px">${t('Mânere')}</h3><div class="gal">${Object.entries(KIT_HANDLES).map(([id, [n]]) => `<button data-set="handle" data-val="${id}" class="${(it.handle || 'bara_inox') === id ? 'on' : ''}">${esc(t(n))}</button>`).join('')}</div>${c.kitchen ? `<label class="chk"><input type="checkbox" id="handleAll" checked> ${t('Aplică la toată bucătăria')}</label>` : ''}` : ''}
       <div class="row"><button class="btn" data-act="rot90">⟳ 90°</button><button class="btn" data-act="dup">${t('Dublează')}</button><button class="btn danger" data-act="del">${t('Șterge')}</button></div></div>`;
   } else if (sel.kind === 'wall') {
     const w = s, ext = isExterior(w);
@@ -2442,7 +2510,9 @@ function renderProps() {
     h += `<div class="sec"><h3>${t(STYLE_NAMES[o.style || (o.type === 'door' ? 'simpla' : 'normala')])}</h3>
       <div class="field"><label>${t('Model')}</label><select data-k="style">${styles.map((st) => `<option value="${st}" ${(o.style || styles[0]) === st ? 'selected' : ''}>${t(STYLE_NAMES[st])}</option>`).join('')}</select></div>
       ${num(t('Lățime'), 'w', o.w, 0.05, 0.3, 6)}${num(t('Înălțime'), 'h', o.h, 0.05, 0.3, 4)}${num(t('Parapet'), 'sill', o.sill, 0.05, 0, 3)}${num(t('Poziție'), 'pos', o.pos, 0.05, 0, 50)}
-      ${o.type === 'window' ? `<div class="field"><label>${t('Tâmplărie')}</label><select data-k="frame">${Object.entries(FRAME_COLORS).map(([id, [n]]) => `<option value="${id}" ${(o.frame || 'alb') === id ? 'selected' : ''}>${t(n)}</option>`).join('')}</select></div>
+      ${o.type === 'door' && o.style !== 'garaj' ? `<h3 style="margin-top:12px">${t('Mâner ușă')}</h3><div class="gal">${Object.entries(HANDLES).map(([id, [n]]) => `<button data-set="handle" data-val="${id}" class="${(o.handle || 'inox') === id ? 'on' : ''}">${esc(t(n))}</button>`).join('')}</div>` : ''}
+      ${o.type === 'door' ? `<h3 style="margin-top:12px">${t(o.style === 'garaj' ? 'Culoare poartă garaj' : 'Culoare ușă')}</h3><div class="sws">${Object.entries(FRAME_COLORS).map(([id, [n, hx]]) => `<button class="sw ${(o.frame || (o.style === 'garaj' ? 'antracit' : 'alb')) === id ? 'on' : ''}" style="background:${hx}" title="${esc(t(n))}" data-set="frame" data-val="${id}"></button>`).join('')}</div>` : ''}
+      ${o.type === 'window' ? `<h3 style="margin-top:12px">${t('Tâmplărie')}</h3><div class="sws">${Object.entries(FRAME_COLORS).map(([id, [n, hx]]) => `<button class="sw ${(o.frame || 'alb') === id ? 'on' : ''}" style="background:${hx}" title="${esc(t(n))}" data-set="frame" data-val="${id}"></button>`).join('')}</div>
       <h3 style="margin-top:12px">${t('Scurgerea apei')}</h3>
       <div class="field"><label>${t('Glaf exterior')}</label><select data-k="glaf">${Object.entries(GLAF_TYPES).map(([id, [n]]) => `<option value="${id}" ${(o.glaf || 'antracit') === id ? 'selected' : ''}>${t(n)}</option>`).join('')}</select></div>
       ${num(t('Ieșire glaf'), 'glafOut', o.glafOut != null ? o.glafOut : 0.05, 0.01, 0.02, 0.15)}
@@ -2459,6 +2529,8 @@ function renderProps() {
       <p class="hint" style="margin-top:0">${t('Aplică un finisaj pe toți pereții acestei camere (de exemplu faianță în baie).')}</p>
       ${finishButtons('', 'data-rfin')}
       ${colorRow(t('Culoare pereți'), 'roomcolor', P.env.wallColor)}
+      ${SHOP.faianta.length ? `<h3 style="margin-top:12px">${t('Faianță din magazin')}</h3><div class="sws">${SHOP.faianta.map(([hx, n]) => `<button class="sw" style="background:${hx}" title="${esc(n)}" data-rtile="${hx}"></button>`).join('')}</div>` : ''}
+      ${SHOP.pereti.length ? `<h3 style="margin-top:12px">${t('Vopsea din magazin')}</h3><div class="sws">${SHOP.pereti.map(([hx, n]) => `<button class="sw" style="background:${hx}" title="${esc(n)}" data-rpaint="${hx}"></button>`).join('')}</div>` : ''}
       <div class="row"><button class="btn danger" data-act="del">${t('Șterge camera')}</button></div></div>`;
   } else if (sel.kind === 'label') {
     const l = s;
@@ -2680,6 +2752,18 @@ function bindProps(obj) {
   props.querySelectorAll('[data-gutc]').forEach((b) => b.addEventListener('click', () => { P.env.gutterColor = b.dataset.gutc; changed(); }));
   props.querySelectorAll('[data-lvl]').forEach((b) => b.addEventListener('click', () => setLevel(+b.dataset.lvl)));
   const ln = props.querySelector('#lvlName'); if (ln) ln.addEventListener('change', () => { P.levels[P.cur].name = ln.value.trim() || levelName(P.cur); syncLevelUI(); renderProps(); commit(); });
+  props.querySelectorAll('[data-swap]').forEach((b) => b.addEventListener('click', () => {
+    const d = BY_TYPE[b.dataset.swap]; if (!d) return;
+    Object.assign(obj, { type: d.type, w: d.w, d: d.d, h: d.h, color: d.color, color2: d.c2, elev: d.elev || 0 }); changed();
+  }));
+  props.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => {
+    const k = b.dataset.set, v = b.dataset.val;
+    const all = sel.kind === 'item' && k === 'handle' && $('#handleAll') && $('#handleAll').checked;
+    const targets = all ? P.items.filter((i) => BY_TYPE[i.type] && BY_TYPE[i.type].kitchen) : [obj];
+    for (const i of targets) i[k] = v; changed();
+  }));
+  props.querySelectorAll('[data-rtile]').forEach((b) => b.addEventListener('click', () => { for (const w of roomWalls(obj)) { w.finish = 'faianta'; w.color = b.dataset.rtile; } changed(); toast(t('Faianța a fost aplicată pe pereții camerei.')); }));
+  props.querySelectorAll('[data-rpaint]').forEach((b) => b.addEventListener('click', () => { for (const w of roomWalls(obj)) { w.finish = 'vopsea'; w.color = b.dataset.rpaint; } changed(); }));
   props.querySelectorAll('[data-pal]').forEach((b) => b.addEventListener('click', () => {
     const [f, top] = KITCHEN_PALETTES[+b.dataset.pal];
     const all = $('#palAll') && $('#palAll').checked;

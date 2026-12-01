@@ -1,0 +1,30 @@
+{
+  "_citeste_ma": "Aici pui produsele din magazin (culori actuale). Editezi doar acest fișier; aplicația le arată automat în meniuri. Fiecare listă are formatul din exemplu. Nu șterge parantezele sau virgulele.",
+  "actualizat": "2026-12",
+  "fatade_bucatarie": [
+    ["#d8d2c4", "#6b4a32", "Bej nisip + blat nuc"],
+    ["#4a5d52", "#e8e4dc", "Verde pin + blat alb"],
+    ["#1f2124", "#c9b79c", "Negru mat + blat travertin"],
+    ["#e9e5dd", "#2f3135", "Ivoriu + blat antracit"]
+  ],
+  "faianta": [
+    ["#efece6", "Alb mat"],
+    ["#d9d3c7", "Bej travertin"],
+    ["#9aa0a6", "Gri beton"],
+    ["#2f5560", "Albastru petrol"],
+    ["#8a9a86", "Verde salvie"],
+    ["#c96b4b", "Teracotă"],
+    ["#1f2124", "Negru mat"],
+    ["#d9b9a6", "Roz pudră"]
+  ],
+  "culori_usi_ferestre": [
+    ["gri_antracit_mat", "Gri antracit mat", "#43474c"],
+    ["stejar_auriu", "Stejar auriu", "#b88a55"],
+    ["verde_olive", "Verde măsliniu", "#5c6648"]
+  ],
+  "culori_pereti": [
+    ["#e8dfd0", "Cappuccino deschis"],
+    ["#cbd5cf", "Verde mentă pal"],
+    ["#d9c7b8", "Piersică prăfuită"]
+  ]
+}
