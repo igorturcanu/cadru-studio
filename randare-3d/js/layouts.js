@@ -90,7 +90,29 @@ export const BATHS = [
 ];
 
 // ---- pachete de grădină (se pun toate odată, în jurul centrului vizibil) -----------
+
+// puncte pe o elipsă (pentru straturi curbe)
+const ell = (cx, cy, rx, ry, n = 20, a0 = 0, a1 = 360) => Array.from({ length: n }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [+(cx + Math.cos(a) * rx).toFixed(2), +(cy + Math.sin(a) * ry).toFixed(2)]; });
+const rr = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 export const GARDENS = [
+  { id: 'curte_naturala', name: 'Grădină cu straturi curbe (în jurul casei)', size: '10 × 7 m', icon: '🌳', zones: [
+    ['gazon', rr(-5, -3.5, 5, 3.5)], ['pietris', ell(-2.6, -1.9, 2.3, 1.0)], ['flori', ell(2.8, -1.8, 2.0, 0.9)], ['prundis_alb', ell(3.2, 1.9, 1.7, 0.8)]],
+    paths: [['pasi', 1.0, [[-3.6, 3.0], [-2, 2.2], [0, 1.6], [2, 0.6], [3.2, -0.6]]]], items: [
+    ['copac_pom', -3.7, -1.9, 0, {}], ['copac_artar', 4.2, -2.6, 0, {}], ['tufa_buxus', -2.0, -0.6, 0, {}], ['tufa_buxus', -0.9, -0.9, 0, {}], ['tufa_buxus_mare', 0.6, -1.2, 0, {}],
+    ['topiar_spirala', -4.2, 0.4, 0, {}], ['hosta', 2.0, -0.7, 0, {}], ['hosta', 3.4, -0.6, 0, {}], ['iarba_decorativa', 1.9, 1.4, 0, {}], ['agave', 3.4, 2.1, 0, {}],
+    ['flori_hortensii', 1.5, -2.4, 0, {}], ['flori_lalele', 3.4, -2.2, 0, {}], ['bolard', -0.4, 1.0, 0, {}], ['bolard', 1.4, 0.3, 0, {}]] },
+  { id: 'prundis_agave', name: 'Prundiș alb cu agave și lumini', size: '8 × 5 m', icon: '🪨', zones: [
+    ['gazon', rr(-4, -2.5, 4, 2.5)], ['prundis_alb', ell(0, 0, 3.4, 1.35, 28)], ['prundis_negru', ell(-1.2, 1.7, 1.8, 0.55, 18)]],
+    paths: [['pasi', 0.9, [[-4, 2.2], [-2.5, 0.2], [0, -0.1], [2.5, 0.2], [4, 1.6]]]], items: [
+    ['agave', -2.2, -0.7, 0, {}], ['agave', 0.4, -0.9, 0, {}], ['agave', 2.2, 0.3, 0, {}], ['planta_rosie', -0.6, 0.7, 0, {}], ['planta_rosie', 1.6, -0.5, 0, {}],
+    ['iarba_decorativa', -1.4, 0.8, 0, {}], ['iarba_decorativa', 2.8, -0.8, 0, {}], ['tuia', -3.6, -1.8, 0, {}], ['tuia', 3.6, -1.8, 0, {}], ['tuia', -3.6, -0.6, 0, {}],
+    ['bolard', -2.9, 0.6, 0, {}], ['bolard', -0.9, 1.2, 0, {}], ['bolard', 1.4, 0.9, 0, {}], ['bolard', 3.0, 0.9, 0, {}], ['banda_led', 0, -1.9, 0, {}]] },
+  { id: 'formala_buxus', name: 'Grădină formală cu buxus și alee', size: '8 × 6 m', icon: '🌿', zones: [
+    ['gazon', rr(-4, -3, 4, 3)], ['flori', rr(-3.4, -2.4, -0.7, -0.3)], ['flori', rr(0.7, -2.4, 3.4, -0.3)], ['pietris', rr(-3.4, 0.5, -0.7, 2.5)], ['pietris', rr(0.7, 0.5, 3.4, 2.5)]],
+    paths: [['dale', 1.1, [[0, -3], [0, 3]]], ['dale', 1.0, [[-4, 0], [4, 0]]]], items: [
+    ['tufa_buxus', -3.2, -2.2, 0, {}], ['tufa_buxus', -0.9, -2.2, 0, {}], ['tufa_buxus', 0.9, -2.2, 0, {}], ['tufa_buxus', 3.2, -2.2, 0, {}],
+    ['tufa_buxus_mare', -2.0, 1.5, 0, {}], ['tufa_buxus_mare', 2.0, 1.5, 0, {}], ['topiar_spirala', -0.9, 0.4, 0, {}], ['topiar_spirala', 0.9, 0.4, 0, {}],
+    ['copac_cipres', -3.8, 2.7, 0, {}], ['copac_cipres', 3.8, 2.7, 0, {}], ['flori_trandafiri', -2.0, -1.3, 0, {}], ['flori_trandafiri', 2.0, -1.3, 0, {}], ['bolard', -0.8, 2.6, 0, {}], ['bolard', 0.8, 2.6, 0, {}]] },
   { id: 'curte_piscina', name: 'Curte cu piscină', size: '8 × 6 m', icon: '🏊', items: [
     ['piscina_dreapta', -1.4, -1.5, 0, { w: 4.4, d: 2.2 }], ['sezlong', -2.7, 1.2, 0, {}], ['sezlong', -1.7, 1.2, 0, {}],
     ['pergola', 2.4, 1.5, 0, {}], ['masa_gradina', 2.4, 1.5, 0, {}], ['lounge', 2.6, -1.6, 180, { w: 2.6 }], ['foc_gradina', 2.6, -1.6, 0, {}],
