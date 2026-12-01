@@ -1,6 +1,7 @@
 // Catalogul de obiecte 3D: toate modelele sunt construite din forme simple (cutii, cilindri, sfere),
 // fără fișiere externe. Fiecare model are originea în centrul bazei și dimensiunile date în metri.
 import * as THREE from 'three';
+import { buildFurniture } from './furniture.js';
 import { deciduous, conifer, birch, thuja, ornamentalGrass, boulder, lavender, shrub, climber, palm } from './nature.js';
 
 const matCache = new Map();
@@ -77,7 +78,7 @@ export const CATALOG = [
   { type: 'insula', name: 'Insulă bucătărie', cat: 'Bucătărie', icon: '🏝️', w: 1.8, d: 0.95, h: 0.92, color: '#e8e4dc', c2: '#ece9e3', c1n: 'Fronturi', c2n: 'Blat', kitchen: true },
   { type: 'suspendat', name: 'Corp suspendat', cat: 'Bucătărie', icon: '🗄️', w: 1.2, d: 0.35, h: 0.72, color: '#e8e4dc', elev: 1.45, c1n: 'Fronturi', kitchen: true },
   { type: 'coloana', name: 'Coloană cuptor', cat: 'Bucătărie', icon: '♨️', w: 0.6, d: 0.62, h: 2.2, color: '#e8e4dc', c1n: 'Fronturi', kitchen: true },
-  { type: 'hota', name: 'Hotă', cat: 'Bucătărie', icon: '🌫️', w: 0.9, d: 0.5, h: 0.9, color: '#b8bcc0', elev: 1.55 },
+  { type: 'hota', name: 'Hotă', cat: 'Bucătărie', icon: '🌫️', w: 0.9, d: 0.5, h: 0.9, color: '#b8bcc0', elev: 1.6 },
   { type: 'frigider', name: 'Frigider', cat: 'Bucătărie', icon: '🧊', w: 0.7, d: 0.68, h: 1.9, color: '#d8dcdf' },
   { type: 'cada', name: 'Cadă', cat: 'Baie', icon: '🛁', w: 1.7, d: 0.75, h: 0.58, color: WHITE },
   { type: 'dus', name: 'Cabină de duș', cat: 'Baie', icon: '🚿', w: 0.9, d: 0.9, h: 2.0, color: WHITE },
@@ -127,6 +128,46 @@ export const CATALOG = [
   { type: 'gard_metalic', name: 'Gard metalic', cat: 'Porți și garduri', icon: '⛓️', w: 3.0, d: 0.1, h: 1.6, color: '#2f3135', c2: '#b9a48a', c1n: 'Metal', c2n: 'Soclu și stâlpi' },
   { type: 'gard_zidarie', name: 'Gard din zidărie', cat: 'Porți și garduri', icon: '🧱', w: 3.0, d: 0.3, h: 1.9, color: '#e9e3d8', c2: '#3a3d42', c1n: 'Zidărie', c2n: 'Șipci' },
   { type: 'stalp_lampa', name: 'Stâlp de gard cu lampă', cat: 'Porți și garduri', icon: '🏮', w: 0.45, d: 0.45, h: 2.0, color: '#b9a48a', garden: true },
+  { type: 'fotoliu_bucle', name: 'Fotoliu bouclé (designer)', cat: 'Living', icon: '💺', w: 0.85, d: 0.8, h: 0.75, color: '#efe8dc' },
+  { type: 'canapea_curba', name: 'Canapea curbată bouclé', cat: 'Living', icon: '🛋️', w: 2.3, d: 1.0, h: 0.75, color: '#efe8dc' },
+  { type: 'masuta_rotunda', name: 'Măsuță rotundă canelată', cat: 'Living', icon: '⚪', w: 0.8, d: 0.8, h: 0.38, color: '#7a5a3c' },
+  { type: 'puf', name: 'Puf rotund', cat: 'Living', icon: '🟤', w: 0.5, d: 0.5, h: 0.38, color: '#c9ad82' },
+  { type: 'covor_rotund', name: 'Covor rotund', cat: 'Living', icon: '⭕', w: 2.0, d: 2.0, h: 0.02, color: '#d8cdb8' },
+  { type: 'scaun_tapitat', name: 'Scaun dining tapițat', cat: 'Bucătărie', icon: '🪑', w: 0.5, d: 0.55, h: 0.85, color: '#d9cdb8', c2: '#6a4428', c1n: 'Stofă', c2n: 'Picioare' },
+  { type: 'scaun_bar', name: 'Scaun de bar (blat 90 cm)', cat: 'Bucătărie', icon: '🪑', w: 0.42, d: 0.42, h: 0.8, color: '#3a3d42' },
+  { type: 'masina_spalat', name: 'Mașină de spălat', cat: 'Baie', icon: '🧺', w: 0.595, d: 0.57, h: 0.855, color: '#f2f2f0' },
+  { type: 'oglinda_led', name: 'Oglindă arcuită cu LED', cat: 'Baie', icon: '🪞', w: 0.6, d: 0.04, h: 1.0, color: '#1d1e21', elev: 1.0 },
+  { type: 'lustra_liniara', name: 'Pendul liniar (peste masă)', cat: 'Lumini', icon: '➖', w: 1.2, d: 0.06, h: 1.0, color: '#1d1e21', elev: 1.7 },
+  { type: 'lustra_inel', name: 'Lustră cu inele de alamă', cat: 'Lumini', icon: '⭕', w: 0.8, d: 0.8, h: 0.9, color: '#c9a45c', elev: 1.8 },
+  { type: 'pendul_sferic', name: 'Pendul sferic opal', cat: 'Lumini', icon: '⚪', w: 0.3, d: 0.3, h: 0.9, color: '#f4efe4', elev: 1.8 },
+  { type: 'spot_sina', name: 'Spoturi pe șină', cat: 'Lumini', icon: '🔦', w: 1.2, d: 0.08, h: 0.15, color: '#1d1e21', elev: 2.5 },
+  { type: 'aplica_arc', name: 'Aplică în arc (alamă)', cat: 'Lumini', icon: '🌙', w: 0.18, d: 0.08, h: 0.45, color: '#c9a45c', elev: 1.6 },
+  { type: 'stalp_modern', name: 'Stâlp modern cu cap orizontal', cat: 'Lumini grădină', icon: '🏮', w: 0.34, d: 0.12, h: 3.0, color: '#2f3135', garden: true },
+  { type: 'stalp_clasic', name: 'Stâlp clasic cu felinar', cat: 'Lumini grădină', icon: '🏮', w: 0.3, d: 0.3, h: 2.6, color: '#1f2124', garden: true },
+  { type: 'stalp_glob', name: 'Stâlp cu glob opal', cat: 'Lumini grădină', icon: '⚪', w: 0.34, d: 0.34, h: 1.2, color: '#2f3135', garden: true },
+  { type: 'stalp_ciuperca', name: 'Stâlp ciupercă (alee)', cat: 'Lumini grădină', icon: '🍄', w: 0.4, d: 0.4, h: 0.8, color: '#3a3d42', garden: true },
+  { type: 'stalp_led', name: 'Stâlp LED liniar', cat: 'Lumini grădină', icon: '▮', w: 0.08, d: 0.08, h: 1.0, color: '#6b6f75', garden: true },
+  { type: 'bolard_cub', name: 'Bolard cub din piatră', cat: 'Lumini grădină', icon: '◼️', w: 0.25, d: 0.25, h: 0.6, color: '#bdb7ab', garden: true },
+  { type: 'veioza_ceramica', name: 'Veioză ceramică', cat: 'Lumini', icon: '🪔', w: 0.38, d: 0.38, h: 0.55, color: '#4f7f8c', c2: '#f3ecde', c1n: 'Soclu', c2n: 'Abajur', elev: 0.5 },
+  { type: 'veioza_sfera', name: 'Veioză sferă (alamă)', cat: 'Lumini', icon: '🔮', w: 0.22, d: 0.22, h: 0.4, color: '#f6f1e6', elev: 0.5 },
+  { type: 'veioza_birou', name: 'Lampă de birou LED', cat: 'Lumini', icon: '💡', w: 0.4, d: 0.25, h: 0.45, color: '#1d1e21', elev: 0.75 },
+  { type: 'lampa_arc', name: 'Lampă de podea în arc', cat: 'Lumini', icon: '🌙', w: 1.6, d: 0.35, h: 2.0, color: '#9aa0a6' },
+  { type: 'lampa_trepied', name: 'Lampă de podea pe trepied', cat: 'Lumini', icon: '📐', w: 0.5, d: 0.5, h: 1.55, color: '#c9a77c' },
+  { type: 'lampa_torchiera', name: 'Lampă torchieră', cat: 'Lumini', icon: '🕯️', w: 0.3, d: 0.3, h: 1.8, color: '#1d1e21' },
+  { type: 'plafoniera_rotunda', name: 'Plafonieră rotundă LED', cat: 'Lumini', icon: '⭕', w: 0.5, d: 0.5, h: 0.1, color: '#f4f4f2', elev: 2.6 },
+  { type: 'plafoniera_patrata', name: 'Plafonieră pătrată LED', cat: 'Lumini', icon: '⬜', w: 0.5, d: 0.5, h: 0.1, color: '#f4f4f2', elev: 2.6 },
+  { type: 'ventilator_tavan', name: 'Ventilator de tavan cu lumină', cat: 'Lumini', icon: '🌀', w: 1.1, d: 1.1, h: 0.45, color: '#f4f4f2', elev: 2.25 },
+  { type: 'copac_salcie', name: 'Salcie pletoasă', cat: 'Copaci și flori', icon: '🌳', w: 4, d: 4, h: 6, color: '#8fb04f', garden: true },
+  { type: 'copac_palmier', name: 'Palmier', cat: 'Copaci și flori', icon: '🌴', w: 2.4, d: 2.4, h: 5, color: '#4f8a3f', garden: true },
+  { type: 'copac_maslin', name: 'Măslin', cat: 'Copaci și flori', icon: '🫒', w: 3, d: 3, h: 4, color: '#8a9a6a', garden: true },
+  { type: 'copac_cires', name: 'Cireș japonez (înflorit)', cat: 'Copaci și flori', icon: '🌸', w: 3, d: 3, h: 4.2, color: '#4f7f3a', c2: '#f2b5c8', c1n: 'Frunze', c2n: 'Flori', garden: true },
+  { type: 'copac_artar', name: 'Arțar roșu', cat: 'Copaci și flori', icon: '🍁', w: 3.4, d: 3.4, h: 6, color: '#a8412c', garden: true },
+  { type: 'flori_trandafiri', name: 'Strat de trandafiri', cat: 'Copaci și flori', icon: '🌹', w: 1.6, d: 0.8, h: 0.5, color: '#d93a5a', c2: '#f4b6c2', c1n: 'Flori 1', c2n: 'Flori 2', garden: true },
+  { type: 'flori_lalele', name: 'Strat de lalele', cat: 'Copaci și flori', icon: '🌷', w: 1.6, d: 0.8, h: 0.4, color: '#e8382a', c2: '#f4c430', c1n: 'Flori 1', c2n: 'Flori 2', garden: true },
+  { type: 'flori_margarete', name: 'Strat de margarete', cat: 'Copaci și flori', icon: '🌼', w: 1.6, d: 0.8, h: 0.35, color: '#f7f7f2', garden: true },
+  { type: 'piscina_dreapta', name: 'Piscină dreptunghiulară', cat: 'Piscine', icon: '🏊', w: 6, d: 3, h: 0.12, color: '#2bb3d6', c2: '#d9d3c7', c1n: 'Apă', c2n: 'Margine', garden: true },
+  { type: 'piscina_rotunda', name: 'Piscină rotundă', cat: 'Piscine', icon: '🏊', w: 4, d: 4, h: 0.12, color: '#2bb3d6', c2: '#d9d3c7', c1n: 'Apă', c2n: 'Margine', garden: true },
+  { type: 'piscina_l', name: 'Piscină în L', cat: 'Piscine', icon: '🏊', w: 7, d: 4, h: 0.12, color: '#2bb3d6', c2: '#d9d3c7', c1n: 'Apă', c2n: 'Margine', garden: true },
   { type: 'aplica', name: 'Aplică de perete', cat: 'Lumini', icon: '🔅', w: 0.14, d: 0.14, h: 0.3, color: '#2f3135', elev: 2.0 },
   { type: 'spot_tavan', name: 'Spot încastrat în tavan', cat: 'Lumini', icon: '⚪', w: 0.1, d: 0.1, h: 0.02, color: '#f4f4f2', elev: 2.68 },
   { type: 'candelabru', name: 'Candelabru mare', cat: 'Lumini', icon: '💎', w: 1.2, d: 1.2, h: 1.3, color: '#d9c38a', elev: 1.4 },
@@ -172,6 +213,7 @@ export function buildItem(it, lightsOn) {
   const wood = mat(WOOD), dark = mat(DARK), metal = mat(METAL, { metalness: 0.6, roughness: 0.35 }), white = mat(WHITE, { roughness: 0.3 });
   // bandă LED caldă (sub dulapuri, la plintă, sub trepte): aprinsă puțin ziua, tare seara
   const ledMat = () => new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: '#ffcf8a', emissiveIntensity: lightsOn ? 2.4 : 0.9 });
+  if (buildFurniture(it, { g, w, d, h, on: lightsOn, seed, lightsOn, def })) return g;
   switch (it.type) {
     case 'canapea': {
       const seatH = h * 0.5, arm = Math.min(0.2, w * 0.1);
@@ -1411,3 +1453,23 @@ function washMat(on) {
   washT = washT || (() => { const cv = document.createElement('canvas'); cv.width = 8; cv.height = 128; const g = cv.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,214,150,1)'); gr.addColorStop(0.35, 'rgba(255,200,130,0.35)'); gr.addColorStop(1, 'rgba(255,200,130,0)'); g.fillStyle = gr; g.fillRect(0, 0, 8, 128); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   return new THREE.MeshBasicMaterial({ map: washT, transparent: true, opacity: on ? 0.55 : 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
 }
+
+// Familii de modele care se pot înlocui unul cu altul pe loc (galeria „Schimbă modelul” din panou)
+export const FAMILIES = [
+  ['Stâlpi și lumini de grădină', ['felinar', 'stalp_modern', 'stalp_clasic', 'stalp_glob', 'stalp_ciuperca', 'stalp_led', 'bolard', 'bolard_cub', 'spot', 'stalp_lampa']],
+  ['Lămpi de masă', ['veioza_ceramica', 'veioza_sfera', 'veioza_birou']],
+  ['Lămpi de podea', ['lampa', 'lampa_arc', 'lampa_trepied', 'lampa_torchiera']],
+  ['Lumini de tavan', ['lustra', 'lustra_liniara', 'lustra_inel', 'pendul_sferic', 'candelabru', 'plafoniera_rotunda', 'plafoniera_patrata', 'ventilator_tavan', 'spot_tavan', 'spot_sina']],
+  ['Aplice', ['aplica', 'aplica_arc']],
+  ['Copaci', ['copac', 'brad', 'pom', 'mesteacan', 'tuia', 'copac_salcie', 'copac_palmier', 'copac_maslin', 'copac_cires', 'copac_artar']],
+  ['Flori și plante', ['flori', 'lavanda', 'flori_trandafiri', 'flori_lalele', 'flori_margarete', 'ghiveci', 'planta', 'planta_mare']],
+  ['Piscine', ['piscina_dreapta', 'piscina_rotunda', 'piscina_l']],
+  ['Canapele și fotolii', ['canapea', 'canapea_curba', 'fotoliu', 'fotoliu_bucle']],
+  ['Scaune', ['scaun', 'scaun_tapitat', 'scaun_bar', 'scaun_birou']],
+  ['Mese', ['masa', 'masuta', 'masuta_rotunda']],
+  ['Covoare', ['covor', 'covor_rotund']],
+  ['Oglinzi', ['oglinda', 'oglinda_led']],
+  ['Garduri', ['gard', 'gard_metalic', 'gard_zidarie', 'gard_viu']],
+  ['Porți', ['poarta', 'poarta_auto']],
+];
+export const familyOf = (type) => FAMILIES.find(([, l]) => l.includes(type));
