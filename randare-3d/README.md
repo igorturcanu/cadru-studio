@@ -96,3 +96,4 @@ Toate imaginile din `galerie/` sunt generate cu editorul (`window.planora.render
 - **Geamuri:** 14 modele + perdele (voal, draperii, jaluzele, rolă, lemn) pe partea de interior.
 - **Bucătării:** 6 aranjamente cu dimensiuni (liniară, L, U, U cu bar, cu insulă, paralelă) și 6 băi (de la 2,10 × 1,20 m până la spa) — selectezi camera și apeși „Aranjează bucătăria / baia”. Cod în `js/layouts.js`.
 - **Grădină:** 6 pachete (curte cu piscină 8 × 6 m, mediteraneană, modernă, japoneză, cottage, tropicală) din tab-ul „Grădină”.
+- **Dormitor:** 7 paturi (clasic, platformă, cu sertare, box spring, fier forjat, capitonat, simplu), 6 dulapuri (alb lucios, glisant, cu sticlă, cu mânere din lemn, dressing deschis) plus „Pat cu dulapuri încastrate" (4,2 × 2,3 m), 6 noptiere. Cod în `js/furniture7.js`.
