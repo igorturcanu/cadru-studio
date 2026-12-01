@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { shade, CATALOG, BY_TYPE, buildItem, FLOORS, floorTexture, grassTexture, WALL_COLORS, mat, WALL_FINISHES, finishTexture, roofTexture, STRUCTURES, PARTITIONS, KITCHEN_PALETTES, PATH_MATS, ZONE_TYPES, gardenTexture, FAMILIES, familyOf } from './catalog.js';
-import { KIT_HANDLES } from './furniture.js';
+import { KIT_HANDLES, KIT_FRONTS } from './furniture.js';
+import { KITCHENS, BATHS, KITCHEN_TYPES, BATH_TYPES, GARDENS, BEDROOMS, BEDROOM_TYPES } from './layouts.js';
+import { entranceDoor, interiorDoor, garageDoor, windowExtras, windowCurtain, ENTRANCE_STYLES, INTERIOR_NEW, GARAGE_STYLES, WINDOW_NEW, CURTAINS, isGarage } from './openings.js';
 import { REGIONS, PRICES, TOOLS, ROOF_COVERS, PRICE_INFO, applyPriceFile, costLines } from './costs.js';
 import { skyTexture as natureSky, treeLine, grassField } from './nature.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
@@ -122,9 +124,20 @@ const OPENING_TOOLS = {
 };
 const STYLE_NAMES = { simpla: 'Ușă simplă', dubla: 'Ușă dublă', glisanta: 'Ușă glisantă', normala: 'Fereastră', balcon: 'Ușă de balcon', garaj: 'Ușă de garaj',
   pivot: 'Ușă pivot din lemn', sticla: 'Ușă cu sticlă', clasica: 'Ușă clasică cu panouri', usa_arcada: 'Ușă arcuită',
+  ent_orizontal: 'Intrare: lamele orizontale + mâner lemn', ent_labirint: 'Intrare: model geometric (labirint)', ent_vertical: 'Intrare: bare verticale cu triunghi', ent_jaluzele: 'Intrare: jaluzele + fâșie de lemn', ent_hexagon: 'Intrare: fagure hexagonal', ent_unghiular: 'Intrare: linii unghiulare', ent_grila: 'Intrare: grilă pătrată', ent_chevron: 'Intrare: lamele în V (chevron)', ent_curba_vert: 'Intrare: curbă + bare verticale', ent_curba_oriz: 'Intrare: curbă + lamele orizontale', ent_perforata: 'Intrare: oțel perforat în val', ent_vitraj: 'Intrare: dungă luminoasă verticală',
+  moderna: 'Ușă modernă cu caneluri', franceza: 'Ușă franțuzească cu geam', granar: 'Ușă glisantă de hambar', loft: 'Ușă loft (oțel și sticlă)', shaker: 'Ușă shaker cu panouri', rustica: 'Ușă rustică din scânduri',
+  garaj_lamele: 'Garaj: lamele de lemn', garaj_vitrat: 'Garaj: aluminiu cu sticlă', garaj_rulou: 'Garaj: rulou', garaj_batant: 'Garaj: două canaturi batante', garaj_panouri: 'Garaj: panouri cu casete',
+  fixa: 'Fereastră fixă (fără ramă vizibilă)', colonial: 'Fereastră colonială cu sprosuri', tripla: 'Fereastră triplă cu fanlight', inalta: 'Fereastră îngustă înaltă', rulou: 'Fereastră cu rulou exterior',
   rotunda: 'Fereastră rotundă', arcada: 'Fereastră arcuită', inclinata: 'Fereastră înclinată', triunghi: 'Fereastră triunghiulară', panoramica: 'Fereastră panoramică', grilaj: 'Fereastră cu grilaj', obloane: 'Fereastră cu obloane' };
-const DOOR_STYLES = ['simpla', 'dubla', 'glisanta', 'pivot', 'sticla', 'clasica', 'usa_arcada', 'garaj'];
-const WINDOW_STYLES = ['normala', 'panoramica', 'grilaj', 'obloane', 'arcada', 'rotunda', 'inclinata', 'triunghi', 'balcon'];
+const DOOR_GROUPS = [['Uși de interior', ['simpla', 'clasica', 'moderna', 'shaker', 'rustica', 'granar', 'loft', 'franceza', 'dubla', 'glisanta', 'sticla', 'pivot', 'usa_arcada']], ['Uși de intrare moderne', ENTRANCE_STYLES], ['Porți de garaj', GARAGE_STYLES]];
+const DOOR_STYLES = DOOR_GROUPS.flatMap(([, l]) => l);
+const STYLE_DEF = Object.assign({},
+  Object.fromEntries(ENTRANCE_STYLES.map((k) => [k, { type: 'door', w: 1.1, h: 2.3, sill: 0 }])),
+  { moderna: { type: 'door', w: 0.9, h: 2.1, sill: 0 }, shaker: { type: 'door', w: 0.9, h: 2.1, sill: 0 }, rustica: { type: 'door', w: 0.9, h: 2.1, sill: 0 }, loft: { type: 'door', w: 0.9, h: 2.1, sill: 0 }, franceza: { type: 'door', w: 1.4, h: 2.2, sill: 0 }, granar: { type: 'door', w: 1.0, h: 2.1, sill: 0 } },
+  Object.fromEntries(GARAGE_STYLES.map((k) => [k, { type: 'door', w: 2.6, h: 2.25, sill: 0 }])),
+  { fixa: { type: 'window', w: 1.6, h: 1.6, sill: 0.6 }, colonial: { type: 'window', w: 1.2, h: 1.5, sill: 0.8 }, tripla: { type: 'window', w: 1.8, h: 1.5, sill: 0.8 }, inalta: { type: 'window', w: 0.5, h: 2.0, sill: 0.3 }, rulou: { type: 'window', w: 1.4, h: 1.4, sill: 0.9 } });
+void WINDOW_NEW; void INTERIOR_NEW;
+const WINDOW_STYLES = ['normala', 'panoramica', 'grilaj', 'obloane', 'colonial', 'fixa', 'tripla', 'inalta', 'rulou', 'arcada', 'rotunda', 'inclinata', 'triunghi', 'balcon'];
 // ferestre și uși cu formă: golul din perete rămâne dreptunghiular, iar colțurile se umplu cu zidărie
 const SHAPED = new Set(['rotunda', 'arcada', 'inclinata', 'triunghi', 'usa_arcada']);
 function addOpening(type, x, y, opts = {}) {
@@ -771,7 +784,7 @@ function templateEtajModern() {
   setStyle(addOpening('window', 4.5, 0, { w: 3.2, h: 1.0, sill: 1.15 }), 'panoramica'); setStyle(addOpening('window', 10.5, 0, { w: 0.8, h: 0.6, sill: 1.7 }), 'panoramica');
   setStyle(addOpening('window', 18.5, 5, { w: 1.6, h: 0.6, sill: 1.7 }), 'panoramica');
   addOpening('door', 9, 7.5, { w: 1.0 }); addOpening('door', 10.5, 4, { w: 0.8 }); addOpening('door', 12, 8.8, { w: 0.9 });
-  for (const o of P.openings) if (o.style !== 'garaj') o.frame = 'negru';
+  for (const o of P.openings) if (!isGarage(o.style)) o.frame = 'negru';
   facade(9, 10, 12, 10, 'piatra'); facade(12, 0, 18.5, 0, 'vopsea', '#2f3236'); facade(18.5, 0, 18.5, 10, 'vopsea', '#2f3236');
   livingSet(3.8, 7.2, 0, '#d9d4ca'); addItem('comoda_tv', 3.8, 4.8, 0, { w: 2.4 }); addItem('planta_mare', 0.6, 9.4); addItem('semineu', 8.6, 7.2, 90);
   addItem('bucatarie', 4.4, 0.32, 0, { w: 5.6, color: '#2f3135', color2: '#d8d3ca' }); addItem('insula', 4.4, 2.0, 0, { w: 2.6, color: '#d8d3ca' });
@@ -1132,7 +1145,7 @@ function drawOpening2D(o) {
       const [e, f] = toS(p0[0] + nx * k, p0[1] + ny * k), [g, h] = toS(p1[0] + nx * k, p1[1] + ny * k);
       g2.beginPath(); g2.moveTo(e, f); g2.lineTo(g, h); g2.stroke();
     }
-  } else if (o.style === 'garaj') {
+  } else if (isGarage(o.style)) {
     // ușa de garaj se ridică spre tavan: linie punctată în interior, pe adâncimea ușii
     g2.strokeStyle = selC; g2.lineWidth = 1; g2.setLineDash([5, 4]);
     for (const k of [0.3, 2.2]) { const [e1, f1] = toS(p0[0] - nx * k, p0[1] - ny * k), [e2, f2] = toS(p1[0] - nx * k, p1[1] - ny * k); g2.beginPath(); g2.moveTo(e1, f1); g2.lineTo(e2, f2); g2.stroke(); }
@@ -1939,14 +1952,15 @@ function buildRoof() {
 const GLASS = new THREE.MeshPhysicalMaterial({ color: '#b9ccd6', transparent: true, opacity: 0.3, roughness: 0.02, metalness: 0.1, reflectivity: 0.9, clearcoat: 1, clearcoatRoughness: 0, depthWrite: false });
 GLASS.userData.envBoost = 4;
 const FRAME_COLORS = { alb: ['PVC alb', '#f7f7f5'], antracit: ['Antracit', '#3a3d42'], lemn: ['Lemn', '#8a5a35'], negru: ['Negru', '#1f2124'], gri: ['Gri deschis', '#a4a8ad'], salvie: ['Verde salvie', '#8a9a86'], bej: ['Bej', '#d9cdb8'], petrol: ['Albastru petrol', '#2f5560'], bordo: ['Bordo', '#6d2e34'] };
+const OCTX = { FRAME_COLORS, GLASS, mat };
 // produsele din magazin (magazin.json): culori de bucătărie, faianță, uși/ferestre, pereți; se pot schimba fără cod
-const SHOP = { faianta: [], pereti: [] };
+const SHOP = { faianta: [], pereti: [], magazine: [] };
 fetch('magazin.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((j) => {
   if (!j) return;
   for (const f of j.fatade_bucatarie || []) if (!KITCHEN_PALETTES.some((p) => p[2] === f[2])) KITCHEN_PALETTES.push(f);
   for (const [id, n, hx] of j.culori_usi_ferestre || []) FRAME_COLORS[id] = [n, hx];
   for (const c of j.culori_pereti || []) if (!WALL_COLORS.some((w) => w[1] === c[1])) WALL_COLORS.push(c);
-  SHOP.faianta = j.faianta || []; SHOP.pereti = j.culori_pereti || [];
+  SHOP.magazine = j.magazine || []; SHOP.faianta = j.faianta || []; SHOP.pereti = j.culori_pereti || [];
   renderProps();
 }).catch(() => {});
 const GLAF_TYPES = { antracit: ['Aluminiu antracit', '#3a3d42'], alb: ['Aluminiu alb', '#eeeeec'], maro: ['Aluminiu maro', '#5b4030'], piatra: ['Piatră (travertin)', '#d2c9b8'], tabla: ['Tablă zincată', '#a9adb1'], fara: ['Fără glaf', ''] };
@@ -2035,13 +2049,14 @@ function buildOpening3D(grp, o, a, b, t, top, outSide = 0, wallMat = null) {
     const add = (bw, bh, bd, x, y, m) => { const k = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m); k.position.set(x, y, 0); k.castShadow = true; grp.add(k); };
     add(w, fw, t * 0.6, mid, o.sill + fw / 2, frame); add(w, fw, t * 0.6, mid, top - fw / 2, frame);
     add(fw, h, t * 0.6, a + fw / 2, o.sill + h / 2, frame); add(fw, h, t * 0.6, b - fw / 2, o.sill + h / 2, frame);
-    if (w > 1.1 && o.style !== 'panoramica') add(fw * 0.8, h, t * 0.5, mid, o.sill + h / 2, frame);
+    if (w > 1.1 && !['panoramica', 'fixa', 'tripla', 'inalta', 'colonial'].includes(o.style)) add(fw * 0.8, h, t * 0.5, mid, o.sill + h / 2, frame);
     if (o.style === 'grilaj') {
       // grilaj (baghete) în carouri, pe ambele fețe ale geamului
       const cols = Math.max(2, Math.round(w / 0.42)), rows = Math.max(2, Math.round(h / 0.42));
       for (let i = 1; i < cols; i++) add(0.025, h - fw, 0.03, a + i * w / cols, o.sill + h / 2, frame);
       for (let j = 1; j < rows; j++) add(w - fw, 0.025, 0.03, mid, o.sill + j * h / rows, frame);
     }
+    windowExtras(grp, o, a, b, top, t, outSide, OCTX, add);
     if (o.style === 'obloane' && outSide) {
       // obloane cu lamele, deschise lângă fereastră, pe fața de afară
       const om = mat(o.frame === 'alb' || !o.frame ? '#56695d' : (FRAME_COLORS[o.frame] || FRAME_COLORS.alb)[1], { roughness: 0.6 }), z = outSide * (t / 2 + 0.03);
@@ -2054,6 +2069,7 @@ function buildOpening3D(grp, o, a, b, t, top, outSide = 0, wallMat = null) {
     }
     const glass = new THREE.Mesh(new THREE.BoxGeometry(w - fw, h - fw, 0.01), GLASS);
     glass.position.set(mid, o.sill + h / 2, 0); grp.add(glass);
+    windowCurtain(grp, o, a, b, top, t, outSide, OCTX);
     if (!outSide || o.sill < 0.05) {
       if (o.sill >= 0.05) { const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.03, t + 0.08), frame); sill.position.set(mid, o.sill - 0.015, 0); sill.castShadow = true; sill.receiveShadow = true; grp.add(sill); }
     } else {
@@ -2070,6 +2086,12 @@ function buildOpening3D(grp, o, a, b, t, top, outSide = 0, wallMat = null) {
         for (const ex of [-1, 1]) { const cap = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.035, gd), gm); cap.position.set(ex * (w / 2 + 0.03), 0.015, s * gd / 2); gl.add(cap); }
       }
     }
+  } else if (ENTRANCE_STYLES.includes(o.style)) {
+    entranceDoor(grp, o, a, b, top, t, OCTX); doorCasing(grp, a, b, top, t, 0.06);
+  } else if (INTERIOR_NEW.includes(o.style)) {
+    interiorDoor(grp, o, a, b, top, t, OCTX); doorCasing(grp, a, b, top, t);
+  } else if (isGarage(o.style) && o.style !== 'garaj') {
+    garageDoor(grp, o, a, b, top, t, OCTX);
   } else if (o.style === 'garaj') {
     // ușă de garaj secțională: panouri orizontale cu nervuri, în culoarea tâmplăriei
     const col = (FRAME_COLORS[o.frame] || FRAME_COLORS.antracit)[1], wood = o.frame === 'lemn';
@@ -2474,23 +2496,30 @@ function colorRow(label, key, val, presets) {
 function finishButtons(cur, attr) {
   return `<div class="finishes">${Object.entries(WALL_FINISHES).map(([id, f]) => `<button ${attr}="${id}" class="${cur === id ? 'on' : ''}"><canvas data-fprev="${id}"></canvas>${t(f.name)}</button>`).join('')}</div>`;
 }
+const ACC = {};
 function renderProps() {
   const s = sel && findSel();
   if (!s) return renderEnvPanel();
   let h = '';
   if (sel.kind === 'item') {
     const it = s, c = BY_TYPE[it.type];
-    h += `<div class="sec"><h3>${c.icon} ${esc(t(c.name))}</h3>
-      ${num(t('Lățime'), 'w', it.w, 0.05, 0.05)}${num(t('Adâncime'), 'd', it.d, 0.05, 0.02)}${num(t('Înălțime'), 'h', it.h, 0.05, 0.01)}
-      ${num(t('De la podea'), 'elev', it.elev || 0, 0.05, 0, 5)}
-      <div class="field"><label>${t('Rotire')}</label><input type="range" data-k="rot" min="0" max="359" step="1" value="${it.rot}"></div>
+    const fam = familyOf(it.type), lk = KITCHEN_TYPES.includes(it.type) ? ['k', KITCHENS] : BATH_TYPES.includes(it.type) ? ['b', BATHS] : BEDROOM_TYPES.includes(it.type) ? ['d', BEDROOMS] : null;
+    const acc = (id, title, body, open) => `<details class="acc" data-acc="${id}" ${(ACC[id] ?? open) ? 'open' : ''}><summary>${title}</summary><div class="acc-b">${body}</div></details>`;
+    h += `<div class="obj-head"><span class="em">${c.icon}</span><div><b>${esc(t(c.name))}</b><small>${esc(t(c.cat))} · ${it.w.toFixed(2)} × ${it.d.toFixed(2)} m</small></div></div>`;
+    if (lk) h += acc('lay', `⭐ ${t('Altă variantă pentru toată camera')}`, `<p class="hint" style="margin-top:0">${t('Înlocuiește tot aranjamentul din cameră cu altul gata făcut.')}</p><div class="gal">${lk[1].map((L) => `<button data-itemlay="${lk[0]}:${L.id}">${esc(t(L.name))} <small>${esc(L.size)}</small></button>`).join('')}</div>`, true);
+    if (fam) h += acc('model', `🔄 ${t('Schimbă modelul')}`, `<p class="hint" style="margin-top:0">${esc(t(fam[0]))}: ${t('apeși pe un model și îl înlocuiește pe loc, în același loc din casă.')}</p><div class="gal">${fam[1].filter((ty) => BY_TYPE[ty]).map((ty) => `<button data-swap="${ty}" class="${ty === it.type ? 'on' : ''}"><span>${BY_TYPE[ty].icon}</span>${esc(t(BY_TYPE[ty].name))}</button>`).join('')}</div>`, true);
+    h += acc('col', `🎨 ${t('Culori și design')}`, `
       ${colorRow(t(c.c1n || 'Culoare'), 'color', it.color)}
       ${c.c2 ? colorRow(t(c.c2n || 'Culoare 2'), 'color2', it.color2 || c.c2) : ''}
       ${c.kitchen ? `<h3 style="margin-top:12px">${t('Palete pentru bucătărie')}</h3><div class="palettes">${KITCHEN_PALETTES.map(([f, b2, n], i) => `<button data-pal="${i}" title="${t(n)}"><span style="background:${f}"></span><span style="background:${b2}"></span></button>`).join('')}</div>
         <label class="chk"><input type="checkbox" id="palAll" checked> ${t('Aplică la toată bucătăria')}</label>` : ''}
-      ${familyOf(it.type) ? `<h3 style="margin-top:12px">${t('Schimbă modelul')}</h3><p class="hint" style="margin-top:0">${t(familyOf(it.type)[0])}: ${t('apeși pe un model și îl înlocuiește pe loc, în același loc din casă.')}</p><div class="gal">${familyOf(it.type)[1].filter((ty) => BY_TYPE[ty]).map((ty) => `<button data-swap="${ty}" class="${ty === it.type ? 'on' : ''}"><span>${BY_TYPE[ty].icon}</span>${esc(t(BY_TYPE[ty].name))}</button>`).join('')}</div>` : ''}
-      ${c.kitchen || ['dulap', 'comoda_tv', 'noptiera', 'mobila_birou', 'birou_mare'].includes(it.type) ? `<h3 style="margin-top:12px">${t('Mânere')}</h3><div class="gal">${Object.entries(KIT_HANDLES).map(([id, [n]]) => `<button data-set="handle" data-val="${id}" class="${(it.handle || 'bara_inox') === id ? 'on' : ''}">${esc(t(n))}</button>`).join('')}</div>${c.kitchen ? `<label class="chk"><input type="checkbox" id="handleAll" checked> ${t('Aplică la toată bucătăria')}</label>` : ''}` : ''}
-      <div class="row"><button class="btn" data-act="rot90">⟳ 90°</button><button class="btn" data-act="dup">${t('Dublează')}</button><button class="btn danger" data-act="del">${t('Șterge')}</button></div></div>`;
+      ${c.kitchen || ['dulap', 'comoda_tv', 'noptiera', 'mobila_birou', 'birou_mare'].includes(it.type) ? `<h3 style="margin-top:12px">${t('Mânere')}</h3><div class="gal">${Object.entries(KIT_HANDLES).map(([id, [n]]) => `<button data-set="handle" data-val="${id}" class="${(it.handle || 'bara_inox') === id ? 'on' : ''}">${esc(t(n))}</button>`).join('')}</div>${c.kitchen ? `<label class="chk"><input type="checkbox" id="handleAll" checked> ${t('Aplică la toată bucătăria')}</label>` : ''}` : ''}`, true);
+    h += acc('dim', `📐 ${t('Dimensiuni și poziție')}`, `
+      ${num(t('Lățime'), 'w', it.w, 0.05, 0.05)}${num(t('Adâncime'), 'd', it.d, 0.05, 0.02)}${num(t('Înălțime'), 'h', it.h, 0.05, 0.01)}
+      ${num(t('De la podea'), 'elev', it.elev || 0, 0.05, 0, 5)}
+      <div class="field"><label>${t('Rotire')}</label><input type="range" data-k="rot" min="0" max="359" step="1" value="${it.rot}"></div>`, false);
+    if (SHOP.magazine.length) h += acc('shop', `🛒 ${t('Unde găsești ceva asemănător')}`, `<div class="gal">${SHOP.magazine.map((m) => `<a class="btn sm" target="_blank" rel="noopener" href="${esc(m.cauta ? m.cauta.replace('{q}', encodeURIComponent(c.name)) : m.url)}" title="${esc(m.ce || '')}">${m.tara === 'MD' ? '🇲🇩' : '🇳🇱'} ${esc(m.nume)}</a>`).join('')}</div><p class="hint">${t('Prețurile le vezi pe site-ul magazinului (se schimbă des).')}</p>`, false);
+    h += `<div class="obj-actions"><button class="btn" data-act="rot90">⟳ 90°</button><button class="btn" data-act="dup">${t('Dublează')}</button><button class="btn danger" data-act="del">${t('Șterge')}</button></div>`;
   } else if (sel.kind === 'wall') {
     const w = s, ext = isExterior(w);
     h += `<div class="sec"><h3>${t('Perete')} · ${ext ? t('exterior') : t('interior')}</h3>
@@ -2506,13 +2535,16 @@ function renderProps() {
       <div class="row"><button class="btn" data-act="wallreset">${t('Ca restul casei')}</button><button class="btn danger" data-act="del">${t('Șterge')}</button></div>
       <p class="hint">${t('Trage de cercurile de la capete ca să muți colțurile.')}</p></div>`;
   } else if (sel.kind === 'opening') {
-    const o = s, styles = o.type === 'door' ? DOOR_STYLES : WINDOW_STYLES;
+    const o = s, styles = o.type === 'door' ? DOOR_STYLES : WINDOW_STYLES, groups = o.type === 'door' ? DOOR_GROUPS : [['Modele de ferestre', WINDOW_STYLES]];
     h += `<div class="sec"><h3>${t(STYLE_NAMES[o.style || (o.type === 'door' ? 'simpla' : 'normala')])}</h3>
+      ${groups.map(([gn, list]) => `<h3 style="margin-top:10px">${t(gn)}</h3><div class="gal">${list.map((st) => `<button data-style="${st}" class="${(o.style || styles[0]) === st ? 'on' : ''}">${esc(t(STYLE_NAMES[st]))}</button>`).join('')}</div>`).join('')}
       <div class="field"><label>${t('Model')}</label><select data-k="style">${styles.map((st) => `<option value="${st}" ${(o.style || styles[0]) === st ? 'selected' : ''}>${t(STYLE_NAMES[st])}</option>`).join('')}</select></div>
       ${num(t('Lățime'), 'w', o.w, 0.05, 0.3, 6)}${num(t('Înălțime'), 'h', o.h, 0.05, 0.3, 4)}${num(t('Parapet'), 'sill', o.sill, 0.05, 0, 3)}${num(t('Poziție'), 'pos', o.pos, 0.05, 0, 50)}
-      ${o.type === 'door' && o.style !== 'garaj' ? `<h3 style="margin-top:12px">${t('Mâner ușă')}</h3><div class="gal">${Object.entries(HANDLES).map(([id, [n]]) => `<button data-set="handle" data-val="${id}" class="${(o.handle || 'inox') === id ? 'on' : ''}">${esc(t(n))}</button>`).join('')}</div>` : ''}
-      ${o.type === 'door' ? `<h3 style="margin-top:12px">${t(o.style === 'garaj' ? 'Culoare poartă garaj' : 'Culoare ușă')}</h3><div class="sws">${Object.entries(FRAME_COLORS).map(([id, [n, hx]]) => `<button class="sw ${(o.frame || (o.style === 'garaj' ? 'antracit' : 'alb')) === id ? 'on' : ''}" style="background:${hx}" title="${esc(t(n))}" data-set="frame" data-val="${id}"></button>`).join('')}</div>` : ''}
+      ${o.type === 'door' && !isGarage(o.style) && !ENTRANCE_STYLES.includes(o.style) ? `<h3 style="margin-top:12px">${t('Mâner ușă')}</h3><div class="gal">${Object.entries(HANDLES).map(([id, [n]]) => `<button data-set="handle" data-val="${id}" class="${(o.handle || 'inox') === id ? 'on' : ''}">${esc(t(n))}</button>`).join('')}</div>` : ''}
+      ${o.type === 'door' ? `<h3 style="margin-top:12px">${t(isGarage(o.style) ? 'Culoare poartă garaj' : 'Culoare ușă')}</h3><div class="sws">${Object.entries(FRAME_COLORS).map(([id, [n, hx]]) => `<button class="sw ${(o.frame || (isGarage(o.style) ? 'antracit' : ENTRANCE_STYLES.includes(o.style) ? 'negru' : 'alb')) === id ? 'on' : ''}" style="background:${hx}" title="${esc(t(n))}" data-set="frame" data-val="${id}"></button>`).join('')}</div>` : ''}
       ${o.type === 'window' ? `<h3 style="margin-top:12px">${t('Tâmplărie')}</h3><div class="sws">${Object.entries(FRAME_COLORS).map(([id, [n, hx]]) => `<button class="sw ${(o.frame || 'alb') === id ? 'on' : ''}" style="background:${hx}" title="${esc(t(n))}" data-set="frame" data-val="${id}"></button>`).join('')}</div>
+      <h3 style="margin-top:12px">${t('Perdele și jaluzele')}</h3><div class="gal">${Object.entries(CURTAINS).map(([id, n]) => `<button data-set="curtain" data-val="${id}" class="${(o.curtain || 'none') === id ? 'on' : ''}">${esc(t(n))}</button>`).join('')}</div>
+      ${['draperie', 'roleta'].includes(o.curtain) ? `<div class="sws" style="margin-top:6px">${['#cfc3ae', '#e9e2d4', '#8a9a86', '#b4704a', '#3a3d42', '#6d2e34', '#2f5560'].map((hx) => `<button class="sw ${o.curtainColor === hx ? 'on' : ''}" style="background:${hx}" data-set="curtainColor" data-val="${hx}"></button>`).join('')}</div>` : ''}
       <h3 style="margin-top:12px">${t('Scurgerea apei')}</h3>
       <div class="field"><label>${t('Glaf exterior')}</label><select data-k="glaf">${Object.entries(GLAF_TYPES).map(([id, [n]]) => `<option value="${id}" ${(o.glaf || 'antracit') === id ? 'selected' : ''}>${t(n)}</option>`).join('')}</select></div>
       ${num(t('Ieșire glaf'), 'glafOut', o.glafOut != null ? o.glafOut : 0.05, 0.01, 0.02, 0.15)}
@@ -2525,6 +2557,7 @@ function renderProps() {
       <div class="stat"><span>${t('Suprafață')}</span><b>${fmt(polyArea(rm.pts), 2)} m²</b></div>
       <h3 style="margin-top:12px">${t('Pardoseală')}</h3>
       <div class="floors">${Object.entries(FLOORS).map(([id, f]) => `<button data-floor="${id}" class="${rm.floor === id ? 'on' : ''}"><canvas data-prev="${id}"></canvas>${t(f.name)}</button>`).join('')}</div>
+      ${(() => { const bb = roomInner(rm), W = bb[2] - bb[0], D = bb[3] - bb[1]; const gal = (kind, list) => list.map((L) => { const ok = (W >= L.minW - 0.05 && D >= L.minD - 0.05) || (D >= L.minW - 0.05 && W >= L.minD - 0.05); return `<button data-layout="${kind}:${L.id}" class="${ok ? '' : 'dim'}" title="${esc(L.note)}"><b>${esc(L.name)}</b><br><small>${esc(L.size)}${ok ? '' : ' · prea mică'}</small></button>`; }).join(''); return `<h3 style="margin-top:12px">${t('Aranjează bucătăria')}</h3><p class="hint" style="margin-top:0">${t('Camera are')} ${fmt(W, 2)} × ${fmt(D, 2)} m. ${t('Alege un aranjament — mobila se pune singură, apoi o poți schimba bucată cu bucată.')}</p><div class="gal">${gal('k', KITCHENS)}</div><h3 style="margin-top:12px">${t('Aranjează baia')}</h3><div class="gal">${gal('b', BATHS)}</div><h3 style="margin-top:12px">${t('Aranjează dormitorul')}</h3><div class="gal">${gal('d', BEDROOMS)}</div>`; })()}
       <h3 style="margin-top:12px">${t('Pereții camerei')}</h3>
       <p class="hint" style="margin-top:0">${t('Aplică un finisaj pe toți pereții acestei camere (de exemplu faianță în baie).')}</p>
       ${finishButtons('', 'data-rfin')}
@@ -2709,6 +2742,21 @@ function findSel() {
   return list && list.find((x) => x.id === sel.id);
 }
 
+function roomInner(rm) {
+  const xs = rm.pts.map((p) => p[0]), ys = rm.pts.map((p) => p[1]), th = (roomWalls(rm)[0] || { t: 0.15 }).t / 2 + 0.01;
+  return [Math.min(...xs) + th, Math.min(...ys) + th, Math.max(...xs) - th, Math.max(...ys) - th];
+}
+function applyLayout(rm, key) {
+  const [kind, id] = key.split(':'), L = (kind === 'k' ? KITCHENS : kind === 'd' ? BEDROOMS : BATHS).find((x) => x.id === id); if (!L) return;
+  let b = roomInner(rm), W = b[2] - b[0], D = b[3] - b[1], tooSmall = W < L.minW - 0.05 || D < L.minD - 0.05;
+  if (tooSmall && D >= L.minW - 0.05 && W >= L.minD - 0.05) tooSmall = false;
+  const types = kind === 'k' ? KITCHEN_TYPES : kind === 'd' ? BEDROOM_TYPES : BATH_TYPES;
+  const keep = P.items.filter((it) => !(types.includes(it.type) && inPoly(it.x, it.y, rm.pts))); P.items.length = 0; P.items.push(...keep);
+  const out = []; L.build(b, out);
+  for (const o of out) addItem(o.type, o.x, o.y, o.rot, o.extra);
+  changed();
+  toast(tooSmall ? `${L.name}: ${t('camera e mai mică decât cei')} ${L.size} ${t('recomandați — verifică așezarea.')}` : `${t('Aranjament pus')}: ${L.name} (${L.size}).`);
+}
 function roomWalls(rm) {
   // pereții care stau pe conturul camerei
   const onEdge = (x, y) => rm.pts.some((p, i) => { const q = rm.pts[(i + 1) % rm.pts.length]; const L = dist(p[0], p[1], q[0], q[1]); const tt = ((x - p[0]) * (q[0] - p[0]) + (y - p[1]) * (q[1] - p[1])) / (L * L); const px = p[0] + (q[0] - p[0]) * tt, py = p[1] + (q[1] - p[1]) * tt; return tt >= -0.01 && tt <= 1.01 && dist(x, y, px, py) < 0.02; });
@@ -2731,7 +2779,7 @@ function bindProps(obj) {
       if (sel && sel.kind === 'path' && k === 'mat') pathMat = v;
       if (sel && sel.kind === 'zone' && k === 'type') zoneType = v;
       if (sel && sel.kind === 'opening') {
-        if (k === 'style') { const d = Object.values(OPENING_TOOLS).find((x) => x.style === v); Object.assign(obj, { w: d.w, h: d.h, sill: d.sill }); }
+        if (k === 'style') { const d = Object.values(OPENING_TOOLS).find((x) => x.style === v) || STYLE_DEF[v]; if (d) Object.assign(obj, { w: d.w, h: d.h, sill: d.sill }); }
         const w = getWall(obj.wall), L = wallLen(w); obj.pos = Math.max(obj.w / 2 + 0.02, Math.min(L - obj.w / 2 - 0.02, obj.pos));
       }
       if (final) { changed(); } else { rebuild3D(); draw2D(); }
@@ -2746,15 +2794,26 @@ function bindProps(obj) {
   props.querySelectorAll('[data-wfac]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.wfac) obj.facade = b.dataset.wfac; else delete obj.facade; changed(); }));
   props.querySelectorAll('[data-rfin]').forEach((b) => b.addEventListener('click', () => { for (const w of roomWalls(obj)) w.finish = b.dataset.rfin; changed(); toast(t('Finisaj aplicat pe pereții camerei.')); }));
   props.querySelectorAll('[data-envfin]').forEach((b) => b.addEventListener('click', () => { P.env.finish = b.dataset.envfin; for (const w of P.walls) delete w.finish; changed(); }));
+  props.querySelectorAll('[data-layout]').forEach((b) => b.addEventListener('click', () => applyLayout(obj, b.dataset.layout)));
   props.querySelectorAll('[data-floor]').forEach((b) => b.addEventListener('click', () => { obj.floor = b.dataset.floor; changed(); }));
   props.querySelectorAll('[data-envwc]').forEach((b) => b.addEventListener('click', () => { P.env.wallColor = b.dataset.envwc; for (const w of P.walls) w.color = null; changed(); }));
   props.querySelectorAll('[data-roofc]').forEach((b) => b.addEventListener('click', () => { P.env.roofColor = b.dataset.roofc; changed(); }));
   props.querySelectorAll('[data-gutc]').forEach((b) => b.addEventListener('click', () => { P.env.gutterColor = b.dataset.gutc; changed(); }));
   props.querySelectorAll('[data-lvl]').forEach((b) => b.addEventListener('click', () => setLevel(+b.dataset.lvl)));
   const ln = props.querySelector('#lvlName'); if (ln) ln.addEventListener('change', () => { P.levels[P.cur].name = ln.value.trim() || levelName(P.cur); syncLevelUI(); renderProps(); commit(); });
+  props.querySelectorAll('details[data-acc]').forEach((d) => d.addEventListener('toggle', () => { ACC[d.dataset.acc] = d.open; }));
+  props.querySelectorAll('[data-itemlay]').forEach((b) => b.addEventListener('click', () => {
+    const rm = P.rooms.find((r) => inPoly(obj.x, obj.y, r.pts)); if (!rm) return toast(t('Obiectul nu e într-o cameră.'));
+    sel = { kind: 'room', id: rm.id }; applyLayout(rm, b.dataset.itemlay);
+  }));
   props.querySelectorAll('[data-swap]').forEach((b) => b.addEventListener('click', () => {
     const d = BY_TYPE[b.dataset.swap]; if (!d) return;
     Object.assign(obj, { type: d.type, w: d.w, d: d.d, h: d.h, color: d.color, color2: d.c2, elev: d.elev || 0 }); changed();
+  }));
+  props.querySelectorAll('[data-style]').forEach((b) => b.addEventListener('click', () => {
+    const v = b.dataset.style, wasG = isGarage(obj.style), nowG = isGarage(v), d = STYLE_DEF[v] || Object.values(OPENING_TOOLS).find((x) => x.style === v);
+    obj.style = v; if (d && (wasG !== nowG || d.type !== obj.type)) Object.assign(obj, { w: d.w, h: d.h, sill: d.sill });
+    const wl = getWall(obj.wall), L = wallLen(wl); obj.pos = Math.max(obj.w / 2 + 0.02, Math.min(L - obj.w / 2 - 0.02, obj.pos)); changed();
   }));
   props.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.set, v = b.dataset.val;
@@ -2849,19 +2908,61 @@ function drawFloorPreviews() {
 
 // ================= Catalogul din stânga =================
 const cats = [...new Set(CATALOG.map((c) => c.cat))];
-let curCat = cats[0];
+const CAT_ICON = { 'Bucătărie': '🍳', 'Baie': '🛁', 'Dormitor': '🛏️', 'Living': '🛋️', 'Birou': '💼', 'Decor': '🖼️', 'Lumini': '💡', 'Lumini grădină': '🏮', 'Grădină': '🌳', 'Copaci și flori': '🌸', 'Piscine': '🏊', 'Porți și garduri': '🚧', 'Scări': '🪜', 'Fațadă': '🏠', 'Construcție': '🧱', 'Exterior': '🌤️' };
+const catIcon = (c) => CAT_ICON[c] || (CATALOG.find((x) => x.cat === c) || {}).icon || '▫️';
+const CAT_LAYOUTS = { 'Bucătărie': ['k', KITCHENS, 'Bucătării complete'], 'Baie': ['b', BATHS, 'Băi complete'], 'Dormitor': ['d', BEDROOMS, 'Dormitoare complete'] };
+const norm = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+let curCat = null, catQuery = '';
+// camera în care se pune un aranjament complet: cea selectată, apoi cea cu numele potrivit, apoi cea din centrul vederii
+function targetRoom(cat) {
+  const sr = sel && sel.kind === 'room' && findSel(); if (sr) return sr;
+  const key = norm(cat).slice(0, 5), byName = key && P.rooms.find((rm) => norm(rm.name).includes(key)); if (byName) return byName;
+  const r = c2d.getBoundingClientRect(), [cx, cy] = r.width > 2 ? toW(r.width / 2, r.height / 2) : [sceneCenter.x, sceneCenter.z];
+  return P.rooms.find((rm) => inPoly(cx, cy, rm.pts)) || P.rooms[0] || null;
+}
+const itemBtn = (c) => `<button class="item" data-type="${c.type}" title="${esc(t(c.name))}"><span class="em">${c.icon}</span>${esc(t(c.name))}</button>`;
 function renderCatalog() {
-  $('#catTabs').innerHTML = cats.map((c) => `<button class="${c === curCat ? 'on' : ''}" data-cat="${c}">${t(c)}</button>`).join('');
-  $('#items').innerHTML = CATALOG.filter((c) => c.cat === curCat).map((c) => `<button class="item" data-type="${c.type}"><span class="em">${c.icon}</span>${t(c.name)}</button>`).join('');
-  $$('#catTabs button').forEach((b) => b.addEventListener('click', () => { curCat = b.dataset.cat; renderCatalog(); }));
-  $$('#items .item').forEach((b) => b.addEventListener('click', () => {
+  const box = $('#catBrowser'); if (!box) return;
+  const cs0 = $('#catSearch'); if (cs0) cs0.placeholder = t('Caută: canapea, bucătărie, pat…');
+  let h = '';
+  if (catQuery) {
+    const q = norm(catQuery), res = CATALOG.filter((c) => norm(c.name).includes(q) || norm(t(c.name)).includes(q) || norm(c.cat).includes(q) || norm(c.type).includes(q));
+    h = `<div class="grp-t">${t('Rezultate')} <small>${res.length}</small></div><div class="items">${res.map(itemBtn).join('') || `<p class="hint" style="grid-column:1/-1">${t('Nimic găsit.')}</p>`}</div>`;
+  } else if (!curCat) {
+    h = `<div class="cat-grid">${cats.map((c) => `<button class="cat-tile" data-cat="${esc(c)}"><span class="em">${catIcon(c)}</span><b>${esc(t(c))}</b><small>${CATALOG.filter((x) => x.cat === c).length} ${t('modele')}</small></button>`).join('')}</div><p class="hint">${t('Alege o categorie: se deschid modelele ei. După ce pui un obiect în plan, în dreapta îi schimbi modelul, culorile și designul.')}</p>`;
+  } else {
+    const list = CATALOG.filter((c) => c.cat === curCat), groups = new Map();
+    for (const c of list) { const f = familyOf(c.type), k = f ? f[0] : null; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
+    h = `<div class="cat-head"><button class="back" id="catBack" aria-label="${t('Înapoi la categorii')}">←</button><h4>${catIcon(curCat)} ${esc(t(curCat))}</h4></div>`;
+    const CL = CAT_LAYOUTS[curCat];
+    if (CL) h += `<div class="grp-t">⭐ ${t(CL[2])} <small>${t('se pun toate odată în cameră')}</small></div><div class="lay-cards">${CL[1].map((L) => `<button class="lay-card" data-lay="${CL[0]}:${L.id}"><span class="em">${catIcon(curCat)}</span><b>${esc(t(L.name))}</b><small>${esc(L.size)}</small></button>`).join('')}</div>`;
+    if (curCat === 'Grădină') h += `<div class="grp-t">⭐ ${t('Pachete de grădină')} <small>${t('se pun toate odată')}</small></div><div class="lay-cards">${GARDENS.map((g) => `<button class="lay-card" data-garden="${g.id}"><span class="em">${g.icon}</span><b>${esc(t(g.name))}</b><small>${esc(g.size)}</small></button>`).join('')}</div>`;
+    const multi = groups.size > 1;
+    for (const [k, arr] of groups) h += `<div class="grp-t">${esc(t(k || (multi ? 'Alte modele' : 'Toate modelele')))} <small>${arr.length}</small></div><div class="items">${arr.map(itemBtn).join('')}</div>`;
+    h += `<p class="hint">${t('Clic pe un obiect îl adaugă în mijlocul planului. Apoi îl muți cu mouse-ul.')}</p>`;
+  }
+  box.innerHTML = h;
+  const closeLeft = () => { if (innerWidth <= 1000) $('#left').classList.remove('show'); };
+  box.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => { curCat = b.dataset.cat; renderCatalog(); $('#left').scrollTop = 0; }));
+  const back = box.querySelector('#catBack'); if (back) back.addEventListener('click', () => { curCat = null; renderCatalog(); });
+  box.querySelectorAll('[data-lay]').forEach((b) => b.addEventListener('click', () => {
+    const rm = targetRoom(curCat); if (!rm) return toast(t('Desenează mai întâi o cameră, apoi alege aranjamentul.'));
+    sel = { kind: 'room', id: rm.id }; applyLayout(rm, b.dataset.lay); closeLeft();
+  }));
+  box.querySelectorAll('[data-garden]').forEach((b) => b.addEventListener('click', () => {
+    const G = GARDENS.find((g) => g.id === b.dataset.garden), r = c2d.getBoundingClientRect();
+    const [cx, cy] = r.width > 2 ? toW(r.width / 2, r.height / 2) : [sceneCenter.x, sceneCenter.z];
+    let last; for (const [type, dx, dy, rot, ex] of G.items) if (BY_TYPE[type]) last = addItem(type, snapV(cx + dx), snapV(cy + dy), rot, { ...ex });
+    if (last) sel = { kind: 'item', id: last.id }; setTool('select'); changed(); toast(`${t('Pachet pus')}: ${G.name} (${G.size}).`); closeLeft();
+  }));
+  box.querySelectorAll('.item[data-type]').forEach((b) => b.addEventListener('click', () => {
     const r = c2d.getBoundingClientRect();
     let [x, y] = r.width > 2 ? toW(r.width / 2, r.height / 2) : [sceneCenter.x, sceneCenter.z];
     const it = addItem(b.dataset.type, snapV(x), snapV(y));
-    sel = { kind: 'item', id: it.id }; setTool('select'); changed();
-    if (innerWidth <= 1000) $('#left').classList.remove('show');
+    sel = { kind: 'item', id: it.id }; setTool('select'); changed(); closeLeft();
   }));
 }
+{ const cs = document.getElementById('catSearch'); if (cs) cs.addEventListener('input', () => { catQuery = cs.value.trim(); renderCatalog(); }); }
 
 // ================= Randare foto (acumulare progresivă) =================
 async function renderPhoto(width, height, samples, onProgress, ao = true) {
@@ -3464,7 +3565,7 @@ async function plan3D(li, W = 1600, S = 10) {
 function entranceSide() {
   const k = P.cur; P.cur = 0;
   try {
-    const L = P.levels[0], rank = { pivot: 5, garaj: 4, dubla: 3, sticla: 3, clasica: 3, usa_arcada: 3, simpla: 1 };
+    const L = P.levels[0], rank = { ent_orizontal: 5, ent_labirint: 5, ent_vertical: 5, ent_jaluzele: 5, ent_hexagon: 5, ent_unghiular: 5, ent_grila: 5, ent_chevron: 5, ent_curba_vert: 5, ent_curba_oriz: 5, ent_perforata: 5, ent_vitraj: 5, pivot: 5, garaj: 4, garaj_lamele: 4, garaj_vitrat: 4, garaj_rulou: 4, garaj_batant: 4, garaj_panouri: 4, dubla: 3, sticla: 3, clasica: 3, usa_arcada: 3, simpla: 1 };
     let best = null;
     for (const o of L.openings) {
       const w = L.walls.find((x) => x.id === o.wall), sc = o.type === 'door' ? rank[o.style] || 0 : 0;
