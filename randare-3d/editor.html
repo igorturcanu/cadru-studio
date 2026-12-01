@@ -8,8 +8,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f3a5f'/%3E%3Cpath d='M6 17 16 8l10 9v8H6z' fill='none' stroke='%23f2a541' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
 :root {
-  --bg: #eef1f5; --panel: #ffffff; --ink: #1d2733; --muted: #66727f; --line: #dde3ea;
-  --brand: #1f3a5f; --accent: #e8892b; --accent-ink: #ffffff; --sel: #2a7de1; --soft: #f5f7fa;
+  --bg: #f3f5f8; --panel: #ffffff; --ink: #172033; --muted: #667085; --line: #e3e8ef;
+  --brand: #121a2b; --accent: #2563eb; --accent-ink: #ffffff; --sel: #2563eb; --soft: #f6f8fb;
+  --r: 12px; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -213,6 +214,76 @@ table.cost small { display: block; color: var(--muted); font-size: 11px; }
   #vBar { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 60; background: rgba(20,22,26,.86); color: #fff; padding: 10px 16px 14px; border-radius: 12px; font-size: 13px; cursor: pointer; min-width: 260px; max-width: calc(100vw - 32px); text-align: center; }
   #vBar i { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: #e0a050; border-radius: 0 0 0 12px; }
   #vBar[hidden] { display: none; }
+/* ===== Tema nouă: curată, modernă ===== */
+body { font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+.app { grid-template-rows: 56px 1fr; }
+header.top { background: var(--brand); gap: 10px; padding: 0 16px; box-shadow: 0 1px 0 rgba(255,255,255,.06); }
+.logo { font-size: 16px; }
+.top input.name { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.14); border-radius: 9px; padding: 7px 11px; }
+.tbtn { background: transparent; border: 1px solid transparent; border-radius: 9px; padding: 7px 11px; color: #d7deea; transition: background .15s, color .15s; }
+.tbtn:hover { background: rgba(255,255,255,.12); color: #fff; }
+.tbtn.primary { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(37,99,235,.45); }
+.top select { border-radius: 9px; background: rgba(255,255,255,.08); }
+aside { background: var(--panel); }
+.sec { padding: 16px; }
+.sec h3 { font-size: 11.5px; letter-spacing: .09em; color: var(--muted); margin: 0 0 10px; }
+.tools { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tool { flex-direction: column; justify-content: center; gap: 3px; padding: 9px 2px 7px; border-radius: 10px; background: var(--soft); border-color: transparent; font-size: 11.5px; text-align: center; transition: background .15s, transform .1s; }
+.tool .ic { font-size: 18px; width: auto; line-height: 1.1; }
+.tool:hover { background: #e9eefb; border-color: transparent; }
+.tool.on { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 2px 8px rgba(37,99,235,.35); }
+.btn { border-radius: 9px; background: #fff; box-shadow: var(--shadow); padding: 7px 12px; transition: background .15s; }
+.btn:hover { background: var(--soft); }
+.btn.primary { background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(37,99,235,.35); }
+.chip { border-radius: 99px; padding: 6px 12px; box-shadow: var(--shadow); }
+.chip.on { background: var(--accent); border-color: var(--accent); }
+.field input[type=number], .field input[type=text], .field select { border-radius: 8px; padding: 6px 8px; }
+.gal button { border-radius: 9px; padding: 6px 10px; font-size: 12px; transition: border-color .15s, background .15s; }
+.gal button:hover { border-color: #b8c6e6; background: #f3f6fd; }
+.gal button.on { background: #e8efff; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.dialog { border-radius: 18px; }
+.sw.on, .sws .sw.on { box-shadow: 0 0 0 2px var(--accent); }
+.search { width: 100%; padding: 9px 12px 9px 34px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") 11px 50% no-repeat; margin-bottom: 12px; }
+.search:focus { outline: 2px solid #c7d7fb; background-color: #fff; }
+/* categorii */
+.cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cat-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r); background: #fff; box-shadow: var(--shadow); text-align: left; transition: transform .12s, box-shadow .12s, border-color .12s; }
+.cat-tile:hover { transform: translateY(-1px); border-color: #b8c6e6; box-shadow: 0 6px 16px rgba(37,99,235,.12); }
+.cat-tile .em { font-size: 26px; line-height: 1.1; }
+.cat-tile b { font-size: 13.5px; margin-top: 4px; }
+.cat-tile small { color: var(--muted); font-size: 11.5px; }
+.cat-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.cat-head h4 { margin: 0; font-size: 16px; }
+.cat-head .back { border: 0; background: var(--soft); border-radius: 99px; width: 32px; height: 32px; font-size: 16px; }
+.cat-head .back:hover { background: #e9eefb; }
+.grp-t { font-size: 12px; font-weight: 700; color: var(--ink); margin: 16px 0 8px; display: flex; align-items: center; gap: 6px; }
+.grp-t small { color: var(--muted); font-weight: 500; }
+.lay-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lay-card { text-align: left; padding: 10px; border-radius: var(--r); border: 1px solid #c9d8fb; background: linear-gradient(180deg, #f2f6ff, #fff); display: flex; flex-direction: column; gap: 2px; transition: box-shadow .12s, transform .12s; }
+.lay-card:hover { box-shadow: 0 6px 16px rgba(37,99,235,.15); transform: translateY(-1px); }
+.lay-card b { font-size: 12.5px; } .lay-card small { color: var(--muted); font-size: 11px; }
+.lay-card .em { font-size: 20px; }
+.items { gap: 8px; }
+.item { padding: 10px 4px; border-radius: 10px; box-shadow: var(--shadow); transition: transform .12s, border-color .12s, box-shadow .12s; }
+.item:hover { border-color: var(--accent); background: #fff; transform: translateY(-1px); box-shadow: 0 6px 14px rgba(37,99,235,.14); }
+.item .em { font-size: 24px; }
+/* panoul din dreapta: secțiuni pliabile */
+details.acc { border-bottom: 1px solid var(--line); }
+details.acc > summary { list-style: none; cursor: pointer; padding: 13px 16px; font-weight: 600; font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; user-select: none; }
+details.acc > summary::-webkit-details-marker { display: none; }
+details.acc > summary::after { content: "⌄"; color: var(--muted); font-size: 16px; transition: transform .15s; }
+details.acc[open] > summary::after { transform: rotate(180deg); }
+details.acc > summary:hover { background: var(--soft); }
+details.acc > .acc-b { padding: 2px 16px 16px; }
+ aside .gal { display: flex; flex-wrap: wrap; gap: 6px; }
+.acc-b h3 { font-size: 11.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 14px 0 8px; }
+.grp-t { flex-wrap: wrap; align-items: baseline; }
+.obj-head { padding: 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #f4f7ff, #fff); }
+.obj-head .em { font-size: 30px; }
+.obj-head b { font-size: 15px; display: block; } .obj-head small { color: var(--muted); }
+.obj-actions { position: sticky; bottom: 0; display: flex; gap: 6px; padding: 12px 16px; background: #fff; border-top: 1px solid var(--line); }
+.obj-actions .btn { flex: 1; }
+@media (min-width: 1001px) { .main { grid-template-columns: 300px 1fr 320px; } }
 </style>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
@@ -276,11 +347,10 @@ table.cost small { display: block; color: var(--muted); font-size: 11px; }
         </div>
         <p class="hint" id="toolHint"></p>
       </div>
-      <div class="sec">
+      <div class="sec" id="catSec">
         <h3 data-i18n>Mobilier și decor</h3>
-        <div class="cat-tabs" id="catTabs"></div>
-        <div class="items" id="items"></div>
-        <p class="hint" data-i18n>Clic pe un obiect îl adaugă în mijlocul planului. Apoi îl muți cu mouse-ul.</p>
+        <input type="search" id="catSearch" class="search" placeholder="Caută: canapea, bucătărie, pat…" aria-label="Caută obiecte">
+        <div id="catBrowser"></div>
       </div>
       <div class="sec kbd">
         <span>R</span> <i data-i18n>rotește 90°</i> · <span>Del</span> <i data-i18n>șterge</i> · <span>Ctrl+D</span> <i data-i18n>dublează</i><br>
