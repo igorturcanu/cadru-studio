@@ -4,6 +4,9 @@
 import * as THREE from 'three';
 import { FURN2 } from './furniture2.js';
 import { FURN3 } from './furniture3.js';
+import { FURN4 } from './furniture4.js';
+import { FURN5 } from './furniture5.js';
+import { FURN6 } from './furniture6.js';
 import { M, sbox, pillow, cylinder, ball, lathe, tube, taperLeg, squareLeg, softBoxGeo, leafGeometry, leafMaterial, artTexture, rugTexture, lighten, darken } from './realism.js';
 
 const mulberry = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -373,9 +376,22 @@ function tablou({ g, w, h, d, c, it }) {
 // ---------- BUCĂTĂRIE ----------
 export const KIT_HANDLES = { bara_inox: ['Bară inox', 'bar', 'brushed'], bara_neagra: ['Bară neagră', 'bar', 'black'], bara_alama: ['Bară alamă', 'bar', 'brass'], buton_alama: ['Buton alamă', 'knob', 'brass'], buton_negru: ['Buton negru', 'knob', 'black'], buton_inox: ['Buton inox', 'knob', 'brushed'], profil: ['Profil aluminiu pe muchie', 'edge', 'brushed'], gola: ['Fără mâner (gola / push)', 'gola', 'black'] };
 let curKit = KIT_HANDLES.bara_inox;
+let curFront = 'plat';
+export const KIT_FRONTS = { plat: 'Plat, lăcuit', shaker: 'Shaker cu ramă', striat: 'Striat (canelat)', lemn: 'Furnir de lemn', retro: 'Retro cu muchii rotunde' };
 const kitMat = (k) => k === 'black' ? M.blackMetal() : k === 'brass' ? M.brass() : M.brushed('#aeb2b7');
 function drawers(g, x, w, hh, y, z, front, handle, vertical) {
-  g.add(sbox(w - 0.006, hh, 0.018, 0.004, front, x, y, z, { seg: 1 }));
+  const fc = front.color ? '#' + front.color.getHexString() : '#e8e4dc';
+  if (curFront === 'lemn') front = M.wood(fc, 'stejar', { roughness: 0.5 });
+  g.add(sbox(w - 0.006, hh, 0.018, curFront === 'retro' ? 0.008 : 0.004, front, x, y, z, { seg: 1 }));
+  if (curFront === 'shaker' && w > 0.2 && hh > 0.2) {
+    const dm = M.lacquer(darken(fc, 0.07), { roughness: 0.4, clearcoat: 0.3 });
+    g.add(sbox(w - 0.12, hh - 0.12, 0.006, 0.002, dm, x, y + 0.06, z + 0.011, { seg: 1 }));
+  } else if (curFront === 'striat' && w > 0.2) {
+    const gm = M.matte(darken(fc, 0.25)), n = Math.max(4, Math.round(w / 0.035));
+    for (let i = 1; i < n; i++) g.add(sbox(0.004, hh - 0.02, 0.004, 0.001, gm, x - w / 2 + i * w / n, y + 0.01, z + 0.011, { seg: 1 }));
+  } else if (curFront === 'retro') {
+    g.add(sbox(w - 0.02, 0.01, 0.006, 0.002, M.chrome(), x, y + 0.012, z + 0.011, { seg: 1 }));
+  }
   const [, kind, mk] = curKit, hm = kitMat(mk), px = vertical ? x + w / 2 - 0.04 : x, py = vertical ? y + hh * 0.5 : y + hh - 0.05;
   if (kind === 'knob') { g.add(ball(0.016, hm, px, py, z + 0.03)); g.add(cylinder(0.006, 0.006, 0.02, hm, px, py - 0.003, z + 0.012, 8).rotateX(Math.PI / 2)); return; }
   if (kind === 'edge') { g.add(sbox(w - 0.02, 0.012, 0.02, 0.003, hm, x, y + hh - 0.014, z + 0.012, { seg: 1 })); return; }
@@ -385,7 +401,7 @@ function drawers(g, x, w, hh, y, z, front, handle, vertical) {
   if (vertical) g.add(sbox(0.012, Math.min(0.3, hh * 0.6), 0.016, 0.005, hm, x + w / 2 - 0.04, y + hh * 0.2, z + 0.017, { seg: 1 }));
   else g.add(sbox(Math.min(0.4, w * 0.6), 0.012, 0.016, 0.005, hm, x, y + hh - 0.05, z + 0.017, { seg: 1 }));
 }
-function bucatarie({ g, w, d, h, c, c2, on, rnd }) {
+function bucatarie({ g, w, d, h, c, c2, on, rnd, it }) {
   const front = M.lacquer(c, { roughness: 0.45, clearcoat: 0.35 }), carcass = M.matte(darken(c, 0.1)), br = M.brushed('#aeb2b7'), top = M.stone(c2 || '#3a3a3a', { clearcoat: 0.5 });
   g.add(sbox(w - 0.04, 0.1, d - 0.08, 0.01, M.matte('#1a1a1b'), 0, 0, -0.03, { seg: 1 }));
   g.add(sbox(w, h - 0.14 - 0.03, d - 0.04, 0.004, carcass, 0, 0.1, -0.02, { seg: 1 }));
@@ -396,22 +412,30 @@ function bucatarie({ g, w, d, h, c, c2, on, rnd }) {
     else { const th = fh / 3; for (let k = 0; k < 3; k++) drawers(g, x, dw, th - 0.004, 0.11 + k * th, d / 2 - 0.01, front, br, false); }
   }
   g.add(sbox(w + 0.02, 0.03, d + 0.02, 0.006, top, 0, h - 0.03, 0.0, { seg: 2 }));
+  if (!it || it.sink !== false) {
   // chiuvetă din inox și robinet
   const sx = -w / 4; g.add(sbox(0.52, 0.004, 0.4, 0.004, br, sx, h, 0.02, { seg: 1 })); g.add(sbox(0.44, 0.003, 0.32, 0.01, M.matte('#2d3033'), sx, h + 0.004, 0.02, { seg: 1 })); g.add(cylinder(0.022, 0.022, 0.003, M.chrome(), sx + 0.08, h + 0.007, 0.02, 14));
   g.add(cylinder(0.022, 0.026, 0.05, M.chrome(), sx, h, -0.17, 14)); g.add(tube([[0, 0, 0], [0, 0.2, 0], [0, 0.26, 0.05], [0, 0.22, 0.14]], 0.011, M.chrome(), sx, h + 0.04, -0.17, 24, 8));
+  }
+  if (!it || it.hob !== false) {
   // plită cu inducție
   const hx = w / 4; g.add(sbox(0.58, 0.008, 0.5, 0.006, M.screen(false), hx, h, 0.02, { seg: 1 }));
   for (const [dx, dz, r] of [[-0.14, -0.1, 0.09], [0.14, -0.1, 0.07], [-0.14, 0.12, 0.07], [0.14, 0.12, 0.09]]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0018, 4, 40), M.matte('#6a6e75')); ring.rotation.x = Math.PI / 2; ring.position.set(hx + dx, h + 0.0095, 0.02 + dz); g.add(ring); }
+  }
   // fâșie de faianță și corpuri suspendate cu LED dedesubt
   g.add(sbox(w, 0.5, 0.014, 0.002, M.ceramic('#efede8', { roughness: 0.2 }), 0, h + 0.0, -d / 2 + 0.007, { seg: 1 }));
+  if (!it || it.uppers !== false) {
   const wy = 1.45; g.add(sbox(w, 0.7, 0.35, 0.006, carcass, 0, wy, -d / 2 + 0.175, { seg: 1 }));
   const wn = Math.max(2, Math.round(w / 0.6)), ww = w / wn;
   for (let i = 0; i < wn; i++) drawers(g, -w / 2 + ww * (i + 0.5), ww, 0.69, wy + 0.005, -d / 2 + 0.35, front, br, true);
   g.add(sbox(w - 0.06, 0.012, 0.025, 0.004, M.glow('#fff3d6', '#ffcf8a', true, on ? 2.4 : 0.9), 0, wy - 0.012, -d / 2 + 0.3, { seg: 1 }));
+  }
+  if (!it || it.deco !== false) {
   // mărunțișuri pe blat
   mug(g, w / 2 - 0.12, h + 0.0, -0.15, '#e8e0d0');
   g.add(sbox(0.34, 0.02, 0.22, 0.006, M.wood('#b98b5a', 'fag'), -w / 2 + 0.3, h, -0.08, { seg: 1 }));
   const kt = lathe([[0.001, 0], [0.07, 0], [0.085, 0.07], [0.06, 0.16], [0.035, 0.19], [0.001, 0.2]], M.brushed('#cfd2d6', { roughness: 0.3 }), w / 2 - 0.3, h, -0.14, 24); g.add(kt);
+  }
 }
 function insula({ g, w, d, h, c, c2, on }) {
   const front = M.lacquer(c, { roughness: 0.45, clearcoat: 0.35 }), carcass = M.matte(darken(c, 0.1)), br = M.brushed('#aeb2b7'), top = M.stone(c2 || '#ece9e3', { clearcoat: 0.5 }), slat = M.wood('#a8754a', 'nuc'), ov = 0.28;
@@ -512,13 +536,13 @@ export const FURN = {
   pat, noptiera, dulap, scaun_birou, birou, birou_mare, mobila_birou, masa, scaun,
   planta, planta_mare, perdea, vaza, carti, oglinda, tablou,
   bucatarie, insula, suspendat, coloana, hota, frigider, cada, dus, wc, lavoar, semineu, calorifer,
-  ...FURN2, ...FURN3,
+  ...FURN2, ...FURN3, ...FURN4, ...FURN5, ...FURN6,
 };
 
 // punct de intrare folosit de catalog.js
 export function buildFurniture(it, ctx) {
   const f = FURN[it.type]; if (!f) return false;
-  curKit = KIT_HANDLES[it.handle] || KIT_HANDLES.bara_inox;
+  curKit = KIT_HANDLES[it.handle] || KIT_HANDLES.bara_inox; curFront = KIT_FRONTS[it.front] ? it.front : 'plat';
   f({ ...ctx, c: it.color, c2: it.color2 || (ctx.def && ctx.def.c2), it, rnd: mulberry(ctx.seed || 7) });
   return true;
 }

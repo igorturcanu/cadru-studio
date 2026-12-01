@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 import { M, sbox, cylinder, ball, lathe, tube, taperLeg, leafGeometry, leafMaterial, darken } from './realism.js';
 
-const glowM = (on, k = 2) => M.glow('#fff4de', '#ffdca0', on, k);
-const light = (g, on, y, i = 6, dist = 8, col = '#ffd8a0') => { if (on) { const l = new THREE.PointLight(col, i, dist, 2); l.position.y = y; g.add(l); } };
-const rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-const blob = (g, r, mat, x, y, z, sy = 0.85) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 2), mat); m.position.set(x, y, z); m.scale.y = sy; m.castShadow = true; m.receiveShadow = true; g.add(m); };
+export const glowM = (on, k = 2) => M.glow('#fff4de', '#ffdca0', on, k);
+export const light = (g, on, y, i = 6, dist = 8, col = '#ffd8a0') => { if (on) { const l = new THREE.PointLight(col, i, dist, 2); l.position.y = y; g.add(l); } };
+export const rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+export const blob = (g, r, mat, x, y, z, sy = 0.85) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 2), mat); m.position.set(x, y, z); m.scale.y = sy; m.castShadow = true; m.receiveShadow = true; g.add(m); };
 
 // ---------- STÂLPI DE ILUMINAT (grădină, alee, poartă) ----------
 function stalp_modern({ g, h, c, on }) {
@@ -96,7 +96,7 @@ function ventilator_tavan({ g, w, h, on }) {
 }
 
 // ---------- COPACI ----------
-function trunk(g, h, r, col) { g.add(cylinder(r * 0.7, r, h, M.wood(col, 'nuc'), 0, 0, 0, 10)); }
+export function trunk(g, h, r, col) { g.add(cylinder(r * 0.7, r, h, M.wood(col, 'nuc'), 0, 0, 0, 10)); }
 function copac_salcie({ g, w, h, c }) {
   const r = rnd(5), lm = leafMaterial(c); trunk(g, h * 0.5, 0.18, '#5a4632'); blob(g, w * 0.3, lm, 0, h * 0.62, 0, 0.5);
   for (let i = 0; i < 40; i++) { const a = r() * Math.PI * 2, rad = w * (0.18 + r() * 0.2), len = h * (0.3 + r() * 0.25); const l = new THREE.Mesh(new THREE.PlaneGeometry(0.06, len, 1, 4), new THREE.MeshStandardMaterial({ color: c, side: THREE.DoubleSide, roughness: 0.7 })); l.position.set(Math.cos(a) * rad, h * 0.62 - len / 2 + 0.1, Math.sin(a) * rad); l.rotation.y = a; l.castShadow = true; g.add(l); }
@@ -133,7 +133,7 @@ function strat_flori({ g, w, d, h, c, c2, kind }) {
 }
 
 // ---------- PISCINE ----------
-function waterMat(c) { return new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.04, metalness: 0.0, clearcoat: 1, transmission: 0, emissive: c, emissiveIntensity: 0.18, transparent: true, opacity: 0.88 }); }
+export function waterMat(c) { return new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.04, metalness: 0.0, clearcoat: 1, transmission: 0, emissive: c, emissiveIntensity: 0.18, transparent: true, opacity: 0.88 }); }
 function piscina_dreapta({ g, w, d, h, c, c2, on }) {
   const cp = M.stone(c2 || '#d9d3c7'), b = 0.3;
   g.add(sbox(w, 0.04, d, 0.005, M.matte('#0e5f7e'), 0, 0, 0, { seg: 1 }));

@@ -88,3 +88,11 @@ Ce s-a schimbat: imagini WebP în două mărimi (800 px și 1600 px), fiecare li
 ## Imaginile din galerie
 
 Toate imaginile din `galerie/` sunt generate cu editorul (`window.planora.renderPhoto`). Pagina folosește versiunile `.webp`; fișierele `.jpg` rămân ca sursă. Motorul 3D, three.js r160, e inclus în `vendor/` (licență MIT).
+
+## Modele schimbabile (cel puțin 5 la fiecare detaliu)
+
+- **Mobilă:** 26 de familii (canapele, fotolii, mese, scaune, toalete, lavoare, dușuri, căzi, hote, frigidere, copaci, flori, piscine, porți, garduri, bănci, umbrare...). Selectezi un obiect și apeși pe alt model din aceeași familie — se schimbă pe loc, păstrând poziția.
+- **Uși:** 12 uși de intrare moderne (lamele, labirint, fagure, grilă, chevron, curbe, oțel perforat...), 13 uși de interior (moderne, shaker, rustice, de hambar, loft, franțuzești...) și 6 porți de garaj. Cod în `js/openings.js`.
+- **Geamuri:** 14 modele + perdele (voal, draperii, jaluzele, rolă, lemn) pe partea de interior.
+- **Bucătării:** 6 aranjamente cu dimensiuni (liniară, L, U, U cu bar, cu insulă, paralelă) și 6 băi (de la 2,10 × 1,20 m până la spa) — selectezi camera și apeși „Aranjează bucătăria / baia”. Cod în `js/layouts.js`.
+- **Grădină:** 6 pachete (curte cu piscină 8 × 6 m, mediteraneană, modernă, japoneză, cottage, tropicală) din tab-ul „Grădină”.
