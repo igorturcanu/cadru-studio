@@ -117,3 +117,21 @@ export const GARDENS = [
     ['copac_bambus', -3.5, 0.6, 0, {}], ['copac_bambus', -3.4, -0.6, 0, {}], ['sezlong', -2.0, 1.9, 0, {}], ['sezlong', -1.0, 1.9, 0, {}], ['sezlong', 0, 1.9, 0, {}],
     ['umbrela', 1.6, 1.9, 0, { w: 2.4, d: 2.4 }], ['flori_hortensii', -2.5, 2.5, 0, {}], ['flori_hortensii', 2.0, -2.6, 0, {}], ['perete_cascada', 0, -2.8, 0, {}]] },
 ];
+
+// ---- dormitoare ---------------------------------------------------------------
+export const BEDROOM_TYPES = ['pat', 'noptiera', 'dulap', 'pat_platforma', 'pat_sertare', 'pat_boxspring', 'pat_fier', 'pat_capitonat', 'pat_simplu', 'dulap_lucios', 'dulap_glisant', 'dulap_sticla', 'dulap_lemn_mere', 'dulap_deschis', 'dulap_pat', 'noptiera_susp', 'noptiera_usa', 'noptiera_rotunda', 'noptiera_etajera', 'noptiera_sertar'];
+const bedN = (b, out, bed, nopt, bw = 1.6) => { const cx = (b[0] + b[2]) / 2; put(out, bed, cx, b[1] + 1.05, 0, { w: bw }); for (const s of [-1, 1]) put(out, nopt, cx + s * (bw / 2 + 0.3), b[1] + 0.22, 0, {}); };
+export const BEDROOMS = [
+  { id: 'clasic', name: 'Clasic', size: '3,0 × 3,5 m', minW: 3.0, minD: 3.5, note: 'Pat dublu, 2 noptiere, dulap pe peretele lateral.',
+    build(b, out) { bedN(b, out, 'pat', 'noptiera'); put(out, 'dulap', b[0] + 0.3, b[3] - 1.4, 270, { w: 2.0 }); } },
+  { id: 'incastrat', name: 'Cu dulapuri în jurul patului', size: '4,2 × 3,0 m', minW: 4.2, minD: 3.0, note: 'Pat încastrat între dulapuri, cu panou din lamele și LED.',
+    build(b, out) { put(out, 'dulap_pat', (b[0] + b[2]) / 2, b[1] + 1.15, 0, {}); } },
+  { id: 'compact', name: 'Compact', size: '2,8 × 3,0 m', minW: 2.8, minD: 3.0, note: 'Pat platformă, noptieră suspendată, dulap glisant.',
+    build(b, out) { const cx = b[0] + 0.9; put(out, 'pat_platforma', cx, b[1] + 1.05, 0, {}); put(out, 'noptiera_susp', cx + 1.05, b[1] + 0.2, 0, {}); put(out, 'dulap_glisant', b[2] - 0.31, (b[1] + b[3]) / 2 + 0.3, 90, { w: 2.2 }); } },
+  { id: 'dressing', name: 'Cu dressing', size: '3,5 × 4,0 m', minW: 3.5, minD: 4.0, note: 'Box spring, noptiere și dressing deschis pe peretele opus.',
+    build(b, out) { bedN(b, out, 'pat_boxspring', 'noptiera_usa'); put(out, 'dulap_deschis', (b[0] + b[2]) / 2, b[3] - 0.28, 180, { w: Math.min(2.7, b[2] - b[0] - 0.4) }); } },
+  { id: 'suita', name: 'Suită matrimonială', size: '4,2 × 5,0 m', minW: 4.2, minD: 5.0, note: 'Pat capitonat, noptiere rotunde, dulap lucios + dressing.',
+    build(b, out) { bedN(b, out, 'pat_capitonat', 'noptiera_rotunda', 1.8); put(out, 'dulap_lucios', b[0] + 0.3, b[3] - 1.6, 270, { w: 2.4 }); put(out, 'dulap_sticla', b[2] - 0.3, b[3] - 1.4, 90, { w: 2.0 }); } },
+  { id: 'dublu', name: 'Camera copiilor / oaspeți', size: '2,6 × 3,0 m', minW: 2.6, minD: 3.0, note: 'Două paturi simple cu noptieră între ele.',
+    build(b, out) { const cx = (b[0] + b[2]) / 2; for (const s of [-1, 1]) put(out, 'pat_simplu', cx + s * 0.75, b[1] + 1.0, 0, {}); put(out, 'noptiera_etajera', cx, b[1] + 0.2, 0, {}); put(out, 'dulap_lemn_mere', b[0] + 0.3, b[3] - 1.2, 270, { w: 2.0 }); } },
+];

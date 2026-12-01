@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { shade, CATALOG, BY_TYPE, buildItem, FLOORS, floorTexture, grassTexture, WALL_COLORS, mat, WALL_FINISHES, finishTexture, roofTexture, STRUCTURES, PARTITIONS, KITCHEN_PALETTES, PATH_MATS, ZONE_TYPES, gardenTexture, FAMILIES, familyOf } from './catalog.js';
 import { KIT_HANDLES, KIT_FRONTS } from './furniture.js';
-import { KITCHENS, BATHS, KITCHEN_TYPES, BATH_TYPES, GARDENS } from './layouts.js';
+import { KITCHENS, BATHS, KITCHEN_TYPES, BATH_TYPES, GARDENS, BEDROOMS, BEDROOM_TYPES } from './layouts.js';
 import { entranceDoor, interiorDoor, garageDoor, windowExtras, windowCurtain, ENTRANCE_STYLES, INTERIOR_NEW, GARAGE_STYLES, WINDOW_NEW, CURTAINS, isGarage } from './openings.js';
 import { REGIONS, PRICES, TOOLS, ROOF_COVERS, PRICE_INFO, applyPriceFile, costLines } from './costs.js';
 import { skyTexture as natureSky, treeLine, grassField } from './nature.js';
@@ -2550,7 +2550,7 @@ function renderProps() {
       <div class="stat"><span>${t('Suprafață')}</span><b>${fmt(polyArea(rm.pts), 2)} m²</b></div>
       <h3 style="margin-top:12px">${t('Pardoseală')}</h3>
       <div class="floors">${Object.entries(FLOORS).map(([id, f]) => `<button data-floor="${id}" class="${rm.floor === id ? 'on' : ''}"><canvas data-prev="${id}"></canvas>${t(f.name)}</button>`).join('')}</div>
-      ${(() => { const bb = roomInner(rm), W = bb[2] - bb[0], D = bb[3] - bb[1]; const gal = (kind, list) => list.map((L) => { const ok = (W >= L.minW - 0.05 && D >= L.minD - 0.05) || (D >= L.minW - 0.05 && W >= L.minD - 0.05); return `<button data-layout="${kind}:${L.id}" class="${ok ? '' : 'dim'}" title="${esc(L.note)}"><b>${esc(L.name)}</b><br><small>${esc(L.size)}${ok ? '' : ' · prea mică'}</small></button>`; }).join(''); return `<h3 style="margin-top:12px">${t('Aranjează bucătăria')}</h3><p class="hint" style="margin-top:0">${t('Camera are')} ${fmt(W, 2)} × ${fmt(D, 2)} m. ${t('Alege un aranjament — mobila se pune singură, apoi o poți schimba bucată cu bucată.')}</p><div class="gal">${gal('k', KITCHENS)}</div><h3 style="margin-top:12px">${t('Aranjează baia')}</h3><div class="gal">${gal('b', BATHS)}</div>`; })()}
+      ${(() => { const bb = roomInner(rm), W = bb[2] - bb[0], D = bb[3] - bb[1]; const gal = (kind, list) => list.map((L) => { const ok = (W >= L.minW - 0.05 && D >= L.minD - 0.05) || (D >= L.minW - 0.05 && W >= L.minD - 0.05); return `<button data-layout="${kind}:${L.id}" class="${ok ? '' : 'dim'}" title="${esc(L.note)}"><b>${esc(L.name)}</b><br><small>${esc(L.size)}${ok ? '' : ' · prea mică'}</small></button>`; }).join(''); return `<h3 style="margin-top:12px">${t('Aranjează bucătăria')}</h3><p class="hint" style="margin-top:0">${t('Camera are')} ${fmt(W, 2)} × ${fmt(D, 2)} m. ${t('Alege un aranjament — mobila se pune singură, apoi o poți schimba bucată cu bucată.')}</p><div class="gal">${gal('k', KITCHENS)}</div><h3 style="margin-top:12px">${t('Aranjează baia')}</h3><div class="gal">${gal('b', BATHS)}</div><h3 style="margin-top:12px">${t('Aranjează dormitorul')}</h3><div class="gal">${gal('d', BEDROOMS)}</div>`; })()}
       <h3 style="margin-top:12px">${t('Pereții camerei')}</h3>
       <p class="hint" style="margin-top:0">${t('Aplică un finisaj pe toți pereții acestei camere (de exemplu faianță în baie).')}</p>
       ${finishButtons('', 'data-rfin')}
@@ -2740,10 +2740,10 @@ function roomInner(rm) {
   return [Math.min(...xs) + th, Math.min(...ys) + th, Math.max(...xs) - th, Math.max(...ys) - th];
 }
 function applyLayout(rm, key) {
-  const [kind, id] = key.split(':'), L = (kind === 'k' ? KITCHENS : BATHS).find((x) => x.id === id); if (!L) return;
+  const [kind, id] = key.split(':'), L = (kind === 'k' ? KITCHENS : kind === 'd' ? BEDROOMS : BATHS).find((x) => x.id === id); if (!L) return;
   let b = roomInner(rm), W = b[2] - b[0], D = b[3] - b[1], tooSmall = W < L.minW - 0.05 || D < L.minD - 0.05;
   if (tooSmall && D >= L.minW - 0.05 && W >= L.minD - 0.05) tooSmall = false;
-  const types = kind === 'k' ? KITCHEN_TYPES : BATH_TYPES;
+  const types = kind === 'k' ? KITCHEN_TYPES : kind === 'd' ? BEDROOM_TYPES : BATH_TYPES;
   const keep = P.items.filter((it) => !(types.includes(it.type) && inPoly(it.x, it.y, rm.pts))); P.items.length = 0; P.items.push(...keep);
   const out = []; L.build(b, out);
   for (const o of out) addItem(o.type, o.x, o.y, o.rot, o.extra);
