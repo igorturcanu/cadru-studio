@@ -33,10 +33,11 @@
       // format: "atribut:cheie;atribut2:cheie2"
       el.dataset.i18nAttr.split(';').forEach((pair) => {
         const [attr, key] = pair.split(':');
-        const roKey = 'ro' + attr;
-        if (el.dataset[roKey] == null) el.dataset[roKey] = el.getAttribute(attr) || '';
-        const tr = lang === 'ro' ? null : dict()[key || el.dataset[roKey]];
-        el.setAttribute(attr, tr || el.dataset[roKey]);
+        const roKey = 'data-ro-' + attr;
+        if (!el.hasAttribute(roKey)) el.setAttribute(roKey, el.getAttribute(attr) || '');
+        const ro = el.getAttribute(roKey);
+        const tr = lang === 'ro' ? null : dict()[key || ro];
+        el.setAttribute(attr, tr || ro);
       });
     });
     const tt = document.querySelector('meta[name=description]');
