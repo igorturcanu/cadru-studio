@@ -2,29 +2,131 @@
   "_citeste_ma": "Aici pui produsele din magazin (culori actuale). Editezi doar acest fișier; aplicația le arată automat în meniuri. Fiecare listă are formatul din exemplu. Nu șterge parantezele sau virgulele.",
   "actualizat": "2026-12",
   "fatade_bucatarie": [
-    ["#d8d2c4", "#6b4a32", "Bej nisip + blat nuc"],
-    ["#4a5d52", "#e8e4dc", "Verde pin + blat alb"],
-    ["#1f2124", "#c9b79c", "Negru mat + blat travertin"],
-    ["#e9e5dd", "#2f3135", "Ivoriu + blat antracit"]
+    [
+      "#d8d2c4",
+      "#6b4a32",
+      "Bej nisip + blat nuc"
+    ],
+    [
+      "#4a5d52",
+      "#e8e4dc",
+      "Verde pin + blat alb"
+    ],
+    [
+      "#1f2124",
+      "#c9b79c",
+      "Negru mat + blat travertin"
+    ],
+    [
+      "#e9e5dd",
+      "#2f3135",
+      "Ivoriu + blat antracit"
+    ]
   ],
   "faianta": [
-    ["#efece6", "Alb mat"],
-    ["#d9d3c7", "Bej travertin"],
-    ["#9aa0a6", "Gri beton"],
-    ["#2f5560", "Albastru petrol"],
-    ["#8a9a86", "Verde salvie"],
-    ["#c96b4b", "Teracotă"],
-    ["#1f2124", "Negru mat"],
-    ["#d9b9a6", "Roz pudră"]
+    [
+      "#efece6",
+      "Alb mat"
+    ],
+    [
+      "#d9d3c7",
+      "Bej travertin"
+    ],
+    [
+      "#9aa0a6",
+      "Gri beton"
+    ],
+    [
+      "#2f5560",
+      "Albastru petrol"
+    ],
+    [
+      "#8a9a86",
+      "Verde salvie"
+    ],
+    [
+      "#c96b4b",
+      "Teracotă"
+    ],
+    [
+      "#1f2124",
+      "Negru mat"
+    ],
+    [
+      "#d9b9a6",
+      "Roz pudră"
+    ]
   ],
   "culori_usi_ferestre": [
-    ["gri_antracit_mat", "Gri antracit mat", "#43474c"],
-    ["stejar_auriu", "Stejar auriu", "#b88a55"],
-    ["verde_olive", "Verde măsliniu", "#5c6648"]
+    [
+      "gri_antracit_mat",
+      "Gri antracit mat",
+      "#43474c"
+    ],
+    [
+      "stejar_auriu",
+      "Stejar auriu",
+      "#b88a55"
+    ],
+    [
+      "verde_olive",
+      "Verde măsliniu",
+      "#5c6648"
+    ]
   ],
   "culori_pereti": [
-    ["#e8dfd0", "Cappuccino deschis"],
-    ["#cbd5cf", "Verde mentă pal"],
-    ["#d9c7b8", "Piersică prăfuită"]
-  ]
+    [
+      "#e8dfd0",
+      "Cappuccino deschis"
+    ],
+    [
+      "#cbd5cf",
+      "Verde mentă pal"
+    ],
+    [
+      "#d9c7b8",
+      "Piersică prăfuită"
+    ]
+  ],
+  "magazine": [
+    {
+      "nume": "IKEA Olanda",
+      "tara": "NL",
+      "url": "https://www.ikea.com/nl/nl/",
+      "cauta": "https://www.ikea.com/nl/nl/search/?q={q}",
+      "ce": "Bucătării, dulapuri PAX, paturi, canapele, grădină"
+    },
+    {
+      "nume": "Leen Bakker",
+      "tara": "NL",
+      "url": "https://www.leenbakker.nl/",
+      "ce": "Paturi, dulapuri, canapele, decor, oferte săptămânale"
+    },
+    {
+      "nume": "Kwantum",
+      "tara": "NL",
+      "url": "https://www.kwantum.nl/",
+      "ce": "Mobilă, perdele și jaluzele, lumini, grădină"
+    },
+    {
+      "nume": "Beter Bed",
+      "tara": "NL",
+      "url": "https://www.beterbed.nl/",
+      "ce": "Paturi, box spring, saltele"
+    },
+    {
+      "nume": "totaalBED",
+      "tara": "NL",
+      "url": "https://www.totaalbed.nl/",
+      "ce": "Paturi, box spring, saltele"
+    },
+    {
+      "nume": "Ambianța (producător)",
+      "tara": "MD",
+      "url": "https://ambianta.md/",
+      "ce": "Dormitoare, bucătării, canapele, saltele; magazine în Chișinău",
+      "mai_mult": "https://ambianta.md/magazine"
+    }
+  ],
+  "_magazine_citeste_ma": "Lista 'magazine' apare în panoul fiecărui obiect, ca linkuri. Poți adăuga magazine noi (nume, tara NL/MD, url, ce vinde). Pune 'cauta' cu {q} doar dacă magazinul are căutare pe adresă. Prețurile nu sunt copiate aici, fiindcă se schimbă: clientul le vede pe site-ul magazinului."
 }

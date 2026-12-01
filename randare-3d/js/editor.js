@@ -1954,13 +1954,13 @@ GLASS.userData.envBoost = 4;
 const FRAME_COLORS = { alb: ['PVC alb', '#f7f7f5'], antracit: ['Antracit', '#3a3d42'], lemn: ['Lemn', '#8a5a35'], negru: ['Negru', '#1f2124'], gri: ['Gri deschis', '#a4a8ad'], salvie: ['Verde salvie', '#8a9a86'], bej: ['Bej', '#d9cdb8'], petrol: ['Albastru petrol', '#2f5560'], bordo: ['Bordo', '#6d2e34'] };
 const OCTX = { FRAME_COLORS, GLASS, mat };
 // produsele din magazin (magazin.json): culori de bucătărie, faianță, uși/ferestre, pereți; se pot schimba fără cod
-const SHOP = { faianta: [], pereti: [] };
+const SHOP = { faianta: [], pereti: [], magazine: [] };
 fetch('magazin.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((j) => {
   if (!j) return;
   for (const f of j.fatade_bucatarie || []) if (!KITCHEN_PALETTES.some((p) => p[2] === f[2])) KITCHEN_PALETTES.push(f);
   for (const [id, n, hx] of j.culori_usi_ferestre || []) FRAME_COLORS[id] = [n, hx];
   for (const c of j.culori_pereti || []) if (!WALL_COLORS.some((w) => w[1] === c[1])) WALL_COLORS.push(c);
-  SHOP.faianta = j.faianta || []; SHOP.pereti = j.culori_pereti || [];
+  SHOP.magazine = j.magazine || []; SHOP.faianta = j.faianta || []; SHOP.pereti = j.culori_pereti || [];
   renderProps();
 }).catch(() => {});
 const GLAF_TYPES = { antracit: ['Aluminiu antracit', '#3a3d42'], alb: ['Aluminiu alb', '#eeeeec'], maro: ['Aluminiu maro', '#5b4030'], piatra: ['Piatră (travertin)', '#d2c9b8'], tabla: ['Tablă zincată', '#a9adb1'], fara: ['Fără glaf', ''] };
@@ -2512,6 +2512,7 @@ function renderProps() {
         <label class="chk"><input type="checkbox" id="palAll" checked> ${t('Aplică la toată bucătăria')}</label>` : ''}
       ${familyOf(it.type) ? `<h3 style="margin-top:12px">${t('Schimbă modelul')}</h3><p class="hint" style="margin-top:0">${t(familyOf(it.type)[0])}: ${t('apeși pe un model și îl înlocuiește pe loc, în același loc din casă.')}</p><div class="gal">${familyOf(it.type)[1].filter((ty) => BY_TYPE[ty]).map((ty) => `<button data-swap="${ty}" class="${ty === it.type ? 'on' : ''}"><span>${BY_TYPE[ty].icon}</span>${esc(t(BY_TYPE[ty].name))}</button>`).join('')}</div>` : ''}
       ${c.kitchen || ['dulap', 'comoda_tv', 'noptiera', 'mobila_birou', 'birou_mare'].includes(it.type) ? `<h3 style="margin-top:12px">${t('Mânere')}</h3><div class="gal">${Object.entries(KIT_HANDLES).map(([id, [n]]) => `<button data-set="handle" data-val="${id}" class="${(it.handle || 'bara_inox') === id ? 'on' : ''}">${esc(t(n))}</button>`).join('')}</div>${c.kitchen ? `<label class="chk"><input type="checkbox" id="handleAll" checked> ${t('Aplică la toată bucătăria')}</label>` : ''}` : ''}
+      ${SHOP.magazine.length ? `<h3 style="margin-top:12px">${t('Unde găsești ceva asemănător')}</h3><div class="gal">${SHOP.magazine.map((m) => `<a class="btn sm" target="_blank" rel="noopener" href="${esc(m.cauta ? m.cauta.replace('{q}', encodeURIComponent(c.name)) : m.url)}" title="${esc(m.ce || '')}">${m.tara === 'MD' ? '🇲🇩' : '🇳🇱'} ${esc(m.nume)}</a>`).join('')}</div><p class="hint">${t('Prețurile le vezi pe site-ul magazinului (se schimbă des).')}</p>` : ''}
       <div class="row"><button class="btn" data-act="rot90">⟳ 90°</button><button class="btn" data-act="dup">${t('Dublează')}</button><button class="btn danger" data-act="del">${t('Șterge')}</button></div></div>`;
   } else if (sel.kind === 'wall') {
     const w = s, ext = isExterior(w);
