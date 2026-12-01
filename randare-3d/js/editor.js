@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { shade, CATALOG, BY_TYPE, buildItem, FLOORS, floorTexture, grassTexture, WALL_COLORS, mat, WALL_FINISHES, finishTexture, roofTexture, STRUCTURES, PARTITIONS, KITCHEN_PALETTES, PATH_MATS, ZONE_TYPES, gardenTexture, FAMILIES, familyOf } from './catalog.js';
 import { KIT_HANDLES, KIT_FRONTS } from './furniture.js';
-import { KITCHENS, BATHS, KITCHEN_TYPES, BATH_TYPES, GARDENS, BEDROOMS, BEDROOM_TYPES } from './layouts.js';
+import { KITCHENS, BATHS, KITCHEN_TYPES, BATH_TYPES, GARDENS, gardenFromText, BEDROOMS, BEDROOM_TYPES } from './layouts.js';
 import { entranceDoor, interiorDoor, garageDoor, windowExtras, windowCurtain, ENTRANCE_STYLES, INTERIOR_NEW, GARAGE_STYLES, WINDOW_NEW, CURTAINS, isGarage } from './openings.js';
 import { REGIONS, PRICES, TOOLS, ROOF_COVERS, PRICE_INFO, applyPriceFile, costLines } from './costs.js';
 import { flowerBedZone } from './natural.js';
@@ -2958,7 +2958,7 @@ function renderCatalog() {
     h = `<div class="cat-head"><button class="back" id="catBack" aria-label="${t('Înapoi la categorii')}">←</button><h4>${catIcon(curCat)} ${esc(t(curCat))}</h4></div>`;
     const CL = CAT_LAYOUTS[curCat];
     if (CL) h += `<div class="grp-t">⭐ ${t(CL[2])} <small>${t('se pun toate odată în cameră')}</small></div><div class="lay-cards">${CL[1].map((L) => `<button class="lay-card" data-lay="${CL[0]}:${L.id}"><span class="em">${catIcon(curCat)}</span><b>${esc(t(L.name))}</b><small>${esc(L.size)}</small></button>`).join('')}</div>`;
-    if (curCat === 'Grădină') h += `<div class="grp-t">⭐ ${t('Pachete de grădină')} <small>${t('se pun toate odată')}</small></div><div class="lay-cards">${GARDENS.map((g) => `<button class="lay-card" data-garden="${g.id}"><span class="em">${g.icon}</span><b>${esc(t(g.name))}</b><small>${esc(g.size)}</small></button>`).join('')}</div>`;
+    if (curCat === 'Grădină') h += `<div class="grp-t">✨ ${t('Descrie grădina ta')} <small>${t('gratuit, fără AI')}</small></div><div style="display:flex;gap:6px;margin-bottom:8px"><input id="gardenTxt" placeholder="${t('ex: grădină 10x7 cu prundiș alb, agave, alee de dale, bolarzi')}" style="flex:1;min-width:0"><button id="gardenGo" class="btn">${t('Generează')}</button></div><div class="grp-t">⭐ ${t('Pachete de grădină')} <small>${t('se pun toate odată')}</small></div><div class="lay-cards">${GARDENS.map((g) => `<button class="lay-card" data-garden="${g.id}"><span class="em">${g.icon}</span><b>${esc(t(g.name))}</b><small>${esc(g.size)}</small></button>`).join('')}</div>`;
     const multi = groups.size > 1;
     for (const [k, arr] of groups) h += `<div class="grp-t">${esc(t(k || (multi ? 'Alte modele' : 'Toate modelele')))} <small>${arr.length}</small></div><div class="items">${arr.map(itemBtn).join('')}</div>`;
     h += `<p class="hint">${t('Clic pe un obiect îl adaugă în mijlocul planului. Apoi îl muți cu mouse-ul.')}</p>`;
@@ -2971,14 +2971,17 @@ function renderCatalog() {
     const rm = targetRoom(curCat); if (!rm) return toast(t('Desenează mai întâi o cameră, apoi alege aranjamentul.'));
     sel = { kind: 'room', id: rm.id }; applyLayout(rm, b.dataset.lay); closeLeft();
   }));
-  box.querySelectorAll('[data-garden]').forEach((b) => b.addEventListener('click', () => {
-    const G = GARDENS.find((g) => g.id === b.dataset.garden), r = c2d.getBoundingClientRect();
+  function putGarden(G) {
+    const r = c2d.getBoundingClientRect();
     const [cx, cy] = r.width > 2 ? toW(r.width / 2, r.height / 2) : [sceneCenter.x, sceneCenter.z];
     for (const [type, pts] of (G.zones || [])) P.zones.push({ id: uid('z'), type, pts: pts.map(([x, y]) => [snapV(cx + x), snapV(cy + y)]) });
     for (const [mat, w, pts] of (G.paths || [])) P.paths.push({ id: uid('a'), pts: pts.map(([x, y]) => [snapV(cx + x), snapV(cy + y)]), w, mat });
     let last; for (const [type, dx, dy, rot, ex] of G.items) if (BY_TYPE[type]) last = addItem(type, snapV(cx + dx), snapV(cy + dy), rot, { ...ex });
     if (last) sel = { kind: 'item', id: last.id }; setTool('select'); changed(); toast(`${t('Pachet pus')}: ${G.name} (${G.size}).`); closeLeft();
-  }));
+  }
+  box.querySelectorAll('[data-garden]').forEach((b) => b.addEventListener('click', () => putGarden(GARDENS.find((g) => g.id === b.dataset.garden))));
+  { const go = box.querySelector('#gardenGo'), gt = box.querySelector('#gardenTxt');
+    if (go) go.addEventListener('click', () => { const G = gardenFromText(gt.value); if (!G.found) return toast(t('Nu am înțeles. Încearcă: „grădină 10x7 cu prundiș alb, agave, alee de dale și bolarzi”.')); putGarden(G); }); }
   box.querySelectorAll('.item[data-type]').forEach((b) => b.addEventListener('click', () => {
     const r = c2d.getBoundingClientRect();
     let [x, y] = r.width > 2 ? toW(r.width / 2, r.height / 2) : [sceneCenter.x, sceneCenter.z];
