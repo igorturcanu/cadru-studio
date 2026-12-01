@@ -8,6 +8,7 @@ import { FURN4 } from './furniture4.js';
 import { FURN5 } from './furniture5.js';
 import { FURN6 } from './furniture6.js';
 import { FURN7 } from './furniture7.js';
+import { FURN_NATURAL } from './natural.js';
 import { M, sbox, pillow, cylinder, ball, lathe, tube, taperLeg, squareLeg, softBoxGeo, leafGeometry, leafMaterial, artTexture, rugTexture, lighten, darken } from './realism.js';
 
 const mulberry = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -537,7 +538,7 @@ export const FURN = {
   pat, noptiera, dulap, scaun_birou, birou, birou_mare, mobila_birou, masa, scaun,
   planta, planta_mare, perdea, vaza, carti, oglinda, tablou,
   bucatarie, insula, suspendat, coloana, hota, frigider, cada, dus, wc, lavoar, semineu, calorifer,
-  ...FURN2, ...FURN3, ...FURN4, ...FURN5, ...FURN6, ...FURN7,
+  ...FURN2, ...FURN3, ...FURN4, ...FURN5, ...FURN6, ...FURN7, ...FURN_NATURAL,
 };
 
 // punct de intrare folosit de catalog.js

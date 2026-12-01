@@ -90,7 +90,29 @@ export const BATHS = [
 ];
 
 // ---- pachete de grădină (se pun toate odată, în jurul centrului vizibil) -----------
+
+// puncte pe o elipsă (pentru straturi curbe)
+const ell = (cx, cy, rx, ry, n = 20, a0 = 0, a1 = 360) => Array.from({ length: n }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [+(cx + Math.cos(a) * rx).toFixed(2), +(cy + Math.sin(a) * ry).toFixed(2)]; });
+const rr = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 export const GARDENS = [
+  { id: 'curte_naturala', name: 'Grădină cu straturi curbe (în jurul casei)', size: '10 × 7 m', icon: '🌳', zones: [
+    ['gazon', rr(-5, -3.5, 5, 3.5)], ['pietris', ell(-2.6, -1.9, 2.3, 1.0)], ['flori', ell(2.8, -1.8, 2.0, 0.9)], ['prundis_alb', ell(3.2, 1.9, 1.7, 0.8)]],
+    paths: [['pasi', 1.0, [[-3.6, 3.0], [-2, 2.2], [0, 1.6], [2, 0.6], [3.2, -0.6]]]], items: [
+    ['copac_pom', -3.7, -1.9, 0, {}], ['copac_artar', 4.2, -2.6, 0, {}], ['tufa_buxus', -2.0, -0.6, 0, {}], ['tufa_buxus', -0.9, -0.9, 0, {}], ['tufa_buxus_mare', 0.6, -1.2, 0, {}],
+    ['topiar_spirala', -4.2, 0.4, 0, {}], ['hosta', 2.0, -0.7, 0, {}], ['hosta', 3.4, -0.6, 0, {}], ['iarba_decorativa', 1.9, 1.4, 0, {}], ['agave', 3.4, 2.1, 0, {}],
+    ['flori_hortensii', 1.5, -2.4, 0, {}], ['flori_lalele', 3.4, -2.2, 0, {}], ['bolard', -0.4, 1.0, 0, {}], ['bolard', 1.4, 0.3, 0, {}]] },
+  { id: 'prundis_agave', name: 'Prundiș alb cu agave și lumini', size: '8 × 5 m', icon: '🪨', zones: [
+    ['gazon', rr(-4, -2.5, 4, 2.5)], ['prundis_alb', ell(0, 0, 3.4, 1.35, 28)], ['prundis_negru', ell(-1.2, 1.7, 1.8, 0.55, 18)]],
+    paths: [['pasi', 0.9, [[-4, 2.2], [-2.5, 0.2], [0, -0.1], [2.5, 0.2], [4, 1.6]]]], items: [
+    ['agave', -2.2, -0.7, 0, {}], ['agave', 0.4, -0.9, 0, {}], ['agave', 2.2, 0.3, 0, {}], ['planta_rosie', -0.6, 0.7, 0, {}], ['planta_rosie', 1.6, -0.5, 0, {}],
+    ['iarba_decorativa', -1.4, 0.8, 0, {}], ['iarba_decorativa', 2.8, -0.8, 0, {}], ['tuia', -3.6, -1.8, 0, {}], ['tuia', 3.6, -1.8, 0, {}], ['tuia', -3.6, -0.6, 0, {}],
+    ['bolard', -2.9, 0.6, 0, {}], ['bolard', -0.9, 1.2, 0, {}], ['bolard', 1.4, 0.9, 0, {}], ['bolard', 3.0, 0.9, 0, {}], ['banda_led', 0, -1.9, 0, {}]] },
+  { id: 'formala_buxus', name: 'Grădină formală cu buxus și alee', size: '8 × 6 m', icon: '🌿', zones: [
+    ['gazon', rr(-4, -3, 4, 3)], ['flori', rr(-3.4, -2.4, -0.7, -0.3)], ['flori', rr(0.7, -2.4, 3.4, -0.3)], ['pietris', rr(-3.4, 0.5, -0.7, 2.5)], ['pietris', rr(0.7, 0.5, 3.4, 2.5)]],
+    paths: [['dale', 1.1, [[0, -3], [0, 3]]], ['dale', 1.0, [[-4, 0], [4, 0]]]], items: [
+    ['tufa_buxus', -3.2, -2.2, 0, {}], ['tufa_buxus', -0.9, -2.2, 0, {}], ['tufa_buxus', 0.9, -2.2, 0, {}], ['tufa_buxus', 3.2, -2.2, 0, {}],
+    ['tufa_buxus_mare', -2.0, 1.5, 0, {}], ['tufa_buxus_mare', 2.0, 1.5, 0, {}], ['topiar_spirala', -0.9, 0.4, 0, {}], ['topiar_spirala', 0.9, 0.4, 0, {}],
+    ['copac_cipres', -3.8, 2.7, 0, {}], ['copac_cipres', 3.8, 2.7, 0, {}], ['flori_trandafiri', -2.0, -1.3, 0, {}], ['flori_trandafiri', 2.0, -1.3, 0, {}], ['bolard', -0.8, 2.6, 0, {}], ['bolard', 0.8, 2.6, 0, {}]] },
   { id: 'curte_piscina', name: 'Curte cu piscină', size: '8 × 6 m', icon: '🏊', items: [
     ['piscina_dreapta', -1.4, -1.5, 0, { w: 4.4, d: 2.2 }], ['sezlong', -2.7, 1.2, 0, {}], ['sezlong', -1.7, 1.2, 0, {}],
     ['pergola', 2.4, 1.5, 0, {}], ['masa_gradina', 2.4, 1.5, 0, {}], ['lounge', 2.6, -1.6, 180, { w: 2.6 }], ['foc_gradina', 2.6, -1.6, 0, {}],
@@ -135,3 +157,48 @@ export const BEDROOMS = [
   { id: 'dublu', name: 'Camera copiilor / oaspeți', size: '2,6 × 3,0 m', minW: 2.6, minD: 3.0, note: 'Două paturi simple cu noptieră între ele.',
     build(b, out) { const cx = (b[0] + b[2]) / 2; for (const s of [-1, 1]) put(out, 'pat_simplu', cx + s * 0.75, b[1] + 1.0, 0, {}); put(out, 'noptiera_etajera', cx, b[1] + 0.2, 0, {}); put(out, 'dulap_lemn_mere', b[0] + 0.3, b[3] - 1.2, 270, { w: 2.0 }); } },
 ];
+
+// ---------- asistent gratuit „descrie grădina” (reguli pe cuvinte-cheie, fără AI și fără internet) ----------
+const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const PLANTS = [ // cuvinte-cheie → [tip, câte]
+  [/agav/, 'agave', 3], [/buxus|bile? de buxus|tufe? rotunde/, 'tufa_buxus', 4], [/topiar|spiral/, 'topiar_spirala', 2], [/nori|bonsai/, 'copac_pom', 1],
+  [/hosta/, 'hosta', 3], [/iarba decor|ierburi|graminee/, 'iarba_decorativa', 3], [/lavand/, 'lavanda', 3], [/hortensi/, 'flori_hortensii', 3],
+  [/trandafir/, 'flori_trandafiri', 3], [/lalel/, 'flori_lalele', 3], [/margarete/, 'flori_margarete', 3], [/floarea soarelui/, 'flori_floarea_soarelui', 3],
+  [/cipres|chiparos/, 'copac_cipres', 2], [/tuia/, 'tuia', 3], [/palmier/, 'copac_palmier', 2], [/bambus/, 'copac_bambus', 2],
+  [/cires/, 'copac_cires', 1], [/magnolie/, 'copac_magnolie', 1], [/maslin/, 'copac_maslin', 2], [/artar/, 'copac_artar', 1], [/stejar/, 'copac_stejar', 1], [/salcie/, 'copac_salcie', 1],
+  [/bolar|lumini|lampi|iluminat/, 'bolard', 5], [/banca|banci/, 'banca_moderna', 1], [/masa|terasa cu masa/, 'masa_gradina', 1], [/fantana/, 'fantana', 1],
+];
+export function gardenFromText(text) {
+  const s = norm(text || ''), m = s.match(/(\d+(?:[.,]\d+)?)\s*(?:x|×|pe|\*)\s*(\d+(?:[.,]\d+)?)/);
+  const W = m ? Math.min(30, Math.max(4, +m[1].replace(',', '.'))) : 8, H = m ? Math.min(30, Math.max(3, +m[2].replace(',', '.'))) : 6;
+  const hx = W / 2, hy = H / 2, zones = [], paths = [], items = [];
+  zones.push(['gazon', rr(-hx, -hy, hx, hy)]);
+  const slots = [[-W / 4, -H / 4], [W / 4, -H / 4], [W / 4, H / 4], [-W / 4, H / 4]], rx = W / 5.2, ry = H / 6.5; let si = 0; const beds = [];
+  const bed = (type) => { const [cx, cy] = slots[si++ % 4]; zones.push([type, ell(cx, cy, rx, ry, 22)]); beds.push([cx, cy]); };
+  if (/(prundis|pietris|bolovan).{0,12}alb|alb.{0,12}(prundis|pietris)|prundis(?!.*negru)/.test(s)) bed('prundis_alb');
+  if (/(prundis|pietris).{0,12}negru|negru.{0,12}(prundis|pietris)/.test(s)) bed('prundis_negru');
+  if (/pietris(?!.*(alb|negru))/.test(s) && !/prundis/.test(s)) bed('pietris');
+  if (/flori|trandafir|lalel|margarete|hortensi|strat/.test(s)) bed('flori');
+  if (/(iaz|apa|lac)\b/.test(s)) zones.push(['apa', ell(0, hy * 0.55, rx * 0.9, ry * 0.7, 20)]);
+  if (/terasa|deck/.test(s)) zones.push(['terasa', rr(-hx * 0.35, hy * 0.45, hx * 0.35, hy)]);
+  if (/alee|poteca|cale|dale|pasi|pavaj|pavele/.test(s)) {
+    const mat = /pasi/.test(s) ? 'pasi' : /pavele/.test(s) ? 'pavele' : /piatra/.test(s) ? 'piatra' : 'dale';
+    paths.push([mat, mat === 'pasi' ? 0.9 : 1.1, [[-hx, hy * 0.8], [-hx * 0.4, hy * 0.2], [0, 0], [hx * 0.4, -hy * 0.2], [hx, -hy * 0.7]]]);
+  }
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const near = (b, k) => [b[0] + (rnd() - 0.5) * rx * 1.5, b[1] + (rnd() - 0.5) * ry * 1.2];
+  const tall = /copac|cipres|tuia|palmier|bambus|cires|magnolie|maslin|artar|stejar|salcie|chiparos/;
+  for (const [re, type, n] of PLANTS) if (re.test(s)) {
+    const isTree = tall.test(type);
+    for (let i = 0; i < n; i++) {
+      let x, y;
+      if (isTree) { const c = [[-hx * 0.85, -hy * 0.8], [hx * 0.85, -hy * 0.8], [-hx * 0.85, hy * 0.8], [hx * 0.85, hy * 0.8], [0, -hy * 0.85]][i % 5]; x = c[0]; y = c[1]; }
+      else if (type === 'bolard') { x = -hx * 0.7 + i * (W * 1.4 / (n + 1)); y = hy * 0.35; }
+      else if (beds.length) [x, y] = near(beds[(items.length + i) % beds.length]);
+      else { x = (rnd() - 0.5) * W * 0.8; y = (rnd() - 0.5) * H * 0.8; }
+      items.push([type, +x.toFixed(2), +y.toFixed(2), 0, {}]);
+    }
+  }
+  const found = items.length || zones.length > 1 || paths.length;
+  return { id: 'text', name: 'Grădina descrisă', size: `${W} × ${H} m`, zones, paths, items, found: !!found };
+}

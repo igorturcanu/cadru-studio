@@ -60,31 +60,64 @@ export function skyTexture({ top, mid, bottom, sunDir, sunColor, day, cloudiness
 }
 
 // ---------- pădurea de la orizont ----------
-export function treeLine(center, radius = 95, count = 340) {
-  const grp = new THREE.Group(); grp.userData.treeLine = true;
-  const r = rng(77);
-  const leafGeo = clumpGeo(3).clone(), coneGeo = new THREE.ConeGeometry(1, 1, 8), trunkGeo = new THREE.CylinderGeometry(0.15, 0.2, 1, 6);
-  leafGeo.translate(0, 0, 0); coneGeo.translate(0, 0.5, 0); trunkGeo.translate(0, 0.5, 0);
-  const lm = new THREE.MeshStandardMaterial({ roughness: 1, color: '#ffffff', map: leafMap(), bumpMap: leafMap(), bumpScale: 2 }), tm = m('#4a3b2b');
-  const leaves = new THREE.InstancedMesh(leafGeo, lm, count * 3), cones = new THREE.InstancedMesh(coneGeo, lm, count), trunks = new THREE.InstancedMesh(trunkGeo, tm, count);
-  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
-  let nl = 0, nc = 0;
-  for (let i = 0; i < count; i++) {
-    const a = r() * Math.PI * 2, d = radius * (0.75 + r() * 0.55), x = center.x + Math.cos(a) * d, z = center.z + Math.sin(a) * d, h = 7 + r() * 11;
-    M.compose(p.set(x, 0, z), q.identity(), s.set(1, h * 0.45, 1)); trunks.setMatrixAt(i, M);
-    if (r() < 0.35) {
-      M.compose(p.set(x, h * 0.18, z), q.identity(), s.set(h * 0.22, h * 0.9, h * 0.22)); cones.setMatrixAt(nc, M);
-      cones.setColorAt(nc++, col.setHSL(0.36 + r() * 0.05, 0.3 + r() * 0.15, 0.08 + r() * 0.05));
-    } else {
-      for (let k = 0; k < 3; k++) { if (nl >= count * 3) break;
-        const rr = h * (0.22 + r() * 0.1);
-        M.compose(p.set(x + (r() - 0.5) * rr, h * (0.55 + r() * 0.3), z + (r() - 0.5) * rr), q.setFromEuler(new THREE.Euler(r(), r() * 3, r())), s.set(rr, rr * (0.8 + r() * 0.3), rr));
-        leaves.setMatrixAt(nl, M); leaves.setColorAt(nl++, col.setHSL(0.25 + r() * 0.08, 0.3 + r() * 0.15, 0.1 + r() * 0.07));
-      }
+// patru tipuri de copaci (două foioase, două rășinoase), fiecare dintr-o singură geometrie cu zeci de smocuri neregulate,
+// multiplicate cu InstancedMesh: silueta e cu goluri și cu margini zimțate, nu bile sau conuri perfecte.
+function mergeGeos(list) {
+  const pos = [], nrm = [], uv = [], col = [], idx = []; let off = 0;
+  for (const { geo, color } of list) {
+    const p = geo.attributes.position, n = geo.attributes.normal, u = geo.attributes.uv, c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nrm.push(n.getX(i), n.getY(i), n.getZ(i)); uv.push(u.getX(i), u.getY(i)); const k = Array.isArray(color) ? color[i] : color; c.set(k); col.push(c.r, c.g, c.b); }
+    if (geo.index) for (let i = 0; i < geo.index.count; i++) idx.push(geo.index.getX(i) + off); else for (let i = 0; i < p.count; i++) idx.push(i + off);
+    off += p.count;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  return g;
+}
+function lumpy(geo, seed, amp) {
+  const p = geo.attributes.position, v = new THREE.Vector3(), r = rng(seed);
+  const bumps = Array.from({ length: 7 }, () => [new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), 0.08 + r() * amp]);
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = v.clone().normalize(); let k = 1; for (const [b, a] of bumps) k += a * Math.max(0, n.dot(b)) ** 2; v.multiplyScalar(k); p.setXYZ(i, v.x, v.y, v.z); }
+  geo.computeVertexNormals(); return geo;
+}
+function forestProto(kind, seed) {
+  const r = rng(seed), parts = [], tint = (l, jit = 0.04) => '#' + new THREE.Color().setHSL(0.27 + (r() - 0.5) * jit, 0.32, l).getHexString();
+  const trunk = new THREE.CylinderGeometry(0.018, 0.03, 0.55, 6); trunk.translate(0, 0.275, 0);
+  parts.push({ geo: trunk, color: '#4a3b2b' });
+  if (kind === 'broad') {
+    for (let i = 0; i < 11; i++) {
+      const a = r() * 6.28, d = Math.sqrt(r()) * 0.24, y = 0.62 + (r() - 0.35) * 0.3, rr = 0.1 + r() * 0.1;
+      const gg = lumpy(new THREE.SphereGeometry(1, 10, 7), seed * 17 + i, 0.35); gg.scale(rr, rr * 0.82, rr); gg.translate(Math.cos(a) * d, y, Math.sin(a) * d);
+      parts.push({ geo: gg, color: tint(0.07 + (y - 0.4) * 0.22 + r() * 0.04) });
+    }
+  } else {
+    const tiers = 9;
+    for (let i = 0; i < tiers; i++) {
+      const k = 1 - i / tiers, ch = 0.2, y = 0.14 + i * 0.095, rad = 0.2 * (0.18 + k * 0.82), geo = new THREE.ConeGeometry(rad, ch, 14, 1, true), p = geo.attributes.position, v = new THREE.Vector3(), ph = r() * 6;
+      for (let j = 0; j < p.count; j++) { v.fromBufferAttribute(p, j); const t = (ch / 2 - v.y) / ch, ang = Math.atan2(v.z, v.x), f = 1 + t * (0.28 * Math.sin(ang * 7 + ph) + 0.12 * Math.sin(ang * 13 + ph)); v.x *= f; v.z *= f; v.y -= t * t * ch * 0.3; p.setXYZ(j, v.x, v.y, v.z); }
+      geo.computeVertexNormals(); geo.translate(0, y + ch / 2, 0); geo.rotateY(r() * 6);
+      parts.push({ geo, color: tint(0.05 + (1 - k) * 0.012 + r() * 0.02, 0.06) });
     }
   }
-  leaves.count = nl; cones.count = nc;
-  for (const o of [leaves, cones, trunks]) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; grp.add(o); }
+  return mergeGeos(parts);
+}
+export function treeLine(center, radius = 95, count = 340) {
+  const grp = new THREE.Group(); grp.userData.treeLine = true;
+  const r = rng(77), protos = [['broad', 3], ['broad', 8], ['conifer', 5], ['conifer', 12]].map(([k, s]) => forestProto(k, s));
+  const lm = new THREE.MeshStandardMaterial({ roughness: 1, color: '#ffffff', vertexColors: true, map: leafMap(), bumpMap: leafMap(), bumpScale: 2 });
+  const per = protos.map(() => []);
+  for (let i = 0; i < count; i++) { const a = r() * Math.PI * 2, d = radius * (0.75 + r() * 0.55), h = 7 + r() * 11, pick = r() < 0.38 ? 2 + (r() < 0.5 ? 0 : 1) : (r() < 0.5 ? 0 : 1); per[pick].push([center.x + Math.cos(a) * d, center.z + Math.sin(a) * d, h, r()]); }
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
+  protos.forEach((geo, k) => {
+    const list = per[k], im = new THREE.InstancedMesh(geo, lm, Math.max(1, list.length)); im.count = list.length;
+    list.forEach(([x, z, h, rv], i) => {
+      const wd = h * (k < 2 ? 1.0 + rv * 0.5 : 0.7 + rv * 0.3);
+      M.compose(p.set(x, 0, z), q.setFromEuler(new THREE.Euler(0, rv * 40, 0)), s.set(wd, h, wd)); im.setMatrixAt(i, M);
+      im.setColorAt(i, col.setHSL(0.24 + rv * 0.12, 0.35, 0.8 + (rv - 0.5) * 0.4));
+    });
+    im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false; grp.add(im);
+  });
   return grp;
 }
 
@@ -166,6 +199,27 @@ function leafCardMap(kind) {
         for (const sd of [-1, 1]) { const l = 170 + r() * 85 | 0; g.strokeStyle = `rgb(${l},${l},${l})`; g.lineWidth = 5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + sd * len * (0.8 + r() * 0.3), y - len * 0.45); g.stroke(); }
       }
     }
+  } else if (kind === 'floare') {
+    // ciorchini de flori cu 5 petale (se colorează din culoarea vârfurilor) și câteva frunze mici
+    g.strokeStyle = 'rgb(70,55,45)'; g.lineWidth = 3;
+    for (let b = 0; b < 4; b++) { g.beginPath(); g.moveTo(n / 2, n); g.quadraticCurveTo(n * (0.2 + r() * 0.6), n * 0.55, n * (0.1 + r() * 0.8), n * (0.08 + r() * 0.3)); g.stroke(); }
+    for (let i = 0; i < 14; i++) { const x = n * (0.1 + r() * 0.8), y = n * (0.1 + r() * 0.8), rot = r() * 6.28; g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = 'rgb(120,120,120)'; g.beginPath(); g.ellipse(0, 0, 16, 7, 0, 0, 6.3); g.fill(); g.restore(); }
+    for (let i = 0; i < 70; i++) {
+      const x = n * (0.06 + r() * 0.88), y = n * (0.05 + r() * 0.88), R = 9 + r() * 9, rot = r() * 6.28, l = 215 + r() * 40 | 0;
+      g.save(); g.translate(x, y); g.rotate(rot);
+      for (let p = 0; p < 5; p++) { g.rotate(Math.PI * 2 / 5); g.fillStyle = `rgb(${l},${l - 6},${l - 4})`; g.beginPath(); g.ellipse(R * 0.55, 0, R * 0.55, R * 0.42, 0, 0, 6.3); g.fill(); }
+      g.fillStyle = 'rgb(150,110,60)'; g.beginPath(); g.arc(0, 0, R * 0.16, 0, 6.3); g.fill(); g.restore();
+    }
+  } else if (kind === 'salcie') {
+    // fire lungi, atârnate, cu frunze înguste pe ambele părți
+    for (let b = 0; b < 7; b++) {
+      const x0 = n * (0.06 + b * 0.14 + r() * 0.04), sway = (r() - 0.5) * n * 0.06;
+      g.strokeStyle = 'rgb(110,95,70)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x0, 0); g.quadraticCurveTo(x0 + sway, n * 0.5, x0 - sway * 0.5, n); g.stroke();
+      for (let i = 0; i < 52; i++) {
+        const t = (i + r()) / 52, y = t * n, x = x0 + sway * 2 * t * (1 - t) * 2 - sway * 0.5 * t * t;
+        for (const sd of [-1, 1]) { const l = 160 + r() * 95 | 0; g.save(); g.translate(x, y); g.rotate(sd * (0.7 + r() * 0.5)); g.fillStyle = `rgb(${l},${l},${l})`; g.beginPath(); g.ellipse(0, n * 0.03, n * 0.012, n * 0.034, 0, 0, 6.3); g.fill(); g.restore(); }
+      }
+    }
   } else {
     // ramură cu frunze ovale, fiecare cu altă nuanță și cu nervura din mijloc
     g.strokeStyle = 'rgb(95,80,65)'; g.lineWidth = 3;
@@ -190,7 +244,7 @@ function cardMaterial(kind) {
   return (cardMats[kind] = mt);
 }
 // clumps: [[x, y, z, rx, ry, rz], ...]; size = latura unei cărți (m); dens = cărți pe m² de suprafață
-function foliage(g, clumps, color, seed, { kind = 'frunze', size = 0.7, dens = 9, droop = 0 } = {}) {
+export function foliage(g, clumps, color, seed, { kind = 'frunze', size = 0.7, dens = 9, droop = 0, core: coreK = 0.62 } = {}) {
   const r = rng(seed * 13 + 1), pos = [], nrm = [], uv = [], col = [], idx = [];
   const base = new THREE.Color(color), c = new THREE.Color(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), o = new THREE.Vector3(), nn = new THREE.Vector3();
   const corners = [[-0.5, -0.5, 0, 0], [0.5, -0.5, 1, 0], [0.5, 0.5, 1, 1], [-0.5, 0.5, 0, 1]];
@@ -220,9 +274,9 @@ function foliage(g, clumps, color, seed, { kind = 'frunze', size = 0.7, dens = 9
   const mesh = new THREE.Mesh(geo, cardMaterial(kind)); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
   // miez închis, ca prin coroană să nu se vadă cerul ca printr-o sită
   const core = m(shade(color, kind === 'ac' ? -0.02 : -0.08), { roughness: 1 });
-  for (const [cx, cy, cz, rx, ry, rz] of clumps) { const s2 = new THREE.Mesh(clumpGeo(seed % 6), core); s2.scale.set(rx * 0.62, ry * 0.62, rz * 0.62); s2.position.set(cx, cy, cz); s2.castShadow = true; s2.receiveShadow = true; g.add(s2); }
+  if (coreK > 0) for (const [cx, cy, cz, rx, ry, rz] of clumps) { const s2 = new THREE.Mesh(clumpGeo(seed % 6), core); s2.scale.set(rx * coreK, ry * coreK, rz * coreK); s2.position.set(cx, cy, cz); s2.castShadow = true; s2.receiveShadow = true; g.add(s2); }
 }
-function limb(r0, r1, a, b, material) {
+export function limb(r0, r1, a, b, material) {
   const len = a.distanceTo(b), o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 7), material);
   o.position.copy(a).add(b).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); o.castShadow = true; return o;
 }

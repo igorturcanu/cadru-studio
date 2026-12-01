@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { shade, CATALOG, BY_TYPE, buildItem, FLOORS, floorTexture, grassTexture, WALL_COLORS, mat, WALL_FINISHES, finishTexture, roofTexture, STRUCTURES, PARTITIONS, KITCHEN_PALETTES, PATH_MATS, ZONE_TYPES, gardenTexture, FAMILIES, familyOf } from './catalog.js';
 import { KIT_HANDLES, KIT_FRONTS } from './furniture.js';
-import { KITCHENS, BATHS, KITCHEN_TYPES, BATH_TYPES, GARDENS, BEDROOMS, BEDROOM_TYPES } from './layouts.js';
+import { KITCHENS, BATHS, KITCHEN_TYPES, BATH_TYPES, GARDENS, gardenFromText, BEDROOMS, BEDROOM_TYPES } from './layouts.js';
 import { entranceDoor, interiorDoor, garageDoor, windowExtras, windowCurtain, ENTRANCE_STYLES, INTERIOR_NEW, GARAGE_STYLES, WINDOW_NEW, CURTAINS, isGarage } from './openings.js';
 import { REGIONS, PRICES, TOOLS, ROOF_COVERS, PRICE_INFO, applyPriceFile, costLines } from './costs.js';
+import { flowerBedZone } from './natural.js';
 import { skyTexture as natureSky, treeLine, grassField } from './nature.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
 import { M, sbox, cylinder, ball } from './realism.js';
@@ -1723,7 +1724,7 @@ function gardenMat(kind, id) {
   if (!gMats.has(k)) {
     const water = kind === 'zone' && ZONE_TYPES[id] && ZONE_TYPES[id].water;
     gMats.set(k, water ? new THREE.MeshPhysicalMaterial({ color: '#2f7fa6', roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.88, clearcoat: 1 })
-      : new THREE.MeshStandardMaterial({ map: gardenTexture(kind, id), roughness: id === 'terasa' || id === 'lemn' ? 0.7 : 0.95 }));
+      : (() => { const tx = gardenTexture(kind, id), hard = kind === 'path' || id === 'pavaj' || id === 'pietris'; return new THREE.MeshStandardMaterial({ map: tx, bumpMap: hard ? tx : null, bumpScale: 1.4, roughness: id === 'terasa' || id === 'lemn' ? 0.7 : 0.95 }); })());
   }
   return gMats.get(k);
 }
@@ -1752,7 +1753,16 @@ function buildGarden3D() {
       z.pts.forEach((p, i) => { const q = z.pts[(i + 1) % z.pts.length], L = dist(p[0], p[1], q[0], q[1]);
         const m = new THREE.Mesh(new THREE.BoxGeometry(L, 0.1, 0.04), edge); m.position.set((p[0] + q[0]) / 2, 0.05, (p[1] + q[1]) / 2); m.rotation.y = -Math.atan2(q[1] - p[1], q[0] - p[0]); m.castShadow = true; m.userData.ref = ref; world.add(m); });
     }
+    if (def.kerb) { // bordură din piatră/beton în jurul stratului
+      const kb = mat(def.kerb, { roughness: 0.85 });
+      z.pts.forEach((p, i) => { const q = z.pts[(i + 1) % z.pts.length], L = dist(p[0], p[1], q[0], q[1]);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(L + 0.04, 0.09, 0.09), kb); m.position.set((p[0] + q[0]) / 2, 0.045, (p[1] + q[1]) / 2); m.rotation.y = -Math.atan2(q[1] - p[1], q[0] - p[0]); m.castShadow = m.receiveShadow = true; m.userData.ref = ref; world.add(m); });
+    }
     if (def.flowers) {
+      flowerBedZone(world, z.pts, polyArea(z.pts), z.colors, inPoly, 7 + (z.id.length));
+      continue;
+    }
+    if (false) {
       // flori: tulpini cu frunze și flori colorate, distribuite întâmplător în strat
       const xs = z.pts.map((p) => p[0]), ys = z.pts.map((p) => p[1]);
       const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -1781,6 +1791,18 @@ function buildGarden3D() {
       const [ax, ay] = pa.pts[i], [bx, by] = pa.pts[i + 1], L = dist(ax, ay, bx, by); if (L < 0.01) continue;
       const nx = -(by - ay) / L * hw, ny = (bx - ax) / L * hw;
       flatPoly([[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny]], 0.016, m, size, ref);
+    }
+    // borduri din beton pe margini, ca la un trotuar real (nu la lemn și piatră naturală)
+    if (['pavele', 'pavele_rosii', 'dale', 'pietris', 'beton'].includes(pa.mat) && pa.w >= 0.6) {
+      const km = mat(pa.mat === 'pietris' ? '#8f8b84' : '#cfcbc3', { roughness: 0.9 }), kw = pa.mat === 'pietris' ? 0.035 : 0.07;
+      for (let i = 0; i < pa.pts.length - 1; i++) {
+        const [ax, ay] = pa.pts[i], [bx, by] = pa.pts[i + 1], L = dist(ax, ay, bx, by); if (L < 0.05) continue;
+        const nx = -(by - ay) / L, ny = (bx - ax) / L;
+        for (const sd of [-1, 1]) {
+          const o = sd * (hw + kw / 2 - 0.005), kb = sbox(L + (i < pa.pts.length - 2 ? 0 : 0.03), 0.075, kw, 0.012, km, (ax + bx) / 2 + nx * o, 0, (ay + by) / 2 + ny * o, { seg: 2 });
+          kb.rotation.y = -Math.atan2(by - ay, bx - ax); kb.userData.ref = ref; world.add(kb);
+        }
+      }
     }
     // îmbinări rotunjite la colțuri
     for (let i = 1; i < pa.pts.length - 1; i++) { const [cx, cy] = pa.pts[i]; flatPoly([...Array(20)].map((_, j) => [cx + Math.cos(j / 20 * Math.PI * 2) * hw, cy + Math.sin(j / 20 * Math.PI * 2) * hw]), 0.015, m, size, ref); }
@@ -2936,7 +2958,7 @@ function renderCatalog() {
     h = `<div class="cat-head"><button class="back" id="catBack" aria-label="${t('Înapoi la categorii')}">←</button><h4>${catIcon(curCat)} ${esc(t(curCat))}</h4></div>`;
     const CL = CAT_LAYOUTS[curCat];
     if (CL) h += `<div class="grp-t">⭐ ${t(CL[2])} <small>${t('se pun toate odată în cameră')}</small></div><div class="lay-cards">${CL[1].map((L) => `<button class="lay-card" data-lay="${CL[0]}:${L.id}"><span class="em">${catIcon(curCat)}</span><b>${esc(t(L.name))}</b><small>${esc(L.size)}</small></button>`).join('')}</div>`;
-    if (curCat === 'Grădină') h += `<div class="grp-t">⭐ ${t('Pachete de grădină')} <small>${t('se pun toate odată')}</small></div><div class="lay-cards">${GARDENS.map((g) => `<button class="lay-card" data-garden="${g.id}"><span class="em">${g.icon}</span><b>${esc(t(g.name))}</b><small>${esc(g.size)}</small></button>`).join('')}</div>`;
+    if (curCat === 'Grădină') h += `<div class="grp-t">✨ ${t('Descrie grădina ta')} <small>${t('gratuit, fără AI')}</small></div><div style="display:flex;gap:6px;margin-bottom:8px"><input id="gardenTxt" placeholder="${t('ex: grădină 10x7 cu prundiș alb, agave, alee de dale, bolarzi')}" style="flex:1;min-width:0"><button id="gardenGo" class="btn">${t('Generează')}</button></div><div class="grp-t">⭐ ${t('Pachete de grădină')} <small>${t('se pun toate odată')}</small></div><div class="lay-cards">${GARDENS.map((g) => `<button class="lay-card" data-garden="${g.id}"><span class="em">${g.icon}</span><b>${esc(t(g.name))}</b><small>${esc(g.size)}</small></button>`).join('')}</div>`;
     const multi = groups.size > 1;
     for (const [k, arr] of groups) h += `<div class="grp-t">${esc(t(k || (multi ? 'Alte modele' : 'Toate modelele')))} <small>${arr.length}</small></div><div class="items">${arr.map(itemBtn).join('')}</div>`;
     h += `<p class="hint">${t('Clic pe un obiect îl adaugă în mijlocul planului. Apoi îl muți cu mouse-ul.')}</p>`;
@@ -2949,12 +2971,17 @@ function renderCatalog() {
     const rm = targetRoom(curCat); if (!rm) return toast(t('Desenează mai întâi o cameră, apoi alege aranjamentul.'));
     sel = { kind: 'room', id: rm.id }; applyLayout(rm, b.dataset.lay); closeLeft();
   }));
-  box.querySelectorAll('[data-garden]').forEach((b) => b.addEventListener('click', () => {
-    const G = GARDENS.find((g) => g.id === b.dataset.garden), r = c2d.getBoundingClientRect();
+  function putGarden(G) {
+    const r = c2d.getBoundingClientRect();
     const [cx, cy] = r.width > 2 ? toW(r.width / 2, r.height / 2) : [sceneCenter.x, sceneCenter.z];
+    for (const [type, pts] of (G.zones || [])) P.zones.push({ id: uid('z'), type, pts: pts.map(([x, y]) => [snapV(cx + x), snapV(cy + y)]) });
+    for (const [mat, w, pts] of (G.paths || [])) P.paths.push({ id: uid('a'), pts: pts.map(([x, y]) => [snapV(cx + x), snapV(cy + y)]), w, mat });
     let last; for (const [type, dx, dy, rot, ex] of G.items) if (BY_TYPE[type]) last = addItem(type, snapV(cx + dx), snapV(cy + dy), rot, { ...ex });
     if (last) sel = { kind: 'item', id: last.id }; setTool('select'); changed(); toast(`${t('Pachet pus')}: ${G.name} (${G.size}).`); closeLeft();
-  }));
+  }
+  box.querySelectorAll('[data-garden]').forEach((b) => b.addEventListener('click', () => putGarden(GARDENS.find((g) => g.id === b.dataset.garden))));
+  { const go = box.querySelector('#gardenGo'), gt = box.querySelector('#gardenTxt');
+    if (go) go.addEventListener('click', () => { const G = gardenFromText(gt.value); if (!G.found) return toast(t('Nu am înțeles. Încearcă: „grădină 10x7 cu prundiș alb, agave, alee de dale și bolarzi”.')); putGarden(G); }); }
   box.querySelectorAll('.item[data-type]').forEach((b) => b.addEventListener('click', () => {
     const r = c2d.getBoundingClientRect();
     let [x, y] = r.width > 2 ? toW(r.width / 2, r.height / 2) : [sceneCenter.x, sceneCenter.z];

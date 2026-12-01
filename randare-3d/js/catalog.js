@@ -270,6 +270,13 @@ export const CATALOG = [
   { type: 'copac_magnolie', name: 'Magnolie înflorită', cat: 'Copaci și flori', icon: '🌸', w: 3, d: 3, h: 4.5, color: '#4f7f3a', c2: '#f7eef0', c1n: 'Frunze', c2n: 'Flori', garden: true },
   { type: 'copac_cedru', name: 'Cedru (ramuri etajate)', cat: 'Copaci și flori', icon: '🌲', w: 4, d: 4, h: 6, color: '#3f6b4a', garden: true },
   { type: 'copac_cipres', name: 'Chiparos (coloană)', cat: 'Copaci și flori', icon: '🌲', w: 1.0, d: 1.0, h: 5, color: '#2f5734', garden: true },
+  { type: 'tufa_buxus', name: 'Tufă rotundă (buxus)', cat: 'Copaci și flori', icon: '🟢', w: 0.7, d: 0.7, h: 0.7, color: '#3f6f35', garden: true },
+  { type: 'tufa_buxus_mare', name: 'Bilă mare de buxus', cat: 'Copaci și flori', icon: '🟢', w: 1.1, d: 1.1, h: 1.1, color: '#3a6a33', garden: true },
+  { type: 'topiar_spirala', name: 'Topiar în spirală', cat: 'Copaci și flori', icon: '🌀', w: 0.8, d: 0.8, h: 1.8, color: '#356a33', garden: true },
+  { type: 'copac_pom', name: 'Copac tuns în nori', cat: 'Copaci și flori', icon: '🌳', w: 2.4, d: 2.4, h: 2.6, color: '#4f7a45', garden: true },
+  { type: 'agave', name: 'Agave', cat: 'Copaci și flori', icon: '🪴', w: 0.9, d: 0.9, h: 0.7, color: '#6f958b', garden: true },
+  { type: 'planta_rosie', name: 'Plantă cu frunze roșii', cat: 'Copaci și flori', icon: '🌿', w: 0.8, d: 0.8, h: 0.8, color: '#8a2a46', garden: true },
+  { type: 'hosta', name: 'Hosta (frunze late)', cat: 'Copaci și flori', icon: '🍃', w: 0.8, d: 0.8, h: 0.45, color: '#4f8a4a', garden: true },
   { type: 'copac_bambus', name: 'Bambus', cat: 'Copaci și flori', icon: '🎋', w: 1.6, d: 1.6, h: 4.5, color: '#6f9a45', garden: true },
   { type: 'copac_stejar', name: 'Stejar bătrân', cat: 'Copaci și flori', icon: '🌳', w: 5, d: 5, h: 7, color: '#4a7a35', garden: true },
   { type: 'flori_hortensii', name: 'Hortensii', cat: 'Copaci și flori', icon: '💠', w: 1.6, d: 0.8, h: 0.8, color: '#7aa0e8', c2: '#e8a0c8', c1n: 'Flori 1', c2n: 'Flori 2', garden: true },
@@ -1471,41 +1478,86 @@ export const KITCHEN_PALETTES = [
 ];
 
 // ---------- Texturi pentru alei și zone de grădină ----------
+const tone = (base, r, k) => { const c = new THREE.Color(base), h = {}; c.getHSL(h); c.setHSL(h.h + (r() - 0.5) * 0.012, h.s * (0.9 + r() * 0.2), Math.max(0, Math.min(1, h.l + (r() - 0.5) * k))); return '#' + c.getHexString(); };
+// o piatră/pavelă cu margini teșite (lumină sus-stânga, umbră jos-dreapta), pete și granulație
+function block(g, r, x, y, w, h, base, k = 0.14, rad = 6) {
+  const col = tone(base, r, k), c = new THREE.Color(col);
+  g.fillStyle = col; g.beginPath(); g.roundRect(x, y, w, h, rad); g.fill();
+  const gr = g.createLinearGradient(x, y, x + w * 0.6, y + h); gr.addColorStop(0, 'rgba(255,255,255,0.10)'); gr.addColorStop(1, 'rgba(0,0,0,0.10)'); g.fillStyle = gr; g.beginPath(); g.roundRect(x, y, w, h, rad); g.fill();
+  g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.28)'; g.beginPath(); g.moveTo(x + rad, y + 1); g.lineTo(x + w - rad, y + 1); g.moveTo(x + 1, y + rad); g.lineTo(x + 1, y + h - rad); g.stroke();
+  g.strokeStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.moveTo(x + rad, y + h - 1); g.lineTo(x + w - rad, y + h - 1); g.moveTo(x + w - 1, y + rad); g.lineTo(x + w - 1, y + h - rad); g.stroke();
+  for (let i = 0; i < Math.max(30, w * h / 260); i++) { const q = r(); g.fillStyle = q > 0.5 ? `rgba(255,255,255,${0.05 + r() * 0.1})` : `rgba(0,0,0,${0.05 + r() * 0.1})`; g.fillRect(x + 3 + r() * (w - 6), y + 3 + r() * (h - 6), 1 + r() * 2, 1 + r() * 2); }
+  void c;
+}
+// rosturi: nisip închis, cu fire de iarbă/mușchi rare
+function joints(g, r, s, sand, moss = 0.02) {
+  g.fillStyle = sand; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < s * s / 90; i++) { g.fillStyle = r() > 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.08)'; g.fillRect(r() * s, r() * s, 1 + r() * 2, 1 + r() * 2); }
+  void moss;
+}
+function mossOnJoints(g, r, s, n) { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${70 + r() * 30},${100 + r() * 40},${50 + r() * 20},${0.25 + r() * 0.3})`; g.beginPath(); g.arc(r() * s, r() * s, 1 + r() * 2.5, 0, 6.3); g.fill(); } }
 function pavers(seed, base = '#a59a8e') {
-  return canvasTex(512, (g, s) => {
-    const r = rng(seed); g.fillStyle = '#6f675e'; g.fillRect(0, 0, s, s);
+  return canvasTex(1024, (g, s) => {
+    const r = rng(seed); joints(g, r, s, '#7b7266');
     const bw = s / 4, bh = s / 8;
-    for (let y = 0; y < 8; y++) for (let x = -1; x < 5; x++) {
-      const c = new THREE.Color(base); const hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, hsl.s, hsl.l + (r() - 0.5) * 0.12);
-      g.fillStyle = '#' + c.getHexString(); g.fillRect(x * bw + (y % 2) * bw / 2 + 2, y * bh + 2, bw - 4, bh - 4);
-    }
+    for (let y = 0; y < 8; y++) for (let x = -1; x < 5; x++) block(g, r, x * bw + (y % 2) * bw / 2 + 3, y * bh + 3, bw - 6, bh - 6, base, 0.14, 7);
+    mossOnJoints(g, r, s, 160);
   });
 }
 function slabs(seed, base, n) {
-  return canvasTex(512, (g, s) => {
-    const r = rng(seed); g.fillStyle = '#7d776f'; g.fillRect(0, 0, s, s); const ts = s / n;
+  return canvasTex(1024, (g, s) => {
+    const r = rng(seed); joints(g, r, s, '#857e72'); const ts = s / n;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const c = new THREE.Color(base); const hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, hsl.s, hsl.l + (r() - 0.5) * 0.08);
-      g.fillStyle = '#' + c.getHexString(); g.fillRect(x * ts + 3, y * ts + 3, ts - 6, ts - 6);
-      g.globalAlpha = 0.07; for (let k = 0; k < 60; k++) { g.fillStyle = r() > 0.5 ? '#000' : '#fff'; g.fillRect(x * ts + r() * ts, y * ts + r() * ts, 2, 2); } g.globalAlpha = 1;
+      block(g, r, x * ts + 4, y * ts + 4, ts - 8, ts - 8, base, 0.09, 5);
+      if (r() < 0.35) { g.strokeStyle = 'rgba(0,0,0,0.16)'; g.lineWidth = 1; g.beginPath(); const sx = x * ts + ts * (0.2 + r() * 0.6), sy = y * ts + ts * (0.2 + r() * 0.6); g.moveTo(sx, sy); g.lineTo(sx + (r() - 0.5) * ts * 0.5, sy + (r() - 0.5) * ts * 0.5); g.stroke(); }
     }
+    mossOnJoints(g, r, s, 90);
   });
 }
 function flagstone(seed) {
-  return canvasTex(512, (g, s) => {
-    const r = rng(seed); g.fillStyle = '#5e6b4f'; g.fillRect(0, 0, s, s);
-    for (let i = 0; i < 26; i++) {
-      const cx = r() * s, cy = r() * s, rad = 40 + r() * 45, c = new THREE.Color('#b9b1a2'); const hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, hsl.s, hsl.l + (r() - 0.5) * 0.14);
-      g.fillStyle = '#' + c.getHexString(); g.beginPath();
-      for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2, rr = rad * (0.7 + r() * 0.3); const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr; k ? g.lineTo(px, py) : g.moveTo(px, py); }
-      g.closePath(); g.fill();
+  return canvasTex(1024, (g, s) => {
+    const r = rng(seed); g.fillStyle = '#5d564a'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < s * s / 120; i++) { g.fillStyle = r() > 0.5 ? 'rgba(0,0,0,0.18)' : 'rgba(120,110,90,0.25)'; g.fillRect(r() * s, r() * s, 2, 2); }
+    // plăci neregulate: poligoane cu margini ușor șuntate
+    for (let i = 0; i < 46; i++) {
+      const cx = r() * s, cy = r() * s, rad = 105 + r() * 70, col = tone('#b3ab9b', r, 0.18), n = 8 + Math.floor(r() * 4);
+      for (const ox of [-s, 0, s]) for (const oy of [-s, 0, s]) {
+        g.save(); g.translate(ox, oy); g.fillStyle = col; g.beginPath();
+        for (let k = 0; k < n; k++) { const a = k / n * 6.283, rr = rad * (0.86 + 0.14 * Math.sin(k * 2.3 + seed + i)), px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr * 0.88; k ? g.lineTo(px, py) : g.moveTo(px, py); }
+        g.closePath(); g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.28)'; g.stroke(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.2)'; g.stroke();
+        g.globalAlpha = 0.5; for (let k = 0; k < 40; k++) { g.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.16)'; g.fillRect(cx + (r() - 0.5) * rad * 1.3, cy + (r() - 0.5) * rad * 1.1, 2 + r() * 3, 2 + r() * 3); } g.globalAlpha = 1; g.restore();
+      }
     }
+    mossOnJoints(g, r, s, 200);
   });
 }
 function gravel(seed, base = '#c9c1b2') {
-  return canvasTex(512, (g, s) => {
-    const r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, s, s);
-    for (let i = 0; i < 9000; i++) { const c = new THREE.Color(base); c.offsetHSL(0, 0, (r() - 0.5) * 0.35); g.fillStyle = '#' + c.getHexString(); g.beginPath(); g.arc(r() * s, r() * s, 1 + r() * 2.5, 0, Math.PI * 2); g.fill(); }
+  return canvasTex(1024, (g, s) => {
+    const r = rng(seed); g.fillStyle = tone(base, r, 0); g.fillRect(0, 0, s, s); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 0, s, s);
+    // pietricele individuale: elipse cu lumină și umbră, în mai multe nuanțe
+    for (let i = 0; i < 2300; i++) {
+      const x = r() * s, y = r() * s, rx = 6 + r() * 9, ry = rx * (0.6 + r() * 0.4), col = tone(base, r, 0.5);
+      for (const ox of x < 12 ? [0, s] : x > s - 12 ? [-s, 0] : [0]) {
+        g.save(); g.translate(x + ox, y); g.rotate(r() * 3.14); g.fillStyle = col; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.3); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.22)'; g.beginPath(); g.ellipse(-rx * 0.25, -ry * 0.3, rx * 0.5, ry * 0.4, 0, 0, 6.3); g.fill();
+        g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 1; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0.2, 2.4); g.stroke(); g.restore();
+      }
+    }
+  });
+}
+function pebbles(seed, base, dark) {
+  return canvasTex(1024, (g, s) => {
+    const r = rng(seed); g.fillStyle = dark ? '#0d0d0e' : '#8d887e'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 1500; i++) {
+      const x = r() * s, y = r() * s, rx = 11 + r() * 15, ry = rx * (0.62 + r() * 0.3), col = tone(base, r, dark ? 0.2 : 0.08);
+      for (const ox of [-s, 0, s]) for (const oy of [-s, 0, s]) {
+        const px = x + ox, py = y + oy; if (px < -30 || px > s + 30 || py < -30 || py > s + 30) continue;
+        g.save(); g.translate(px, py); g.rotate(r() * 3.14);
+        g.fillStyle = col; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.3); g.fill();
+        const gr = g.createRadialGradient(-rx * 0.3, -ry * 0.35, 1, 0, 0, rx); gr.addColorStop(0, dark ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.5)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.28)');
+        g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.3); g.fill(); g.restore();
+      }
+    }
   });
 }
 function lawn(seed) {
@@ -1524,15 +1576,18 @@ export const PATH_MATS = {
   pavele_rosii: { name: 'Pavele roșiatice', size: 1.6, make: () => pavers(33, '#a3634a') },
   dale: { name: 'Dale de beton 40×40', size: 1.6, make: () => slabs(35, '#bdb8ae', 4) },
   piatra: { name: 'Piatră naturală', size: 2.4, make: () => flagstone(37) },
+  pasi: { name: 'Pași de dale în gazon', size: 1.6, make: () => slabs(36, '#d4d0c7', 2) },
   pietris: { name: 'Pietriș', size: 1.2, make: () => gravel(39) },
   lemn: { name: 'Deck din lemn', size: 2.0, make: () => planks('#9b6a42', 0.12, 41) },
 };
 export const ZONE_TYPES = {
   gazon: { name: 'Gazon', size: 4, make: () => lawn(43) },
-  flori: { name: 'Strat de flori', size: 1.2, make: () => soil(45), flowers: true },
-  pietris: { name: 'Pietriș decorativ', size: 1.2, make: () => gravel(47, '#d8d2c4') },
+  flori: { name: 'Strat de flori', size: 1.2, make: () => soil(45), flowers: true, kerb: '#a8654a' },
+  pietris: { name: 'Pietriș decorativ', size: 1.2, make: () => gravel(47, '#d8d2c4'), kerb: '#8f8b84' },
   terasa: { name: 'Terasă din lemn', size: 2.0, make: () => planks('#a0703f', 0.12, 49) },
   pavaj: { name: 'Pavaj', size: 1.6, make: () => pavers(51) },
+  prundis_alb: { name: 'Prundiș alb (bolovani)', size: 1.4, make: () => pebbles(53, '#f1eee6', false), kerb: '#6b6b70' },
+  prundis_negru: { name: 'Prundiș negru (bolovani)', size: 1.4, make: () => pebbles(55, '#2a2a2c', true), kerb: '#2b2b2e' },
   apa: { name: 'Iaz / apă', size: 3, make: () => canvasTex(64, (g, s) => { g.fillStyle = '#3f8fb5'; g.fillRect(0, 0, s, s); }), water: true },
 };
 const gCache = {};
@@ -1566,6 +1621,7 @@ export const FAMILIES = [
   ['Lumini de tavan', ['lustra', 'lustra_liniara', 'lustra_inel', 'pendul_sferic', 'candelabru', 'plafoniera_rotunda', 'plafoniera_patrata', 'ventilator_tavan', 'spot_tavan', 'spot_sina']],
   ['Aplice', ['aplica', 'aplica_arc']],
   ['Copaci', ['copac', 'brad', 'pom', 'mesteacan', 'tuia', 'copac_salcie', 'copac_palmier', 'copac_maslin', 'copac_cires', 'copac_artar', 'copac_magnolie', 'copac_cedru', 'copac_cipres', 'copac_bambus', 'copac_stejar']],
+  ['Tufe, topiare și plante decorative', ['tufa_buxus', 'tufa_buxus_mare', 'topiar_spirala', 'copac_pom', 'agave', 'planta_rosie', 'hosta', 'tuia', 'iarba_decorativa']],
   ['Flori și plante', ['flori', 'lavanda', 'flori_trandafiri', 'flori_lalele', 'flori_margarete', 'flori_hortensii', 'flori_floarea_soarelui', 'flori_pajiste', 'ghiveci', 'planta', 'planta_mare']],
   ['Piscine', ['piscina_dreapta', 'piscina_rotunda', 'piscina_l', 'piscina_ovala', 'piscina_infinity', 'piscina_trepte', 'piscina_jacuzzi']],
   ['Paturi', ['pat', 'pat_platforma', 'pat_sertare', 'pat_boxspring', 'pat_fier', 'pat_capitonat', 'pat_simplu']],
