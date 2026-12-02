@@ -928,8 +928,82 @@ function templateCurteLux() {
   addItem('jardiniera', 4, -0.6, 0, { w: 6 }); plantRow(0.5, -2.6, 8.5, 1.0); addItem('copac', -4, -5, 0, { w: 5, h: 8 }); addItem('brad', 23, 3, 0, { h: 9 }); addItem('brad', -5, 16, 0, { h: 10 }); addItem('brad', 23, 17, 0, { h: 11 });
   P.env.hour = 19; P.env.north = 200; P.env.roof = 'plat_streasina'; P.env.fasciaColor = '#2c2f33'; P.env.wallColor = '#f4f3ef';
 }
+// vilă modernă neagră cu etaj în consolă: ramă portal, lamele, zid din piatră, trepte cu LED, terasă peste garaj
+function templateVilaNeagra(alba = false) {
+  P = emptyProject(); P.name = alba ? t('Vilă albă contemporană cu ramă neagră') : t('Vilă modernă neagră cu etaj în consolă');
+  // parter: living deschis, hol cu scară, baie, spălătorie și garaj dublu
+  addRoom(0, 0, 10, 12, t('Living, bucătărie și dining'), 'stejar'); addRoom(10, 5, 14, 12, t('Hol'), 'marmura');
+  addRoom(10, 2.5, 14, 5, t('Baie'), 'marmura'); addRoom(10, 0, 14, 2.5, t('Spălătorie'), 'gresie'); addRoom(14, 0, 20, 12, t('Garaj'), 'beton');
+  setWallH(3.2);
+  addOpening('glasswall', 5, 12, { w: 7.4, h: 2.95 }); addOpening('pivot', 11.3, 12, { w: 1.4, h: 2.95 }); setStyle(addOpening('window', 13.05, 12, { w: 1.5, h: 2.95, sill: 0 }), 'fixa');
+  setStyle(addOpening('garage', 17, 12, { w: 5.0, h: 2.7 }), 'garaj', { frame: 'lemn' });
+  addOpening('glasswall', 6.4, 0, { w: 6.4, h: 2.95 }); addOpening('glasswall', 0, 8.2, { w: 4.6, h: 2.95 });
+  setStyle(addOpening('window', 12, 0, { w: 1.6, h: 0.6, sill: 1.8 }), 'panoramica'); setStyle(addOpening('window', 20, 6, { w: 2.4, h: 0.5, sill: 2.0 }), 'panoramica');
+  addOpening('door', 10, 9.6, { w: 1.0 }); addOpening('door', 14, 10.6, { w: 0.9 }); addOpening('door', 11.2, 5, { w: 0.8 }); addOpening('door', 12.8, 2.5, { w: 0.8 });
+  for (const o of P.openings) if (!isGarage(o.style)) o.frame = 'negru';
+  facade(10, 12, 14, 12, 'piatra'); facade(14, 12, 20, 12, 'lemn');
+  // interior parter
+  addItem('bucatarie', 0.32, 3.4, 270, { w: 5.0, color: '#26282b', color2: '#d8d3ca' }); addItem('insula', 2.2, 3.4, 270, { w: 2.6, color: '#d8d3ca' });
+  addItem('masa', 6.3, 3.4, 0, { w: 2.4, d: 1.0, color: '#3a2a1e' }); for (const x of [5.6, 7.0]) { addItem('scaun', x, 4.15, 180); addItem('scaun', x, 2.65, 0); }
+  addItem('candelabru', 6.3, 3.4, 0, { w: 0.6, h: 0.6, elev: 2.4 });
+  livingSet(5.4, 9.4, 0, '#d9d4ca'); addItem('semineu', 9.62, 7.4, 270); addItem('planta_mare', 0.6, 11.4); addItem('planta_mare', 9.4, 11.4);
+  for (const [x, y] of [[2.5, 6.5], [7.5, 6.5], [2.5, 10], [7.5, 10], [4.5, 1.5], [8, 1.5]]) addItem('spot_tavan', x, y, 0, { elev: 3.18 });
+  addItem('scara_plutitoare', 13.4, 6.9, 0, { w: 0.95, d: 3.3, h: 3.45, color: '#2a2b2d' }); addItem('planta_mare', 10.6, 11.3); addItem('banca_moderna', 10.5, 7.5, 90);
+  addItem('dus_walkin', 10.6, 3.75, 90); addItem('lavoar_suspendat', 13.6, 3.75, 270); addItem('wc_suspendat', 12.2, 4.6, 180); addItem('masina_spalat', 10.5, 0.5, 0);
+  addItem('masina', 17, 6.5, 0, { color: '#1c1d20' }); addItem('raft', 19.6, 2.5, 270);
+  // soffit sub consola etajului, cu spoturi și LED
+  addItem('soffit', 7, 13.3, 0, { w: 14.2, d: 2.6, h: 0.24, elev: 3.2, color: '#1d1f22' });
+  addItem('zid_piatra', 10.05, 13.25, 90, { w: 2.5, d: 0.45, h: 3.2 });
+  addItem('trepte_led', 11.8, 12.85, 0, { w: 4.0, d: 1.5, h: 0.16 });
+  addItem('numar_casa', 13.95, 12.15, 0, { elev: 1.7 });
+  // etaj: iese 2,5 m în consolă peste intrare și living, terasă deasupra garajului
+  addLevel0Copy();
+  addRoom(0, 5, 6, 14.5, t('Dormitor matrimonial'), 'stejar'); addRoom(0, 1, 6, 5, t('Baie'), 'marmura'); addRoom(6, 5, 14, 9, t('Hol'), 'stejar');
+  addRoom(6, 9, 10, 14.5, t('Dormitor'), 'stejar'); addRoom(10, 9, 14, 14.5, t('Dormitor'), 'stejar'); addRoom(6, 1, 10, 5, t('Baie'), 'marmura'); addRoom(10, 1, 14, 5, t('Birou'), 'nuc');
+  setWallH(3.0);
+  setStyle(addOpening('window', 3, 14.5, { w: 4.8, h: 2.6, sill: 0.15 }), 'fixa'); setStyle(addOpening('window', 8, 14.5, { w: 3.0, h: 2.6, sill: 0.15 }), 'fixa');
+  setStyle(addOpening('window', 12, 14.5, { w: 2.6, h: 2.4, sill: 0.3 }), 'fixa');
+  addOpening('glasswall', 14, 7, { w: 2.8, h: 2.6 }); setStyle(addOpening('window', 0, 8.2, { w: 0.9, h: 2.4, sill: 0.3 }), 'inalta'); setStyle(addOpening('window', 0, 12.4, { w: 2.6, h: 2.2, sill: 0.3 }), 'fixa');
+  setStyle(addOpening('window', 3, 1, { w: 2.4, h: 1.0, sill: 1.3 }), 'panoramica'); setStyle(addOpening('window', 8, 1, { w: 1.6, h: 1.0, sill: 1.3 }), 'panoramica'); setStyle(addOpening('window', 12, 1, { w: 2.4, h: 1.6, sill: 0.8 }), 'panoramica');
+  addOpening('door', 6, 7.2); addOpening('door', 3, 5, { w: 0.8 }); addOpening('door', 8, 9); addOpening('door', 11.5, 9); addOpening('door', 8, 5, { w: 0.8 }); addOpening('door', 11.5, 5);
+  for (const o of P.openings) o.frame = 'negru';
+  facade(0, 14.5, 10, 14.5, 'lemn'); facade(6, 1, 14, 1, 'lemn');
+  bedroom(3, 6.2, 0); addItem('dulap', 0.35, 11.2, 270, { w: 2.4 }); addItem('fotoliu', 4.8, 13.4, 200, { color: '#d9d4ca' });
+  bedroom(8, 10.1, 0, false); bedroom(12, 10.1, 0, false);
+  addItem('cada_libera', 3, 2.3, 0); addItem('lavoar_dublu', 5.6, 3, 270); addItem('wc_suspendat', 0.45, 4.2, 90); addItem('dus_walkin', 8, 1.6, 0); addItem('lavoar_suspendat', 9.6, 3.6, 270); addItem('wc_suspendat', 6.45, 4.2, 90);
+  officeSet(12, 1.3, 0, 3); addItem('canapea', 9.5, 7.0, 90, { w: 2.0, color: '#6f7a80' }); addItem('planta_mare', 6.6, 8.5);
+  // ramă portal în jurul volumului din consolă și lamele în fața dormitorului mic
+  addItem('rama_portal', 5, 15.1, 0, { w: 10.7, d: 1.2, h: 3.65, elev: -0.3, t: 0.35, color: alba ? '#1c1d20' : '#e8e5de' });
+  addItem('lamele_fatada', 12, 14.72, 0, { w: 3.6, d: 0.22, h: 3.0, color: '#141517' });
+  // terasa de peste garaj: deck, parapet din sticlă, pergolă cu LED, lounge
+  addItem('volum', 17.55, 6, 0, { w: 7.1, d: 14.2, h: 0.03, fin: 'vopsea', color: '#8a6a4a' });
+  addItem('balustrada', 17.55, 13.0, 0, { w: 7.0 }); addItem('balustrada', 21.05, 6, 90, { w: 14.0 }); addItem('balustrada', 17.55, -1.0, 0, { w: 7.0 });
+  addItem('pergola_led', 17.8, 9.6, 0, { w: 5.0, d: 3.6, h: 2.6 }); addItem('lounge', 17.8, 9.6, 0, { w: 3.2, d: 2.3 }); addItem('ghiveci_mare', 15, 12.4); addItem('ghiveci_mare', 20.5, 12.4); addItem('ghiveci_mare', 20.5, 0); addItem('sezlong', 16.4, 3, 0); addItem('sezlong', 18.4, 3, 0);
+  P.cur = 0;
+  // curtea din față: alee din dale mari, bolarzi, palmieri, ierburi și pietriș alb
+  P.paths.push({ id: uid('a'), pts: [[11.8, 13.6], [11.8, 24]], w: 1.8, mat: 'dale' }); P.paths.push({ id: uid('a'), pts: [[17, 12.2], [17, 24]], w: 5.4, mat: 'pavele' });
+  P.zones.push({ id: uid('z'), type: 'prundis_alb', pts: [[0.2, 12.4], [9.6, 12.4], [9.6, 15.2], [0.2, 15.2]] });
+  for (const y of [15.5, 18, 20.5, 23]) { addItem('bolard_cub', 10.6, y); addItem('banda_led', 13.0, y, 90, { w: 2.0 }); }
+  for (const y of [14.5, 18.5, 22.5]) addItem('spot_sol', 14.0, y);
+  addItem('palmier', -4.6, 18.5, 0, { h: 5.4 }); addItem('palmier', 9.0, 20.2, 0, { h: 4.4 }); addItem('palmier', 21.4, 15.0, 0, { h: 5.0 });
+  plantRow(0.6, 16.0, 9.0, 1.2); addItem('jardiniera', 5, 12.75, 0, { w: 7.0, color: '#1d1f22' });
+  for (const x of [0.6, 3.2, 6.0, 8.8]) addItem('spot_sol', x, 15.4);
+  fenceLine('gard_lamele', -6, 25, 9, 25, [], 3); fenceLine('gard_lamele', 21, 25, 26, 25, [], 3);
+  addItem('poarta_auto_lamele', 17, 25, 0, { w: 6.0 }); addItem('poarta_lamele', 11.8, 25, 0, { w: 1.6 }); fenceLine('perete_led', 13, 25, 14, 25, [], 1); fenceLine('perete_led', 9, 25, 10.8, 25, [], 2);
+  // spate: terasă cu piscină, șezlonguri, foc de grădină și copaci
+  P.zones.push({ id: uid('z'), type: 'terasa', pts: [[-1, -0.15], [11, -0.15], [11, -4.5], [-1, -4.5]] });
+  addItem('piscina', 5, -7.6, 0, { w: 9.0, d: 3.6 }); for (const x of [1.5, 3, 7, 8.5]) addItem('sezlong', x, -4.0, 0);
+  P.zones.push({ id: uid('z'), type: 'pavaj', pts: [[-1, -4.5], [11, -4.5], [11, -10.4], [-1, -10.4]] });
+  addItem('foc_gradina', -3.6, -3, 0, { w: 1.0 }); addItem('lounge', -3.6, -5.2, 0, { w: 3.0, d: 2.2 }); addItem('palmier', -1.8, -11, 0, { h: 5 }); addItem('palmier', 12, -9, 0, { h: 4.6 });
+  for (const [x, y] of [[-8, 4], [-7, 14], [26, 3], [26, 18], [24, -8], [-7, -9]]) addItem('tuia', x, y, 0, { h: 4.2 });
+  addItem('copac', -10, 24, 0, { w: 5, h: 7 }); addItem('copac', 25, 11, 0, { w: 5, h: 7.5 });
+  P.env.hour = 17.6; P.env.lights = 'on'; P.env.north = 200; P.env.roof = 'plat_streasina'; P.env.cornisa = true; P.env.fasciaColor = '#1a1b1d'; P.env.wallColor = '#2b2d31'; P.env.allLevels = true;
+  if (alba) { P.env.wallColor = '#f3f1ec'; P.env.fasciaColor = '#f3f1ec'; P.env.hour = 16.5; P.env.lights = 'auto'; }
+}
 // modelele din galerie: [cheie, nume, descriere]
 const TEMPLATES = [
+  ['vila_neagra', 'Vilă modernă neagră cu etaj în consolă', '430 m² pe două niveluri, etaj în consolă cu ramă portal, lemn și lamele de aluminiu, zid din piatră luminat, trepte plutitoare cu LED, garaj dublu cu terasă deasupra, piscină și palmieri.'],
+  ['vila_alba', 'Vilă albă contemporană cu ramă neagră', '430 m² pe două niveluri, volum alb în consolă cu ramă portal neagră, lemn pe fațadă, zid din piatră, garaj dublu cu terasă și pergolă, piscină și palmieri.'],
   ['curte_lux', 'Casă parter cu curte de lux luminată', '160 m², curte de seară cu pergolă cu LED, piscină cu cascadă pe perete, iaz cu nuferi, balansoar, palmieri, zid cu nișe rotunde și gard din lamele cu iederă.'],
   ['etaj_modern', 'Casă modernă cu etaj și streșini din lemn', '235 m² pe două niveluri, streșini late cu lambriu de lemn și LED, terasă cu parapet din sticlă, garaj cu ușă din lemn, rame negre, piatră și lemn pe fațadă.'],
   ['casa_tabla', 'Casă modernă cu acoperiș din tablă', '120 m², acoperiș în două ape fără streașină, tablă fălțuită, ușă pivot, ferestre rotunde și înclinate, fațadă cu lemn.'],
@@ -3332,7 +3406,7 @@ $('#vBar').addEventListener('click', () => { if (tourRun) tourRun.stop = true; }
 
 $('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo);
 $('#projName').addEventListener('change', (e) => { P.name = e.target.value || t('Proiect'); commit(); });
-const TPL_FN = { curte_lux: templateCurteLux, etaj_modern: templateEtajModern, casa_tabla: templateCasaTabla, casa_o_apa: templateCasaOApa, vila_clasica: templateVilaClasica, parter_modern: templateParterModern, parter_l: templateParterL, parter_4ape: templateParter4Ape, parter_garaj: templateParterGaraj, apartament: templateApartament, casa: templateCasa, casa_etaj: templateCasaEtaj, casa_mica: templateCasaMica, casa_moderna: templateCasaModerna, vila: templateVila, bloc: templateBloc, duplex: templateDuplex, casa_familie: templateCasaFamilie, casa_scandinava: templateCasaScandinava, casa_compacta: templateCasaCompacta, casa_vacanta: templateCasaVacanta };
+const TPL_FN = { vila_alba: () => templateVilaNeagra(true), vila_neagra: templateVilaNeagra, curte_lux: templateCurteLux, etaj_modern: templateEtajModern, casa_tabla: templateCasaTabla, casa_o_apa: templateCasaOApa, vila_clasica: templateVilaClasica, parter_modern: templateParterModern, parter_l: templateParterL, parter_4ape: templateParter4Ape, parter_garaj: templateParterGaraj, apartament: templateApartament, casa: templateCasa, casa_etaj: templateCasaEtaj, casa_mica: templateCasaMica, casa_moderna: templateCasaModerna, vila: templateVila, bloc: templateBloc, duplex: templateDuplex, casa_familie: templateCasaFamilie, casa_scandinava: templateCasaScandinava, casa_compacta: templateCasaCompacta, casa_vacanta: templateCasaVacanta };
 function renderTemplates() {
   $('#tplGrid').innerHTML = TEMPLATES.map(([k, n, d]) => `<button class="tpl" data-tpl="${k}">${k === 'gol' ? '<span class="ph">＋</span>' : `<img src="modele/${k}.webp" alt="" loading="lazy">`}<b>${t(n)}</b><small>${t(d)}</small></button>`).join('');
 }
