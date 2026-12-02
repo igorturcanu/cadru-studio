@@ -941,6 +941,8 @@ function templateVilaNeagra(alba = false) {
   setStyle(addOpening('window', 12, 0, { w: 1.6, h: 0.6, sill: 1.8 }), 'panoramica'); setStyle(addOpening('window', 20, 6, { w: 2.4, h: 0.5, sill: 2.0 }), 'panoramica');
   addOpening('door', 10, 9.6, { w: 1.0 }); addOpening('door', 14, 10.6, { w: 0.9 }); addOpening('door', 11.2, 5, { w: 0.8 }); addOpening('door', 12.8, 2.5, { w: 0.8 });
   for (const o of P.openings) if (!isGarage(o.style)) o.frame = 'negru';
+  const dk = alba ? null : '#2b2d31';
+  if (dk) { facade(0, 0, 20, 0, 'vopsea', dk); facade(20, 0, 20, 12, 'vopsea', dk); facade(0, 12, 20, 12, 'vopsea', dk); facade(0, 0, 0, 12, 'vopsea', dk); }
   facade(10, 12, 14, 12, 'piatra'); facade(14, 12, 20, 12, 'lemn');
   // interior parter
   addItem('bucatarie', 0.32, 3.4, 270, { w: 5.0, color: '#26282b', color2: '#d8d3ca' }); addItem('insula', 2.2, 3.4, 270, { w: 2.6, color: '#d8d3ca' });
@@ -967,6 +969,7 @@ function templateVilaNeagra(alba = false) {
   setStyle(addOpening('window', 3, 1, { w: 2.4, h: 1.0, sill: 1.3 }), 'panoramica'); setStyle(addOpening('window', 8, 1, { w: 1.6, h: 1.0, sill: 1.3 }), 'panoramica'); setStyle(addOpening('window', 12, 1, { w: 2.4, h: 1.6, sill: 0.8 }), 'panoramica');
   addOpening('door', 6, 7.2); addOpening('door', 3, 5, { w: 0.8 }); addOpening('door', 8, 9); addOpening('door', 11.5, 9); addOpening('door', 8, 5, { w: 0.8 }); addOpening('door', 11.5, 5);
   for (const o of P.openings) o.frame = 'negru';
+  if (dk) { facade(0, 1, 14, 1, 'vopsea', dk); facade(14, 1, 14, 14.5, 'vopsea', dk); facade(0, 14.5, 14, 14.5, 'vopsea', dk); facade(0, 1, 0, 14.5, 'vopsea', dk); }
   facade(0, 14.5, 10, 14.5, 'lemn'); facade(6, 1, 14, 1, 'lemn');
   bedroom(3, 6.2, 0); addItem('dulap', 0.35, 11.2, 270, { w: 2.4 }); addItem('fotoliu', 4.8, 13.4, 200, { color: '#d9d4ca' });
   bedroom(8, 10.1, 0, false); bedroom(12, 10.1, 0, false);
@@ -997,8 +1000,8 @@ function templateVilaNeagra(alba = false) {
   addItem('foc_gradina', -3.6, -3, 0, { w: 1.0 }); addItem('lounge', -3.6, -5.2, 0, { w: 3.0, d: 2.2 }); addItem('palmier', -1.8, -11, 0, { h: 5 }); addItem('palmier', 12, -9, 0, { h: 4.6 });
   for (const [x, y] of [[-8, 4], [-7, 14], [26, 3], [26, 18], [24, -8], [-7, -9]]) addItem('tuia', x, y, 0, { h: 4.2 });
   addItem('copac', -10, 24, 0, { w: 5, h: 7 }); addItem('copac', 25, 11, 0, { w: 5, h: 7.5 });
-  P.env.hour = 17.6; P.env.lights = 'on'; P.env.north = 200; P.env.roof = 'plat_streasina'; P.env.cornisa = true; P.env.fasciaColor = '#1a1b1d'; P.env.wallColor = '#2b2d31'; P.env.allLevels = true;
-  if (alba) { P.env.wallColor = '#f3f1ec'; P.env.fasciaColor = '#f3f1ec'; P.env.hour = 16.5; P.env.lights = 'auto'; }
+  P.env.hour = 17.6; P.env.lights = 'on'; P.env.north = 200; P.env.roof = 'plat_streasina'; P.env.cornisa = true; P.env.fasciaColor = '#1a1b1d'; P.env.wallColor = '#f3f1ec'; P.env.allLevels = true;
+  if (alba) { P.env.fasciaColor = '#f3f1ec'; P.env.hour = 16.5; P.env.lights = 'auto'; }
 }
 // modelele din galerie: [cheie, nume, descriere]
 const TEMPLATES = [
