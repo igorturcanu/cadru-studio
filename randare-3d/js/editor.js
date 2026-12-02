@@ -349,6 +349,62 @@ function templateCasaMica() {
   for (const o of P.openings) { const w = getWall(o.wall); if (!w || !exteriorSide(w)) continue; if (o.type === 'door' && (!o.style || o.style === 'simpla')) o.style = 'clasica'; if (o.type === 'window' && o.w <= 1.3 && (!o.style || o.style === 'normala')) o.style = 'obloane'; }
 }
 
+function templateCasaFamilie() {
+  P = emptyProject(); P.name = t('Casă de familie cu 3 dormitoare și garaj');
+  addRoom(0, 0, 6, 5.5, t('Living'), 'stejar'); addRoom(6, 0, 10, 5.5, t('Bucătărie'), 'gresie');
+  addRoom(0, 5.5, 3.6, 9.5, t('Dormitor'), 'frasin'); addRoom(3.6, 5.5, 6.8, 9.5, t('Dormitor copii'), 'frasin'); addRoom(6.8, 5.5, 10, 9.5, t('Dormitor'), 'frasin');
+  addRoom(10, 0, 14, 5.5, t('Baie'), 'gresie'); addRoom(10, 5.5, 14, 9.5, t('Birou'), 'stejar');
+  addOpening('door', 3, 0, { w: 1.1 }); addOpening('door', 6, 2.6, { w: 1.0 }); addOpening('door', 2, 5.5, { w: 0.9 }); addOpening('door', 5.2, 5.5, { w: 0.9 }); addOpening('door', 8.4, 5.5, { w: 0.9 }); addOpening('door', 10, 3, { w: 0.8 });
+  addOpening('window', 0, 2.7, { w: 1.8 }); addOpening('window', 4.2, 0, { w: 1.6 }); addOpening('window', 8, 0, { w: 1.4 }); addOpening('window', 1.8, 9.5, { w: 1.4 }); addOpening('window', 5.2, 9.5, { w: 1.4 }); addOpening('window', 8.4, 9.5, { w: 1.4 }); addOpening('window', 14, 7.5, { w: 1.4 });
+  addItem('canapea', 3, 3.6, 180, { w: 2.4, color: '#a8a095' }); addItem('comoda_tv', 3, 0.3, 0); addItem('covor', 3, 2.2, 0, { w: 2.6, d: 1.8, color: '#c9c2b4' }); addItem('masuta', 3, 2.4);
+  addItem('bucatarie', 8, 0.32, 0, { w: 3.4 }); addItem('masa', 8, 3.6, 0, { w: 1.4, d: 0.9 }); for (const [x, y, r] of [[7.4, 3.0, 0], [8.6, 3.0, 0], [7.4, 4.2, 180], [8.6, 4.2, 180]]) addItem('scaun', x, y, r);
+  addItem('pat', 1.8, 7.4, 0, { w: 1.6 }); addItem('pat', 5.2, 7.4, 0, { w: 1.0 }); addItem('pat', 8.4, 7.4, 0, { w: 1.6 }); addItem('dulap', 0.35, 8.6, 90, { w: 1.2 });
+  addItem('dus', 13.3, 4.7, 0); addItem('wc', 10.5, 5.0, 0); addItem('lavoar', 12.0, 5.2, 180); addItem('birou', 12, 9.1, 180);
+  addItem('lustra', 3, 2.7); addItem('lustra', 8, 2.7);
+  P.paths.push({ id: uid('a'), pts: [[3, -0.3], [3, -6]], w: 1.2, mat: 'pavele' }); P.zones.push({ id: uid('z'), type: 'gazon', pts: [[-4, -8], [18, -8], [18, -0.4], [-4, -0.4]] });
+  P.zones.push({ id: uid('z'), type: 'flori', pts: [[5, -1.4], [10, -1.4], [10, -0.4], [5, -0.4]] });
+  fenceLine('gard_forjat', -4, -8, 18, -8, [[3, 1.6]]); fenceLine('gard_forjat', -4, -8, -4, 10); fenceLine('gard_forjat', 18, -8, 18, 10);
+  addItem('copac', -2, -3); addItem('copac', 16, -4); addItem('tufis', 1.4, -0.9); addItem('felinar', 1.8, -2); addItem('felinar', 4.2, -2);
+  P.env.hour = 17; P.env.roof = 'patru_ape'; P.env.roofColor = '#6b3b2e'; P.env.wallColor = '#f0e8da'; P.env.soclu = true;
+}
+function templateCasaScandinava() {
+  P = emptyProject(); P.name = t('Casă scandinavă cu terasă din lemn');
+  addRoom(0, 0, 8, 6, t('Living și bucătărie'), 'frasin'); addRoom(8, 0, 12, 3, t('Baie'), 'gresie'); addRoom(8, 3, 12, 6, t('Dormitor'), 'frasin'); addRoom(0, 6, 4, 9, t('Dormitor'), 'frasin'); addRoom(4, 6, 8, 9, t('Cămară și intrare'), 'gresie');
+  addOpening('door', 6, 6, { w: 1.1 }); addOpening('slide', 3, 0, { w: 3.0, h: 2.4 }); addOpening('door', 8, 4.5, { w: 0.9 }); addOpening('door', 8, 1.5, { w: 0.8 }); addOpening('door', 2, 6, { w: 0.9 });
+  addOpening('window', 0, 3, { w: 2.0 }); addOpening('window', 12, 4.5, { w: 1.6 }); addOpening('window', 2, 9, { w: 1.6 }); addOpening('window', 6.5, 0, { w: 1.6 });
+  addItem('canapea', 3, 3.6, 180, { w: 2.4, color: '#c9c2b4' }); addItem('covor', 3, 2.4, 0, { w: 2.8, d: 2, color: '#e3dccf' }); addItem('masuta', 3, 2.4); addItem('semineu', 0.4, 4.6, 90);
+  addItem('bucatarie', 6.5, 0.32, 0, { w: 2.6 }); addItem('insula', 6.2, 2.4, 0, { w: 1.8 }); addItem('masa', 5.4, 4.4, 0, { w: 1.6, d: 0.9 });
+  for (const [x, y, r] of [[4.8, 3.9, 0], [6.0, 3.9, 0], [4.8, 4.9, 180], [6.0, 4.9, 180]]) addItem('scaun', x, y, r);
+  addItem('pat', 10, 4.6, 0, { w: 1.6 }); addItem('pat', 2, 7.6, 0, { w: 1.6 }); addItem('dus', 11.3, 1.3, 0); addItem('wc', 8.5, 0.6, 0); addItem('lavoar', 9.8, 0.4, 0);
+  P.zones.push({ id: uid('z'), type: 'terasa', pts: [[0, -3.4], [8, -3.4], [8, -0.2], [0, -0.2]] }); P.zones.push({ id: uid('z'), type: 'gazon', pts: [[-5, -9], [17, -9], [17, -3.4], [-5, -3.4]] });
+  P.paths.push({ id: uid('a'), pts: [[6, 9.2], [6, 13]], w: 1.2, mat: 'pasi' });
+  addItem('masa_gradina', 3.5, -1.8); addItem('lounge', 6.5, -1.8, 180, { w: 1.8 }); addItem('copac', -3, -6); addItem('pom', 15, -6); addItem('felinar', 4.5, 11);
+  P.env.hour = 18; P.env.roof = 'doua_ape'; P.env.roofColor = '#2e3135'; P.env.wallColor = '#e8e4da';
+}
+function templateCasaCompacta() {
+  P = emptyProject(); P.name = t('Casă compactă modernă');
+  addRoom(0, 0, 7, 5, t('Living și bucătărie'), 'beton'); addRoom(7, 0, 10, 2.5, t('Baie'), 'gresie'); addRoom(7, 2.5, 10, 5, t('Dormitor'), 'stejar'); addRoom(0, 5, 10, 7, t('Terasă acoperită / garaj'), 'beton');
+  addOpening('slide', 3.5, 0, { w: 3.2, h: 2.5 }); addOpening('door', 5, 5, { w: 1.1 }); addOpening('door', 7, 1.2, { w: 0.8 }); addOpening('door', 7, 3.7, { w: 0.9 }); addOpening('window', 10, 3.7, { w: 1.6, h: 1.4 }); addOpening('window', 0, 2.5, { w: 2.0, h: 2.0, sill: 0.4 });
+  for (const o of P.openings) o.frame = 'antracit';
+  addItem('canapea', 2.6, 3.8, 180, { w: 2.6, color: '#d9d4ca' }); addItem('covor', 2.6, 2.6, 0, { w: 2.8, d: 2, color: '#8f8a80' }); addItem('comoda_tv', 0.3, 2.6, 90);
+  addItem('bucatarie', 5.5, 0.32, 0, { w: 2.8 }); addItem('masa', 5.6, 3.0, 0, { w: 1.4, d: 0.9 }); for (const [x, y, r] of [[5.0, 2.5, 0], [6.2, 2.5, 0], [5.0, 3.5, 180], [6.2, 3.5, 180]]) addItem('scaun', x, y, r);
+  addItem('pat', 8.6, 3.8, 0, { w: 1.6 }); addItem('dus', 9.3, 0.9, 0); addItem('wc', 7.5, 0.5, 0); addItem('lavoar', 8.5, 0.4, 0);
+  P.paths.push({ id: uid('a'), pts: [[5, 7.2], [5, 12]], w: 1.4, mat: 'dale' }); P.zones.push({ id: uid('z'), type: 'pietris', pts: [[-3, 7.4], [13, 7.4], [13, 9], [-3, 9]] });
+  addItem('copac', -2, 8.5); addItem('tufis', 11.5, 8.5); addItem('banda_led', 5, 12); fenceLine('gard_beton', -4, 13, 14, 13, [[5, 1.6]]);
+  P.env.hour = 19; P.env.roof = 'plat_streasina'; P.env.roofColor = '#3a3c40'; P.env.wallColor = '#ece9e2';
+}
+function templateCasaVacanta() {
+  P = emptyProject(); P.name = t('Casă de vacanță cu foișor și piscină');
+  addRoom(0, 0, 6, 5, t('Living'), 'stejar'); addRoom(6, 0, 9, 2.5, t('Bucătărie'), 'gresie'); addRoom(6, 2.5, 9, 5, t('Baie'), 'gresie'); addRoom(0, 5, 4.5, 8.5, t('Dormitor'), 'frasin'); addRoom(4.5, 5, 9, 8.5, t('Dormitor'), 'frasin');
+  addOpening('door', 3, 0, { w: 1.1 }); addOpening('slide', 3, 5, { w: 2.4, h: 2.4 }); addOpening('door', 6, 1.2, { w: 0.9 }); addOpening('door', 6, 3.7, { w: 0.8 }); addOpening('door', 2, 5, { w: 0.9 }); addOpening('door', 6.5, 5, { w: 0.9 });
+  addOpening('window', 0, 2.5, { w: 1.8 }); addOpening('window', 9, 1.2, { w: 1.2 }); addOpening('window', 2, 8.5, { w: 1.4 }); addOpening('window', 7, 8.5, { w: 1.4 });
+  addItem('canapea', 3, 3.4, 180, { w: 2.4, color: '#b9a88c' }); addItem('comoda_tv', 3, 0.3, 0); addItem('bucatarie', 7.7, 0.32, 0, { w: 2.4 }); addItem('pat', 2.2, 7.0, 0, { w: 1.6 }); addItem('pat', 6.7, 7.0, 0, { w: 1.6 });
+  addItem('dus', 8.4, 3.2, 0); addItem('wc', 6.5, 4.5, 0);
+  P.zones.push({ id: uid('z'), type: 'terasa', pts: [[0, 8.7], [9, 8.7], [9, 11.5], [0, 11.5]] }); P.zones.push({ id: uid('z'), type: 'gazon', pts: [[-5, -4], [20, -4], [20, 20], [-5, 20]] });
+  addItem('piscina_ovala', 14, 6, 0, { w: 6, d: 3.4 }); addItem('sezlong', 11, 10, 0); addItem('sezlong', 12.2, 10, 0); addItem('foisor', 14, 13.5); addItem('copac_palmier', 12, 2); addItem('copac_palmier', 17, 10);
+  P.paths.push({ id: uid('a'), pts: [[3, -0.3], [3, -4]], w: 1.2, mat: 'piatra' }); addItem('alee_solar_globuri', 3, -2, 90);
+  P.env.hour = 17; P.env.roof = 'patru_ape_jos'; P.env.roofColor = '#8a3f2c'; P.env.wallColor = '#f4ede0';
+}
 function templateCasaModerna() {
   P = emptyProject(); P.name = t('Casă modernă cu acoperiș plat');
   addRoom(0, 0, 9, 9, t('Living și dining'), 'beton');
@@ -889,6 +945,10 @@ const TEMPLATES = [
   ['duplex', 'Duplex (două case lipite)', '2 locuințe oglindite, câte 2 niveluri, grădini separate, porți și gard metalic.'],
   ['casa_etaj', 'Casă cu etaj și grădină', 'Parter și etaj, scară în L, alei, terasă, iaz și lumini de grădină.'],
   ['casa', 'Casă cu grădină', 'Un nivel, 3 camere, piscină și copaci.'],
+  ['casa_familie', 'Casă de familie cu 3 dormitoare și garaj', '140 m², living, bucătărie, 3 dormitoare, birou, baie, alee cu pavele și gard din fier forjat.'],
+  ['casa_scandinava', 'Casă scandinavă cu terasă din lemn', '95 m², acoperiș în două ape, living larg cu ieșire pe terasă din lemn, 2 dormitoare și baie.'],
+  ['casa_compacta', 'Casă compactă modernă', '70 m², acoperiș plat cu streașină, perete glisant spre terasă, gard din beton și alee cu LED.'],
+  ['casa_vacanta', 'Casă de vacanță cu foișor și piscină', '75 m², terasă din lemn, piscină ovală, foișor, palmieri și șezlonguri.'],
   ['casa_mica', 'Casă mică', '60 m², living cu bucătărie, dormitor și baie, gard și poartă din lemn.'],
   ['apartament', 'Apartament 2 camere', 'Plan de apartament mobilat.'],
   ['gol', 'Plan gol', 'Începi de la zero: desenezi pereții, ușile și ferestrele.'],
@@ -2540,7 +2600,7 @@ function renderProps() {
       ${num(t('Lățime'), 'w', it.w, 0.05, 0.05)}${num(t('Adâncime'), 'd', it.d, 0.05, 0.02)}${num(t('Înălțime'), 'h', it.h, 0.05, 0.01)}
       ${num(t('De la podea'), 'elev', it.elev || 0, 0.05, 0, 5)}
       <div class="field"><label>${t('Rotire')}</label><input type="range" data-k="rot" min="0" max="359" step="1" value="${it.rot}"></div>`, false);
-    if (SHOP.magazine.length) h += acc('shop', `🛒 ${t('Unde găsești ceva asemănător')}`, `<div class="gal">${SHOP.magazine.map((m) => `<a class="btn sm" target="_blank" rel="noopener" href="${esc(m.cauta ? m.cauta.replace('{q}', encodeURIComponent(c.name)) : m.url)}" title="${esc(m.ce || '')}">${m.tara === 'MD' ? '🇲🇩' : '🇳🇱'} ${esc(m.nume)}</a>`).join('')}</div><p class="hint">${t('Prețurile le vezi pe site-ul magazinului (se schimbă des).')}</p>`, false);
+    if (SHOP.magazine.length) h += acc('shop', `🛒 ${t('Unde găsești ceva asemănător')}`, `<div class="gal">${SHOP.magazine.map((m) => `<a class="btn sm" target="_blank" rel="noopener" href="${esc(m.cauta ? m.cauta.replace('{q}', encodeURIComponent(c.name)) : m.url)}" title="${esc(t(m.ce || ''))}">${m.tara === 'MD' ? '🇲🇩' : '🇳🇱'} ${esc(t(m.nume))}</a>`).join('')}</div><p class="hint">${t('Prețurile le vezi pe site-ul magazinului (se schimbă des).')}</p>`, false);
     h += `<div class="obj-actions"><button class="btn" data-act="rot90">⟳ 90°</button><button class="btn" data-act="dup">${t('Dublează')}</button><button class="btn danger" data-act="del">${t('Șterge')}</button></div>`;
   } else if (sel.kind === 'wall') {
     const w = s, ext = isExterior(w);
@@ -2579,13 +2639,13 @@ function renderProps() {
       <div class="stat"><span>${t('Suprafață')}</span><b>${fmt(polyArea(rm.pts), 2)} m²</b></div>
       <h3 style="margin-top:12px">${t('Pardoseală')}</h3>
       <div class="floors">${Object.entries(FLOORS).map(([id, f]) => `<button data-floor="${id}" class="${rm.floor === id ? 'on' : ''}"><canvas data-prev="${id}"></canvas>${t(f.name)}</button>`).join('')}</div>
-      ${(() => { const bb = roomInner(rm), W = bb[2] - bb[0], D = bb[3] - bb[1]; const gal = (kind, list) => list.map((L) => { const ok = (W >= L.minW - 0.05 && D >= L.minD - 0.05) || (D >= L.minW - 0.05 && W >= L.minD - 0.05); return `<button data-layout="${kind}:${L.id}" class="${ok ? '' : 'dim'}" title="${esc(L.note)}"><b>${esc(L.name)}</b><br><small>${esc(L.size)}${ok ? '' : ' · prea mică'}</small></button>`; }).join(''); return `<h3 style="margin-top:12px">${t('Aranjează bucătăria')}</h3><p class="hint" style="margin-top:0">${t('Camera are')} ${fmt(W, 2)} × ${fmt(D, 2)} m. ${t('Alege un aranjament — mobila se pune singură, apoi o poți schimba bucată cu bucată.')}</p><div class="gal">${gal('k', KITCHENS)}</div><h3 style="margin-top:12px">${t('Aranjează baia')}</h3><div class="gal">${gal('b', BATHS)}</div><h3 style="margin-top:12px">${t('Aranjează dormitorul')}</h3><div class="gal">${gal('d', BEDROOMS)}</div>`; })()}
+      ${(() => { const bb = roomInner(rm), W = bb[2] - bb[0], D = bb[3] - bb[1]; const gal = (kind, list) => list.map((L) => { const ok = (W >= L.minW - 0.05 && D >= L.minD - 0.05) || (D >= L.minW - 0.05 && W >= L.minD - 0.05); return `<button data-layout="${kind}:${L.id}" class="${ok ? '' : 'dim'}" title="${esc(t(L.note))}"><b>${esc(t(L.name))}</b><br><small>${esc(L.size)}${ok ? '' : ' · ' + t('prea mică')}</small></button>`; }).join(''); return `<h3 style="margin-top:12px">${t('Aranjează bucătăria')}</h3><p class="hint" style="margin-top:0">${t('Camera are')} ${fmt(W, 2)} × ${fmt(D, 2)} m. ${t('Alege un aranjament — mobila se pune singură, apoi o poți schimba bucată cu bucată.')}</p><div class="gal">${gal('k', KITCHENS)}</div><h3 style="margin-top:12px">${t('Aranjează baia')}</h3><div class="gal">${gal('b', BATHS)}</div><h3 style="margin-top:12px">${t('Aranjează dormitorul')}</h3><div class="gal">${gal('d', BEDROOMS)}</div>`; })()}
       <h3 style="margin-top:12px">${t('Pereții camerei')}</h3>
       <p class="hint" style="margin-top:0">${t('Aplică un finisaj pe toți pereții acestei camere (de exemplu faianță în baie).')}</p>
       ${finishButtons('', 'data-rfin')}
       ${colorRow(t('Culoare pereți'), 'roomcolor', P.env.wallColor)}
-      ${SHOP.faianta.length ? `<h3 style="margin-top:12px">${t('Faianță din magazin')}</h3><div class="sws">${SHOP.faianta.map(([hx, n]) => `<button class="sw" style="background:${hx}" title="${esc(n)}" data-rtile="${hx}"></button>`).join('')}</div>` : ''}
-      ${SHOP.pereti.length ? `<h3 style="margin-top:12px">${t('Vopsea din magazin')}</h3><div class="sws">${SHOP.pereti.map(([hx, n]) => `<button class="sw" style="background:${hx}" title="${esc(n)}" data-rpaint="${hx}"></button>`).join('')}</div>` : ''}
+      ${SHOP.faianta.length ? `<h3 style="margin-top:12px">${t('Faianță din magazin')}</h3><div class="sws">${SHOP.faianta.map(([hx, n]) => `<button class="sw" style="background:${hx}" title="${esc(t(n))}" data-rtile="${hx}"></button>`).join('')}</div>` : ''}
+      ${SHOP.pereti.length ? `<h3 style="margin-top:12px">${t('Vopsea din magazin')}</h3><div class="sws">${SHOP.pereti.map(([hx, n]) => `<button class="sw" style="background:${hx}" title="${esc(t(n))}" data-rpaint="${hx}"></button>`).join('')}</div>` : ''}
       <div class="row"><button class="btn danger" data-act="del">${t('Șterge camera')}</button></div></div>`;
   } else if (sel.kind === 'label') {
     const l = s;
@@ -3272,7 +3332,7 @@ $('#vBar').addEventListener('click', () => { if (tourRun) tourRun.stop = true; }
 
 $('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo);
 $('#projName').addEventListener('change', (e) => { P.name = e.target.value || t('Proiect'); commit(); });
-const TPL_FN = { curte_lux: templateCurteLux, etaj_modern: templateEtajModern, casa_tabla: templateCasaTabla, casa_o_apa: templateCasaOApa, vila_clasica: templateVilaClasica, parter_modern: templateParterModern, parter_l: templateParterL, parter_4ape: templateParter4Ape, parter_garaj: templateParterGaraj, apartament: templateApartament, casa: templateCasa, casa_etaj: templateCasaEtaj, casa_mica: templateCasaMica, casa_moderna: templateCasaModerna, vila: templateVila, bloc: templateBloc, duplex: templateDuplex };
+const TPL_FN = { curte_lux: templateCurteLux, etaj_modern: templateEtajModern, casa_tabla: templateCasaTabla, casa_o_apa: templateCasaOApa, vila_clasica: templateVilaClasica, parter_modern: templateParterModern, parter_l: templateParterL, parter_4ape: templateParter4Ape, parter_garaj: templateParterGaraj, apartament: templateApartament, casa: templateCasa, casa_etaj: templateCasaEtaj, casa_mica: templateCasaMica, casa_moderna: templateCasaModerna, vila: templateVila, bloc: templateBloc, duplex: templateDuplex, casa_familie: templateCasaFamilie, casa_scandinava: templateCasaScandinava, casa_compacta: templateCasaCompacta, casa_vacanta: templateCasaVacanta };
 function renderTemplates() {
   $('#tplGrid').innerHTML = TEMPLATES.map(([k, n, d]) => `<button class="tpl" data-tpl="${k}">${k === 'gol' ? '<span class="ph">＋</span>' : `<img src="modele/${k}.webp" alt="" loading="lazy">`}<b>${t(n)}</b><small>${t(d)}</small></button>`).join('');
 }

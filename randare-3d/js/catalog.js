@@ -2,6 +2,7 @@
 // fără fișiere externe. Fiecare model are originea în centrul bazei și dimensiunile date în metri.
 import * as THREE from 'three';
 import { buildFurniture } from './furniture.js';
+import { ALEI_CATALOG, ALEI_FAMILIES } from './alei.js';
 import { deciduous, conifer, birch, thuja, ornamentalGrass, boulder, lavender, shrub, climber, palm } from './nature.js';
 
 const matCache = new Map();
@@ -310,6 +311,7 @@ export const CATALOG = [
   { type: 'umbrela', name: 'Umbrelă mare cu picior lateral', cat: 'Grădină', icon: '⛱️', w: 3, d: 3, h: 2.6, color: '#e9e2d4', c2: '#2b2d30', c1n: 'Pânză', c2n: 'Stâlp' },
   { type: 'copertina_auto', name: 'Copertină pentru mașină (carport)', cat: 'Grădină', icon: '🚗', w: 3, d: 5.5, h: 2.6, color: '#2b2d30', c2: '#cfe6f3', c1n: 'Cadru', c2n: 'Acoperiș' },
 ];
+CATALOG.push(...ALEI_CATALOG);
 export const BY_TYPE = Object.fromEntries(CATALOG.map(c => [c.type, c]));
 
 // Construiește modelul pentru un obiect din plan. it = {type, w, d, h, color}
@@ -1634,7 +1636,7 @@ export const FAMILIES = [
   ['Măsuțe de cafea', ['masuta', 'masuta_rotunda', 'masuta_sticla', 'masuta_nesting', 'masuta_cub', 'masuta_marmura_ovala']],
   ['Covoare', ['covor', 'covor_rotund']],
   ['Oglinzi', ['oglinda', 'oglinda_led']],
-  ['Garduri', ['gard', 'gard_metalic', 'gard_zidarie', 'gard_viu', 'gard_lamele', 'gard_sipci', 'gard_gabion', 'gard_plasa', 'gard_bambus']],
+  ['Garduri', ['gard', 'gard_metalic', 'gard_zidarie', 'gard_viu', 'gard_lamele', 'gard_sipci', 'gard_gabion', 'gard_plasa', 'gard_bambus', 'gard_forjat', 'gard_corten', 'gard_beton']],
   ['Porți pietonale', ['poarta', 'poarta_lemn', 'poarta_lamele', 'poarta_arcada', 'poarta_corten', 'poarta_led']],
   ['Porți auto', ['poarta_auto', 'poarta_batanta', 'poarta_auto_lamele', 'poarta_auto_lemn', 'poarta_auto_corten', 'poarta_auto_led']],
   ['Toalete', ['wc', 'wc_suspendat', 'wc_clasic', 'wc_colt', 'wc_compact']],
@@ -1646,4 +1648,5 @@ export const FAMILIES = [
   ['Bănci de grădină', ['banca', 'banca_moderna', 'banca_spatar', 'banca_circulara', 'masa_picnic']],
   ['Umbrare', ['pergola', 'pergola_led', 'pergola_bioclimatica', 'foisor', 'umbrela', 'copertina_auto']],
 ];
+FAMILIES.push(...ALEI_FAMILIES);
 export const familyOf = (type) => FAMILIES.find(([, l]) => l.includes(type));
