@@ -213,6 +213,12 @@ export const CATALOG = [
   { type: 'banda_led', name: 'Bandă LED pe marginea aleii', cat: 'Lumini', icon: '➖', w: 0.04, d: 3.0, h: 0.03, color: '#2b2b2b' },
   { type: 'sezlong', name: 'Șezlong', cat: 'Grădină', icon: '🏖️', w: 0.75, d: 2.0, h: 0.75, color: '#5a4430', c2: '#efebe3', c1n: 'Ramă', c2n: 'Saltea' },
   { type: 'palmier', name: 'Palmier', cat: 'Grădină', icon: '🌴', w: 3.0, d: 3.0, h: 4.5, color: '#5b8a3a' },
+  { type: 'rama_portal', name: 'Ramă portal pe fațadă', cat: 'Fațadă', icon: '⬜', w: 6.0, d: 1.2, h: 3.2, color: '#f2f1ed', c2: '#b07a4a', c1n: 'Ramă', c2n: 'Lemn interior' },
+  { type: 'volum', name: 'Volum plin (placare)', cat: 'Fațadă', icon: '⬛', w: 3.0, d: 0.4, h: 3.0, color: '#2a2c2f' },
+  { type: 'zid_piatra', name: 'Zid decorativ din piatră luminat', cat: 'Fațadă', icon: '🧱', w: 1.6, d: 0.45, h: 3.2, color: '#8d857a' },
+  { type: 'lamele_fatada', name: 'Lamele verticale din aluminiu', cat: 'Fațadă', icon: '▥', w: 3.0, d: 0.25, h: 3.0, color: '#1d1f22' },
+  { type: 'trepte_led', name: 'Trepte plutitoare cu LED', cat: 'Fațadă', icon: '🪜', w: 3.0, d: 2.0, h: 0.6, color: '#d9d4cb', c2: '#2a2b2d', c1n: 'Piatră', c2n: 'Contratreaptă' },
+  { type: 'soffit', name: 'Tavan exterior din lemn cu LED', cat: 'Fațadă', icon: '🟫', w: 4.0, d: 2.0, h: 0.3, color: '#1f2124', c2: '#b07a4a', c1n: 'Cant', c2n: 'Lemn' },
   { type: 'ghiveci_mare', name: 'Ghiveci mare cu arbust', cat: 'Fațadă', icon: '🪴', w: 0.6, d: 0.6, h: 1.6, color: '#d9d3c7', c2: '#3f6a35', c1n: 'Ghiveci', c2n: 'Frunze' },
   { type: 'masina', name: 'Mașină', cat: 'Exterior', icon: '🚗', w: 1.8, d: 4.3, h: 1.45, color: '#a33b32' },
   { type: 'piscina', name: 'Piscină', cat: 'Exterior', icon: '🏊', w: 3.5, d: 7, h: 0.05, color: '#4fb3d9' },
@@ -811,6 +817,65 @@ export function buildItem(it, lightsOn) {
       const r = rng(seed), cl = [];
       for (let x = -w / 2 + 0.4; x < w / 2; x += 0.75 + r() * 0.5) { const hh = h * (0.45 + r() * 0.5); for (let y = 0.4; y < hh; y += 0.45) cl.push([x + (r() - 0.5) * 0.2, y, d / 2 + 0.07, 0.22 + r() * 0.12, 0.3, 0.07]); }
       climber(g, cl, it.color2 || def.c2, seed);
+      break;
+    }
+    case 'rama_portal': {
+      // ramă groasă în jurul unei fațade de sticlă (portal), căptușită cu lemn pe interior și cu bandă LED sus
+      const T = it.t || 0.3, fr = mat(it.color, { roughness: 0.85 }), wd = woodSurf(it, def, Math.max(w, h), d), bot = it.bottom !== false;
+      g.add(box(w, T, d, fr, 0, h - T, 0));
+      if (bot) g.add(box(w, T, d, fr, 0, 0, 0));
+      for (const s of [-1, 1]) g.add(box(T, h, d, fr, s * (w / 2 - T / 2), 0, 0));
+      g.add(box(w - 2 * T, 0.02, d - 0.02, wd, 0, h - T - 0.02, 0));
+      for (const s of [-1, 1]) g.add(box(0.02, h - T - (bot ? T : 0), d - 0.02, wd, s * (w / 2 - T - 0.01), bot ? T : 0, 0));
+      g.add(box(w - 2 * T - 0.1, 0.015, 0.03, ledMat(), 0, h - T - 0.04, d / 2 - 0.12));
+      if (lightsOn) { const n = Math.min(4, Math.max(1, Math.round((w - 2 * T) / 2))); for (let i = 0; i < n; i++) { const x = -w / 2 + T + (i + 0.5) * (w - 2 * T) / n, sp = new THREE.SpotLight('#ffcf8a', 3, h + 1.5, 0.8, 0.85, 2); sp.position.set(x, h - T - 0.06, d / 2 - 0.25); sp.target.position.set(x, 0, d / 2 - 0.1); g.add(sp, sp.target); } }
+      break;
+    }
+    case 'volum': {
+      // bloc plin pentru fațade: volume în consolă, parapete, placări (vopsea, piatră, lemn sau beton)
+      g.add(box(w, h, d, surfMat(it.fin || 'vopsea', w, h, it.color), 0, 0, 0));
+      break;
+    }
+    case 'zid_piatra': {
+      // perete-lamă din piatră stivuită cu capac subțire și lumini îngropate care îl spală de jos în sus
+      g.add(box(w, h, d, stoneMat(w, h, it.color), 0, 0, 0)); g.add(box(w + 0.04, 0.05, d + 0.04, mat('#2a2b2d', { roughness: 0.6 }), 0, h, 0));
+      for (const s of [-1, 1]) {
+        const wash = new THREE.Mesh(new THREE.PlaneGeometry(w, h * 0.8), washMat(lightsOn)); wash.rotation.z = Math.PI; wash.position.set(0, h * 0.4, s * (d / 2 + 0.003)); if (s < 0) wash.rotation.y = Math.PI; g.add(wash);
+        g.add(box(0.14, 0.02, 0.14, ledMat(), 0, 0, s * (d / 2 + 0.25)));
+        if (lightsOn && s > 0) { const sp = new THREE.SpotLight('#ffcf8a', 4, h + 2, 0.45, 0.8, 2); sp.position.set(0, 0.05, d / 2 + 0.25); sp.target.position.set(0, h, d / 2); g.add(sp, sp.target); }
+      }
+      break;
+    }
+    case 'lamele_fatada': {
+      // lamele verticale de aluminiu, rare, cu șină sus și jos (umbresc ferestrele, dau ritm fațadei)
+      const al = mat(it.color, { metalness: 0.45, roughness: 0.45 }), gap = it.gap || 0.32, n = Math.max(2, Math.round(w / gap) + 1);
+      for (let i = 0; i < n; i++) g.add(box(0.06, h, d, al, -w / 2 + 0.03 + i * (w - 0.06) / (n - 1), 0, 0));
+      g.add(box(w, 0.05, d, al, 0, h - 0.05, 0)); g.add(box(w, 0.05, d, al, 0, 0, 0));
+      break;
+    }
+    case 'trepte_led': {
+      // trepte plutitoare din piatră: contratreapta e retrasă și închisă la culoare, sub fiecare buză o bandă LED
+      const n = Math.max(1, Math.round(h / 0.15)), sh = h / n, sd = d / n, stone = mat(it.color, { roughness: 0.6 }), riser = mat(it.color2 || def.c2, { roughness: 0.8 });
+      for (let i = 0; i < n; i++) {
+        const top = sh * (i + 1), zf = -d / 2 + sd * (n - i);
+        g.add(box(w, 0.07, sd + 0.06, stone, 0, top - 0.07, zf - (sd + 0.06) / 2));
+        g.add(box(w - 0.12, top - 0.07, sd * (n - i) - 0.07, riser, 0, 0, -d / 2 + (sd * (n - i) - 0.07) / 2));
+        g.add(box(w - 0.14, 0.012, 0.02, ledMat(), 0, top - 0.084, zf - 0.04));
+        const wash = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.14, sh - 0.07), washMat(lightsOn)); wash.position.set(0, sh * i + (sh - 0.07) / 2, zf - 0.068); g.add(wash);
+      }
+      if (lightsOn) { const L = new THREE.PointLight('#ffcf8a', 1.5, 3, 2); L.position.set(0, 0.25, d / 2 + 0.3); g.add(L); }
+      break;
+    }
+    case 'soffit': {
+      // placă exterioară (streașină, consolă, copertină): cant subțire, dedesubt lemn, spoturi și bandă LED
+      const edge = mat(it.color, { roughness: 0.6 }), wd = woodSurf(it, def, w, d);
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [edge, edge, edge, wd, edge, edge])); g.children[g.children.length - 1].position.y = h / 2;
+      g.children[g.children.length - 1].castShadow = g.children[g.children.length - 1].receiveShadow = true;
+      const lm = ledMat();
+      if (it.led !== false) for (const [bw, bd, x, z] of [[w - 0.5, 0.03, 0, d / 2 - 0.25], [w - 0.5, 0.03, 0, -d / 2 + 0.25], [0.03, d - 0.5, -w / 2 + 0.25, 0], [0.03, d - 0.5, w / 2 - 0.25, 0]]) g.add(box(bw, 0.012, bd, lm, x, -0.012, z));
+      const nx = Math.max(1, Math.round(w / 1.6));
+      for (let i = 0; i < nx; i++) { const x = -w / 2 + (i + 0.5) * w / nx, dl = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.01, 16), lm); dl.position.set(x, -0.005, 0); g.add(dl); }
+      if (lightsOn) { const n = Math.min(3, nx); for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * w / n, sp = new THREE.SpotLight('#ffcf8a', 5, 6, 0.75, 0.8, 2); sp.position.set(x, -0.03, 0); sp.target.position.set(x, -4, 0.3); g.add(sp, sp.target); } }
       break;
     }
     case 'perete_led': {
@@ -1650,3 +1715,16 @@ export const FAMILIES = [
 ];
 FAMILIES.push(...ALEI_FAMILIES);
 export const familyOf = (type) => FAMILIES.find(([, l]) => l.includes(type));
+
+// ---------- suprafețe pentru elementele de fațadă: lambriu de lemn și placări cu textură ----------
+function woodSurf(it, def, a, b) {
+  const t = finishTexture('lemn').clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(Math.max(1, a / 1.6), Math.max(1, b / 1.6));
+  const tint = it.color2 && it.color2 !== def.c2 ? it.color2 : '#ffffff';
+  return new THREE.MeshStandardMaterial({ map: t, color: tint, roughness: 0.7 });
+}
+function surfMat(fin, w, h, color) {
+  if (fin === 'piatra') return stoneMat(w, h, color);
+  const f = WALL_FINISHES[fin]; if (!f || fin === 'vopsea') return mat(color, { roughness: 0.85 });
+  const t = finishTexture(fin).clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(Math.max(1, w / f.size), Math.max(1, h / f.size));
+  return new THREE.MeshStandardMaterial({ map: t, color: f.tint ? color : '#ffffff', roughness: f.rough });
+}
