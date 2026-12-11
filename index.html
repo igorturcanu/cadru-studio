@@ -116,6 +116,7 @@ h2{font-family:var(--f-display);font-weight:500;font-size:15px;margin:0;text-wra
 .scene .meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted);margin-top:6px}
 .scene .meta a{color:var(--accent)}
 .note{font-size:12px;color:var(--muted)}
+.brandbar{margin-bottom:12px}.brandrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.brandrow h2{margin:0 6px 0 0}.brandgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px}.brandgrid .chk{display:flex;gap:8px;align-items:center;font-size:13px}.blogo{display:flex;gap:10px;align-items:center}.blogo img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:1px solid var(--line)}
 
 /* Creează */
 .wiz{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;padding-block:12px;align-items:start}
@@ -250,6 +251,28 @@ td.w{color:var(--muted);white-space:nowrap}
 
 <!-- MONTAJ -->
 <main class="view wrap" id="v-montaj">
+  <section class="panel brandbar" aria-label="Canalul meu">
+    <div class="brandrow">
+      <h2>⚡ Canalul meu</h2>
+      <button class="primary" id="bShort">⚡ Short într-o apăsare</button>
+      <button id="bLong">🎬 Video lung 16:9 (10 min)</button>
+      <button id="bDay">📥 Textele zilei</button>
+      <label class="chk" style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="bAutoExp"> Exportă imediat</label>
+    </div>
+    <p class="note" id="bNote" style="margin:0">Încarcă în Materiale pozele (în ordinea dorită) și melodia, apoi apasă un buton. Short: 58 s, 9:16, 1080p. Video lung: 10 minute 16:9, pentru lungirea la 3 ore cu tools/assemble_3h.py.</p>
+    <details id="bSet">
+      <summary>Șablonul canalului (logo, butoane, setări)</summary>
+      <div class="brandgrid">
+        <label class="f">Numele canalului<input type="text" id="bName" maxlength="60"></label>
+        <label class="f">Textul butoanelor<input type="text" id="bCta" maxlength="60"></label>
+        <div class="blogo"><img id="bLogoPrev" alt="Logo" hidden><button id="bLogoBtn">＋ Logo (poză rotundă)</button><input type="file" id="bLogoFile" accept="image/*" hidden></div>
+        <label class="chk"><input type="checkbox" id="bLogoOn"> Logo în colțul stânga-jos, tot clipul</label>
+        <label class="chk"><input type="checkbox" id="bCtaOn"> Butoanele cu numele canalului: primele 10 s, iar la video lung și ultimele 30 s</label>
+        <label class="chk"><input type="checkbox" id="bDefaults"> Pornește mereu cu 9:16 și Export 1080p</label>
+      </div>
+      <div style="margin-top:10px"><button class="primary" id="bSave">Salvează șablonul</button></div>
+    </details>
+  </section>
   <div class="editor">
     <section class="panel" aria-label="Materiale">
       <h2>Materiale</h2>
@@ -865,6 +888,10 @@ let EXPQ = 1; /* scara exportului: 1 = 720p, 1.5 = 1080p, 3 = 4K */
 const expDims = q => FORMATS[S.format].map(x => Math.round(x * q / 2) * 2);
 const expScale = () => { const t = +(document.querySelector('#quality')?.value || 1080); return Math.max(1, t / Math.min(...FORMATS[S.format])); };
 const S = { format:'16:9', media:[], clips:[], sel:null, audio:{voce:null, muzica:null}, vol:{voce:1, muzica:0.35}, pps:40 };
+/* ---------- șablonul canalului (logo + butoane), păstrat în acest browser ---------- */
+const BKEY = 'cadru-sablon';
+const brand = Object.assign({ name:'Sounds and Dreamscapes', cta:'SUBSCRIBE · LIKE · SHARE', logo:'', logoOn:true, ctaOn:true, defaults:false, ctaStart:10, ctaEnd:0 }, (() => { try { return JSON.parse(localStorage.getItem(BKEY) || '{}'); } catch(e){ return {}; } })());
+const brandLogo = new Image(); if (brand.logo) brandLogo.src = brand.logo;
 const cv = $('#cv'), g = cv.getContext('2d');
 let T = 0, playing = false, last = 0, rec = null;
 
@@ -1019,6 +1046,31 @@ function draw(t){
   if (c.anim) drawCounter(c, local, d, W, H);
   if (c.text && c.text.trim()) drawText(c, p, W, H, local);
   if (c.fade){ const f = 0.45; const a = local < f ? 1 - local / f : (d - local) < f ? 1 - (d - local) / f : 0; if (a > 0){ g.fillStyle = `rgba(0,0,0,${Math.min(1,a)})`; g.fillRect(0, 0, W, H); } }
+  drawBrand(t, W, H);
+  g.restore();
+}
+function drawBrand(t, W, H){
+  const base = Math.min(W, H), tot = total();
+  if (brand.logoOn && brand.logo && brandLogo.complete && brandLogo.naturalWidth){
+    const r = base * 0.06, m = base * 0.035, cx = m + r, cy = H - m - r - (S.format === '9:16' ? H * 0.06 : 0);
+    g.save(); g.globalAlpha = 0.85; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.closePath(); g.clip();
+    const iw = brandLogo.naturalWidth, ih = brandLogo.naturalHeight, k = (r * 2) / Math.min(iw, ih);
+    g.drawImage(brandLogo, cx - iw * k / 2, cy - ih * k / 2, iw * k, ih * k); g.restore();
+  }
+  if (!brand.ctaOn) return;
+  const inStart = t < brand.ctaStart, inEnd = brand.ctaEnd > 0 && tot > brand.ctaEnd * 2 && t > tot - brand.ctaEnd;
+  if (!inStart && !inEnd) return;
+  const winA = inStart ? Math.min(1, t / 0.6, (brand.ctaStart - t) / 0.6) : Math.min(1, (t - (tot - brand.ctaEnd)) / 0.6, (tot - t) / 0.6);
+  const a = Math.max(0, Math.min(1, winA)); if (a <= 0) return;
+  const y = H * (S.format === '9:16' ? 0.66 : 0.74);
+  g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const fs1 = Math.round(base * 0.045), fs2 = Math.round(base * 0.04);
+  g.font = `700 ${fs1}px "Unbounded", "Arial Black", sans-serif`; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = fs1 * 0.5; g.fillStyle = '#ffffff';
+  g.fillText(brand.name, W / 2, y - fs2 * 1.3); g.shadowBlur = 0;
+  g.font = `700 ${fs2}px "IBM Plex Sans", sans-serif`; const tw = g.measureText(brand.cta).width, ph = fs2 * 1.7, pw = tw + fs2 * 2;
+  g.fillStyle = '#e62117'; const x0 = W / 2 - pw / 2, y0 = y + fs2 * 0.2; const rr = ph / 2;
+  g.beginPath(); g.moveTo(x0 + rr, y0); g.arcTo(x0 + pw, y0, x0 + pw, y0 + ph, rr); g.arcTo(x0 + pw, y0 + ph, x0, y0 + ph, rr); g.arcTo(x0, y0 + ph, x0, y0, rr); g.arcTo(x0, y0, x0 + pw, y0, rr); g.closePath(); g.fill();
+  g.fillStyle = '#ffffff'; g.fillText(brand.cta, W / 2, y0 + ph / 2);
   g.restore();
 }
 function drawText(c, p, W, H, local){
@@ -2175,6 +2227,53 @@ function route(){ const v = (location.hash || '#creeaza').slice(1); const name =
   document.querySelectorAll('nav.tabs a').forEach(a => { if (a.dataset.view === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (name !== 'montaj') stop(); }
 addEventListener('hashchange', route);
+
+/* ---------- canalul meu: Short într-o apăsare, video lung, textele zilei ---------- */
+function brandUI(){ $('#bName').value = brand.name; $('#bCta').value = brand.cta; $('#bLogoOn').checked = brand.logoOn; $('#bCtaOn').checked = brand.ctaOn; $('#bDefaults').checked = brand.defaults;
+  const pv = $('#bLogoPrev'); if (brand.logo){ pv.src = brand.logo; pv.hidden = false; } else pv.hidden = true; }
+function brandSave(){ try { localStorage.setItem(BKEY, JSON.stringify({ name:brand.name, cta:brand.cta, logo:brand.logo, logoOn:brand.logoOn, ctaOn:brand.ctaOn, defaults:brand.defaults })); return true; } catch(e){ return false; } }
+$('#bSave').onclick = () => { brand.name = $('#bName').value.trim() || 'Sounds and Dreamscapes'; brand.cta = $('#bCta').value.trim() || 'SUBSCRIBE · LIKE · SHARE';
+  brand.logoOn = $('#bLogoOn').checked; brand.ctaOn = $('#bCtaOn').checked; brand.defaults = $('#bDefaults').checked;
+  toast(brandSave() ? 'Șablonul canalului e salvat în acest browser.' : 'Nu am putut salva șablonul în acest browser.'); };
+$('#bLogoBtn').onclick = () => $('#bLogoFile').click();
+$('#bLogoFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const im = new Image();
+  im.onload = () => { const k = 256 / Math.max(im.naturalWidth, im.naturalHeight), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); brand.logo = c.toDataURL('image/png'); brandLogo.src = brand.logo; URL.revokeObjectURL(im.src); brandUI();
+    toast(brandSave() ? 'Logo salvat. Apare în colțul stânga-jos.' : 'Logo pus, dar nu s-a putut salva pentru data viitoare.'); };
+  im.src = URL.createObjectURL(f); };
+function buildFromImages({ secs, format, quality, fill, ctaEnd }){
+  const imgs = S.media.filter(m => m.kind === 'image');
+  if (!imgs.length){ toast('Încarcă întâi pozele în Materiale.'); $('#bNote').textContent = 'Nu ai nicio poză în Materiale. Apasă „＋ Încarcă fișiere” sau lipește pozele din Gemini.'; return false; }
+  S.format = format; $('#format').value = format; $('#quality').value = String(quality);
+  const clip = (m, d) => ({ id:uid(), kind:'image', mediaId:m.id, in:0, out:0, dur:Math.round(d * 10) / 10, text:'', style:'sub', pos:'jos', filter:'none', fade:true, zoom:true, vol:1, color:'#1f3b57' });
+  S.clips = [];
+  if (fill){ const per = 20; const n = Math.ceil(secs / per); for (let i = 0; i < n; i++) S.clips.push(clip(imgs[i % imgs.length], Math.min(per, secs - i * per))); }
+  else { const per = secs / imgs.length; imgs.forEach(m => S.clips.push(clip(m, per))); }
+  if (!media(S.audio.muzica)){ const a = S.media.find(m => m.kind === 'audio' && m.id !== S.audio.voce); if (a) S.audio.muzica = a.id; }
+  if (!S.audio.voce) S.vol.muzica = 1;
+  brand.ctaEnd = ctaEnd; T = 0; stop(); S.sel = null;
+  renderMedia(); renderTimeline(); renderInspector(); refreshPickers();
+  const muz = media(S.audio.muzica);
+  $('#bNote').textContent = `Gata: ${S.clips.length} cadre, ${fmt(total())}, ${format}${muz ? ', muzică: „' + muz.name + '”' : ', fără muzică (încarcă o melodie în Materiale)'}. Apasă „▶ Redă” ca să verifici, apoi „● Exportă video”.`;
+  if ($('#bAutoExp').checked) setTimeout(() => $('#btnExport').click(), 400);
+  return true;
+}
+$('#bShort').onclick = () => buildFromImages({ secs:58, format:'9:16', quality:1080, fill:false, ctaEnd:0 });
+$('#bLong').onclick = () => buildFromImages({ secs:600, format:'16:9', quality:1080, fill:true, ctaEnd:30 });
+$('#bDay').onclick = async () => {
+  const d = new Date(), zi = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  let rows = [];
+  try { const r = await fetch('program-fabrica.json', {cache:'no-store'}); if (!r.ok) throw new Error('HTTP ' + r.status); rows = (await r.json()).rows || []; }
+  catch(e){ toast('Programul fabricii nu s-a putut încărca aici. Deschide Cadru Studio de pe GitHub.'); return; }
+  const z = rows.find(x => x.zi === zi);
+  if (!z){ toast('Azi nu e nicio zi în programul fabricii (11 dec 2026 – 8 feb 2027).'); return; }
+  const cta = '\n\n👍 If this music helps you relax, like the video and subscribe to ' + brand.name + ' — turn on the bell 🔔\n💬 Tell us where you are listening from.\n📤 Share it with someone who needs a calm moment today.';
+  $('#vTitle').value = z.titlu; $('#ytTitle').value = String(z.titlu).slice(0, 100); $('#ytDesc').value = z.descriere + cta; $('#ytTags').value = z.etichete;
+  location.hash = 'publica';
+  toast('Textele zilei ' + z.nr + ' („' + z.tema + '”) sunt puse în Publică. Varianta completă, cu capitole, e în panoul tău.');
+};
+brandUI();
+if (brand.defaults){ S.format = '9:16'; $('#format').value = '9:16'; $('#quality').value = '1080'; }
 
 /* ---------- start: proiect exemplu ---------- */
 scenes = splitLocal(SAMPLE);
