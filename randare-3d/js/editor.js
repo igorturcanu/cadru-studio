@@ -1161,6 +1161,7 @@ function draw2D() {
     const [, sy] = toS(0, y); g2.strokeStyle = Math.abs(y % 1) < 1e-6 ? '#e3e8ee' : '#f0f3f6';
     g2.beginPath(); g2.moveTo(0, Math.round(sy) + 0.5); g2.lineTo(W, Math.round(sy) + 0.5); g2.stroke();
   }
+  drawUnderlay();
   // nivelul de dedesubt, estompat, ca reper pentru etaj
   const below = P.levels[P.cur - 1];
   if (below) {
@@ -3423,6 +3424,203 @@ function loadTemplate(v) {
   delete P.id; history = []; hIndex = -1; freshLoad = true;
   sel = null; refreshAll(); zoomFit(); setCam(v === 'apartament' || v === 'gol' || !TPL_FN[v] ? 'persp' : 'exterior'); commit();
 }
+// ================= Plan din poză =================
+// Poza planului → JSON cu camere (dreptunghiuri în metri), uși și ferestre → pereți, camere, goluri și mobilă.
+// Recunoașterea: Gemini cu cheia omului (ținută doar în acest browser) sau răspunsul lipit din Claude / Kitty.
+const PF_KEY = 'planora-gemini-cheie', PF_MODEL = 'planora-gemini-model', PF_UNDER = 'planora-plan-foto';
+const PF_PROMPT = `You are reading a photo of a building floor plan (it may be hand-drawn). Return ONLY one JSON object, no other text:
+{"name": "short project name in Romanian",
+ "imageWidthM": real-world width in meters covered by the FULL width of the image,
+ "rooms": [{"name": "room name in Romanian (as written on the plan, or inferred)", "type": "living|kitchen|bedroom|bathroom|wc|hall|office|dining|storage|garage|balcony|other", "x": 0, "y": 0, "w": 0, "d": 0}],
+ "doors": [{"x": 0, "y": 0, "w": 0.9, "entrance": false}],
+ "windows": [{"x": 0, "y": 0, "w": 1.2}]}
+Rules:
+- All numbers in meters. Origin = top-left corner of the image, x to the right, y downwards.
+- Each room is an axis-aligned rectangle: x,y = its top-left corner, w = width (along x), d = depth (along y), measured between wall centre lines.
+- Neighbouring rooms must share exactly the same edge coordinate (no gaps, no overlaps). Split an L-shaped room into two rectangles with the same name.
+- Get the scale from the dimension labels on the plan (convert cm or mm to meters). If there are none, assume an interior door is 0.9 m wide.
+- Door and window x,y = the middle of the opening, exactly on the wall line. Mark the main entrance door with "entrance": true.
+- Round everything to 0.05 m.`;
+var UNDER = null; // poza de sub plan: { src, x, y, w, on, img }
+function pfStatus(msg) { $('#pfStatus').textContent = msg || ''; }
+function pfLoadUnder() {
+  try { const u = JSON.parse(localStorage.getItem(PF_UNDER) || 'null'); if (u && u.src) pfSetUnder(u, false); } catch (e) { }
+}
+function pfSetUnder(u, save = true) {
+  UNDER = u; if (!u) { $('#underBtn').hidden = true; try { localStorage.removeItem(PF_UNDER); } catch (e) { } draw2D(); return; }
+  const img = new Image(); img.onload = () => draw2D(); img.src = u.src; UNDER.img = img;
+  $('#underBtn').hidden = false; $('#underBtn').classList.toggle('on', !!u.on);
+  if (save) { try { localStorage.setItem(PF_UNDER, JSON.stringify({ src: u.src, x: u.x, y: u.y, w: u.w, on: u.on })); } catch (e) { toast(t('Poza e prea mare ca să rămână după închiderea paginii.')); } }
+  draw2D();
+}
+function drawUnderlay() {
+  const u = UNDER; if (!u || !u.on || !u.img || !u.img.complete || !u.img.naturalWidth) return;
+  const [sx, sy] = toS(u.x, u.y), sw = u.w * view.s, sh = sw * u.img.naturalHeight / u.img.naturalWidth;
+  g2.save(); g2.globalAlpha = 0.45; g2.drawImage(u.img, sx, sy, sw, sh); g2.restore();
+}
+let pfPhoto = null; // { dataUrl, b64 }
+function pfResize(file) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(im.src); const dataUrl = c.toDataURL('image/jpeg', 0.85); res({ dataUrl, b64: dataUrl.split(',')[1] });
+    };
+    im.onerror = () => rej(new Error(t('nu pot citi poza')));
+    im.src = URL.createObjectURL(file);
+  });
+}
+function pfParse(text) {
+  const s = String(text || '').replace(/```(?:json)?/gi, ''), a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a < 0 || b < a) throw new Error(t('răspunsul nu conține JSON'));
+  const d = JSON.parse(s.slice(a, b + 1));
+  const num = (v) => (typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')));
+  d.rooms = (Array.isArray(d.rooms) ? d.rooms : []).map((r) => ({ name: String(r.name || ''), type: String(r.type || 'other').toLowerCase(), x: num(r.x), y: num(r.y), w: num(r.w), d: num(r.d ?? r.h) }))
+    .filter((r) => [r.x, r.y, r.w, r.d].every(isFinite) && r.w >= 0.5 && r.d >= 0.5);
+  if (!d.rooms.length) throw new Error(t('nu am găsit nicio cameră în răspuns'));
+  const op = (l) => (Array.isArray(l) ? l : []).map((o) => ({ x: num(o.x), y: num(o.y), w: num(o.w), entrance: !!o.entrance })).filter((o) => isFinite(o.x) && isFinite(o.y));
+  d.doors = op(d.doors); d.windows = op(d.windows); d.imageWidthM = num(d.imageWidthM);
+  return d;
+}
+// aliniază marginile apropiate (sub 22 cm) ca pereții camerelor vecine să cadă unul peste altul
+function pfCluster(vals) {
+  const s = [...new Set(vals.map((v) => Math.round(v * 100) / 100))].sort((a, b) => a - b), groups = [];
+  for (const v of s) { const g = groups[groups.length - 1]; if (g && v - g[g.length - 1] <= 0.22) g.push(v); else groups.push([v]); }
+  const centers = groups.map((g) => Math.round((g.reduce((a, b) => a + b, 0) / g.length) / 0.05) * 0.05);
+  return (v) => { let best = v, bd = Infinity; for (const c of centers) { const dd = Math.abs(c - v); if (dd < bd) { bd = dd; best = c; } } return { v: r2(best), d: bd }; };
+}
+// scoate porțiunea de perete dintre două puncte (între bucățile aceleiași camere în L)
+function pfCutWall(x1, y1, x2, y2) {
+  const L = dist(x1, y1, x2, y2); if (L < 0.05) return;
+  const ux = (x2 - x1) / L, uy = (y2 - y1) / L, keep = [];
+  for (const w of P.walls) {
+    const c1 = Math.abs((w.x1 - x1) * uy - (w.y1 - y1) * ux), c2 = Math.abs((w.x2 - x1) * uy - (w.y2 - y1) * ux);
+    if (c1 > 0.02 || c2 > 0.02) { keep.push(w); continue; }
+    const t1 = (w.x1 - x1) * ux + (w.y1 - y1) * uy, t2 = (w.x2 - x1) * ux + (w.y2 - y1) * uy, lo = Math.min(t1, t2), hi = Math.max(t1, t2);
+    if (hi <= 0.01 || lo >= L - 0.01) { keep.push(w); continue; }
+    for (const [s, e] of [[lo, Math.max(lo, 0)], [Math.min(hi, L), hi]]) if (e - s >= 0.05) keep.push({ ...w, id: uid('w'), x1: r2(x1 + ux * s), y1: r2(y1 + uy * s), x2: r2(x1 + ux * e), y2: r2(y1 + uy * e) });
+  }
+  P.walls.length = 0; P.walls.push(...keep);
+}
+const PF_FLOOR = { bathroom: 'gresie', wc: 'gresie', kitchen: 'gresie', hall: 'gresie', balcony: 'gresie', storage: 'gresie', garage: 'beton' };
+const PF_NAME = { living: 'Living', kitchen: 'Bucătărie', bedroom: 'Dormitor', bathroom: 'Baie', wc: 'WC', hall: 'Hol', office: 'Birou', dining: 'Sufragerie', storage: 'Debara', garage: 'Garaj', balcony: 'Balcon', other: 'Cameră' };
+function pfFit(rm, list, kind) {
+  const b = roomInner(rm), W = b[2] - b[0], D = b[3] - b[1];
+  const fits = list.filter((L) => (W >= L.minW - 0.05 && D >= L.minD - 0.05)).sort((a, c) => c.minW * c.minD - a.minW * a.minD);
+  const L = fits[0]; if (!L) return false;
+  const out = []; L.build(b, out); for (const o of out) addItem(o.type, o.x, o.y, o.rot, o.extra);
+  return !!kind;
+}
+function pfFurnish(rm, type) {
+  const b = roomInner(rm), W = b[2] - b[0], D = b[3] - b[1], cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+  try {
+    if (type === 'kitchen') return pfFit(rm, KITCHENS, 'k');
+    if (type === 'bathroom') return pfFit(rm, BATHS, 'b');
+    if (type === 'bedroom') { if (pfFit(rm, BEDROOMS, 'd')) return true; if (W >= 2.4 && D >= 2.4) { bedroom(cx, cy, 0, W >= 3); return true; } return false; }
+    if (type === 'wc') { if (W >= 0.8 && D >= 1.0) { addItem('wc', b[0] + 0.4, b[1] + 0.35, 0); if (W >= 1.5) addItem('lavoar', b[0] + 1.1, b[1] + 0.26, 0, { w: 0.5, d: 0.35 }); return true; } return false; }
+    if (type === 'living') { if (Math.max(W, D) >= 3.8 && Math.min(W, D) >= 3.3) { livingSet(cx, cy, W >= D ? 0 : 90); return true; } return false; }
+    if (type === 'dining' && W >= 2.4 && D >= 2.4) {
+      addItem('masa', cx, cy, 0, { w: 1.6 });
+      for (const [dx, dy, r] of [[-0.4, -0.6, 0], [0.4, -0.6, 0], [-0.4, 0.6, 180], [0.4, 0.6, 180]]) addItem('scaun', cx + dx, cy + dy, r);
+      return true;
+    }
+  } catch (e) { console.warn('mobilă', e); }
+  return false;
+}
+function pfBuild(d, photo) {
+  const width = parseFloat($('#pfWidth').value);
+  const minX = Math.min(...d.rooms.map((r) => r.x)), minY = Math.min(...d.rooms.map((r) => r.y));
+  const bw = Math.max(...d.rooms.map((r) => r.x + r.w)) - minX;
+  const f = isFinite(width) && width >= 3 && bw > 0.5 ? width / bw : 1;
+  const rooms = d.rooms.map((r) => ({ ...r, x: (r.x - minX) * f, y: (r.y - minY) * f, w: r.w * f, d: r.d * f }));
+  const sx = pfCluster(rooms.flatMap((r) => [r.x, r.x + r.w])), sy = pfCluster(rooms.flatMap((r) => [r.y, r.y + r.d]));
+  for (const r of rooms) { const x1 = sx(r.x).v, x2 = sx(r.x + r.w).v, y1 = sy(r.y).v, y2 = sy(r.y + r.d).v; Object.assign(r, { x1, y1, x2, y2 }); }
+  storeProject(true);
+  P = emptyProject(); P.name = String(d.name || '').slice(0, 60) || t('Casă din poză');
+  const made = [];
+  for (const r of rooms) {
+    const type = PF_NAME[r.type] ? r.type : 'other';
+    const rm = addRoom(r.x1, r.y1, r.x2, r.y2, r.name || t(PF_NAME[type]), PF_FLOOR[type] || 'stejar');
+    if (rm) made.push({ rm, r, type });
+  }
+  // aceeași cameră împărțită în dreptunghiuri (în L): fără perete între bucăți
+  for (let i = 0; i < made.length; i++) for (let j = i + 1; j < made.length; j++) {
+    const A = made[i].r, B = made[j].r; if (!A.name || A.name.toLowerCase() !== String(B.name).toLowerCase()) continue;
+    const ox1 = Math.max(A.x1, B.x1), ox2 = Math.min(A.x2, B.x2), oy1 = Math.max(A.y1, B.y1), oy2 = Math.min(A.y2, B.y2);
+    if ((Math.abs(A.y2 - B.y1) < 0.02 || Math.abs(B.y2 - A.y1) < 0.02) && ox2 - ox1 > 0.3) { const y = Math.abs(A.y2 - B.y1) < 0.02 ? A.y2 : A.y1; pfCutWall(ox1, y, ox2, y); }
+    else if ((Math.abs(A.x2 - B.x1) < 0.02 || Math.abs(B.x2 - A.x1) < 0.02) && oy2 - oy1 > 0.3) { const x = Math.abs(A.x2 - B.x1) < 0.02 ? A.x2 : A.x1; pfCutWall(x, oy1, x, oy2); }
+  }
+  // pereții de pe conturul casei: mai groși (30 cm)
+  const onEdge = (x, y, r) => (Math.abs(x - r.x1) < 0.02 || Math.abs(x - r.x2) < 0.02) && y > r.y1 - 0.02 && y < r.y2 + 0.02 || (Math.abs(y - r.y1) < 0.02 || Math.abs(y - r.y2) < 0.02) && x > r.x1 - 0.02 && x < r.x2 + 0.02;
+  for (const w of P.walls) { const mx = (w.x1 + w.x2) / 2, my = (w.y1 + w.y2) / 2; if (made.filter((m) => onEdge(mx, my, m.r)).length <= 1) w.t = 0.3; }
+  // uși și ferestre: punctul se lipește de cea mai apropiată linie de perete
+  const snapPt = (o) => { const x = (o.x - minX) * f, y = (o.y - minY) * f, a = sx(x), b = sy(y); return a.d <= b.d ? [a.v, y] : [x, b.v]; };
+  let nd = 0, nw = 0;
+  for (const o of d.doors) {
+    const [x, y] = snapPt(o), w = Math.max(0.6, Math.min(2.4, (o.w || 0.9) * f));
+    const ok = o.entrance ? addOpening('door', x, y, { style: 'ent_orizontal', w: Math.max(1.0, w), h: 2.3 }) : addOpening(w >= 1.3 ? 'door2' : 'door', x, y, { w });
+    if (ok) nd++;
+  }
+  for (const o of d.windows) { const [x, y] = snapPt(o), w = Math.max(0.5, Math.min(4, (o.w || 1.2) * f)); if (addOpening('window', x, y, { w })) nw++; }
+  let nf = 0;
+  if ($('#pfFurn').value === '1') for (const m of made) if (pfFurnish(m.rm, m.type)) nf++;
+  P.env.hour = 14;
+  delete P.id; history = []; hIndex = -1; freshLoad = true; sel = null;
+  refreshAll(); zoomFit(); setCam('persp'); commit();
+  if (photo && isFinite(d.imageWidthM) && d.imageWidthM > 1) pfSetUnder({ src: photo.dataUrl, x: -minX * f, y: -minY * f, w: d.imageWidthM * f, on: false });
+  const msg = `${t('Gata')}: ${made.length} ${t('camere')}, ${nd} ${t('uși')}, ${nw} ${t('ferestre')}${nf ? `, ${t('mobilă în')} ${nf} ${t('camere')}` : ''}. ${t('Verifică planul și corectează ce nu se potrivește.')}`;
+  pfStatus(msg); toast(msg);
+  $('#mPlanFoto').classList.remove('open');
+  if (window.innerWidth < 900) setTimeout(() => setCam('interior'), 300);
+}
+$('#btnPlanFoto').addEventListener('click', () => {
+  try { $('#pfKey').value = localStorage.getItem(PF_KEY) || ''; $('#pfModel').value = localStorage.getItem(PF_MODEL) || 'gemini-flash-latest'; } catch (e) { }
+  pfStatus(''); openModal('#mPlanFoto');
+});
+$('#pfPick').addEventListener('click', () => $('#pfFile').click());
+$('#pfFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  try { pfPhoto = await pfResize(file); $('#pfPrev').src = pfPhoto.dataUrl; $('#pfPrev').hidden = false; $('#pfName').textContent = file.name; pfStatus(''); }
+  catch (err) { pfStatus(err.message); }
+});
+$('#pfForget').addEventListener('click', () => { try { localStorage.removeItem(PF_KEY); } catch (e) { } $('#pfKey').value = ''; pfStatus(t('Cheia a fost ștearsă din acest browser.')); });
+$('#pfGo').addEventListener('click', async () => {
+  if (!pfPhoto) { pfStatus(t('Alege întâi poza planului.')); return; }
+  const key = $('#pfKey').value.trim(), model = ($('#pfModel').value.trim() || 'gemini-flash-latest').replace(/^models\//, '');
+  if (!key) { pfStatus(t('Lipește cheia Gemini sau folosește varianta cu Claude / Kitty de mai jos.')); return; }
+  try { localStorage.setItem(PF_KEY, key); localStorage.setItem(PF_MODEL, model); } catch (e) { }
+  $('#pfGo').disabled = true; pfStatus(t('Gemini citește planul… (10–40 de secunde)'));
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ parts: [{ text: PF_PROMPT }, { inline_data: { mime_type: 'image/jpeg', data: pfPhoto.b64 } }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
+    const text = (((j.candidates || [])[0] || {}).content || {}).parts?.map((p) => p.text || '').join('') || '';
+    pfBuild(pfParse(text), pfPhoto);
+  } catch (err) { pfStatus(t('Nu a reușit') + ': ' + err.message); }
+  $('#pfGo').disabled = false;
+});
+$('#pfCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(PF_PROMPT); pfStatus(t('Instrucțiunea e copiată. Trimite-o în Claude sau Kitty împreună cu poza planului.')); }
+  catch (e) { $('#pfJson').value = PF_PROMPT; $('#pfJson').select(); pfStatus(t('Copiază textul din căsuță.')); }
+});
+$('#pfBuild').addEventListener('click', () => {
+  try { pfBuild(pfParse($('#pfJson').value), pfPhoto); } catch (err) { pfStatus(t('Nu pot construi') + ': ' + err.message); }
+});
+$('#pfUnder').addEventListener('click', () => {
+  if (!pfPhoto) { pfStatus(t('Alege întâi poza planului.')); return; }
+  const w = parseFloat($('#pfWidth').value);
+  pfSetUnder({ src: pfPhoto.dataUrl, x: 0, y: 0, w: isFinite(w) && w >= 3 ? w : 12, on: true });
+  $('#mPlanFoto').classList.remove('open'); setTool('wall');
+  toast(t('Poza e sub plan. Desenează pereții peste ea; butonul „Poza planului” o ascunde.'));
+});
+$('#underBtn').addEventListener('click', () => { if (!UNDER) return; UNDER.on = !UNDER.on; pfSetUnder(UNDER); });
+pfLoadUnder();
+
 $('#btnExport').addEventListener('click', () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(P, null, 1)], { type: 'application/json' }));

@@ -300,6 +300,7 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
       <button class="tbtn" id="redo" title="Refă (Ctrl+Y)" data-i18n-attr="title:">↷</button>
     </div>
     <button class="tbtn" id="btnTpl">🏠<span class="hide-m"> <span data-i18n>Modele de case</span></span></button>
+    <button class="tbtn" id="btnPlanFoto" title="Plan din poză" data-i18n-attr="title:">📐<span class="hide-m"> <span data-i18n>Plan din poză</span></span></button>
     <div class="grp">
       <button class="tbtn" id="btnProj">📁<span class="hide-m"> <span data-i18n>Proiecte</span></span></button>
       <button class="tbtn" id="btnCost">💶<span class="hide-s"> <span data-i18n>Costuri</span></span></button>
@@ -363,6 +364,7 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
         <canvas id="c2d"></canvas>
         <div class="overlay tl"><span class="vlabel" data-i18n>Plan 2D</span><span class="lvlbar"></span></div>
         <div class="overlay tr">
+          <button class="chip" id="underBtn" hidden>🖼 <span data-i18n>Poza planului</span></button>
           <button class="chip" id="zoomFit">⤢ <span data-i18n>Încadrează</span></button>
         </div>
       </div>
@@ -399,6 +401,37 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
     <div class="mobile-tabs">
       <button class="btn" id="mLeft">＋ <span data-i18n>Unelte și mobilier</span></button>
       <button class="btn" id="mRight">⚙ <span data-i18n>Proprietăți</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- Plan din poză -->
+<div class="modal" id="mPlanFoto" role="dialog" aria-modal="true" aria-labelledby="mPlanFotoT">
+  <div class="dialog">
+    <header><h2 id="mPlanFotoT">📐 <span data-i18n>Plan din poză</span></h2><button class="x" data-close>×</button></header>
+    <div class="body">
+      <p class="hint" style="margin-top:0" data-i18n>Fă o poză planului (și unul desenat de mână merge), iar Planora construiește pereții, camerele, ușile și ferestrele, apoi mobilează camerele. Verifici și corectezi după aceea, ca la orice model.</p>
+      <div class="row" style="margin:0 0 10px"><button class="btn primary" id="pfPick">📷 <span data-i18n>Alege poza planului</span></button><input type="file" id="pfFile" accept="image/*" hidden><span class="hint" id="pfName"></span></div>
+      <img id="pfPrev" alt="" hidden style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid #dde3ea;display:block;margin:0 0 10px">
+      <div class="opts">
+        <div class="field"><label data-i18n>Lățimea casei (m), dacă o știi</label><input type="number" id="pfWidth" min="3" max="80" step="0.1" placeholder="ex. 12"></div>
+        <div class="field"><label data-i18n>Mobilă</label><select id="pfFurn"><option value="1" selected data-i18n>Mobilează camerele</option><option value="0" data-i18n>Doar pereții</option></select></div>
+      </div>
+      <h3 style="margin:16px 0 6px;font-size:15px">1. <span data-i18n>Automat, cu Gemini (gratuit)</span></h3>
+      <p class="hint" style="margin:0 0 8px" data-i18n>Îți faci o cheie gratuită pe aistudio.google.com („Get API key”) și o lipești aici o singură dată. Cheia rămâne doar în acest browser și se trimite doar la Google.</p>
+      <div class="opts">
+        <div class="field"><label data-i18n>Cheia Gemini</label><input type="password" id="pfKey" autocomplete="off" placeholder="AIza..."></div>
+        <div class="field"><label data-i18n>Model</label><input type="text" id="pfModel" value="gemini-flash-latest"></div>
+      </div>
+      <div class="row"><button class="btn primary" id="pfGo">✨ <span data-i18n>Construiește casa din poză</span></button><button class="btn" id="pfForget" data-i18n>Șterge cheia</button></div>
+      <h3 style="margin:16px 0 6px;font-size:15px">2. <span data-i18n>Fără cheie, cu Claude sau Kitty</span></h3>
+      <p class="hint" style="margin:0 0 8px" data-i18n>Copiezi instrucțiunea, o trimiți în Claude sau Kitty împreună cu poza planului, apoi lipești aici răspunsul primit.</p>
+      <div class="row" style="margin:0 0 8px"><button class="btn" id="pfCopy">📋 <span data-i18n>Copiază instrucțiunea</span></button></div>
+      <textarea id="pfJson" rows="4" style="width:100%;box-sizing:border-box;font:12px monospace" placeholder='{"rooms":[...]}'></textarea>
+      <div class="row"><button class="btn primary" id="pfBuild" data-i18n>Construiește din răspuns</button></div>
+      <h3 style="margin:16px 0 6px;font-size:15px">3. <span data-i18n>Desenez eu peste poză</span></h3>
+      <div class="row"><button class="btn" id="pfUnder" data-i18n>Pune poza sub planul 2D</button><span class="hint" data-i18n>Folosește lățimea de mai sus ca scară.</span></div>
+      <p class="hint" id="pfStatus" style="margin:12px 0 0"></p>
     </div>
   </div>
 </div>

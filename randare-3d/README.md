@@ -49,6 +49,7 @@ Sait de prezentare + editor web pentru randări 3D de case, construit după mode
 - **Curte de lux (runda 6):** perete cu cascadă și bazin, pergolă de aluminiu cu lamele și LED, gard din lamele de lemn cu aplice și iederă, zid de grădină cu LED care spală zidul, zid cu nișe rotunde luminate, iaz cu nuferi, balansoar ou, felinare din ratan (pe jos și suspendate), pietre rotunde de călcat, bordură din pietriș alb, bandă LED pe marginea aleii, palmier, șezlong. Model nou: casă parter cu curte de lux luminată (`?sablon=curte_lux`).
 - **Arhitectură de vilă (runda 7):** ramă portal în jurul fațadei (căptușită cu lemn, cu LED și spoturi), volum plin pentru placări (vopsea, piatră, lemn, beton), zid-lamă din piatră luminat de jos, lamele verticale de aluminiu, trepte plutitoare cu LED sub fiecare treaptă, tavan exterior din lemn cu spoturi pentru console. Modele noi: vilă modernă neagră cu etaj în consolă (`?sablon=vila_neagra`) și vilă albă contemporană cu ramă neagră (`?sablon=vila_alba`).
 - **Porți în gard:** golurile pentru porți se calculează acum după poziția porții, așa că poarta nu se mai suprapune cu gardul.
+- **Plan din poză (📐):** fotografiezi un plan (și unul desenat de mână) și Planora construiește pereții, camerele, ușile, ferestrele și mobila. Recunoașterea se face cu Gemini (cheia gratuită a utilizatorului, ținută doar în browser și trimisă doar la Google) sau fără cheie: instrucțiunea se copiază în Claude sau Kitty împreună cu poza, iar răspunsul JSON se lipește înapoi. Marginile apropiate se aliniază singure, camerele în L nu primesc perete între bucăți, pereții de pe contur se fac de 30 cm, iar lățimea casei, dacă o știi, corectează scara. Poza poate rămâne sub planul 2D (butonul „Poza planului”) ca să compari sau să desenezi peste ea.
 - **Proiecte:** salvare automată în browser, anulare/refacere, export/import `.json`, galerie „Randările mele” (IndexedDB).
 
 ## Realism (casă modernă, nu machete)
@@ -70,7 +71,7 @@ Sait de prezentare + editor web pentru randări 3D de case, construit după mode
 - Randarea nu e fotorealistă cu ray tracing în cloud: e o randare WebGL în browser, îmbunătățită prin acumulare de cadre.
 - Mobilierul e modelat din forme simple, nu un catalog de mii de modele 3D.
 - Fără conturi, plăți sau proiecte în cloud: prețurile de pe pagină sunt orientative și butoanele duc în editor.
-- Fără import din CAD sau din imagini; pe scări nu se urcă efectiv în modul persoană (se schimbă nivelul cu butoanele).
+- Fără import din CAD; planul din poză e recunoscut de AI și trebuie verificat (camerele ies dreptunghiulare); pe scări nu se urcă efectiv în modul persoană (se schimbă nivelul cu butoanele).
 - Cantitățile de materiale sunt estimări fără pierderi și fără fundație.
 
 ## Viteză
