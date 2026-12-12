@@ -186,7 +186,7 @@ Răspunde DOAR cu JSON:
  "slug": "2-4 cuvinte în engleză cu cratimă, ex. misty-mountain-lake",
  "cautari": ["8 căutări scurte în engleză pentru Unsplash, toate pe aceeași temă, variate (unghi, oră, detaliu)"],
  "prompturi_poze": ["22 de descrieri în engleză pentru poze generate, fiecare alt moment/unghi al temei, fără oameni și fără text"],
- "muzica": "prompt în engleză pentru Lyria: slow solo piano ..., fără tobe, fără voce",
+ "muzica": "prompt în engleză pentru Lyria: slow solo piano cu o melodie frumoasă, caldă și liniștitoare, ca un colț de rai; înregistrare curată, fără zgomot, fără sunete de natură, fără tobe, fără voce",
  "bpm": 60,
  "sunet": "unul din: water, rain, wind, none (sunetul de natură potrivit temei)",
  "se_vede": "o propoziție în română: ce se vede",
@@ -206,7 +206,7 @@ Răspunde DOAR cu JSON:
         prompt += f"\nNU folosi cuvântul „{gasit.group(0)}” și nimic legat de sărbători."
     else:
         raise RuntimeError(f"Planul tot conține o temă de sărbători („{gasit.group(0)}”); schimbă tema.")
-    plan["sunet"] = plan.get("sunet") if plan.get("sunet") in ("water", "rain", "wind") else None
+    plan["sunet"] = None                 # fără sunet de natură sintetic: era zgomot care acoperea pianul
     plan["bpm"] = int(plan.get("bpm") or 60)
     return plan
 
@@ -248,6 +248,25 @@ def poze_unsplash(plan, dest, n, key):
             poze.append({"fisier": f, "credit": f"{p['user']['name']} – https://unsplash.com/photos/{p['id']}"})
         except Exception as e:
             log("   descărcare:", e)
+    return poze
+
+
+def poze_dupa_id(ids, dest, key):
+    """Descarcă exact pozele Unsplash date prin id (ex. ca să refaci doar muzica unui clip), în aceeași ordine."""
+    h = {"Authorization": f"Client-ID {key}", "Accept-Version": "v1"}
+    poze = []
+    for i, pid in enumerate(ids):
+        try:
+            p = http_json(f"https://api.unsplash.com/photos/{pid}", h)
+            f = dest / f"u_{i:02d}_{pid}.jpg"
+            descarca(p["urls"]["raw"] + "&w=1920&h=1080&fit=crop&crop=entropy&q=92&fm=jpg", f)
+            try:
+                http_json(p["links"]["download_location"], h)
+            except Exception:
+                pass
+            poze.append({"fisier": f, "credit": f"{p['user']['name']} – https://unsplash.com/photos/{pid}"})
+        except Exception as e:
+            log(f"   poza {pid}:", e)
     return poze
 
 
@@ -406,6 +425,7 @@ def main():
     ap.add_argument("--secunde-piesa", type=int, default=180)
     ap.add_argument("--maxrate", default="1.2M", help="1.2M ține 3 ore 1080p sub 2 GB")
     ap.add_argument("--test", action="store_true", help="fără chei și fără internet")
+    ap.add_argument("--poze-ids", default="", help="id-uri Unsplash (cu spații): folosește exact pozele astea")
     a = ap.parse_args()
 
     out = Path(a.out).resolve()
@@ -447,11 +467,19 @@ def main():
         bune, respinse = poze[: a.poze], []
     else:
         key = os.environ.get("UNSPLASH_ACCESS_KEY")
-        poze = poze_unsplash(plan, brute, a.poze, key) if key else []
+        ids = a.poze_ids.replace(",", " ").split()
+        if ids and key:
+            poze = poze_dupa_id(ids, brute, key)
+            log(f"Folosesc pozele date: {len(poze)} din {len(ids)}")
+        else:
+            poze = poze_unsplash(plan, brute, a.poze, key) if key else []
         if len(poze) < a.poze:
             log("Pozele de pe Unsplash nu ajung; generez cu Gemini.")
             poze += poze_gemini(client, plan, brute, a.poze - len(poze))
-        bune, respinse = controleaza_poze(client, poze, plan["tema_en"], a.poze)
+        if ids and key and poze:
+            bune, respinse = poze, []    # pozele alese de Igor rămân, fără control
+        else:
+            bune, respinse = controleaza_poze(client, poze, plan["tema_en"], a.poze)
     verifica("Pozele", len(bune) >= max(min(12, a.poze), int(a.poze * 0.7)),
              f"{len(bune)} bune, {len(respinse)} respinse la control")
     if len(bune) < 2:
@@ -471,7 +499,9 @@ def main():
     mv.IMG_DIR = mv.WORK / "images"
     mv.MUSIC_DIR = Path("muzica")
     if not a.test:
-        mv.MUSIC_PROMPT = plan["muzica"] + ", slow, calm, no drums, no vocals"
+        mv.MUSIC_PROMPT = (plan["muzica"] + ", beautiful gentle melody, soft warm piano, heavenly and peaceful, "
+                           "clean studio recording, pure clear sound, no background noise, no hiss, no static, "
+                           "no nature sounds, no ambience, slow, calm, no drums, no vocals")
         if MODEL_BUN.get("lyria"):
             mv.MUSIC_MODEL = MODEL_BUN["lyria"]
             log("   muzica cu", mv.MUSIC_MODEL)
@@ -482,7 +512,9 @@ def main():
     for p in bune_p:                     # aceeași tărie la toate piesele (-18 LUFS), ca să nu sară volumul
         f = work / "muzica" / p["fisier"]
         tmp = f.with_name("norm_" + f.stem + ".wav")
-        run(["ffmpeg", "-y", "-v", "error", "-i", f, "-af", "loudnorm=I=-18:TP=-2:LRA=11", "-ar", "48000", "-ac", "2", tmp])
+        run(["ffmpeg", "-y", "-v", "error", "-i", f, "-af",      # curăță ușor fâșâitul, apoi aceeași tărie
+             "highpass=f=35,afftdn=nr=10:nf=-50,lowpass=f=15000,loudnorm=I=-18:TP=-2:LRA=11",
+             "-ar", "48000", "-ac", "2", tmp])
         f.unlink()
         tmp.rename(f.with_suffix(".wav"))
         p["fisier"] = f.with_suffix(".wav").name

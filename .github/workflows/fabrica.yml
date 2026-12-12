@@ -14,6 +14,9 @@ on:
       schimbari:
         description: "Ce să fie altfel (pentru „Refă”)"
         required: false
+      poze:
+        description: "Id-uri Unsplash ale pozelor de păstrat (gol = poze noi)"
+        required: false
   issues:
     types: [opened]
 
@@ -86,7 +89,8 @@ jobs:
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
           TEMA: ${{ steps.cerere.outputs.tema }}
           SCHIMBARI: ${{ steps.cerere.outputs.schimbari }}
-        run: python tools/fabrica.py --out iesire --tema "$TEMA" --schimbari "$SCHIMBARI"
+          POZE: ${{ github.event.inputs.poze }}
+        run: python tools/fabrica.py --out iesire --tema "$TEMA" --schimbari "$SCHIMBARI" --poze-ids "$POZE"
 
       - name: Pune clipul la descărcat și pe site
         id: livrare
