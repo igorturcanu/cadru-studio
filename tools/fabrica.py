@@ -240,7 +240,7 @@ def poze_unsplash(plan, dest, n, key):
             break
         f = dest / f"u_{len(poze):02d}_{p['id']}.jpg"
         try:
-            descarca(p["urls"]["raw"] + "&w=1920&h=1080&fit=crop&crop=entropy&q=85&fm=jpg", f)
+            descarca(p["urls"]["raw"] + "&w=1920&h=1080&fit=crop&crop=entropy&q=92&fm=jpg", f)
             try:                         # regula Unsplash: anunțăm descărcarea
                 http_json(p["links"]["download_location"], h)
             except Exception:
