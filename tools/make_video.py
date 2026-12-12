@@ -292,7 +292,7 @@ def build_video_cycle(args):
     if os.environ.get("REUSE_CYCLE") and out.exists():
         print("Refolosesc ciclul video existent")
         return out
-    if not args.logo:
+    if True:
         # bucată cu bucată (cel mult 2 intrări 4K deodată), ca să nu rămână fără memorie
         pdir = WORK / "pieces"
         shutil.rmtree(pdir, ignore_errors=True)
@@ -311,7 +311,13 @@ def build_video_cycle(args):
             pieces += [solo, tr]
         lst = pdir / "list.txt"
         lst.write_text("".join(f"file '{p.resolve()}'\n" for p in pieces))
-        run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out])
+        if args.logo:                    # logo-ul canalului în colțul stânga-jos, într-o singură trecere
+            fara = pdir / "cycle_fara_logo.mp4"
+            run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", fara])
+            run(["ffmpeg", "-y", "-v", "error", "-i", fara, "-i", args.logo, "-filter_complex",
+                 f"[1:v]scale=-1:{h // 9}[lg];[0:v][lg]overlay=x=30:y=H-h-30", *venc, out])
+        else:
+            run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out])
         period = n * (s - t)
         print(f"Ciclu video: {period / 60:.1f} min")
         return out

@@ -79,6 +79,9 @@ def descopera_modele(client):
     if lyria:
         MODEL_BUN["lyria"] = "models/" + lyria[0]
 CANAL = "Sounds and Dreamscapes"
+LOGO = AICI.parent / "media" / "logo-canal.png"   # logo-ul canalului (copac + notă muzicală)
+# poze încețoșate, cu ceață sau spălăcite: nu le vrea Igor
+CEATA = re.compile(r"\b(fog|foggy|mist|misty|haze|hazy|smog|overcast|gloomy|moody|dull)\b", re.I)
 CTA = ("👍 If this music helps you relax, like the video and subscribe to Sounds and Dreamscapes — turn on the bell 🔔\n"
        "💬 Tell us where you are listening from.\n"
        "📤 Share it with someone who needs a calm moment today.")
@@ -174,7 +177,7 @@ Tema clipului (în română): {tema}
 {('Schimbări cerute de Igor față de varianta trecută: ' + schimbari) if schimbari else ''}
 Clipuri deja făcute (nu repeta titlurile): {deja}
 
-Reguli: doar natură, culori vii, liniștit; fără oameni, fără animale în prim-plan, fără text; FĂRĂ sărbători
+Reguli: doar natură, culori vii, liniștit; poze CLARE și luminoase, cu aer limpede: FĂRĂ ceață, abur, pâclă, cer gri înnorat sau culori spălăcite (nu folosi cuvintele fog, mist, misty, haze în căutări); fără oameni, fără animale în prim-plan, fără text; FĂRĂ sărbători
 (Crăciun, Anul Nou, Halloween, Paște etc.); fără promisiuni medicale (nu „vindecă”, „tratează”); nimic inventat.
 
 Răspunde DOAR cu JSON:
@@ -226,14 +229,14 @@ def poze_unsplash(plan, dest, n, key):
             if p["id"] in vazute or p.get("width", 0) < 2400:
                 continue
             text = " ".join(str(p.get(k) or "") for k in ("description", "alt_description"))
-            if INTERZIS.search(text):
+            if INTERZIS.search(text) or CEATA.search(text):
                 continue
             vazute.add(p["id"])
             candidati.append(p)
     random.shuffle(candidati)
     poze = []
     for p in candidati:
-        if len(poze) >= n + 8:          # câteva în plus, pentru cele respinse la control
+        if len(poze) >= n + 16:         # destule în plus, pentru cele respinse la control
             break
         f = dest / f"u_{len(poze):02d}_{p['id']}.jpg"
         try:
@@ -253,7 +256,8 @@ def poze_gemini(client, plan, dest, n):
     import base64
     descopera_modele(client)
     model = MODEL_BUN.get("imagine", IMAGE_MODELE[0])
-    stil = "photorealistic, ultra detailed, vivid natural colors, serene, no people, no text, no watermark, 16:9 landscape"
+    stil = ("photorealistic, ultra detailed, vivid saturated natural colors, crisp and sharp, clear air, bright light, "
+            "no fog, no mist, no haze, serene, no people, no text, no watermark, 16:9 landscape")
     poze = []
     for i, pr in enumerate(plan["prompturi_poze"][: n + 4]):
         f = dest / f"g_{i:02d}.png"
@@ -277,18 +281,46 @@ def poze_gemini(client, plan, dest, n):
     return poze
 
 
+def claritate(f):
+    """Măsoară poza (micșorată la 384 px): culoare, detaliu fin și ceață. Întoarce (ok, motiv)."""
+    import numpy as np
+    from PIL import Image
+    im = Image.open(f).convert("RGB").resize((384, 216), Image.LANCZOS)
+    sat = np.asarray(im.convert("HSV"))[..., 1].astype(float).mean()
+    g = np.asarray(im.convert("L")).astype(float)
+    detaliu = np.abs(4 * g[1:-1, 1:-1] - g[:-2, 1:-1] - g[2:, 1:-1] - g[1:-1, :-2] - g[1:-1, 2:]).mean()
+    ceata = np.percentile(np.asarray(im).astype(float).min(axis=2), 10)   # ceața ridică „canalul întunecat”
+    if detaliu < 9:
+        return False, f"neclară sau încețoșată (detaliu {detaliu:.1f})"
+    if sat < 38:
+        return False, f"culori spălăcite (saturație {sat:.0f})"
+    if ceata > 45:
+        return False, f"pâclă / ceață (nivel {ceata:.0f})"
+    return True, ""
+
+
 def controleaza_poze(client, poze, tema_en, n):
     from google.genai import types
     bune, respinse = [], []
     for p in poze:
         if len(bune) >= n:
             break
+        try:
+            ok, motiv = claritate(p["fisier"])
+        except Exception as e:
+            ok, motiv = True, ""
+            log("   claritate:", e)
+        if not ok:
+            respinse.append(dict(p, motiv=motiv))
+            continue
         mic = p["fisier"].with_suffix(".mic.jpg")
         run(["ffmpeg", "-y", "-v", "error", "-i", p["fisier"], "-vf", "scale=768:-2", mic])
         intrebare = (f"This photo is for a calm 3-hour relaxation video about: {tema_en}. Answer ONLY JSON "
                      '{"ok": true/false, "motiv": "scurt, în română"}. ok=false if: people or faces are visible, '
                      "any text/logo/watermark, holiday decorations (Christmas trees, festive lights, wreaths, pumpkins, "
-                     "fireworks), blurry or dark/low quality, or it does not fit the theme.")
+                     "fireworks), blurry, soft or out of focus, fog/mist/haze/smoke, grey overcast or washed-out dull colors, "
+                     "dark/gloomy or low quality, or it does not fit the theme. ok=true only for a crisp, sharp, bright photo "
+                     "with vivid, attractive colors.")
         try:
             v = cere_json(client, intrebare, [types.Part.from_bytes(data=mic.read_bytes(), mime_type="image/jpeg")])
         except Exception as e:
@@ -468,14 +500,15 @@ def main():
     mv.LOOK[0] = ",eq=saturation=1.12:contrast=1.03,unsharp=5:5:0.4:5:5:0.0"
     cta, endcard = work / "cta.png", work / "endcard.png"
     first = sorted(imagini.iterdir())[0]
-    run([sys.executable, AICI / "make_overlay.py", "--out", cta])
-    run([sys.executable, AICI / "make_overlay.py", "--endcard", first, "--out", endcard])
+    avatar = ["--avatar", str(LOGO)] if LOGO.exists() else []
+    run([sys.executable, AICI / "make_overlay.py", *avatar, "--out", cta])
+    run([sys.executable, AICI / "make_overlay.py", *avatar, "--endcard", first, "--out", endcard])
     video = out / "video.mp4"
     spi, fade = 40, 4
     if a.test:
         spi, fade = 12, 3
     args = Namespace(hours=a.hours, seconds_per_image=spi, fade=fade, audio_fade=4, ambient=plan["sunet"],
-                     ambient_db=12, logo=None, cta=str(cta) if a.hours >= 0.05 else None, cta_start=8, cta_seconds=15,
+                     ambient_db=12, logo=str(LOGO) if LOGO.exists() else None, cta=str(cta) if a.hours >= 0.05 else None, cta_start=8, cta_seconds=15,
                      endcard=str(endcard), end_seconds=25, zoom=0, effects=True, water=0, vivid=True,
                      images_dir=str(imagini), size="1920x1080", fps=24, output=str(video), maxrate=a.maxrate, crf="23")
     mv.build(args)
