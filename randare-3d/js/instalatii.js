@@ -57,8 +57,13 @@ export const LINES = {
   scurgere110: ['Țeavă canalizare PVC Ø110', '#5f646b', 0.055],
   sifon: ['Sifon', '#eeeeea', 0.02],
   gaz: ['Țeavă gaz din oțel / cupru, aparentă pe perete', '#ffcc00', 0.012],
+  tur: ['Țeavă încălzire tur (apă caldă spre calorifer) PEX-AL Ø20', '#c2255c', 0.012],
+  retur: ['Țeavă încălzire retur (înapoi la centrală) PEX-AL Ø20', '#4c6ef5', 0.012],
+  pardoseala: ['Țeavă încălzire în pardoseală PEX-AL Ø16 (pas 15 cm)', '#f783ac', 0.008],
+  solar_dc: ['Cablu solar DC 6 mm² (panouri → invertor)', '#20c997', 0.011],
+  solar_ac: ['Cablu AC invertor → tablou NYM 5×6 mm²', '#087f5b', 0.012],
 };
-export const GROUPS = { el: ['lumina', 'priza', 'putere', 'coloana_el'], apa: ['rece', 'calda', 'flex'], canal: ['scurgere50', 'scurgere110', 'sifon'], net: ['internet', 'tv'], gaz: ['gaz'] };
+export const GROUPS = { el: ['lumina', 'priza', 'putere', 'coloana_el'], apa: ['rece', 'calda', 'flex'], canal: ['scurgere50', 'scurgere110', 'sifon'], net: ['internet', 'tv'], gaz: ['gaz'], caldura: ['tur', 'retur', 'pardoseala'], solar: ['solar_dc', 'solar_ac'] };
 const GROUP_OF = Object.fromEntries(Object.entries(GROUPS).flatMap(([g, l]) => l.map((k) => [k, g])));
 
 // ---------- geometrie ----------
@@ -140,6 +145,20 @@ function nearestEdge(edges, x, y) {
 }
 // poziția pe perimetru (pentru a lega prizele una după alta de-a lungul pereților)
 function perimPos(edges, e, s) { let p = 0; for (const x of edges) { if (x === e) return p + s; p += x.len; } return p; }
+
+// latura comună a două camere (pentru peretele dintre bucătărie și living)
+export function sharedEdge(ra, rb, L) {
+  const ea0 = roomEdges(ra, L), eb0 = roomEdges(rb, L);
+  for (const ea of ea0) for (const eb of eb0) {
+    if (Math.abs(ea.ux * eb.uy - ea.uy * eb.ux) > 0.02) continue;
+    if (Math.abs((eb.ax - ea.ax) * -ea.uy + (eb.ay - ea.ay) * ea.ux) > 0.08) continue;
+    const s1 = (eb.ax - ea.ax) * ea.ux + (eb.ay - ea.ay) * ea.uy, s2 = (eb.bx - ea.ax) * ea.ux + (eb.by - ea.ay) * ea.uy;
+    const lo = Math.max(0, Math.min(s1, s2)), hi = Math.min(ea.len, Math.max(s1, s2));
+    if (hi - lo < 0.9) continue;
+    return { x1: ea.ax + ea.ux * lo, y1: ea.ay + ea.uy * lo, x2: ea.ax + ea.ux * hi, y2: ea.ay + ea.uy * hi, ops: ea.ops.filter((p) => p.s > lo && p.s < hi) };
+  }
+  return null;
+}
 
 // ---------- apartamente (unități) ----------
 // Camerele comune (casa scării, holul blocului) despart apartamentele. Două camere sunt în același apartament
@@ -232,11 +251,11 @@ export function planLevel(L, ctx) {
     if (gaz) { const gm = shift(main, -0.6, 0, 0); runs.push({ k: 'gaz', pts: [[gm.x, -ctx.elev + 1.2, gm.y], [gm.x, H, gm.y]], label: 'Coloană gaz a blocului (aparentă)' }); }
   }
 
-  let unitNo = ctx.unitNo || 1;
+  let unitNo = ctx.unitNo || 1; const qty0 = { heatW: 0 };
   const allWet = [];
   for (const unit of units) {
     if (!unit.length) continue;
-    const name = multi ? `Apartament ${unitNo}` : '';
+    const name = multi ? `Apartament ${unitNo}` : ''; let boil = null;
     const lab = (s) => (name ? `${name}: ${s}` : s);
     const roomOf = (x, y) => unit.find((r) => inPoly(x, y, r.rm.pts));
     // intrarea unității: ușa spre casa scării sau spre exterior
@@ -382,7 +401,7 @@ export function planLevel(L, ctx) {
       }
       add('racord', { ...inlet, h: 0.35 }, lab(ctx.elev > 0 && !multi ? 'Coloane apă, canalizare (și gaz) de la parter' : 'Contor apă + robinet general (închide toată apa ca să schimbi ceva)'));
       add('distribuitor', shift(inlet, 0.45, 0, 0.45), lab('Distribuitor (cutie în perete cu câte un robinet pe fiecare traseu: închizi doar ce repari)'));
-      const boil = shift(inlet, -0.55, 0.25, 1.45);
+      boil = shift(inlet, -0.55, 0.25, 1.45);
       add('boiler', boil, lab(gaz ? 'Centrală termică pe gaz (apă caldă + încălzire), cu tub de evacuare prin peretele exterior; revizie anuală obligatorie' : 'Boiler electric (apă caldă), circuit separat 16 A'));
       if (!gaz) { const q = add('priza', shift(boil, 0.35, -0.25, 1.9), lab('Priză boiler (circuit separat)')); runs.push({ k: 'priza', pts: drop(q), label: lab('Circuit boiler') }); }
       else { const q = add('priza', shift(boil, 0.35, -0.25, 1.9), lab('Priză centrală (pompă și aprindere)')); runs.push({ k: 'priza', pts: drop(q), label: lab('Circuit centrală') }); }
@@ -466,6 +485,60 @@ export function planLevel(L, ctx) {
         runs.push({ k, pts: [[sx, sh, sy], [sx, d0, sy], [sx, mid, out.y], [out.x, d1, out.y]], label: lab(`Canalizare ${w.drain === 110 ? 'Ø110' : 'Ø50'}: ${w.name}`), flow: -1 });
       }
     }
+
+    // ---------- încălzirea: calorifere și/sau încălzire în pardoseală, de la centrală ----------
+    const heat = ctx.heat || 'mixt';
+    if (heat !== 'niciuna') {
+      if (!boil) { boil = shift(panel, -0.7, 0.25, 1.45); add('boiler', boil, lab(gaz ? 'Centrală termică pe gaz (încălzire)' : 'Centrală / pompă de căldură (încălzire)')); }
+      const FLOOR_KINDS = heat === 'pardoseala' ? null : new Set(['baie', 'wc', 'bucatarie', 'hol']);
+      let col = null;
+      for (const r of unit) {
+        if (['balcon', 'garaj', 'debara'].includes(r.kind) || r.area < 2) continue;
+        const W = Math.round(r.area * (r.kind === 'baie' || r.kind === 'wc' ? 120 : 100) / 50) * 50; // necesar de căldură estimat
+        const floor = heat === 'pardoseala' || (heat === 'mixt' && FLOOR_KINDS.has(r.kind));
+        if (floor) {
+          if (!col) col = add('colector', shift(boil, 0.75, -0.25, 0.55), lab('Distribuitor încălzire în pardoseală (colector), cu câte un robinet pe fiecare cameră'));
+          // serpentina: dus-întors pe lungimea camerei, la 4 cm sub pardoseala finită
+          const xs = r.rm.pts.map((p) => p[0]), ys = r.rm.pts.map((p) => p[1]);
+          const bx0 = Math.min(...xs) + 0.25, bx1 = Math.max(...xs) - 0.25, by0 = Math.min(...ys) + 0.25, by1 = Math.max(...ys) - 0.25;
+          if (bx1 - bx0 < 0.4 || by1 - by0 < 0.4) continue;
+          const alongXr = bx1 - bx0 >= by1 - by0, step = 0.3, loop = [];
+          const n = Math.max(2, Math.floor((alongXr ? by1 - by0 : bx1 - bx0) / step));
+          for (let i = 0; i <= n; i++) {
+            const c = (alongXr ? by0 : bx0) + i * ((alongXr ? by1 - by0 : bx1 - bx0) / n);
+            const a = i % 2 ? [alongXr ? bx1 : c, alongXr ? c : by1] : [alongXr ? bx0 : c, alongXr ? c : by0];
+            const b = i % 2 ? [alongXr ? bx0 : c, alongXr ? c : by0] : [alongXr ? bx1 : c, alongXr ? c : by1];
+            if (!inPoly(a[0], a[1], r.rm.pts) || !inPoly(b[0], b[1], r.rm.pts)) continue;
+            loop.push([a[0], 0.04, a[1]], [b[0], 0.04, b[1]]);
+          }
+          if (loop.length < 4) continue;
+          const first = loop[0], last = loop[loop.length - 1];
+          runs.push({ k: 'pardoseala', pts: loop, label: lab(`Încălzire în pardoseală: ${r.rm.name} (~${W} W, ${Math.round(r.area / 0.15)} m de țeavă la pas 15 cm)`), meters: r.area / 0.15, flow: 1 });
+          runs.push({ k: 'tur', pts: [[col.x - 0.05, 0.4, col.y], [col.x - 0.05, 0.04, col.y], [first[0], 0.04, col.y], [first[0], 0.04, first[2]]], label: lab(`Tur pardoseală: ${r.rm.name}`), flow: 1 });
+          runs.push({ k: 'retur', pts: [[last[0], 0.06, last[2]], [col.x + 0.05, 0.06, last[2]], [col.x + 0.05, 0.06, col.y], [col.x + 0.05, 0.4, col.y]], label: lab(`Retur pardoseală: ${r.rm.name}`), flow: 1 });
+          (qty0.heatW += W);
+          continue;
+        }
+        // caloriferul: sub cea mai mare fereastră (aerul rece de la geam se încălzește), altfel pe cel mai lung perete
+        const own = items.find((it) => it.type === 'calorifer' && inPoly(it.x, it.y, r.rm.pts));
+        let e = null, s0 = 0;
+        if (own) { const ne = nearestEdge(r.edges, own.x, own.y); e = ne.e; s0 = ne.s; }
+        else {
+          let bestW = null;
+          for (const ed of r.edges) for (const p of ed.ops) if (p.o.type === 'window' && (!bestW || p.o.w > bestW.p.o.w)) bestW = { e: ed, p };
+          if (bestW) { e = bestW.e; s0 = bestW.p.s; } else { e = r.edges.slice().sort((a, b) => b.len - a.len)[0]; s0 = e.len / 2; }
+        }
+        const len = Math.max(0.6, Math.min(2.0, Math.round(W / 1000 / 0.1) * 0.1));
+        const c = onEdge(e, s0, 0.45), cc = shift(c, 0, 0.05, 0.45);
+        add('calorifer', { ...cc, len }, lab(`Calorifer ${r.rm.name}: ${len.toFixed(1)} m × 60 cm, ~${W} W (tip 22). Se aerisește toamna din ventilul de sus`));
+        const a1 = shift(cc, -len / 2 - 0.04, 0.02, 0.75), a2 = shift(cc, len / 2 + 0.04, 0.02, 0.15);
+        add('robinet_termostatic', a1, lab(`Robinet termostatic ${r.rm.name}: rotești capul ca să alegi temperatura`));
+        add('detentor', a2, lab(`Detentor ${r.rm.name}: închizi aici și la robinetul termostatic ca să demontezi caloriferul fără să golești instalația`));
+        runs.push({ k: 'tur', pts: [[boil.x - 0.06, boil.h - 0.4, boil.y], [boil.x - 0.06, 0.05, boil.y], [a1.x, 0.05, boil.y], [a1.x, 0.05, a1.y], [a1.x, 0.75, a1.y]], label: lab(`Tur calorifer: ${r.rm.name}`), flow: 1 });
+        runs.push({ k: 'retur', pts: [[a2.x, 0.15, a2.y], [a2.x, 0.08, a2.y], [a2.x, 0.08, boil.y], [boil.x + 0.06, 0.08, boil.y], [boil.x + 0.06, boil.h - 0.4, boil.y]], label: lab(`Retur calorifer: ${r.rm.name}`), flow: 1 });
+        qty0.heatW += W;
+      }
+    }
     unitNo++;
   }
 
@@ -473,12 +546,13 @@ export function planLevel(L, ctx) {
   const qty = { m: {}, n: {}, coturi: 0 };
   for (const r of runs) {
     if (r.k === 'flex' || r.k === 'sifon') { qty.n[r.k] = (qty.n[r.k] || 0) + 1; continue; }
-    const l = pathLen(r.pts) + (GROUP_OF[r.k] === 'el' || GROUP_OF[r.k] === 'net' ? 0.3 : 0);
+    const l = (r.meters || pathLen(r.pts)) + (GROUP_OF[r.k] === 'el' || GROUP_OF[r.k] === 'net' ? 0.3 : 0);
     qty.m[r.k] = (qty.m[r.k] || 0) + l;
     if (GROUP_OF[r.k] !== 'el' && GROUP_OF[r.k] !== 'net') qty.coturi += Math.max(0, r.pts.length - 2);
   }
   for (const p of pts) qty.n[p.kind] = (qty.n[p.kind] || 0) + 1;
   qty.n.circuite = runs.filter((r) => /Circuit/.test(r.label)).length;
+  qty.heatW = qty0.heatW;
   const firstPanel = pts.find((p) => p.kind === 'tablou'), firstInlet = pts.find((p) => p.kind === 'racord');
   return { pts, runs, qty, notes, panel: firstPanel, inlet: firstInlet, main, units: multi ? units.length : 0, unitNo };
 }
@@ -488,7 +562,8 @@ export function planHouse(levels, opts = {}) {
   const res = []; let base = null, elev = 0, unitNo = 1;
   levels.forEach((L, i) => {
     const H = L.walls.length ? Math.max(...L.walls.map((w) => w.h)) : 2.7;
-    const r = planLevel(L, { H, elev, base, gaz: opts.gaz, unitNo });
+    const r = planLevel(L, { H, elev, base, gaz: opts.gaz, heat: opts.heat, unitNo });
+    r.H = H; r.elev = elev;
     if (i === 0) base = { panel: r.panel, inlet: r.inlet, main: r.main };
     if (r.unitNo) unitNo = r.unitNo;
     res.push(r); elev += H + (opts.slab != null ? opts.slab : 0.25);
@@ -496,7 +571,82 @@ export function planHouse(levels, opts = {}) {
   const total = { m: {}, n: {}, coturi: 0 };
   for (const r of res) { if (!r.qty || !r.qty.m) continue; for (const [k, v] of Object.entries(r.qty.m)) total.m[k] = (total.m[k] || 0) + v; for (const [k, v] of Object.entries(r.qty.n)) total.n[k] = (total.n[k] || 0) + v; total.coturi += r.qty.coturi; }
   total.apartamente = res.reduce((s, r) => s + (r.units || 0), 0);
+  total.heatW = res.reduce((s, r) => s + ((r.qty && r.qty.heatW) || 0), 0);
+  if (total.heatW) total.n.centrala_kw = Math.ceil(total.heatW * 1.2 / 1000);
+  if (opts.solar && res.length) {
+    const S = planSolar(levels, res, opts);
+    if (S) {
+      const top = res[res.length - 1]; top.pts.push(...S.pts); top.runs.push(...S.runs);
+      for (const r of S.runs) total.m[r.k] = (total.m[r.k] || 0) + pathLen(r.pts);
+      for (const p of S.pts) total.n[p.kind] = (total.n[p.kind] || 0) + 1;
+      total.solar = S.info;
+    }
+  }
   return { levels: res, total };
+}
+
+
+// ---------- panouri solare fotovoltaice ----------
+// Panourile se pun pe panta acoperișului cea mai apropiată de sud (sau pe suporturi la 30° pe acoperișul plat).
+// Curentul: panouri (DC) → invertor → tablou (AC) → casă; surplusul merge în rețea prin contorul bidirecțional; opțional baterie.
+const PW = 1.13, PL = 1.72, WATT = 430;
+function planSolar(levels, res, opts) {
+  const li = levels.length - 1, L = levels[li], R = res[li];
+  if (!L.walls.length) return null;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const w of L.walls) { x0 = Math.min(x0, w.x1, w.x2); x1 = Math.max(x1, w.x1, w.x2); z0 = Math.min(z0, w.y1, w.y2); z1 = Math.max(z1, w.y1, w.y2); }
+  const tm = Math.max(...L.walls.map((w) => w.t)) / 2; x0 -= tm; x1 += tm; z0 -= tm; z1 += tm;
+  const H = R.H, roof = opts.roof || 'fara', north = (opts.north || 0) * DEG;
+  const south = [Math.sin(north), Math.cos(north)];
+  const pts = [], runs = [], panels = [];
+  const alongX = x1 - x0 >= z1 - z0;
+  const P3 = (a, y, b) => (alongX ? [a, y, b] : [b, y, a]);
+  const A0 = alongX ? x0 : z0, A1 = alongX ? x1 : z1, B0 = alongX ? z0 : x0, B1 = alongX ? z1 : x1;
+  const bdir = alongX ? [0, 1] : [1, 0]; // direcția axei b în plan
+  const pitched = { doua_ape: 32, doua_ape_modern: 40, patru_ape: 32, patru_ape_jos: 20 }[roof];
+  if (pitched) {
+    const ANG = pitched * DEG, k = Math.tan(ANG), o = roof === 'patru_ape_jos' ? 0.95 : roof === 'doua_ape_modern' ? 0.06 : 0.45;
+    const eB0 = B0 - o, eB1 = B1 + o, hs = (eB1 - eB0) / 2, Bm = (B0 + B1) / 2, He = H - o * k;
+    const hip = roof === 'patru_ape' || roof === 'patru_ape_jos';
+    // panta dinspre b0 privește spre -b, cea dinspre b1 spre +b
+    const side = (bdir[0] * south[0] + bdir[1] * south[1]) >= 0 ? 1 : -1;
+    const slopeLen = hs / Math.cos(ANG), rows = Math.floor((slopeLen - 0.9) / (PL + 0.03));
+    for (let rI = 0; rI < rows; rI++) {
+      const d = 0.5 + rI * (PL + 0.03) + PL / 2; // distanța pe pantă de la streașină
+      const b = side > 0 ? eB1 - d * Math.cos(ANG) : eB0 + d * Math.cos(ANG), y = He + d * Math.sin(ANG) + 0.12;
+      const inset = hip ? (side > 0 ? eB1 - b : b - eB0) + 0.4 : 0.6; // la patru ape panta e un trapez
+      const a0 = A0 - o + inset, a1 = A1 + o - inset, cols = Math.floor((a1 - a0) / (PW + 0.02));
+      for (let c = 0; c < cols; c++) { const a = a0 + (a1 - a0 - cols * (PW + 0.02)) / 2 + c * (PW + 0.02) + PW / 2; panels.push({ p: P3(a, y, b), tilt: ANG * side }); }
+    }
+  } else if (roof === 'o_apa') {
+    const ANG = 10 * DEG, k = Math.tan(ANG), oo = 0.6, eB0 = B0 - oo, eB1 = B1 + oo, base = H + 0.22;
+    const yb = (b) => base + (eB1 - b) * k + 0.1, rows = Math.floor((eB1 - eB0 - 1) / (PL + 0.03));
+    for (let rI = 0; rI < rows; rI++) { const b = eB0 + 0.5 + rI * (PL + 0.03) + PL / 2; const cols = Math.floor((A1 - A0) / (PW + 0.02)); for (let c = 0; c < cols; c++) panels.push({ p: P3(A0 + 0.3 + c * (PW + 0.02) + PW / 2, yb(b), b), tilt: ANG }); }
+  } else {
+    // acoperiș plat: rânduri de panouri pe suporturi la 30°, orientate spre sud, cu spațiu între rânduri ca să nu se umbrească
+    const ANG = 30 * DEG, base = H + (roof === 'plat' ? 0.3 : roof === 'plat_streasina' ? 0.34 : 0.05) + 0.45;
+    const sideB = (bdir[0] * south[0] + bdir[1] * south[1]) >= 0 ? 1 : -1, pitch = PL * Math.cos(ANG) + 1.1;
+    const rows = Math.floor((B1 - B0 - 1) / pitch), cols = Math.floor((A1 - A0 - 1) / (PW + 0.02));
+    for (let rI = 0; rI < rows; rI++) for (let c = 0; c < cols; c++) panels.push({ p: P3(A0 + 0.5 + c * (PW + 0.02) + PW / 2, base, B0 + 0.6 + rI * pitch + PL * Math.cos(ANG) / 2), tilt: ANG * sideB, rack: true });
+  }
+  const maxN = opts.solarMax || 24;
+  const use = panels.slice(0, maxN);
+  if (!use.length) return null;
+  const yaw = alongX ? 0 : Math.PI / 2;
+  for (const q of use) pts.push({ kind: 'panou_solar', x: q.p[0], y: q.p[2], h: q.p[1], ang: yaw, rx: q.tilt, rack: q.rack, label: `Panou solar ${WATT} W (${PW} × ${PL} m), prins pe șine de aluminiu cu cârlige de acoperiș` });
+  const kwp = use.length * WATT / 1000;
+  // invertorul și bateria: lângă tabloul de la parter
+  const base = res[0].main || res[0].panel; if (!base) return null;
+  const elevTop = R.elev;
+  const inv = { x: base.x + Math.sin(base.ang) * 0.02 + Math.cos(base.ang) * -0.9, y: base.y + Math.cos(base.ang) * 0.02 - Math.sin(base.ang) * -0.9, ang: base.ang };
+  pts.push({ kind: 'invertor', ...inv, h: -elevTop + 1.5, label: `Invertor ${Math.ceil(kwp)} kW: transformă curentul continuu (DC) de la panouri în curent alternativ (AC) pentru casă` });
+  pts.push({ kind: 'baterie_solara', ...inv, h: -elevTop + 0.45, label: 'Baterie (opțional): păstrează curentul din timpul zilei pentru seară' });
+  pts.push({ kind: 'contor_bidirectional', x: base.x + Math.cos(base.ang) * 0.5, y: base.y - Math.sin(base.ang) * 0.5, ang: base.ang, h: -elevTop + 1.6, label: 'Contor bidirecțional: numără curentul luat din rețea și cel dat în rețea' });
+  const cx = use.reduce((s, q) => s + q.p[0], 0) / use.length, cz = use.reduce((s, q) => s + q.p[2], 0) / use.length, cy = Math.min(...use.map((q) => q.p[1]));
+  runs.push({ k: 'solar_dc', pts: [[cx, cy, cz], [cx, H + 0.1, cz], [inv.x, H + 0.1, cz], [inv.x, H + 0.1, inv.y], [inv.x, -elevTop + 1.75, inv.y]], label: 'Cabluri solare DC (+ și −) de la panouri la invertor, prin tub de protecție; cu siguranțe și separator DC', flow: 1 });
+  runs.push({ k: 'solar_ac', pts: [[inv.x, -elevTop + 1.5, inv.y], [inv.x, -elevTop + 2.2, inv.y], [base.x, -elevTop + 2.2, base.y], [base.x, -elevTop + 1.6, base.y]], label: 'Cablu AC de la invertor la tablou (prin siguranță și protecție la supratensiune)', flow: 1 });
+  const kwh = Math.round(kwp * 950);
+  return { pts, runs, info: { n: use.length, kwp: Math.round(kwp * 10) / 10, kwh, room: panels.length } };
 }
 
 // tabelul de cantități (cu 10% rezervă la cabluri și țevi)
@@ -506,12 +656,16 @@ const COUNT_NAMES = {
   racord: 'Contoare apă + robinet general', distribuitor: 'Distribuitoare de apă', boiler: 'Centrale termice / boilere', valva: 'Robineți colțar și de racord', flex: 'Furtunuri flexibile',
   baterie: 'Baterii pe blat (lavoar, chiuvetă)', baterie_perete: 'Baterii de perete (duș, cadă)', cap_dus: 'Seturi de duș', sifon: 'Sifoane lavoar / chiuvetă', scurgere_pardoseala: 'Scurgeri cu sifon (duș, cadă)',
   racord_wc: 'Racorduri WC Ø110', racord_masina: 'Racorduri mașină de spălat', curatare: 'Piese de curățare canalizare', plita: 'Plite / aragaze',
+  calorifer: 'Calorifere din oțel tip 22, înălțime 60 cm', robinet_termostatic: 'Robineți termostatici', detentor: 'Detentoare (robineți retur)', colector: 'Distribuitoare încălzire în pardoseală', centrala_kw: 'Puterea centralei recomandată (kW)',
+  panou_solar: 'Panouri solare 430 W', invertor: 'Invertoare solare', baterie_solara: 'Baterii solare (opțional)', contor_bidirectional: 'Contoare bidirecționale',
   contor_gaz: 'Contoare / robineți generali gaz', robinet_gaz: 'Robineți de gaz (aparate)', detector_gaz: 'Detectoare de gaz cu electrovalvă', robinet_general: 'Branșamente apă bloc',
 };
 export function qtyRows(total) {
   const rows = [];
   for (const [k, [name]] of Object.entries(LINES)) if (total.m[k]) rows.push({ g: GROUP_OF[k], name, val: Math.ceil(total.m[k] * 1.1), unit: 'm', color: LINES[k][1] });
-  for (const [k, name] of Object.entries(COUNT_NAMES)) if (total.n[k]) rows.push({ g: 'buc', name, val: total.n[k], unit: 'buc' });
+  for (const [k, name] of Object.entries(COUNT_NAMES)) if (total.n[k]) rows.push({ g: 'buc', name, val: total.n[k], unit: k === 'centrala_kw' ? 'kW' : 'buc' });
+  if (total.heatW) rows.push({ g: 'buc', name: 'Necesar de căldură estimat (W)', val: Math.round(total.heatW), unit: 'W' });
+  if (total.solar) rows.push({ g: 'buc', name: `Putere solară: ${total.solar.kwp} kWp, ~${total.solar.kwh} kWh pe an (estimare)`, val: total.solar.n, unit: 'panouri' });
   if (total.coturi) rows.push({ g: 'buc', name: 'Coturi, teuri și mufe (estimat)', val: Math.ceil(total.coturi * 1.2), unit: 'buc' });
   return rows;
 }
@@ -525,6 +679,10 @@ export const MAINTENANCE = [
   ['Scurgerea dușului e lentă', 'Ridici grătarul, scoți paharul sifonului și cureți părul. Dacă nu ajută, cureți cu o spirală de desfundat prin piesa de curățare a coloanei.'],
   ['Priza sau întrerupătorul', 'Oprești siguranța circuitului din tablou și verifici cu un tester că nu mai e curent. Desfaci rama, apoi cele două șuruburi ale mecanismului. Muți firele unul câte unul pe mecanismul nou (faza, nulul, împământarea). Dacă nu ești sigur, chemi un electrician.'],
   ['Siguranța sare mereu', 'Scoți din priză aparatele de pe acel circuit și o urci din nou. Dacă sare fără nimic în priză, e o problemă în instalație: chemi un electrician. Dacă sare diferențialul, de obicei un aparat are pierderi (frecvent mașina de spălat sau boilerul).'],
+  ['Caloriferul nu se încălzește sus', 'Are aer: cu cheia de aerisire deschizi ventilul din colțul de sus până iese apă, ții o cârpă dedesubt. Apoi verifici presiunea centralei (1–2 bar) și completezi apă dacă e prea mică.'],
+  ['Demontezi un calorifer (la zugrăvit)', 'Închizi robinetul termostatic și detentorul de la capetele lui, desfaci olandezii (piulițele mari) cu o tavă dedesubt și îl ridici de pe console. Restul casei rămâne cu căldură.'],
+  ['Încălzirea în pardoseală', 'Fiecare cameră are robinetul ei în distribuitor (colector): îl închizi sau îl reglezi acolo. O dată la câțiva ani se aerisesc buclele și se curăță filtrul de la intrare.'],
+  ['Panourile solare', 'Se curăță cu apă și o perie moale, fără detergent, primăvara și toamna. În aplicația invertorului vezi cât produc; dacă un panou produce mult mai puțin, verifici umbra și cablurile. Lucrul la cablurile DC îl face doar un electrician: au curent și când invertorul e oprit, cât e lumină.'],
   ['Centrala și gazul', 'Revizia centralei se face o dată pe an, de o firmă autorizată. Furtunul de gaz al plitei se schimbă la 5 ani. Dacă miroase a gaz: nu aprinzi lumina, închizi robinetul de la contor, deschizi geamurile și suni la urgențe gaz.'],
 ];
 
@@ -586,16 +744,25 @@ function piece(p) {
     case 'plita': g.add(box(0.58, 0.012, 0.5, M.glass)); for (const [x, z] of [[-0.14, -0.12], [0.14, -0.12], [-0.14, 0.12], [0.14, 0.12]]) g.add(cyl(0.065, 0.014, M.steel, x, 0.008, z)); return g;
     case 'contor_gaz': g.add(box(0.32, 0.36, 0.2, M.yellow, 0, 0, 0.1)); g.add(box(0.12, 0.05, 0.01, M.glass, 0, 0.06, 0.205)); return g;
     case 'robinet_gaz': g.add(cyl(0.014, 0.06, M.steel, 0, 0, 0.03, Math.PI / 2)); g.add(box(0.07, 0.014, 0.014, M.yellow, 0, 0.02, 0.05)); return g;
+    case 'calorifer': { const l = p.len || 1; g.add(box(l, 0.6, 0.1, M.plate, 0, 0, 0.05)); for (let x = -l / 2 + 0.05; x < l / 2; x += 0.05) g.add(box(0.012, 0.56, 0.012, M.plastic, x, 0, 0.105)); return g; }
+    case 'robinet_termostatic': g.add(cyl(0.012, 0.05, M.chrome, 0, 0, 0.03, Math.PI / 2)); g.add(cyl(0.025, 0.07, M.plate, 0, 0.05, 0.05)); return g;
+    case 'detentor': g.add(cyl(0.012, 0.05, M.chrome, 0, 0, 0.03, Math.PI / 2)); g.add(cyl(0.012, 0.025, M.chrome, 0, 0.02, 0.05)); return g;
+    case 'colector': g.add(box(0.6, 0.45, 0.11, M.plate, 0, 0, 0.055)); g.add(box(0.5, 0.025, 0.025, M.red, 0, 0.1, 0.1)); g.add(box(0.5, 0.025, 0.025, M.blue, 0, -0.08, 0.1)); return g;
+    case 'panou_solar': { const pg = new THREE.Group(); pg.add(box(PW, 0.04, PL, new THREE.MeshStandardMaterial({ color: '#1b2a49', roughness: 0.25, metalness: 0.4 }))); pg.add(box(PW + 0.02, 0.03, PL + 0.02, M.steel, 0, -0.01, 0)); for (let z = -PL / 2 + PL / 6; z < PL / 2; z += PL / 6) pg.add(box(PW, 0.042, 0.006, M.steel, 0, 0, z)); pg.rotation.x = p.rx || 0; g.add(pg); if (p.rack) { const th = Math.abs(p.rx || 0), hl = 0.45 + PL / 2 * Math.sin(th), zz = -Math.sign(p.rx || 1) * PL / 2 * Math.cos(th); for (const x of [-PW / 2 + 0.08, PW / 2 - 0.08]) g.add(box(0.04, hl, 0.04, M.steel, x, -0.45 + hl / 2, zz)); } return g; }
+    case 'invertor': g.add(box(0.45, 0.55, 0.18, M.plate, 0, 0, 0.09)); g.add(box(0.15, 0.08, 0.01, M.glass, 0, 0.12, 0.185)); return g;
+    case 'baterie_solara': g.add(box(0.6, 0.9, 0.2, M.grey, 0, 0, 0.1)); return g;
+    case 'contor_bidirectional': g.add(box(0.2, 0.3, 0.12, M.plate, 0, 0, 0.06)); g.add(box(0.12, 0.05, 0.01, M.glass, 0, 0.06, 0.125)); return g;
     case 'detector_gaz': g.add(box(0.1, 0.13, 0.04, M.plate, 0, 0, 0.02)); g.add(cyl(0.008, 0.01, M.red, 0, 0.04, 0.045, Math.PI / 2)); return g;
     default: return null;
   }
 }
 const ELEC = new Set(['priza', 'putere', 'intrerupator', 'lumina', 'tablou', 'tablou_general']), NET = new Set(['rj45', 'tvpriza']);
 const GAS = new Set(['contor_gaz', 'robinet_gaz', 'detector_gaz']), DRAIN = new Set(['scurgere_pardoseala', 'racord_wc', 'racord_masina', 'curatare']);
-const groupOfPoint = (k) => (ELEC.has(k) ? 'el' : NET.has(k) ? 'net' : GAS.has(k) ? 'gaz' : DRAIN.has(k) ? 'canal' : k === 'plita' ? 'gaz' : 'apa');
+const HEAT = new Set(['calorifer', 'robinet_termostatic', 'detentor', 'colector']), SOLAR = new Set(['panou_solar', 'invertor', 'baterie_solara', 'contor_bidirectional']);
+const groupOfPoint = (k) => (HEAT.has(k) ? 'caldura' : SOLAR.has(k) ? 'solar' : ELEC.has(k) ? 'el' : NET.has(k) ? 'net' : GAS.has(k) ? 'gaz' : DRAIN.has(k) ? 'canal' : k === 'plita' ? 'gaz' : 'apa');
 // opts: { show: {el, apa, canal, net, gaz}, flow }
 export function build3D(plan, opts = {}) {
-  const show = opts.show || { el: true, apa: true, canal: true, net: true, gaz: true };
+  const show = opts.show || { el: true, apa: true, canal: true, net: true, gaz: true, caldura: true, solar: true };
   const grp = new THREE.Group(); grp.userData.inst = true; const anim = [];
   for (const r of plan.runs) {
     const g = GROUP_OF[r.k]; if (!show[g]) continue;
@@ -627,7 +794,7 @@ export function animate(grp, dt) {
 }
 
 // ---------- 2D: simbolurile pe plan ----------
-const SYM = { priza: ['#e8892b', 'P'], putere: ['#b3261e', 'A'], intrerupator: ['#555', 'I'], lumina: ['#c9a400', '✳'], rj45: ['#3fa9f5', 'N'], tvpriza: ['#8e5bd0', 'TV'], tablou: ['#334155', 'TE'], tablou_general: ['#111827', 'TG'], baterie: ['#1e6fd9', '💧'], baterie_perete: ['#1e6fd9', '💧'], boiler: ['#e03b2f', 'C'], racord: ['#2f6fb3', 'CA'], distribuitor: ['#2f6fb3', 'D'], plita: ['#111', '◎'], contor_gaz: ['#b38f00', 'CG'], robinet_gaz: ['#b38f00', 'G'], detector_gaz: ['#b38f00', 'DG'], curatare: ['#5f646b', 'V'], robinet_general: ['#2f6fb3', 'RG'] };
+const SYM = { priza: ['#e8892b', 'P'], putere: ['#b3261e', 'A'], intrerupator: ['#555', 'I'], lumina: ['#c9a400', '✳'], rj45: ['#3fa9f5', 'N'], tvpriza: ['#8e5bd0', 'TV'], tablou: ['#334155', 'TE'], tablou_general: ['#111827', 'TG'], baterie: ['#1e6fd9', '💧'], baterie_perete: ['#1e6fd9', '💧'], boiler: ['#e03b2f', 'C'], racord: ['#2f6fb3', 'CA'], distribuitor: ['#2f6fb3', 'D'], plita: ['#111', '◎'], contor_gaz: ['#b38f00', 'CG'], robinet_gaz: ['#b38f00', 'G'], detector_gaz: ['#b38f00', 'DG'], curatare: ['#5f646b', 'V'], robinet_general: ['#2f6fb3', 'RG'], calorifer: ['#c2255c', '≡'], colector: ['#c2255c', 'DP'], invertor: ['#087f5b', 'INV'], baterie_solara: ['#087f5b', 'BAT'] };
 export function draw2D(g2, toS, plan, show, scale) {
   g2.save();
   for (const r of plan.runs) {

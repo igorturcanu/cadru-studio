@@ -48,7 +48,7 @@ for (const tpl of TEMPLATES) {
       pl.reparaUsi();
       const left = pl.verificaUsi().flatMap((z) => z.hits.map((h) => h.it.type)).filter((t) => !/^(lift|coloana_decor|semineu|scara|piscina|fantana)/.test(t));
       pl.setInst({ on: true, doors: true });
-      return { levels: P.levels.length, walls, rooms, items, prize: n.priza || 0, lumini: n.lumina || 0, tablou: n.tablou || 0, cabluLumina: Math.round(m.lumina || 0), cabluPrize: Math.round(m.priza || 0), robinete: (n.baterie || 0) + (n.baterie_perete || 0) + (n.racord_wc || 0) + (n.racord_masina || 0), apartamente: inst.total.apartamente || 0, plite: n.plita || 0, gaz: Math.round(m.gaz || 0), usiBlocate: before, ramase: left };
+      return { levels: P.levels.length, walls, rooms, items, prize: n.priza || 0, lumini: n.lumina || 0, tablou: n.tablou || 0, cabluLumina: Math.round(m.lumina || 0), cabluPrize: Math.round(m.priza || 0), robinete: (n.baterie || 0) + (n.baterie_perete || 0) + (n.racord_wc || 0) + (n.racord_masina || 0), apartamente: inst.total.apartamente || 0, plite: n.plita || 0, gaz: Math.round(m.gaz || 0), calorifere: n.calorifer || 0, pardoseala: Math.round(m.pardoseala || 0), panouri: n.panou_solar || 0, kwp: inst.total.solar ? inst.total.solar.kwp : 0, usiBlocate: before, ramase: left };
     });
     await page.waitForTimeout(1200);
     await page.screenshot({ path: join(OUT, `${tpl}.png`) });
@@ -58,8 +58,10 @@ for (const tpl of TEMPLATES) {
     if (!r.prize || !r.lumini) fail(tpl, 'nu s-au pus prize sau lumini');
     if (!r.cabluLumina || !r.cabluPrize) fail(tpl, 'lungimea cablurilor e 0');
     if (tpl === 'bloc' && r.apartamente < 8) fail(tpl, `blocul ar trebui să aibă 8 apartamente, are ${r.apartamente}`);
+    if (!r.calorifere && !r.pardoseala) fail(tpl, 'lipsește încălzirea');
+    if (!r.panouri) fail(tpl, 'nu s-au pus panouri solare');
     if (r.ramase.length) fail(tpl, `uși încă blocate de: ${r.ramase.join(', ')}`);
-    console.log(`${errors.length || !r.tablou || r.ramase.length ? '✗' : '✓'} ${tpl}: ${r.levels} niv., ${r.rooms} camere, ${r.items} obiecte · ${r.prize} prize, ${r.lumini} lumini, ${r.robinete} puncte apă, ${r.plite} plite, gaz ${r.gaz} m${r.apartamente ? `, ${r.apartamente} apartamente` : ''} · cablu lumină ${r.cabluLumina} m, prize ${r.cabluPrize} m · uși blocate ${r.usiBlocate} → reparate`);
+    console.log(`${errors.length || !r.tablou || r.ramase.length ? '✗' : '✓'} ${tpl}: ${r.levels} niv., ${r.rooms} camere, ${r.items} obiecte · ${r.prize} prize, ${r.lumini} lumini, ${r.robinete} puncte apă, ${r.plite} plite, gaz ${r.gaz} m${r.apartamente ? `, ${r.apartamente} apartamente` : ''} · ${r.calorifere} calorifere, pardoseală ${r.pardoseala} m, ${r.panouri} panouri (${r.kwp} kWp) · cablu lumină ${r.cabluLumina} m, prize ${r.cabluPrize} m · uși blocate ${r.usiBlocate} → reparate`);
   } catch (e) { fail(tpl, e.message.split('\n')[0]); }
   await page.close();
 }
