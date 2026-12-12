@@ -1,0 +1,23 @@
+# Testele Planora 3D: rulează la fiecare pull request care schimbă editorul.
+name: Teste Planora 3D
+on:
+  pull_request:
+    paths: ['randare-3d/**', '.github/workflows/teste-planora.yml']
+  workflow_dispatch:
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i --no-save playwright@1.49.1
+      - run: npx playwright install --with-deps chromium
+      - run: node randare-3d/tools/test-editor.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturi-planora
+          path: test-out/
