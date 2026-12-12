@@ -69,12 +69,13 @@ def descopera_modele(client):
     text = sorted((n for n in nume if "flash" in n and not rau.search(n) and _versiune(n) >= VECHI), key=_versiune, reverse=True)
     imag = sorted((n for n in nume if "image" in n and "gemini" in n and _versiune(n) >= VECHI), key=_versiune, reverse=True)
     lyria = [n for n in nume if "lyria" in n and ("realtime" in n or "live" in n)]
-    for n in reversed(text):
-        if n not in TEXT_MODELE:
-            TEXT_MODELE.insert(1 if os.environ.get("FABRICA_TEXT_MODEL") else 0, n)
-    for n in reversed(imag):
-        if n not in IMAGE_MODELE:
-            IMAGE_MODELE.insert(1 if os.environ.get("FABRICA_IMAGE_MODEL") else 0, n)
+    def pune(lista, gasite, env):
+        alese = [m for m in [os.environ.get(env)] if m]
+        toate = sorted(set(gasite) | {m for m in lista if m not in alese and _versiune(m)}, key=_versiune, reverse=True)
+        rest = [m for m in lista if m not in alese and not _versiune(m)]      # ex. gemini-flash-latest
+        lista[:] = alese + [m for m in toate if m not in alese] + rest
+    pune(TEXT_MODELE, text, "FABRICA_TEXT_MODEL")
+    pune(IMAGE_MODELE, imag, "FABRICA_IMAGE_MODEL")
     if lyria:
         MODEL_BUN["lyria"] = "models/" + lyria[0]
 CANAL = "Sounds and Dreamscapes"
