@@ -1,0 +1,34 @@
+{
+ "actualizat": "2026-12-12",
+ "sursa": "Date publice YouTube, ultimele 50 de clipuri ale canalului Sounds and Dreamscapes (7.510 abonați, 276.007 vizualizări, 89 de clipuri). Sursele traficului și timpul de vizionare lipsesc: se adaugă din exportul YouTube Studio.",
+ "cifre": {
+  "clip_obisnuit_vizualizari": 72,
+  "mediana_vizualizari_pe_zi_lungi": 3.5,
+  "mediana_vizualizari_pe_zi_shorts": 1.3,
+  "cel_mai_bun_clip": "Relaxing handpan music in the sunset light (Short, 155.614 vizualizări, peste jumătate din totalul canalului)"
+ },
+ "ce_merge": [
+  "Muzica de handpan la apus: clipul cel mai vizionat al canalului.",
+  "Clipurile lungi aduc vizualizări mai constant decât Shorts.",
+  "Cuvintele din titlurile care merg: relaxing, sleep, deep, nature, sounds, meditation, waterfall, peace.",
+  "Titluri simple, cu un singur separator (•) și un singur emoji."
+ ],
+ "de_evitat_in_titlu": [
+  "Mai mulți separatori în același titlu („|”, „–”, paranteze).",
+  "Engleza amestecată cu româna în titlu: româna merge doar în descriere."
+ ],
+ "teme_prioritare": [
+  "apus de soare peste ocean, cu muzică de handpan",
+  "cascadă în pădure verde la apus",
+  "aurora boreală peste un lac înghețat",
+  "munți cu văi verzi și lumină caldă",
+  "lagună tropicală cu apă turcoaz"
+ ],
+ "de_reambalat": [
+  "Gentle Ambient Moment",
+  "Autumn Forest Stream & Soft Piano",
+  "Snowy mountains at pink sunrise",
+  "Golden Autumn River",
+  "Peaceful lake at sunrise"
+ ]
+}
