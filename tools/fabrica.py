@@ -42,10 +42,10 @@ REPO = AICI.parent
 sys.path.insert(0, str(AICI))
 
 # modelele se încearcă pe rând: Google redenumește sau retrage modele vechi
-TEXT_MODELE = [m for m in [os.environ.get("FABRICA_TEXT_MODEL"), "gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash",
-                           "gemini-2.0-flash"] if m]
-IMAGE_MODELE = [m for m in [os.environ.get("FABRICA_IMAGE_MODEL"), "gemini-2.5-flash-image",
-                            "gemini-2.0-flash-preview-image-generation"] if m]
+# Doar modele noi: lista de la Google (cel mai nou primul) are întâietate, astea sunt doar rezerva.
+TEXT_MODELE = [m for m in [os.environ.get("FABRICA_TEXT_MODEL"), "gemini-3.8-flash", "gemini-flash-latest"] if m]
+IMAGE_MODELE = [m for m in [os.environ.get("FABRICA_IMAGE_MODEL"), "gemini-3.8-flash-image"] if m]
+VECHI = 3.0                 # modelele Gemini mai vechi de 3.0 nu se folosesc
 MODEL_BUN = {}
 
 
@@ -66,8 +66,8 @@ def descopera_modele(client):
         return
     log("   modele Gemini disponibile:", ", ".join(n for n in nume if "gemini" in n or "lyria" in n)[:900])
     rau = re.compile(r"image|tts|audio|live|embedding|vision|thinking|robotics|computer|exp-|lite|nano", re.I)
-    text = sorted((n for n in nume if "flash" in n and not rau.search(n)), key=_versiune, reverse=True)
-    imag = sorted((n for n in nume if "image" in n and "gemini" in n), key=_versiune, reverse=True)
+    text = sorted((n for n in nume if "flash" in n and not rau.search(n) and _versiune(n) >= VECHI), key=_versiune, reverse=True)
+    imag = sorted((n for n in nume if "image" in n and "gemini" in n and _versiune(n) >= VECHI), key=_versiune, reverse=True)
     lyria = [n for n in nume if "lyria" in n and ("realtime" in n or "live" in n)]
     for n in reversed(text):
         if n not in TEXT_MODELE:
