@@ -11,6 +11,10 @@ Repo-ul are două aplicații web statice, publicate pe GitHub Pages:
 4. **Fără chei API, parole sau tokenuri în cod.** Cheile utilizatorului rămân în browser (localStorage) sau în `.env` (ignorat de git).
 5. Fără biblioteci noi încărcate din CDN-uri necunoscute; three.js e în `randare-3d/vendor/`.
 
+6. **Nu spui „gata” înainte să rulezi verificarea.** Rulezi testele sau comanda care dovedește schimbarea și spui rezultatul real. Dacă nu ai putut rula ceva, spui asta clar.
+7. **Cereri de confirmare la comenzi care șterg** (`rm -rf`, `git reset --hard`, ștergeri de foldere sau de ramuri): întrebi înainte și spui exact ce se șterge.
+8. **Economie de citit:** nu citești și nu cauți în `media/`, `muzica/`, `randare-3d/vendor/` și `test-out/` decât dacă sarcina cere asta (sunt fișiere mari sau gata făcute, fără cod de editat).
+
 ## Înainte de PR (Planora)
 - `node randare-3d/tools/test-editor.mjs` trebuie să treacă (are nevoie de `npm i --no-save playwright && npx playwright install chromium`). Testele rulează și automat pe GitHub la fiecare PR (`.github/workflows/teste-planora.yml`).
 - Te uiți la capturile din `test-out/` pentru schimbările vizuale.
