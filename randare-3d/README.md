@@ -84,6 +84,8 @@ Sait de prezentare + editor web pentru randări 3D de case, construit după mode
 - **Schimbă modelul:** selectezi un obiect (lampă, stâlp, copac, flori, piscină, canapea, scaun, masă, poartă etc.) și apeși pe alt model din galerie; îl înlocuiește pe loc. Familiile sunt în `FAMILIES` din `js/catalog.js`.
 - **Mânere:** 16 modele pentru uși (clanțe, pătrate, butoane, bare) și 8 pentru bucătărie/dulapuri (bare, butoane, profil, fără mâner), cu opțiunea „Aplică la toată bucătăria”.
 - **`magazin.json`:** aici pui culorile și produsele actuale din magazin (fațade de bucătărie, faianță, culori de uși/ferestre, vopsea). Editezi doar acest fișier; aplicația le arată automat în panou, fără modificări de cod.
+- **Magazine din România (Altex, Hornbach.ro), prețuri în lei:** în 🛒 Magazine, filtrul 🇷🇴 arată saune (interior, compactă neagră, butoi de grădină, kit „fă-o singur”), chiuvete de bucătărie din granit și sifoane, mașini de spălat (și coloană cu uscător), oglinzi mari cu LED, dulap de baie suspendat și duș cu hidromasaj. Fiecare produs se pune în camera potrivită (saune și duș în baie, chiuvete în bucătărie). Modelele 3D noi sunt în `js/furniture8.js`.
+- **Instalații pentru obiectele noi:** sauna primește circuit separat 16 A cu diferențial; coloana mașină + uscător primește două prize; dulapul de baie cu lavoar primește apă caldă, rece și scurgere. Pe voce: „pune o saună în baie”.
 - **Desface casa:** butonul 🧩 separă acoperișul, etajele și parterul pe verticală.
 
 ## Ce e simulat sau lipsește față de Cedreo

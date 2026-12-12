@@ -3,6 +3,7 @@
 // și adaugă piesele în grupul g. Originea e în centrul bazei, obiectul „privește” spre +z.
 import * as THREE from 'three';
 import { FURN2 } from './furniture2.js';
+import { FURN8 } from './furniture8.js';
 import { FURN3 } from './furniture3.js';
 import { FURN4 } from './furniture4.js';
 import { FURN5 } from './furniture5.js';
@@ -539,7 +540,7 @@ export const FURN = {
   pat, noptiera, dulap, scaun_birou, birou, birou_mare, mobila_birou, masa, scaun,
   planta, planta_mare, perdea, vaza, carti, oglinda, tablou,
   bucatarie, insula, suspendat, coloana, hota, frigider, cada, dus, wc, lavoar, semineu, calorifer,
-  ...FURN2, ...FURN3, ...FURN4, ...FURN5, ...FURN6, ...FURN7, ...FURN_NATURAL, ...FURN_ALEI,
+  ...FURN2, ...FURN8, ...FURN3, ...FURN4, ...FURN5, ...FURN6, ...FURN7, ...FURN_NATURAL, ...FURN_ALEI,
 };
 
 // punct de intrare folosit de catalog.js
