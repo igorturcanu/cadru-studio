@@ -110,5 +110,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments \
-            -f body="❌ Fabrica nu a reușit de data asta. Vezi pașii aici: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          {
+            echo "❌ Fabrica nu a reușit de data asta."
+            echo
+            if [ -f iesire/eroare.txt ]; then
+              echo "**De ce:**"
+              echo '```'
+              head -c 2500 iesire/eroare.txt
+              echo
+              echo '```'
+            else
+              echo "S-a oprit înainte de montaj (la instalare sau la pornire)."
+            fi
+            echo
+            echo "Pașii: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } > mesaj_eroare.md
+          gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments -F body=@mesaj_eroare.md
