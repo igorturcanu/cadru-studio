@@ -384,6 +384,8 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
         <div class="overlay br">
           <button class="chip" id="hqBtn">✨ <span data-i18n>Calitate înaltă</span></button>
           <button class="chip" id="lvlAllBtn" hidden>🏢 <span data-i18n>Toate nivelurile</span></button>
+          <button class="chip" id="instBtn">🔌 <span data-i18n>Instalații</span></button>
+          <button class="chip" id="doorBtn">🚪 <span data-i18n>Verifică ușile</span></button>
           <button class="chip" id="cutBtn">✂ <span data-i18n>Pereți tăiați</span></button>
           <button class="chip" id="explodeBtn">🧩 <span data-i18n>Desface casa</span></button>
         </div>
@@ -525,6 +527,13 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
       <div class="row noprint" style="margin:0 0 14px"><button class="btn primary" id="shPrint">🖨 <span data-i18n>Tipărește / Salvează PDF</span></button><button class="btn" id="shBoard">🖼 <span data-i18n>Descarcă planșa de prezentare</span></button><span class="hint" id="shStatus"></span></div>
       <div class="sheet" id="sheet"></div>
     </div>
+  </div>
+</div>
+
+<div class="modal" id="mInst" role="dialog" aria-modal="true" aria-labelledby="mInstT">
+  <div class="dialog wide">
+    <header><h2 id="mInstT">🔌 <span data-i18n>Instalațiile casei</span></h2><button class="x" data-close>×</button></header>
+    <div class="body" id="instBody"></div>
   </div>
 </div>
 

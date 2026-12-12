@@ -10,6 +10,7 @@ import { flowerBedZone } from './natural.js';
 import { skyTexture as natureSky, treeLine, grassField } from './nature.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
 import { M, sbox, cylinder, ball } from './realism.js';
+import * as INST from './instalatii.js';
 
 const { t, LANG } = window.I18N;
 const $ = (s) => document.querySelector(s);
@@ -1102,7 +1103,7 @@ function deleteLevel() {
 }
 $('#lvlAllBtn').addEventListener('click', () => { P.env.allLevels = !P.env.allLevels; syncLevelUI(); rebuild3D(); commit(); });
 
-function refreshAll() { syncLevelUI(); $('#hqBtn').classList.toggle('on', !!P.env.hq); $('#cutBtn').classList.toggle('on', !!P.env.cutaway); $('#explodeBtn').classList.toggle('on', !!P.env.explode); $('#projName').value = P.name; rebuild3D(); draw2D(); renderProps(); applyEnv(); }
+function refreshAll() { syncLevelUI(); if ($('#instBtn')) { $('#instBtn').classList.toggle('on', instState().on); $('#doorBtn').classList.toggle('on', instState().doors); } $('#hqBtn').classList.toggle('on', !!P.env.hq); $('#cutBtn').classList.toggle('on', !!P.env.cutaway); $('#explodeBtn').classList.toggle('on', !!P.env.explode); $('#projName').value = P.name; rebuild3D(); draw2D(); renderProps(); applyEnv(); }
 
 // ================= Vizualizarea 2D =================
 const c2d = $('#c2d'), g2 = c2d.getContext('2d');
@@ -1250,6 +1251,12 @@ function draw2D() {
       const [a, b] = toS(w.x1 + ux * (hit.t - half), w.y1 + uy * (hit.t - half)), [c, d] = toS(w.x1 + ux * (hit.t + half), w.y1 + uy * (hit.t + half));
       g2.strokeStyle = 'rgba(232,137,43,.85)'; g2.lineWidth = Math.max(4, w.t * view.s + 2); g2.beginPath(); g2.moveTo(a, b); g2.lineTo(c, d); g2.stroke(); }
   }
+  { const I = instState();
+    if (I.on && instPlan && instPlan.levels[P.cur]) INST.draw2D(g2, toS, instPlan.levels[P.cur], I, view.s);
+    if (I.doors) for (const z of INST.checkDoors(P.levels[P.cur])) {
+      g2.fillStyle = z.hits.length ? 'rgba(229,72,77,.45)' : 'rgba(47,179,107,.22)';
+      g2.beginPath(); z.poly.forEach(([x, y], i) => { const [sx, sy] = toS(x, y); i ? g2.lineTo(sx, sy) : g2.moveTo(sx, sy); }); g2.closePath(); g2.fill();
+    } }
   drawScale(W, H);
 }
 
@@ -1734,6 +1741,48 @@ function applyInterior(force) {
 
 function disposeGroup(g) { g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
 
+// ---------- instalații și verificarea ușilor ----------
+let instPlan = null, instGroups = [];
+function instState() { return Object.assign({ on: false, el: true, apa: true, canal: true, net: true, flow: true, doors: false }, P.env.inst || {}); }
+function setInst(o) { P.env.inst = Object.assign(instState(), o); rebuild3D(); draw2D(); syncInstUI(); }
+function doorZones3D(L) {
+  const g = new THREE.Group();
+  for (const z of INST.checkDoors(L)) {
+    const bad = z.hits.length > 0, sh = new THREE.Shape(z.poly.map(([x, y]) => new THREE.Vector2(x, y)));
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: bad ? '#e5484d' : '#2fb36b', transparent: true, opacity: bad ? 0.55 : 0.28, depthWrite: false, side: THREE.DoubleSide }));
+    m.rotation.x = Math.PI / 2; m.position.y = 0.02; m.renderOrder = 6; g.add(m);
+  }
+  return g;
+}
+function syncInstUI() {
+  const I = instState();
+  $('#instBtn').classList.toggle('on', I.on); $('#doorBtn').classList.toggle('on', I.doors);
+  if ($('#mInst').classList.contains('open')) renderInst();
+}
+function renderInst() {
+  const I = instState(), plan = INST.planHouse(P.levels, { slab: SLAB }), rows = INST.qtyRows(plan.total);
+  const G = { el: '⚡ Electricitate', apa: '💧 Apă', canal: '🚽 Canalizare', net: '🌐 Internet și TV', buc: '🔩 Piese (bucăți)' };
+  const chk = (k, label) => `<label class="row" style="gap:6px"><input type="checkbox" data-inst="${k}" ${I[k] ? 'checked' : ''}> ${esc(t(label))}</label>`;
+  let h = `<div class="row" style="flex-wrap:wrap;gap:14px;margin-bottom:10px">${chk('on', 'Arată instalațiile în 3D și pe plan')}${chk('el', 'Electricitate')}${chk('apa', 'Apă')}${chk('canal', 'Canalizare')}${chk('net', 'Internet și TV')}${chk('flow', 'Apa curge (animație)')}</div>`;
+  h += `<table class="qty"><tbody>`;
+  for (const g of Object.keys(G)) {
+    const rs = rows.filter((r) => r.g === g); if (!rs.length) continue;
+    h += `<tr><th colspan="2">${esc(t(G[g]))}</th></tr>` + rs.map((r) => `<tr><td>${r.color ? `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${r.color};margin-right:6px"></span>` : ''}${esc(t(r.name))}</td><td><b>${r.val}</b> ${r.unit}</td></tr>`).join('');
+  }
+  h += `</tbody></table><p class="hint">${esc(t('Lungimile includ 10% rezervă. Traseele sunt calculate automat din plan: cablurile pe sub tavan, țevile de apă în șapă, canalizarea sub podea cu pantă de 2%. Este o estimare pentru ofertă și prezentare; proiectul de execuție îl face un electrician / instalator autorizat.'))}</p>`;
+  // ușile
+  const res = INST.checkDoors(P.levels[P.cur]), bad = res.filter((z) => z.hits.length);
+  h += `<h3 style="margin:16px 0 6px">🚪 ${esc(t('Ușile'))} (${esc(levelName(P.cur))})</h3>`;
+  h += `<div class="row" style="flex-wrap:wrap;gap:10px">${chk('doors', 'Arată zonele din fața ușilor')}<button class="btn primary" id="doorFix" ${bad.length ? '' : 'disabled'}>🛠 ${esc(t('Mută obiectele care blochează ușile'))}</button></div>`;
+  if (!res.length) h += `<p class="hint">${esc(t('Nu există uși pe acest nivel.'))}</p>`;
+  else if (!bad.length) h += `<p>✅ ${esc(t('Toate ușile au cel puțin 90 cm liberi în față, pe ambele părți.'))} (${res.length / 2 | 0} ${esc(t('uși'))})</p>`;
+  else h += `<ul>` + bad.map((z) => `<li>⚠ ${esc(t(STYLE_NAMES[z.o.style] || 'Ușă'))}, ${Math.round(z.o.w * 100)} cm: ${z.hits.map((x) => esc(t((BY_TYPE[x.it.type] || {}).name || x.it.type)) + (INST.FIXED.test(x.it.type) ? ` <small>(${esc(t('fix: mută ușa'))})</small>` : '')).join(', ')} <button class="btn" data-door-sel="${z.hits[0].it.id}">${esc(t('Arată'))}</button></li>`).join('') + `</ul>`;
+  $('#instBody').innerHTML = h;
+  $$('#instBody [data-inst]').forEach((el) => el.addEventListener('change', () => setInst({ [el.dataset.inst]: el.checked })));
+  const fx = $('#doorFix'); if (fx) fx.addEventListener('click', () => { const mv = INST.fixDoors(P.levels[P.cur]); toast(`${t('Obiecte mutate')}: ${mv.length}`); changed(); renderInst(); });
+  $$('#instBody [data-door-sel]').forEach((b) => b.addEventListener('click', () => { sel = { kind: 'item', id: b.dataset.doorSel }; renderProps(); draw2D(); highlight3D(); $('#mInst').classList.remove('open'); }));
+}
+
 function rebuild3D() { invalidate();
   scene.remove(root); disposeGroup(root);
   root = new THREE.Group(); scene.add(root); itemObjs.clear();
@@ -1742,11 +1791,19 @@ function rebuild3D() { invalidate();
   // nivelurile de sub cel curent se văd mereu; cele de deasupra doar cu „Toate nivelurile”
   const show = (P.env.allLevels || P.env.explode) && !P.env.cutaway ? last : keep;
   const GAP = P.env.explode ? 2.4 : 0;
+  const IN = instState(); instGroups = [];
+  instPlan = IN.on ? INST.planHouse(P.levels, { slab: SLAB }) : null;
   try {
     for (let i = 0; i <= show; i++) {
       P.cur = i;
       world = new THREE.Group(); world.position.y = levelElev(i) + i * GAP; world.userData.level = i; root.add(world);
       buildLevel3D(i, i === last, i === keep);
+      if (instPlan) {
+        // vedere „cu raze X”: pereții și mobila devin aproape transparente, instalațiile rămân la vedere
+        world.traverse((o) => { if (o.isMesh && o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; const cl = ms.map((m) => { const c = m.clone(); c.transparent = true; c.opacity = Math.min(c.opacity ?? 1, 0.16); c.depthWrite = false; return c; }); o.material = Array.isArray(o.material) ? cl : cl[0]; o.castShadow = false; } });
+        const g = INST.build3D(instPlan.levels[i], { show: IN, flow: IN.flow }); world.add(g); instGroups.push(g);
+      }
+      if (IN.doors && i === keep) world.add(doorZones3D(P.levels[i]));
       if (GAP && i === last) world.children.forEach((c) => { if (c.userData.roof) c.position.y += GAP * 1.15; });
       if (i !== keep) world.traverse((o) => { delete o.userData.ref; });
     }
@@ -2465,6 +2522,8 @@ function loop() {
   const now = performance.now();
   walkStep(now);
   if (controls.update()) invalidate();
+  if (instGroups.length && instState().flow) { const dt = Math.min(0.05, (now - (loop.t || now)) / 1000); for (const g of instGroups) INST.animate(g, dt); if (instGroups.some((g) => g.userData.anim.length)) invalidate(); }
+  loop.t = now;
   if (P.env.hq && !PP) loadPP();
   const wantAO = P.env.hq && PP && !aoDone && now - lastChange > 160;
   if (!dirty && !wantAO && now - lastDraw < 2000) return;
@@ -2641,6 +2700,8 @@ function setCam(kind) {
 $$('#camBtns .chip').forEach((b) => b.addEventListener('click', () => setCam(b.dataset.cam)));
 $('#hqBtn').addEventListener('click', () => { P.env.hq = !P.env.hq; $('#hqBtn').classList.toggle('on', P.env.hq); commit(); });
 $('#explodeBtn').addEventListener('click', () => { P.env.explode = !P.env.explode; if (P.env.explode) { P.env.cutaway = false; $('#cutBtn').classList.remove('on'); } $('#explodeBtn').classList.toggle('on', !!P.env.explode); rebuild3D(); commit(); });
+$('#instBtn').addEventListener('click', () => { const on = !instState().on; setInst({ on }); if (on) { renderInst(); openModal('#mInst'); } commit(); });
+$('#doorBtn').addEventListener('click', () => { setInst({ doors: !instState().doors }); renderInst(); openModal('#mInst'); });
 $('#cutBtn').addEventListener('click', () => { P.env.cutaway = !P.env.cutaway; $('#cutBtn').classList.toggle('on', P.env.cutaway); changed(); });
 
 // ================= Panoul de proprietăți =================
@@ -4054,5 +4115,6 @@ loop();
 window.planora = {
   get project() { return P; }, costData, scene, loadTemplate, setCam, renderPhoto, renderPanorama, recordTour, tourPlan, tourSet, setLevel, addLevel, setWalk, get walk() { return walk; },
   setEnv(o) { Object.assign(P.env, o); rebuild3D(); applyEnv(); renderProps(); },
+  instalatii: () => INST.planHouse(P.levels, { slab: SLAB }), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, setInst,
   camera, controls, presentationBoard, plan3D, frontView, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
 };
