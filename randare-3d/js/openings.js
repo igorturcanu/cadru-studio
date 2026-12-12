@@ -123,9 +123,10 @@ export function interiorDoor(g, o, a, b, top, t, ctx) {
     const n = Math.round(dw / 0.14); for (let i = 0; i < n; i++) bx(g, dw / n - 0.004, dh, 0.035, ph, mid - dw / 2 + (i + 0.5) * dw / n, dh / 2, z);
     for (const yy of [0.25, dh - 0.25]) bx(g, dw, 0.1, 0.02, ph, mid, yy, z + 0.03);
     bar(g, ph, mid - dw / 2 + 0.1, 0.25, mid + dw / 2 - 0.1, dh - 0.25, 0.1, 0.02, z + 0.03);
-    bx(g, dw * 1.9, 0.04, 0.03, blk, mid + dw * 0.45, dh + 0.14, z - 0.02);
+    const sg = o.flip ? -1 : 1; // șina se prelungește în partea în care alunecă ușa
+    bx(g, dw * 1.9, 0.04, 0.03, blk, mid + sg * dw * 0.45, dh + 0.14, z - 0.02);
     for (const sx of [-0.3, 0.3]) { bx(g, 0.04, 0.16, 0.03, blk, mid + sx * dw, dh + 0.06, z); mesh(g, new THREE.CylinderGeometry(0.04, 0.04, 0.02, 20), blk, mid + sx * dw, dh + 0.14, z + 0.025).rotation.x = Math.PI / 2; }
-    bx(g, 0.03, 0.3, 0.03, blk, mid + dw * 0.4, 1.0, z + 0.035); return;
+    bx(g, 0.03, 0.3, 0.03, blk, mid + sg * dw * 0.4, 1.0, z + 0.035); return;
   }
   const pv = swingLeaf(g, a + fw, w - 2 * fw, t, s === 'franceza' ? 40 : 28); const lw = w - 2 * fw - 0.01, hh = top - fw - 0.01;
   const addL = (x, y, ww, hh2, d, m, z = 0, group = pv) => bx(group, ww, hh2, d, m, x, y, z);

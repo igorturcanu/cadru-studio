@@ -540,7 +540,7 @@ function templateBloc() {
     if (li < N - 1) { addItem('scara_u', 12, 9.3, 0, { w: 2.6, d: 4.4 }); addItem('lift', 12, 3.4, 0, { w: 1.6, d: 1.6 }); }
     setWallH(2.8);
   }
-  // bucătăria separată de living pe fiecare etaj (perete cu geam fix și ușă de sticlă)
+  // bucătăria separată de living pe fiecare etaj (perete plin și ușă mică pe role)
   for (let i = 0; i < P.levels.length; i++) { P.cur = i; separaBucatariaNivel(); }
   // curtea blocului
   P.cur = 0;
@@ -1298,6 +1298,13 @@ function drawOpening2D(o) {
     g2.strokeStyle = selC; g2.lineWidth = 1; g2.setLineDash([5, 4]);
     for (const k of [0.3, 2.2]) { const [e1, f1] = toS(p0[0] - nx * k, p0[1] - ny * k), [e2, f2] = toS(p1[0] - nx * k, p1[1] - ny * k); g2.beginPath(); g2.moveTo(e1, f1); g2.lineTo(e2, f2); g2.stroke(); }
     g2.setLineDash([]);
+  } else if (o.style === 'granar') {
+    // ușă pe role: foaia stă pe perete și alunecă într-o parte (linia plină = ușa, punctat = unde ajunge deschisă)
+    g2.strokeStyle = selC; g2.lineWidth = 3;
+    const off = w.t / 2 + 0.05, sg = o.flip ? -1 : 1, q = (s, n) => toS(w.x1 + ux * s + nx * n, w.y1 + uy * s + ny * n);
+    let [e1, f1] = q(s0 - 0.06, off), [e2, f2] = q(s1 + 0.06, off); g2.beginPath(); g2.moveTo(e1, f1); g2.lineTo(e2, f2); g2.stroke();
+    g2.lineWidth = 1; g2.setLineDash([4, 3]);
+    [e1, f1] = q(sg > 0 ? s1 : s0, off); [e2, f2] = q(sg > 0 ? s1 + o.w + 0.1 : s0 - o.w - 0.1, off); g2.beginPath(); g2.moveTo(e1, f1); g2.lineTo(e2, f2); g2.stroke(); g2.setLineDash([]);
   } else if (o.style === 'glisanta') {
     g2.strokeStyle = selC; g2.lineWidth = 2;
     const off = w.t * 0.18, k = 0.55;
@@ -1747,30 +1754,32 @@ function disposeGroup(g) { g.traverse((o) => { if (o.geometry) o.geometry.dispos
 let instPlan = null, instGroups = [];
 function instState() { return Object.assign({ on: false, el: true, apa: true, canal: true, net: true, gaz: true, caldura: true, solar: true, heat: 'mixt', flow: true, doors: false }, P.env.inst || {}); }
 function instOpts() { const I = instState(); return { slab: SLAB, gaz: I.gaz, heat: I.caldura ? I.heat : 'niciuna', solar: I.solar, roof: P.env.roof, north: P.env.north }; }
-// peretele dintre bucătărie și living: perete despărțitor cu geam fix (se vede ce se face în bucătărie) și ușă de sticlă (mirosul rămâne în bucătărie)
+// peretele dintre bucătărie și living: perete plin (nu se vede în bucătărie, mirosul rămâne acolo)
+// și o ușă mică pe role, care alunecă pe perete într-o parte: nu se deschide înăuntru sau în afară, nu ocupă loc
 function separaBucatariaNivel() {
   let n = 0; const L = P.levels[P.cur], kind = (r) => INST.roomKind(r, P.items);
   for (const k of P.rooms.filter((r) => kind(r) === 'bucatarie')) for (const l of P.rooms.filter((r) => kind(r) === 'living')) {
     const e = INST.sharedEdge(k, l, L); if (!e) continue;
     const len = dist(e.x1, e.y1, e.x2, e.y2), ux = (e.x2 - e.x1) / len, uy = (e.y2 - e.y1) / len;
-    addWall(e.x1, e.y1, e.x2, e.y2, { t: 0.1, h: levelTop(L) });
-    const door = e.ops.find((p) => p.o.type === 'door');
-    let gStart = 0.15, gEnd = len - 0.15;
-    if (door) { door.o.style = 'sticla'; if (door.s - door.o.w / 2 > len / 2) gEnd = door.s - door.o.w / 2 - 0.15; else gStart = door.s + door.o.w / 2 + 0.15; }
-    else {
-      // ușa la capătul unde nu sunt mobile în cale (nu în dreptul corpului de bucătărie)
-      const room = (x, y) => P.items.filter((it) => inPoly(it.x, it.y, k.pts) || inPoly(it.x, it.y, l.pts));
-      const free = (c) => { const x = e.x1 + ux * c, y = e.y1 + uy * c; return Math.min(9, ...room(x, y).map((it) => dist(x, y, it.x, it.y) - Math.max(it.w, it.d) / 2)); };
-      const at = free(0.6) >= free(len - 0.6) ? 0.6 : len - 0.6;
-      const d = addOpening('door', e.x1 + ux * at, e.y1 + uy * at, { w: 0.9, h: 2.1, style: 'sticla' });
-      if (d) { if (at < len / 2) gStart = 1.2; else gEnd = len - 1.2; }
-    }
-    if (gEnd - gStart >= 0.8 && !e.ops.some((p) => p.o.type === 'window')) { const c = (gStart + gEnd) / 2; addOpening('window', e.x1 + ux * c, e.y1 + uy * c, { w: r2(gEnd - gStart), h: 2.2, sill: 0.1, style: 'fixa' }); }
+    addWall(e.x1, e.y1, e.x2, e.y2, { t: 0.12, h: levelTop(L) });
+    // scoatem geamul fix pus de versiunea veche, ca peretele să fie plin
+    for (const p of e.ops) if (p.o.type === 'window' && p.o.style === 'fixa' && p.o.sill <= 0.15) P.openings.splice(P.openings.indexOf(p.o), 1);
+    const W = 0.8, door = e.ops.find((p) => p.o.type === 'door');
+    // ușa la capătul fără mobilă în cale; ușa alunecă spre mijlocul peretelui, unde e loc
+    const room = () => P.items.filter((it) => inPoly(it.x, it.y, k.pts) || inPoly(it.x, it.y, l.pts));
+    const free = (c) => { const x = e.x1 + ux * c, y = e.y1 + uy * c; return Math.min(9, ...room().map((it) => dist(x, y, it.x, it.y) - Math.max(it.w, it.d) / 2)); };
+    const placeAt = door ? null : (free(0.55) >= free(len - 0.55) ? 0.55 : len - 0.55);
+    const o = door ? door.o : addOpening('door', e.x1 + ux * placeAt, e.y1 + uy * placeAt, { w: W, h: 2.1 });
+    if (!o) continue;
+    Object.assign(o, { style: 'granar', w: Math.min(o.w, 0.9) });
+    // în ce parte alunecă: spre partea peretelui cu mai mult loc
+    const wl = getWall(o.wall), wlen2 = wl ? wallLen(wl) : len;
+    o.flip = o.pos > wlen2 / 2;
     n++;
   }
   return n;
 }
-function separaBucataria() { let n = 0; eachLevel(() => { n += separaBucatariaNivel(); }); changed(); toast(n ? `${t('Bucătăria e separată de living (perete cu geam și ușă de sticlă)')}: ${n}` : t('Nu am găsit o bucătărie lipită de living.')); return n; }
+function separaBucataria() { let n = 0; eachLevel(() => { n += separaBucatariaNivel(); }); changed(); toast(n ? `${t('Bucătăria e separată de living: perete plin și ușă pe role')}: ${n}` : t('Nu am găsit o bucătărie lipită de living.')); return n; }
 function setInst(o) { P.env.inst = Object.assign(instState(), o); rebuild3D(); draw2D(); syncInstUI(); }
 function doorZones3D(L) {
   const g = new THREE.Group();
@@ -1791,7 +1800,7 @@ function renderInst() {
   const G = { el: '⚡ Electricitate', apa: '💧 Apă', canal: '🚽 Canalizare', gaz: '🔥 Gaz', caldura: '🌡 Încălzire', solar: '☀️ Panouri solare', net: '🌐 Internet și TV', buc: '🔩 Piese și cifre' };
   const chk = (k, label) => `<label class="row" style="gap:6px"><input type="checkbox" data-inst="${k}" ${I[k] ? 'checked' : ''}> ${esc(t(label))}</label>`;
   let h = `<div class="row" style="flex-wrap:wrap;gap:14px;margin-bottom:10px">${chk('on', 'Arată instalațiile în 3D și pe plan')}${chk('el', 'Electricitate')}${chk('apa', 'Apă')}${chk('canal', 'Canalizare')}${chk('net', 'Internet și TV')}${chk('gaz', 'Gaz (plită și centrală pe gaz)')}${chk('caldura', 'Încălzire')}${chk('solar', 'Panouri solare')}${chk('flow', 'Apa curge (animație)')}</div>`;
-  h += `<div class="row" style="flex-wrap:wrap;gap:10px;margin-bottom:10px"><label>${esc(t('Încălzire'))}: <select id="instHeat">${[['mixt', 'Mixt: pardoseală în baie, bucătărie, hol; calorifere în rest'], ['calorifere', 'Doar calorifere'], ['pardoseala', 'Doar în pardoseală']].map(([v, n]) => `<option value="${v}" ${I.heat === v ? 'selected' : ''}>${esc(t(n))}</option>`).join('')}</select></label><button class="btn" id="instKitchen">🍳 ${esc(t('Separă bucătăria de living (perete cu geam + ușă de sticlă)'))}</button></div>`;
+  h += `<div class="row" style="flex-wrap:wrap;gap:10px;margin-bottom:10px"><label>${esc(t('Încălzire'))}: <select id="instHeat">${[['mixt', 'Mixt: pardoseală în baie, bucătărie, hol; calorifere în rest'], ['calorifere', 'Doar calorifere'], ['pardoseala', 'Doar în pardoseală']].map(([v, n]) => `<option value="${v}" ${I.heat === v ? 'selected' : ''}>${esc(t(n))}</option>`).join('')}</select></label><button class="btn" id="instKitchen">🍳 ${esc(t('Separă bucătăria de living (perete plin + ușă pe role)'))}</button></div>`;
   if (I.solar && plan.total.solar) h += `<p>☀️ <b>${plan.total.solar.n} ${esc(t('panouri'))}, ${plan.total.solar.kwp} kWp</b> · ~${plan.total.solar.kwh} kWh ${esc(t('pe an (estimare)'))}. ${esc(t('Drumul curentului: panouri (curent continuu) → cabluri DC cu siguranțe → invertor → tablou → prizele casei; ce nu consumi merge în rețea prin contorul bidirecțional sau se încarcă în baterie.'))}</p>`;
   if (plan.total.apartamente) h += `<p><b>🏢 ${plan.total.apartamente} ${esc(t('apartamente'))}</b>: ${esc(t('fiecare are tabloul lui electric, contor de apă, distribuitor, centrală și contor de gaz; coloanele blocului urcă prin casa scării.'))}</p>`;
   h += `<p class="hint">${esc(t('Atinge orice țeavă, cablu, robinet sau priză în 3D ca să vezi ce este și cum se schimbă.'))}</p>`;
