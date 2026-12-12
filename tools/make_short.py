@@ -89,6 +89,10 @@ def main():
     ap.add_argument("--fade", type=float, default=1.5)
     ap.add_argument("--zoom", type=float, default=0.04)
     ap.add_argument("--water", type=float, default=0)
+    ap.add_argument("--cta", help="PNG transparent cu butoanele canalului (make_overlay.py), arătat la început")
+    ap.add_argument("--cta-start", type=float, default=0.5)
+    ap.add_argument("--cta-seconds", type=float, default=10)
+    ap.add_argument("--final", help="poza de final (în loc de reluarea primei poze)")
     ap.add_argument("--work", default="work/short")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -97,7 +101,7 @@ def main():
     work = Path(a.work)
     work.mkdir(parents=True, exist_ok=True)
     imgs = sorted(Path(a.images).glob("*.jpg")) + sorted(Path(a.images).glob("*.png"))
-    seq = imgs + [imgs[0]]
+    seq = imgs + [Path(a.final) if a.final else imgs[0]]
     n = len(seq)
     t = a.fade
     seg = (a.seconds + (n - 1) * t) / n        # durata fiecărei imagini, cu suprapunere
@@ -131,14 +135,23 @@ def main():
         parts.append(f"{prev}[{k}:v]xfade=transition=fade:duration={t}:offset={k * (seg - t):.3f}[x{k}]")
         prev = f"[x{k}]"
     L = a.seconds
-    hi, ei, ai = n, n + 1, n + 2
-    inputs += ["-loop", "1", "-framerate", a.fps, "-t", L, "-i", hook,
-               "-loop", "1", "-framerate", a.fps, "-t", L, "-i", end,
+    idx, v = n, prev
+    if a.hook.strip():                       # text mare la început (fără --hook "" nu apare)
+        inputs += ["-loop", "1", "-framerate", a.fps, "-t", L, "-i", hook]
+        parts.append(f"[{idx}:v]format=rgba,fade=t=out:st=2.4:d=0.8:alpha=1[hk]")
+        parts.append(f"{v}[hk]overlay=enable='lte(t,3.3)'[vh]")
+        idx, v = idx + 1, "[vh]"
+    if a.cta:                                # logo + LIKE + SUBSCRIBE în primele secunde
+        s0, s1 = a.cta_start, a.cta_start + a.cta_seconds
+        inputs += ["-loop", "1", "-framerate", a.fps, "-t", L, "-i", a.cta]
+        parts.append(f"[{idx}:v]format=rgba,fade=t=in:st={s0}:d=0.6:alpha=1,fade=t=out:st={s1 - 0.8}:d=0.8:alpha=1[ct]")
+        parts.append(f"{v}[ct]overlay=enable='between(t,{s0},{s1})'[vc]")
+        idx, v = idx + 1, "[vc]"
+    ei, ai = idx, idx + 1
+    inputs += ["-loop", "1", "-framerate", a.fps, "-t", L, "-i", end,
                "-ss", a.audio_start, "-t", L, "-i", a.audio]
-    parts.append(f"[{hi}:v]format=rgba,fade=t=out:st=2.4:d=0.8:alpha=1[hk]")
-    parts.append(f"{prev}[hk]overlay=enable='lte(t,3.3)'[v1]")
     parts.append(f"[{ei}:v]format=rgba,fade=t=in:st={L - 8}:d=1:alpha=1[ed]")
-    parts.append(f"[v1][ed]overlay=enable='gte(t,{L - 8})',trim=duration={L}[vout]")
+    parts.append(f"{v}[ed]overlay=enable='gte(t,{L - 8})',trim=duration={L}[vout]")
     afx = f"afade=t=in:d=0.3,afade=t=out:st={L - 3}:d=3"
     if a.water:
         g = a.water

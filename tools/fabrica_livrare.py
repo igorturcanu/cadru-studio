@@ -27,9 +27,70 @@ def gb(n):
     return f"{n / 1e9:.1f}".replace(".", ",") + " GB"
 
 
+def commit(acum, fisiere, mesaj):
+    run("git", "config", "user.name", "Fabrica")
+    run("git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+    run("git", "add", *fisiere)
+    run("git", "commit", "-m", mesaj)
+    for _ in range(3):                      # dacă între timp s-a schimbat ceva pe main
+        try:
+            run("git", "pull", "--rebase", "-q")
+            run("git", "push")
+            break
+        except subprocess.CalledProcessError:
+            subprocess.run(["git", "rebase", "--abort"], cwd=REPO)   # ieșim curat din rebase și mai încercăm
+            continue
+
+
+def istoric(r, tag, acum):
+    ist_f = REPO / "fabrica" / "istoric.json"
+    ist_f.parent.mkdir(exist_ok=True)
+    ist = json.loads(ist_f.read_text()) if ist_f.exists() else []
+    ist.append({"tema": r["tema"], "titlu": r["titlu"], "tag": tag, "data": acum.isoformat(timespec="seconds"), "ok": bool(r.get("ok")),
+                "format": r.get("format", "lung"), "program_zi": r.get("program_zi")})
+    ist_f.write_text(json.dumps(ist, ensure_ascii=False, indent=1) + "\n")
+    return str(ist_f.relative_to(REPO))
+
+
+def livreaza_short(out, r, repo, acum):
+    """Shortul zilei: Release cu fișierul de 58 s și textele, plus o intrare în shorts.json (pentru panou și Kitty)."""
+    slug = re.sub(r"[^a-z0-9-]+", "-", str(r.get("slug", "short")).lower()).strip("-")[:40] or "short"
+    zi = r.get("program_zi") or f"{acum:%Y-%m-%d}"
+    tag = f"short-{zi}-{acum:%H%M}-{slug}"
+    nume = {"short.mp4": f"{slug}-short.mp4", "miniatura.jpg": "miniatura.jpg", "poze.jpg": "poze.jpg",
+            "texte.txt": "texte.txt", "raport.md": "raport.md"}
+    for vechi, nou in nume.items():
+        if vechi != nou:
+            (out / vechi).rename(out / nou)
+    url = lambda f: f"https://github.com/{repo}/releases/download/{tag}/{f}"
+    verif = "\n".join(("✅ " if v["ok"] else "❌ ") + f"{v['nume']} — {v['detalii']}" for v in r["verificari"])
+    zi_txt = f"Ziua {r.get('program_nr')} din program ({zi})" if r.get("program_zi") else f"Short făcut pe {zi}"
+    (out / "note.md").write_text(f"**{r['titlu']}**\n\n{zi_txt} · Tema: {r['tema']}\n\n{verif}\n\n"
+                                 "Îți place? Descarcă Shortul și urcă-l pe YouTube (textele sunt în texte.txt).")
+    run("gh", "release", "create", tag, "--title", ("Short · " + r["titlu"])[:120], "--notes-file", str(out / "note.md"),
+        *[str(out / f) for f in nume.values()])
+    sf = REPO / "shorts.json"
+    lista = json.loads(sf.read_text()) if sf.exists() else []
+    lista.insert(0, {"id": tag, "zi": zi, "nr": r.get("program_nr"), "title": r["titlu"], "tema": r["tema"],
+                     "duration": int(r["durata"]), "download": url(nume["short.mp4"]), "thumb": url("miniatura.jpg"),
+                     "texte": url("texte.txt"), "raport": url("raport.md"), "ok": bool(r.get("ok")), "youtube": None})
+    sf.write_text(json.dumps(lista, ensure_ascii=False, indent=2) + "\n")
+    commit(acum, ["shorts.json", istoric(r, tag, acum)], f"Fabrica: Short {zi} · {r['titlu'][:50]}")
+    mesaj = (f"🎬 **Shortul zilei e gata: {r['titlu']}**\n\n{zi_txt}\n\n{verif}\n\n"
+             f"- ⬇️ Shortul (58 s, 1080×1920): {url(nume['short.mp4'])}\n"
+             f"- 📝 Titlu, descriere, etichete și comentariul fixat: {url('texte.txt')}\n"
+             f"- 🖼️ Pozele: {url('poze.jpg')}\n- 📋 Raport: {url('raport.md')}\n\n"
+             "Îl verifici, apoi îl urci pe YouTube și lipești textele.")
+    (out / "mesaj.md").write_text(mesaj)
+    (out / "livrare.env").write_text(f"tag={tag}\ndownload={url(nume['short.mp4'])}\n")
+    print(mesaj)
+
+
 def main():
     out = Path(sys.argv[1]).resolve()
     r = json.loads((out / "rezultat.json").read_text())
+    if r.get("format") == "short":
+        return livreaza_short(out, r, os.environ.get("GITHUB_REPOSITORY", "igorturcanu/cadru-studio"), datetime.now(timezone.utc))
     repo = os.environ.get("GITHUB_REPOSITORY", "igorturcanu/cadru-studio")
     acum = datetime.now(timezone.utc)
     slug = re.sub(r"[^a-z0-9-]+", "-", str(r.get("slug", "clip")).lower()).strip("-")[:40] or "clip"
@@ -70,27 +131,11 @@ def main():
                     "music": "Muzică: pian original generat cu Google Lyria (AI) pentru canalul Sounds and Dreamscapes."},
         "note": "Făcut de Fabrica automată. Raport: " + url("raport.md") + " · Texte: " + url("texte.txt"),
         "fabrica": {"tag": tag, "ok": bool(r.get("ok")), "raport": url("raport.md"), "texte": url("texte.txt"),
-                    "poze": url("poze.jpg"), "tema": r["tema"]},
+                    "poze": url("poze.jpg"), "tema": r["tema"], "program_zi": r.get("program_zi")},
     }
     vids.insert(0, intrare)
     vf.write_text(json.dumps(vids, ensure_ascii=False, indent=2) + "\n")
-    ist_f = REPO / "fabrica" / "istoric.json"
-    ist_f.parent.mkdir(exist_ok=True)
-    ist = json.loads(ist_f.read_text()) if ist_f.exists() else []
-    ist.append({"tema": r["tema"], "titlu": r["titlu"], "tag": tag, "data": acum.isoformat(timespec="seconds"), "ok": bool(r.get("ok"))})
-    ist_f.write_text(json.dumps(ist, ensure_ascii=False, indent=1) + "\n")
-
-    run("git", "config", "user.name", "Fabrica")
-    run("git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
-    run("git", "add", "videos.json", thumb, str(ist_f.relative_to(REPO)))
-    run("git", "commit", "-m", f"Fabrica: {r['titlu'][:60]}")
-    for _ in range(3):                      # dacă între timp s-a schimbat ceva pe main
-        try:
-            run("git", "pull", "--rebase", "-q")
-            run("git", "push")
-            break
-        except subprocess.CalledProcessError:
-            continue
+    commit(acum, ["videos.json", thumb, istoric(r, tag, acum)], f"Fabrica: {r['titlu'][:60]}")
 
     refa = f"https://github.com/{repo}/issues/new?" + urllib.parse.urlencode({
         "title": f"Refă: {r['tema']}", "body": f"Tema: {r['tema']}\nCe să schimbe: "})
