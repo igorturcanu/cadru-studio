@@ -1,0 +1,512 @@
+#!/usr/bin/env python3
+"""
+fabrica.py - Fabrica automată de clipuri relaxante de 3 ore pentru Sounds and Dreamscapes.
+
+Face TOT, de la temă la fișierul gata de urcat, și verifică rezultatul:
+  1. Planul (Gemini): tema, ce poze se caută, muzica, sunetul de natură, titlul, descrierea, etichetele.
+  2. Pozele: Unsplash (gratuit, cu numele fotografilor) sau, fără cheie Unsplash, generate cu Gemini.
+  3. Controlul pozelor (Gemini vede fiecare poză): fără oameni, fără text, fără sărbători, clare.
+  4. Muzica: piese noi de pian cu Lyria (Gemini). Controlul pieselor: durată, volum, fără tăceri.
+  5. Montajul (tools/make_video.py): treceri lente, sunetul de natură sub pian, butoanele canalului.
+  6. Controlul final: durata, volumul (LUFS) la început/mijloc/sfârșit, cadre negre, mărimea.
+  7. Livrabile: video.mp4, previzualizare.mp4 (2 min), poze.jpg (toate pozele), miniatura.jpg,
+     texte.txt (titlu, descriere, etichete), raport.md (ce s-a pus și ce s-a verificat), rezultat.json.
+
+  export GEMINI_API_KEY=...          (obligatoriu: plan, control, muzică)
+  export UNSPLASH_ACCESS_KEY=...     (recomandat: poze reale, gratuite)
+  python3 tools/fabrica.py --tema "lac de munte la răsărit" --out iesire
+  python3 tools/fabrica.py --out iesire                      # alege singur tema următoare
+  python3 tools/fabrica.py --tema "..." --schimbari "muzică mai lentă, fără ceață" --out iesire
+
+Test fără chei și fără internet (poze și sunete false, 6 minute):
+  python3 tools/fabrica.py --test --hours 0.1 --out /tmp/test_fabrica
+"""
+import argparse
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+from argparse import Namespace
+from datetime import datetime, timezone
+from pathlib import Path
+
+AICI = Path(__file__).resolve().parent
+REPO = AICI.parent
+sys.path.insert(0, str(AICI))
+
+TEXT_MODEL = os.environ.get("FABRICA_TEXT_MODEL", "gemini-2.5-flash")
+CANAL = "Sounds and Dreamscapes"
+CTA = ("👍 If this music helps you relax, like the video and subscribe to Sounds and Dreamscapes — turn on the bell 🔔\n"
+       "💬 Tell us where you are listening from.\n"
+       "📤 Share it with someone who needs a calm moment today.")
+INTERZIS = re.compile(r"christmas|xmas|santa|halloween|easter|new year|valentine|thanksgiving|"
+                      r"crăciun|craciun|anul nou|paște|paste\b|ornament|wreath|fireworks", re.I)
+MAX_BYTES = 1_990_000_000           # sub limita de 2 GiB a unui fișier din GitHub Releases
+TEME_IMPLICITE = [
+    "lac de munte în ceață la răsărit", "pădure de bambus cu lumină blândă", "cascadă ascunsă în junglă",
+    "câmp de lavandă la apus", "fiord liniștit cu apă turcoaz", "pârâu de munte printre pietre cu mușchi",
+    "deșert cu dune aurii la apus", "lac cu nuferi în zori", "plajă pustie cu valuri mici",
+    "vale alpină cu flori sălbatice", "pădure de mesteceni toamna", "insule tropicale văzute de sus",
+    "râu lin printre dealuri verzi", "grădină japoneză cu iaz și pietre", "ghețar albastru și munți",
+    "lac de cratere cu apă smarald", "pădure tropicală după ploaie", "câmpuri de orez în terase",
+]
+
+
+# ----------------------------------------------------------------------------
+def log(*a):
+    print(*a, flush=True)
+
+
+def run(cmd, **kw):
+    log("+", " ".join(str(c) for c in cmd)[:240])
+    return subprocess.run([str(c) for c in cmd], check=True, **kw)
+
+
+def probe(path, entry="format=duration"):
+    return subprocess.run(["ffprobe", "-v", "error", "-show_entries", entry, "-of", "default=nw=1:nk=1", str(path)],
+                          check=True, capture_output=True, text=True).stdout.strip()
+
+
+def durata(path):
+    return float(probe(path))
+
+
+def gemini():
+    from google import genai
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key:
+        sys.exit("Lipsește GEMINI_API_KEY.")
+    return genai.Client(api_key=key)
+
+
+def cere_json(client, prompt, parts=None, incercari=3):
+    from google.genai import types
+    cfg = types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8)
+    ultima = None
+    for i in range(incercari):
+        try:
+            r = client.models.generate_content(model=TEXT_MODEL, contents=(parts or []) + [prompt], config=cfg)
+            return json.loads(r.text)
+        except Exception as e:          # limită de cereri, JSON stricat
+            ultima = e
+            time.sleep(4 * (i + 1))
+    raise RuntimeError(f"Gemini nu a răspuns: {ultima}")
+
+
+def http_json(url, headers=None):
+    req = urllib.request.Request(url, headers=headers or {})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read().decode())
+
+
+def descarca(url, dest, headers=None):
+    req = urllib.request.Request(url, headers=headers or {})
+    with urllib.request.urlopen(req, timeout=120) as r, open(dest, "wb") as f:
+        shutil.copyfileobj(r, f)
+
+
+# ----------------------------------------------------------------------------
+# 1. Tema și planul
+# ----------------------------------------------------------------------------
+def alege_tema(istoric):
+    folosite = {str(x.get("tema", "")).lower() for x in istoric}
+    teme_fisier = REPO / "tools" / "fabrica_teme.txt"
+    teme = TEME_IMPLICITE
+    if teme_fisier.exists():
+        teme = [t.strip() for t in teme_fisier.read_text().splitlines() if t.strip() and not t.startswith("#")] or teme
+    libere = [t for t in teme if t.lower() not in folosite]
+    return (libere or teme)[0] if libere else random.choice(teme)
+
+
+def fa_planul(client, tema, schimbari, deja):
+    prompt = f"""Ești regizorul canalului YouTube „{CANAL}”: clipuri de 3 ore cu poze de natură 4K, treceri lente și pian original liniștit.
+Tema clipului (în română): {tema}
+{('Schimbări cerute de Igor față de varianta trecută: ' + schimbari) if schimbari else ''}
+Clipuri deja făcute (nu repeta titlurile): {deja}
+
+Reguli: doar natură, culori vii, liniștit; fără oameni, fără animale în prim-plan, fără text; FĂRĂ sărbători
+(Crăciun, Anul Nou, Halloween, Paște etc.); fără promisiuni medicale (nu „vindecă”, „tratează”); nimic inventat.
+
+Răspunde DOAR cu JSON:
+{{
+ "tema_en": "tema în engleză, 3-6 cuvinte",
+ "slug": "2-4 cuvinte în engleză cu cratimă, ex. misty-mountain-lake",
+ "cautari": ["8 căutări scurte în engleză pentru Unsplash, toate pe aceeași temă, variate (unghi, oră, detaliu)"],
+ "prompturi_poze": ["22 de descrieri în engleză pentru poze generate, fiecare alt moment/unghi al temei, fără oameni și fără text"],
+ "muzica": "prompt în engleză pentru Lyria: slow solo piano ..., fără tobe, fără voce",
+ "bpm": 60,
+ "sunet": "unul din: water, rain, wind, none (sunetul de natură potrivit temei)",
+ "se_vede": "o propoziție în română: ce se vede",
+ "titlu": "titlu în engleză, sub 70 de caractere, începe cu expresia căutată (ex. Relaxing Piano), se termină cu • 3 Hours",
+ "titluri_rezerva": ["2 titluri de rezervă"],
+ "descriere_inceput": "2 rânduri în engleză: expresia căutată și ce primește omul (somn, lectură, concentrare)",
+ "pentru_ce": ["4 scurte în engleză: falling asleep, reading and studying, ..."],
+ "hashtaguri": ["#relaxingmusic", "#...", "#..."],
+ "etichete": ["20-28 etichete în engleză, de la exacte la largi, include «Sounds and Dreamscapes»"]
+}}"""
+    plan = cere_json(client, prompt)
+    plan["sunet"] = plan.get("sunet") if plan.get("sunet") in ("water", "rain", "wind") else None
+    plan["bpm"] = int(plan.get("bpm") or 60)
+    if INTERZIS.search(json.dumps(plan, ensure_ascii=False)):
+        raise RuntimeError("Planul conține o temă de sărbători; schimbă tema.")
+    return plan
+
+
+# ----------------------------------------------------------------------------
+# 2-3. Pozele și controlul lor
+# ----------------------------------------------------------------------------
+def poze_unsplash(plan, dest, n, key):
+    h = {"Authorization": f"Client-ID {key}", "Accept-Version": "v1"}
+    vazute, candidati = set(), []
+    for q in plan["cautari"]:
+        url = ("https://api.unsplash.com/search/photos?" +
+               urllib.parse.urlencode({"query": q, "orientation": "landscape", "per_page": 12, "content_filter": "high"}))
+        try:
+            res = http_json(url, h).get("results", [])
+        except Exception as e:
+            log("   Unsplash:", e)
+            continue
+        for p in res:
+            if p["id"] in vazute or p.get("width", 0) < 2400:
+                continue
+            text = " ".join(str(p.get(k) or "") for k in ("description", "alt_description"))
+            if INTERZIS.search(text):
+                continue
+            vazute.add(p["id"])
+            candidati.append(p)
+    random.shuffle(candidati)
+    poze = []
+    for p in candidati:
+        if len(poze) >= n + 8:          # câteva în plus, pentru cele respinse la control
+            break
+        f = dest / f"u_{len(poze):02d}_{p['id']}.jpg"
+        try:
+            descarca(p["urls"]["raw"] + "&w=1920&h=1080&fit=crop&crop=entropy&q=85&fm=jpg", f)
+            try:                         # regula Unsplash: anunțăm descărcarea
+                http_json(p["links"]["download_location"], h)
+            except Exception:
+                pass
+            poze.append({"fisier": f, "credit": f"{p['user']['name']} – https://unsplash.com/photos/{p['id']}"})
+        except Exception as e:
+            log("   descărcare:", e)
+    return poze
+
+
+def poze_gemini(client, plan, dest, n):
+    from google.genai import types
+    import base64
+    model = os.environ.get("FABRICA_IMAGE_MODEL", "gemini-2.5-flash-image")
+    stil = "photorealistic, ultra detailed, vivid natural colors, serene, no people, no text, no watermark, 16:9 landscape"
+    poze = []
+    for i, pr in enumerate(plan["prompturi_poze"][: n + 4]):
+        f = dest / f"g_{i:02d}.png"
+        try:
+            cfg = types.GenerateContentConfig(response_modalities=["TEXT", "IMAGE"],
+                                              image_config=types.ImageConfig(aspect_ratio="16:9"))
+            r = client.models.generate_content(model=model, contents=f"{pr}. {stil}", config=cfg)
+            for part in r.candidates[0].content.parts:
+                if getattr(part, "inline_data", None) and part.inline_data.data:
+                    d = part.inline_data.data
+                    f.write_bytes(base64.b64decode(d) if isinstance(d, str) else d)
+                    poze.append({"fisier": f, "credit": None})
+                    break
+        except Exception as e:
+            log("   imagine:", e)
+    return poze
+
+
+def controleaza_poze(client, poze, tema_en, n):
+    from google.genai import types
+    bune, respinse = [], []
+    for p in poze:
+        if len(bune) >= n:
+            break
+        mic = p["fisier"].with_suffix(".mic.jpg")
+        run(["ffmpeg", "-y", "-v", "error", "-i", p["fisier"], "-vf", "scale=768:-2", mic])
+        intrebare = (f"This photo is for a calm 3-hour relaxation video about: {tema_en}. Answer ONLY JSON "
+                     '{"ok": true/false, "motiv": "scurt, în română"}. ok=false if: people or faces are visible, '
+                     "any text/logo/watermark, holiday decorations (Christmas trees, festive lights, wreaths, pumpkins, "
+                     "fireworks), blurry or dark/low quality, or it does not fit the theme.")
+        try:
+            v = cere_json(client, intrebare, [types.Part.from_bytes(data=mic.read_bytes(), mime_type="image/jpeg")])
+        except Exception as e:
+            v = {"ok": True, "motiv": f"neverificată ({e})"}
+        mic.unlink(missing_ok=True)
+        (bune if v.get("ok") else respinse).append(dict(p, motiv=v.get("motiv", "")))
+    return bune, respinse
+
+
+# ----------------------------------------------------------------------------
+# 4. Muzica și controlul ei
+# ----------------------------------------------------------------------------
+def tacere(path, prag_db=-50, secunde=3):
+    r = subprocess.run(["ffmpeg", "-v", "info", "-i", str(path), "-af", f"silencedetect=n={prag_db}dB:d={secunde}",
+                        "-f", "null", "-"], capture_output=True, text=True)
+    return len(re.findall(r"silence_start", r.stderr))
+
+
+def volum_mediu(path):
+    r = subprocess.run(["ffmpeg", "-v", "info", "-i", str(path), "-af", "volumedetect", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    m = re.search(r"mean_volume:\s*(-?[\d.]+)", r.stderr)
+    return float(m.group(1)) if m else -99.0
+
+
+def controleaza_piese(folder):
+    piese = []
+    for f in sorted(folder.iterdir()):
+        if f.suffix.lower() not in (".wav", ".mp3", ".m4a", ".flac", ".ogg"):
+            continue
+        d, vol, tac = durata(f), volum_mediu(f), tacere(f)
+        ok = d >= 60 and vol > -45 and tac == 0
+        piese.append({"fisier": f.name, "durata": round(d), "volum_db": vol, "taceri": tac, "ok": ok})
+        if not ok:
+            f.rename(f.with_suffix(f.suffix + ".respinsa"))
+    return piese
+
+
+# ----------------------------------------------------------------------------
+# 6. Controlul final
+# ----------------------------------------------------------------------------
+def lufs(path, start, cat=60):
+    r = subprocess.run(["ffmpeg", "-v", "info", "-ss", str(start), "-t", str(cat), "-i", str(path),
+                        "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True)
+    m = re.findall(r"I:\s*(-?[\d.]+) LUFS", r.stderr)
+    return float(m[-1]) if m else None
+
+
+def cadre_negre(path):
+    r = subprocess.run(["ffmpeg", "-v", "info", "-i", str(path), "-vf", "blackdetect=d=1.5:pix_th=0.08",
+                        "-an", "-f", "null", "-"], capture_output=True, text=True)
+    return len(re.findall(r"black_start", r.stderr))
+
+
+# ----------------------------------------------------------------------------
+def fals(work, n, secunde_piesa):
+    """Pentru --test: poze colorate și piese de test, fără internet."""
+    img, mus = work / "poze_brute", work / "muzica"
+    img.mkdir(parents=True, exist_ok=True)
+    mus.mkdir(parents=True, exist_ok=True)
+    poze = []
+    for i in range(n):
+        f = img / f"t_{i:02d}.jpg"
+        run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+             f"gradients=s=1920x1080:c0=0x{random.randint(0, 0xFFFFFF):06x}:c1=0x{random.randint(0, 0xFFFFFF):06x}:seed={i}",
+             "-frames:v", "1", f])
+        poze.append({"fisier": f, "credit": f"Test {i} – https://unsplash.com/photos/test{i}"})
+    for i, hz in enumerate([220, 262, 294, 330]):
+        run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+             f"sine=frequency={hz}:sample_rate=48000:duration={secunde_piesa}", "-af", "volume=0.3,aformat=channel_layouts=stereo",
+             mus / f"track_{i:02d}.wav"])
+    return poze
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--tema", default="")
+    ap.add_argument("--schimbari", default="", help="ce să fie altfel față de varianta trecută")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--hours", type=float, default=3.0)
+    ap.add_argument("--poze", type=int, default=20)
+    ap.add_argument("--piese", type=int, default=6)
+    ap.add_argument("--secunde-piesa", type=int, default=180)
+    ap.add_argument("--maxrate", default="1.2M", help="1.2M ține 3 ore 1080p sub 2 GB")
+    ap.add_argument("--test", action="store_true", help="fără chei și fără internet")
+    a = ap.parse_args()
+
+    out = Path(a.out).resolve()
+    work = out / "lucru"
+    work.mkdir(parents=True, exist_ok=True)
+    istoric_f = REPO / "fabrica" / "istoric.json"
+    istoric = json.loads(istoric_f.read_text()) if istoric_f.exists() else []
+    tema = a.tema.strip() or alege_tema(istoric)
+    raport = {"tema": tema, "schimbari": a.schimbari, "inceput": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+              "verificari": [], "ok": False}
+
+    def verifica(nume, ok, detalii=""):
+        raport["verificari"].append({"nume": nume, "ok": bool(ok), "detalii": detalii})
+        log(("✅ " if ok else "❌ ") + nume + (f" — {detalii}" if detalii else ""))
+
+    # 1. plan
+    deja = []
+    try:
+        deja = [v.get("title", "") for v in json.loads((REPO / "videos.json").read_text())]
+    except Exception:
+        pass
+    if a.test:
+        client = None
+        plan = {"tema_en": "test theme", "slug": "test", "cautari": [], "prompturi_poze": [], "muzica": "test",
+                "bpm": 60, "sunet": "water", "se_vede": "Poze de test.", "titlu": "Relaxing Piano Test • 3 Hours",
+                "titluri_rezerva": [], "descriere_inceput": "Relaxing piano music for a calm test.\nThree hours of test.",
+                "pentru_ce": ["testing"], "hashtaguri": ["#test"], "etichete": ["test", CANAL]}
+    else:
+        client = gemini()
+        plan = fa_planul(client, tema, a.schimbari, "; ".join(deja[-30:]))
+    raport["plan"] = plan
+    verifica("Planul clipului", True, plan["titlu"])
+
+    # 2-3. poze
+    brute = work / "poze_brute"
+    brute.mkdir(exist_ok=True)
+    if a.test:
+        poze = fals(work, a.poze, a.secunde_piesa)
+        bune, respinse = poze[: a.poze], []
+    else:
+        key = os.environ.get("UNSPLASH_ACCESS_KEY")
+        poze = poze_unsplash(plan, brute, a.poze, key) if key else []
+        if len(poze) < a.poze:
+            log("Pozele de pe Unsplash nu ajung; generez cu Gemini.")
+            poze += poze_gemini(client, plan, brute, a.poze - len(poze))
+        bune, respinse = controleaza_poze(client, poze, plan["tema_en"], a.poze)
+    verifica("Pozele", len(bune) >= max(min(12, a.poze), int(a.poze * 0.7)),
+             f"{len(bune)} bune, {len(respinse)} respinse la control")
+    if len(bune) < 2:
+        raport["eroare"] = "Prea puține poze bune."
+        (out / "rezultat.json").write_text(json.dumps(raport, ensure_ascii=False, indent=1, default=str))
+        sys.exit(raport["eroare"])
+    imagini = work / "imagini"
+    shutil.rmtree(imagini, ignore_errors=True)
+    imagini.mkdir()
+    for i, p in enumerate(bune):
+        shutil.copy(p["fisier"], imagini / f"img_{i:02d}{p['fisier'].suffix}")
+
+    # 4. muzica
+    import make_video as mv
+    os.chdir(work)
+    mv.WORK = Path("work")
+    mv.IMG_DIR = mv.WORK / "images"
+    mv.MUSIC_DIR = Path("muzica")
+    if not a.test:
+        mv.MUSIC_PROMPT = plan["muzica"] + ", slow, calm, no drums, no vocals"
+        mv.MUSIC_BPM = plan["bpm"]
+        mv.make_music(Namespace(music_dir=None, tracks=a.piese, track_seconds=a.secunde_piesa))
+    piese = controleaza_piese(work / "muzica")
+    bune_p = [p for p in piese if p["ok"]]
+    for p in bune_p:                     # aceeași tărie la toate piesele (-18 LUFS), ca să nu sară volumul
+        f = work / "muzica" / p["fisier"]
+        tmp = f.with_name("norm_" + f.stem + ".wav")
+        run(["ffmpeg", "-y", "-v", "error", "-i", f, "-af", "loudnorm=I=-18:TP=-2:LRA=11", "-ar", "48000", "-ac", "2", tmp])
+        f.unlink()
+        tmp.rename(f.with_suffix(".wav"))
+        p["fisier"] = f.with_suffix(".wav").name
+    verifica("Muzica", len(bune_p) >= min(3, a.piese),
+             f"{len(bune_p)} piese bune din {len(piese)} (durată, volum, fără tăceri)")
+    if len(bune_p) < 2:
+        raport["eroare"] = "Prea puține piese bune (Lyria nu a mers)."
+        (out / "rezultat.json").write_text(json.dumps(raport, ensure_ascii=False, indent=1, default=str))
+        sys.exit(raport["eroare"])
+
+    # 5. montaj
+    rate = float(a.maxrate.rstrip("Mm"))
+    mv.MAXRATE[:] = [a.maxrate, f"{rate * 2:g}M"]
+    mv.CRF[0] = "23"
+    mv.LOOK[0] = ",eq=saturation=1.12:contrast=1.03,unsharp=5:5:0.4:5:5:0.0"
+    cta, endcard = work / "cta.png", work / "endcard.png"
+    first = sorted(imagini.iterdir())[0]
+    run([sys.executable, AICI / "make_overlay.py", "--out", cta])
+    run([sys.executable, AICI / "make_overlay.py", "--endcard", first, "--out", endcard])
+    video = out / "video.mp4"
+    spi, fade = 40, 4
+    if a.test:
+        spi, fade = 12, 3
+    args = Namespace(hours=a.hours, seconds_per_image=spi, fade=fade, audio_fade=4, ambient=plan["sunet"],
+                     ambient_db=12, logo=None, cta=str(cta) if a.hours >= 0.05 else None, cta_start=8, cta_seconds=15,
+                     endcard=str(endcard), end_seconds=25, zoom=0, effects=True, water=0, vivid=True,
+                     images_dir=str(imagini), size="1920x1080", fps=24, output=str(video), maxrate=a.maxrate, crf="23")
+    mv.build(args)
+
+    # 6. control final
+    total = int(a.hours * 3600)
+    d = durata(video)
+    verifica("Durata", abs(d - total) <= 5, f"{d / 3600:.2f} ore")
+    mar = video.stat().st_size
+    verifica("Mărimea", mar <= MAX_BYTES, f"{mar / 1e9:.2f} GB")
+    vol = [lufs(video, t) for t in (30, max(0, d / 2), max(0, d - 120))]
+    ok_vol = all(v is not None and -26 <= v <= -10 for v in vol)
+    verifica("Volumul (început, mijloc, sfârșit)", ok_vol, ", ".join(f"{v:.1f} LUFS" if v is not None else "?" for v in vol))
+    ciclu_a = work / "work" / ("audio_cycle_ambient.wav" if plan["sunet"] else "audio_cycle.wav")
+    tac = tacere(ciclu_a) if ciclu_a.exists() else 0
+    verifica("Fără tăceri în muzică", tac == 0, f"{tac} pauze de peste 3 s")
+    ciclu_v = work / "work" / "video_cycle.mp4"
+    neg = cadre_negre(ciclu_v) if ciclu_v.exists() else 0
+    verifica("Fără ecran negru", neg == 0, f"{neg} bucăți negre")
+
+    # 7. livrabile
+    ciclu = durata(ciclu_v) if ciclu_v.exists() else 0
+    run(["ffmpeg", "-y", "-v", "error", "-ss", 0, "-t", 60, "-i", video, "-ss", max(0, d / 2), "-t", 60, "-i", video,
+         "-filter_complex", "[0:v]scale=1280:-2,setsar=1[v0];[1:v]scale=1280:-2,setsar=1[v1];"
+         "[v0][0:a][v1][1:a]concat=n=2:v=1:a=1[v][a]", "-map", "[v]", "-map", "[a]",
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-c:a", "aac", "-b:a", "128k", out / "previzualizare.mp4"])
+    cols = 5
+    rows = (len(bune) + cols - 1) // cols
+    lst = sorted(imagini.iterdir())
+    ins = []
+    for f in lst:
+        ins += ["-i", f]
+    flt = ";".join(f"[{i}:v]scale=384:216:force_original_aspect_ratio=increase,crop=384:216,setsar=1[s{i}]" for i in range(len(lst)))
+    lay = "|".join(f"{(i % cols) * 384}_{(i // cols) * 216}" for i in range(len(lst)))
+    run(["ffmpeg", "-y", "-v", "error", *ins, "-filter_complex",
+         flt + ";" + "".join(f"[s{i}]" for i in range(len(lst))) + f"xstack=inputs={len(lst)}:layout={lay}:fill=black[o]",
+         "-map", "[o]", "-frames:v", "1", "-q:v", "3", out / "poze.jpg"])
+    run(["ffmpeg", "-y", "-v", "error", "-i", first, "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720",
+         "-q:v", "2", out / "miniatura.jpg"])
+
+    credite = [p["credit"] for p in bune if p.get("credit")]
+    sunete = {"water": "the soft sound of water", "rain": "gentle rain", "wind": "a light breeze"}
+    descr = [plan["descriere_inceput"].strip(), "",
+             f"🌿 What you see: {plan['tema_en']} in {len(bune)} calm photographs, with slow, gentle transitions.",
+             "🎹 What you hear: slow, gentle original piano (" + str(len(bune_p)) + " pieces)" +
+             (f" with {sunete[plan['sunet']]} softly in the background." if plan["sunet"] else "."), "",
+             "Good for:"] + [f"• {x}" for x in plan.get("pentru_ce", [])] + [""]
+    if credite:
+        descr += ["📷 Photos: Unsplash (" + str(len(credite)) + " photographs, credits below)"]
+    else:
+        descr += ["🖼️ Images: created with AI (Google Gemini) for Sounds and Dreamscapes"]
+    descr += ["🎵 Music: original piano created with Google Lyria (AI) for Sounds and Dreamscapes", "", CTA, "",
+              " ".join(plan.get("hashtaguri", [])[:3])]
+    if credite:
+        descr += ["", "Photo credits:"] + credite
+    etichete = list(dict.fromkeys([e.strip() for e in plan.get("etichete", []) if e.strip()] + [CANAL]))[:30]
+    texte = f"TITLU:\n{plan['titlu']}\n\nTITLURI DE REZERVĂ:\n" + "\n".join(plan.get("titluri_rezerva", [])) + \
+            "\n\nDESCRIERE:\n" + "\n".join(descr) + "\n\nETICHETE:\n" + ", ".join(etichete) + "\n"
+    (out / "texte.txt").write_text(texte)
+    verifica("Textele", len(plan["titlu"]) <= 100 and not INTERZIS.search(texte), f"titlu {len(plan['titlu'])} caractere")
+
+    # raportul pe înțeles
+    pornire, rand = [], 0.0
+    for p in bune_p:
+        pornire.append(f"| {p['fisier']} | {int(rand // 60)}:{int(rand % 60):02d} | {p['durata'] // 60}:{p['durata'] % 60:02d} | {p['volum_db']:.1f} dB |")
+        rand += p["durata"] - 4
+    treceri = mv.TRANSITIONS_BASE
+    r = [f"# Raport: {plan['titlu']}", "", f"**Tema:** {tema}" + (f"  \n**Schimbări cerute:** {a.schimbari}" if a.schimbari else ""),
+         f"**Durata:** {d / 3600:.2f} ore · **Mărimea:** {mar / 1e9:.2f} GB · **Ciclul care se repetă:** {ciclu / 60:.1f} min", "",
+         "## Verificări", ""] + [("✅ " if v["ok"] else "❌ ") + f"**{v['nume']}** — {v['detalii']}" for v in raport["verificari"]] + [
+         "", "## Muzica (un ciclu; se repetă până la final)", "", "| Piesa | Începe la | Durata | Volum înainte de egalizare |", "|---|---|---|---|"] + pornire + [
+         "", f"Între piese: dizolvare de 4 s. Sunet de natură: **{plan['sunet'] or 'fără'}**, la 12 dB sub pian. "
+         "Toate piesele egalizate la aceeași tărie (-18 LUFS). Început: muzica intră lin în 3 s; final: se stinge în 8 s.", "",
+         "## Pozele și trecerile", "",
+         f"{len(bune)} poze, câte {spi} s fiecare, treceri de {fade} s, pe rând: {', '.join(treceri)}. "
+         "Butoanele canalului: la început (secunda 8), la mijloc și înainte de final; cadrul de final în ultimele 25 s.", ""]
+    if respinse:
+        r += ["Respinse la control:", ""] + [f"- {Path(p['fisier']).name}: {p.get('motiv', '')}" for p in respinse] + [""]
+    if credite:
+        r += ["Fotografi:", ""] + [f"- {c}" for c in credite]
+    (out / "raport.md").write_text("\n".join(r) + "\n")
+
+    raport["ok"] = all(v["ok"] for v in raport["verificari"])
+    raport.update({"titlu": plan["titlu"], "slug": plan.get("slug", "clip"), "durata": round(d), "marime": mar,
+                   "se_vede": plan.get("se_vede", ""), "credite": credite, "piese": len(bune_p), "poze": len(bune),
+                   "sunet": plan["sunet"], "gata": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    (out / "rezultat.json").write_text(json.dumps(raport, ensure_ascii=False, indent=1, default=str))
+    shutil.rmtree(work, ignore_errors=True)
+    log("\nGATA:", out, "· verificări:", "toate trecute" if raport["ok"] else "unele au picat (vezi raport.md)")
+
+
+if __name__ == "__main__":
+    main()

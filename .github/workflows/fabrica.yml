@@ -1,0 +1,108 @@
+# Fabrica automată: face singură un clip relaxant de 3 ore, îl verifică și îl pune la descărcat.
+# Pornește: luni, miercuri și vineri dimineața; sau la cerere (Actions → Fabrica → Run workflow);
+# sau când deschizi un „issue” cu titlul „Refă: …” ori „Clip nou: …” (din panou, cu un buton).
+name: Fabrica
+
+on:
+  schedule:
+    - cron: "17 2 * * 1,3,5"
+  workflow_dispatch:
+    inputs:
+      tema:
+        description: "Tema clipului (gol = o alege singură)"
+        required: false
+      schimbari:
+        description: "Ce să fie altfel (pentru „Refă”)"
+        required: false
+  issues:
+    types: [opened]
+
+concurrency:
+  group: fabrica
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  clip:
+    if: >-
+      github.event_name != 'issues' ||
+      (github.event.issue.user.login == github.repository_owner &&
+       (startsWith(github.event.issue.title, 'Refă') || startsWith(github.event.issue.title, 'Clip nou')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ce clip facem
+        id: cerere
+        env:
+          TITLU: ${{ github.event.issue.title }}
+          CORP: ${{ github.event.issue.body }}
+          TEMA_IN: ${{ github.event.inputs.tema }}
+          SCH_IN: ${{ github.event.inputs.schimbari }}
+        run: |
+          python3 - <<'EOF'
+          import os, re
+          titlu = os.environ.get("TITLU") or ""
+          corp = os.environ.get("CORP") or ""
+          tema = os.environ.get("TEMA_IN") or ""
+          sch = os.environ.get("SCH_IN") or ""
+          if titlu:
+              rest = re.sub(r"^(Refă|Clip nou)\s*:?\s*", "", titlu).strip()
+              m = re.search(r"Tema:\s*(.+)", corp)
+              s = re.search(r"Ce să schimbe:\s*([\s\S]+)", corp)
+              tema = (m.group(1).strip() if m else rest)
+              sch = (s.group(1).strip() if s else ("" if titlu.startswith("Clip nou") else corp.strip()))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("tema<<X\n" + tema[:300] + "\nX\n")
+              f.write("schimbari<<X\n" + sch[:800] + "\nX\n")
+          EOF
+
+      - name: Unelte
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install -q google-genai pillow
+
+      - name: Anunț pe issue
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments \
+            -f body="🏭 Am pornit fabrica. Clipul e gata în 1–2 ore; îți scriu aici linkul."
+
+      - name: Face clipul
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          TEMA: ${{ steps.cerere.outputs.tema }}
+          SCHIMBARI: ${{ steps.cerere.outputs.schimbari }}
+        run: python3 tools/fabrica.py --out iesire --tema "$TEMA" --schimbari "$SCHIMBARI"
+
+      - name: Pune clipul la descărcat și pe site
+        id: livrare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/fabrica_livrare.py iesire
+          cat iesire/livrare.env >> "$GITHUB_OUTPUT"
+
+      - name: Răspuns pe issue
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments \
+            -F body=@iesire/mesaj.md
+          gh api -X PATCH repos/${{ github.repository }}/issues/${{ github.event.issue.number }} -f state=closed
+
+      - name: Dacă a picat
+        if: failure() && github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments \
+            -f body="❌ Fabrica nu a reușit de data asta. Vezi pașii aici: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

@@ -80,3 +80,12 @@ Mostre de un minut în `muzica/mostre/`.
 - Conturi și proiecte sincronizate între dispozitive
 
 Un singur fișier: `index.html`, fără build.
+
+## Fabrica automată (clipuri de 3 ore, singure)
+
+`.github/workflows/fabrica.yml` + `tools/fabrica.py` fac un clip întreg fără om: plan (Gemini) → poze (Unsplash, sau Gemini) → controlul pozelor (fără oameni, text, sărbători) → muzică nouă (Lyria) egalizată la -18 LUFS → montaj cu `make_video.py` (treceri, sunet de natură, butoanele canalului) → control final (durată, volum la început/mijloc/sfârșit, tăceri, ecran negru, mărime) → texte YouTube → GitHub Release (clipul, previzualizare de 2 min, toate pozele, miniatura, texte, raport) → `videos.json`.
+
+- **Când:** luni, miercuri și vineri dimineața; la cerere din Actions; sau când proprietarul deschide un issue „Clip nou: …” ori „Refă: …” (butoanele din panou).
+- **Secrete (Settings → Secrets → Actions):** `GEMINI_API_KEY` (obligatoriu), `UNSPLASH_ACCESS_KEY` (poze reale, gratuite).
+- **Test fără chei:** `python3 tools/fabrica.py --test --hours 0.1 --poze 10 --secunde-piesa 70 --out /tmp/t`
+- Clipul iese 1080p sub 2 GB (limita unui fișier din Releases). YouTube nu permite urcarea automată ca public fără auditul Google, deci urcarea o faci tu.
