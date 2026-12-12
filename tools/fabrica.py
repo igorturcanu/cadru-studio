@@ -89,7 +89,7 @@ INTERZIS = re.compile(r"\b(christmas|xmas|santa claus|halloween|easter|new year'
                       r"crăciun|craciun|anul nou|paște|paste|christmas tree|wreaths?|fireworks|jack-o)\b", re.I)
 MAX_BYTES = 1_990_000_000           # sub limita de 2 GiB a unui fișier din GitHub Releases
 TEME_IMPLICITE = [
-    "lac de munte în ceață la răsărit", "pădure de bambus cu lumină blândă", "cascadă ascunsă în junglă",
+    "lac de munte limpede la răsărit", "pădure de bambus cu lumină blândă", "cascadă ascunsă în junglă",
     "câmp de lavandă la apus", "fiord liniștit cu apă turcoaz", "pârâu de munte printre pietre cu mușchi",
     "deșert cu dune aurii la apus", "lac cu nuferi în zori", "plajă pustie cu valuri mici",
     "vale alpină cu flori sălbatice", "pădure de mesteceni toamna", "insule tropicale văzute de sus",
@@ -146,16 +146,32 @@ def cere_json(client, prompt, parts=None, incercari=3):
     raise RuntimeError(f"Gemini nu a răspuns (modele încercate: {', '.join(modele)}). Ultima eroare: {ultima}")
 
 
+def cu_reincercari(fn, incercari=3):
+    """Rețeaua mai pică (cerere refuzată, timp depășit): încearcă din nou, cu pauză tot mai lungă."""
+    for i in range(incercari):
+        try:
+            return fn()
+        except Exception as e:
+            if i == incercari - 1 or re.search(r"\b(401|403|404)\b", str(e)):
+                raise
+            log(f"   rețea: {str(e)[:120]} (încerc din nou)")
+            time.sleep(3 * (i + 1))
+
+
 def http_json(url, headers=None):
-    req = urllib.request.Request(url, headers=headers or {})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.loads(r.read().decode())
+    def cere():
+        req = urllib.request.Request(url, headers=headers or {})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.loads(r.read().decode())
+    return cu_reincercari(cere)
 
 
 def descarca(url, dest, headers=None):
-    req = urllib.request.Request(url, headers=headers or {})
-    with urllib.request.urlopen(req, timeout=120) as r, open(dest, "wb") as f:
-        shutil.copyfileobj(r, f)
+    def ia():
+        req = urllib.request.Request(url, headers=headers or {})
+        with urllib.request.urlopen(req, timeout=120) as r, open(dest, "wb") as f:
+            shutil.copyfileobj(r, f)
+    return cu_reincercari(ia)
 
 
 # ----------------------------------------------------------------------------
@@ -177,6 +193,7 @@ def alege_tema(istoric):
     teme = prioritare + [t for t in TEME_IMPLICITE if t not in prioritare]
     if teme_fisier.exists():
         teme = [t.strip() for t in teme_fisier.read_text().splitlines() if t.strip() and not t.startswith("#")] or teme
+    teme = [t for t in teme if not re.search(r"ceață|ceata|pâclă|negur|fog|mist|haze", t, re.I)] or teme   # Igor nu vrea ceață
     libere = [t for t in teme if t.lower() not in folosite]
     return (libere or teme)[0] if libere else random.choice(teme)
 
@@ -224,6 +241,20 @@ Răspunde DOAR cu JSON:
     plan["sunet"] = plan.get("sunet") if plan.get("sunet") in ("water", "rain", "wind") else None
     plan["bpm"] = int(plan.get("bpm") or 60)
     return plan
+
+
+def curata_titlu(plan):
+    """Regulile de titlu din analiza canalului, aplicate în cod: sub 70 de caractere, un singur separator „•”,
+    fără „|”, „–” sau paranteze. Dacă tot e prea lung, încearcă titlurile de rezervă."""
+    def curat(t):
+        t = re.sub(r"\s*[|–—]\s*", " • ", str(t))
+        t = re.sub(r"[\[\](){}]", "", t)
+        parti = [x.strip() for x in t.split("•") if x.strip()]
+        return " • ".join(parti[:1] + parti[-1:]) if len(parti) > 2 else " • ".join(parti)
+    candidati = [curat(t) for t in [plan.get("titlu", "")] + list(plan.get("titluri_rezerva", []))]
+    bune = [t for t in candidati if t and len(t) <= 70 and not INTERZIS.search(t)]
+    plan["titlu"] = bune[0] if bune else candidati[0][:70].rsplit(" ", 1)[0].rstrip(" •")
+    return plan["titlu"]
 
 
 # ----------------------------------------------------------------------------
@@ -312,6 +343,41 @@ def claritate(f):
     if ceata > 45:
         return False, f"pâclă / ceață (nivel {ceata:.0f})"
     return True, ""
+
+
+def elimina_duplicate(poze):
+    """Căutările diferite întorc uneori aceeași poză sau una aproape identică: păstrează una singură."""
+    import numpy as np
+    from PIL import Image
+    vazute, unice = [], []
+    for p in poze:
+        try:
+            g = np.asarray(Image.open(p["fisier"]).convert("L").resize((16, 9), Image.LANCZOS)).astype(float)
+        except Exception:
+            unice.append(p)
+            continue
+        h = (g > g.mean()).ravel()
+        if any((h != v).sum() <= 6 for v in vazute):      # sub 6 din 144 de puncte diferite = aceeași poză
+            log("   poză dublură, o las deoparte:", Path(p["fisier"]).name)
+            continue
+        vazute.append(h)
+        unice.append(p)
+    return unice
+
+
+def cea_mai_vie(poze):
+    """Pentru miniatură: poza cu cele mai vii culori și cel mai mult detaliu."""
+    import numpy as np
+    from PIL import Image
+    def scor(f):
+        im = Image.open(f).convert("RGB").resize((384, 216), Image.LANCZOS)
+        sat = np.asarray(im.convert("HSV"))[..., 1].astype(float).mean()
+        g = np.asarray(im.convert("L")).astype(float)
+        return sat + np.abs(4 * g[1:-1, 1:-1] - g[:-2, 1:-1] - g[2:, 1:-1] - g[1:-1, :-2] - g[1:-1, 2:]).mean()
+    try:
+        return max(poze, key=scor)
+    except Exception:
+        return poze[0]
 
 
 def controleaza_poze(client, poze, tema_en, n):
@@ -429,6 +495,7 @@ def main():
     istoric_f = REPO / "fabrica" / "istoric.json"
     istoric = json.loads(istoric_f.read_text()) if istoric_f.exists() else []
     tema = a.tema.strip() or alege_tema(istoric)
+    t_start = time.time()
     raport = {"tema": tema, "schimbari": a.schimbari, "inceput": datetime.now(timezone.utc).isoformat(timespec="seconds"),
               "verificari": [], "ok": False}
 
@@ -451,8 +518,10 @@ def main():
     else:
         client = gemini()
         plan = fa_planul(client, tema, a.schimbari, "; ".join(deja[-30:]))
+    titlu_vechi = plan.get("titlu", "")
+    curata_titlu(plan)
     raport["plan"] = plan
-    verifica("Planul clipului", True, plan["titlu"])
+    verifica("Planul clipului", True, plan["titlu"] + (" (titlul a fost scurtat/curățat)" if plan["titlu"] != titlu_vechi else ""))
 
     # 2-3. poze
     brute = work / "poze_brute"
@@ -466,6 +535,7 @@ def main():
         if len(poze) < a.poze:
             log("Pozele de pe Unsplash nu ajung; generez cu Gemini.")
             poze += poze_gemini(client, plan, brute, a.poze - len(poze))
+        poze = elimina_duplicate(poze)
         bune, respinse = controleaza_poze(client, poze, plan["tema_en"], a.poze)
     verifica("Pozele", len(bune) >= max(min(12, a.poze), int(a.poze * 0.7)),
              f"{len(bune)} bune, {len(respinse)} respinse la control")
@@ -561,7 +631,8 @@ def main():
     run(["ffmpeg", "-y", "-v", "error", *ins, "-filter_complex",
          flt + ";" + "".join(f"[s{i}]" for i in range(len(lst))) + f"xstack=inputs={len(lst)}:layout={lay}:fill=black[o]",
          "-map", "[o]", "-frames:v", "1", "-q:v", "3", out / "poze.jpg"])
-    run(["ffmpeg", "-y", "-v", "error", "-i", first, "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720",
+    vie = cea_mai_vie(lst)
+    run(["ffmpeg", "-y", "-v", "error", "-i", vie, "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720",
          "-q:v", "2", out / "miniatura.jpg"])
 
     credite = [p["credit"] for p in bune if p.get("credit")]
@@ -583,7 +654,7 @@ def main():
     texte = f"TITLU:\n{plan['titlu']}\n\nTITLURI DE REZERVĂ:\n" + "\n".join(plan.get("titluri_rezerva", [])) + \
             "\n\nDESCRIERE:\n" + "\n".join(descr) + "\n\nETICHETE:\n" + ", ".join(etichete) + "\n"
     (out / "texte.txt").write_text(texte)
-    verifica("Textele", len(plan["titlu"]) <= 100 and not INTERZIS.search(texte), f"titlu {len(plan['titlu'])} caractere")
+    verifica("Textele", len(plan["titlu"]) <= 70 and not INTERZIS.search(texte), f"titlu {len(plan['titlu'])} caractere (maxim 70)")
 
     # raportul pe înțeles
     pornire, rand = [], 0.0
@@ -592,7 +663,8 @@ def main():
         rand += p["durata"] - 4
     treceri = mv.TRANSITIONS_BASE
     r = [f"# Raport: {plan['titlu']}", "", f"**Tema:** {tema}" + (f"  \n**Schimbări cerute:** {a.schimbari}" if a.schimbari else ""),
-         f"**Durata:** {d / 3600:.2f} ore · **Mărimea:** {mar / 1e9:.2f} GB · **Ciclul care se repetă:** {ciclu / 60:.1f} min", "",
+         f"**Durata:** {d / 3600:.2f} ore · **Mărimea:** {mar / 1e9:.2f} GB · **Ciclul care se repetă:** {ciclu / 60:.1f} min · "
+         f"**Fabrica a lucrat:** {(time.time() - t_start) / 60:.0f} min", "",
          "## Verificări", ""] + [("✅ " if v["ok"] else "❌ ") + f"**{v['nume']}** — {v['detalii']}" for v in raport["verificari"]] + [
          "", "## Muzica (un ciclu; se repetă până la final)", "", "| Piesa | Începe la | Durata | Volum înainte de egalizare |", "|---|---|---|---|"] + pornire + [
          "", f"Între piese: dizolvare de 4 s. Sunet de natură: **{plan['sunet'] or 'fără'}**, la 12 dB sub pian. "
