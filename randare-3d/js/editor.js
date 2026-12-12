@@ -7,6 +7,7 @@ import { KITCHENS, BATHS, KITCHEN_TYPES, BATH_TYPES, GARDENS, gardenFromText, BE
 import { entranceDoor, interiorDoor, garageDoor, windowExtras, windowCurtain, ENTRANCE_STYLES, INTERIOR_NEW, GARAGE_STYLES, WINDOW_NEW, CURTAINS, isGarage, ROLE_STYLES } from './openings.js';
 import { DOOR_SHOP, CHECKED as DOOR_CHECKED } from './usi-magazin.js';
 import * as VOCE from './voce.js';
+import { PRODUCTS, SHOPS, CATEGORIES as SHOP_CATS, CHECKED_SHOPS } from './magazine.js';
 import { REGIONS, PRICES, TOOLS, ROOF_COVERS, PRICE_INFO, applyPriceFile, costLines } from './costs.js';
 import { flowerBedZone } from './natural.js';
 import { skyTexture as natureSky, treeLine, grassField } from './nature.js';
@@ -2235,6 +2236,12 @@ function buildRoof() {
 const GLASS = new THREE.MeshPhysicalMaterial({ color: '#b9ccd6', transparent: true, opacity: 0.3, roughness: 0.02, metalness: 0.1, reflectivity: 0.9, clearcoat: 1, clearcoatRoughness: 0, depthWrite: false });
 GLASS.userData.envBoost = 4;
 const FRAME_COLORS = { alb: ['PVC alb', '#f7f7f5'], antracit: ['Antracit', '#3a3d42'], lemn: ['Lemn', '#8a5a35'], negru: ['Negru', '#1f2124'], gri: ['Gri deschis', '#a4a8ad'], salvie: ['Verde salvie', '#8a9a86'], bej: ['Bej', '#d9cdb8'], petrol: ['Albastru petrol', '#2f5560'], bordo: ['Bordo', '#6d2e34'] };
+// tipuri de geam la ferestre (U = cât de bine izolează, mai mic = mai bine)
+const GLAZING = { dublu: ['Geam dublu (termopan simplu)', 'U ≈ 2,9'], hrpp: ['HR++ (dublu cu strat și gaz)', 'U ≈ 1,2'], triplu: ['Triplu HR+++', 'U ≈ 0,9 (cere toc nou, mai gros)'], mat: ['Geam mat (baie, intimitate)', 'nu se vede prin el'], fumuriu: ['Geam fumuriu (soare puternic)', 'reduce căldura soarelui'] };
+const GLASS_MAT = new THREE.MeshPhysicalMaterial({ color: '#eef2f3', transparent: true, opacity: 0.85, roughness: 0.75, depthWrite: false });
+const GLASS_TRIPLU = GLASS.clone(); GLASS_TRIPLU.color.set('#a9c4c1'); GLASS_TRIPLU.opacity = 0.36;
+const GLASS_FUM = GLASS.clone(); GLASS_FUM.color.set('#55606a'); GLASS_FUM.opacity = 0.5;
+const glassOf = (o) => (o.glazing === 'mat' ? GLASS_MAT : o.glazing === 'triplu' ? GLASS_TRIPLU : o.glazing === 'fumuriu' ? GLASS_FUM : GLASS);
 const OCTX = { FRAME_COLORS, GLASS, mat };
 // produsele din magazin (magazin.json): culori de bucătărie, faianță, uși/ferestre, pereți; se pot schimba fără cod
 const SHOP = { faianta: [], pereti: [], magazine: [] };
@@ -2320,7 +2327,7 @@ function buildOpening3D(grp, o, a, b, t, top, outSide = 0, wallMat = null) {
       for (let i = 1; i < n; i++) for (const sd of [-1, 1]) { const ln = new THREE.Mesh(new THREE.BoxGeometry(0.008, top - 0.3, 0.004), mat('#5a3820')); ln.position.set(a + 0.07 + i * iw / n, (top - 0.3) / 2 + 0.05, sd * 0.032); grp.add(ln); }
       for (const sd of [-1, 1]) { const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 8, 20), mat('#2b2b2e', { metalness: 0.7, roughness: 0.35 })); ring2.position.set(b - 0.28, 1.05, sd * 0.05); grp.add(ring2); }
     } else {
-      grp.add(extrude(toShape(inner), 0.012, GLASS));
+      grp.add(extrude(toShape(inner), 0.012, glassOf(o)));
       if (o.style === 'rotunda') for (const rot of [0, Math.PI / 2]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w, top - o.sill) - 0.08, 0.03, 0.04), frame); bar.position.set(mid, o.sill + (top - o.sill) / 2, 0); bar.rotation.z = rot; grp.add(bar); }
       if (o.style === 'arcada') { const bar = new THREE.Mesh(new THREE.BoxGeometry(fw * 0.8, top - o.sill - 0.08, t * 0.5), frame); bar.position.set(mid, (top + o.sill) / 2, 0); grp.add(bar); const r = w / 2, hb = new THREE.Mesh(new THREE.BoxGeometry(w - 0.06, fw * 0.8, t * 0.5), frame); hb.position.set(mid, top - r, 0); grp.add(hb); }
       if (o.sill >= 0.05) { const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.03, t + 0.1), mat('#e9e6df', { roughness: 0.5 })); sill.position.set(mid, o.sill - 0.015, 0); sill.castShadow = sill.receiveShadow = true; grp.add(sill); }
@@ -2350,7 +2357,7 @@ function buildOpening3D(grp, o, a, b, t, top, outSide = 0, wallMat = null) {
         for (let i = 1; i < n; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.08, 0.012, 0.02), mat(shade(om.color.getHexString ? '#' + om.color.getHexString() : '#56695d', -0.08))); l.position.set(cx, o.sill + i * h / n, z + outSide * 0.02); l.rotation.x = outSide * 0.5; grp.add(l); }
       }
     }
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(w - fw, h - fw, 0.01), GLASS);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(w - fw, h - fw, 0.01), glassOf(o));
     glass.position.set(mid, o.sill + h / 2, 0); grp.add(glass);
     windowCurtain(grp, o, a, b, top, t, outSide, OCTX);
     if (!outSide || o.sill < 0.05) {
@@ -2779,6 +2786,7 @@ function voiceCtx() {
     kitHandles: Object.entries(KIT_HANDLES).map(([k, [n]]) => [k, n]), floors: Object.entries(FLOORS).map(([k, f]) => [k, f.name]),
     roofs: [['fara', 'Fără acoperiș'], ['doua_ape', 'În două ape'], ['patru_ape', 'În patru ape'], ['patru_ape_jos', 'În patru ape, jos, cu streașină lată'], ['plat', 'Terasă (plat)'], ['plat_streasina', 'Plat cu streașină lată și LED'], ['doua_ape_modern', 'În două ape, modern, fără streașină'], ['o_apa', 'Într-o apă (modern)']],
     palettes: KITCHEN_PALETTES, catalog: CATALOG.map((c) => [c.type, c.name]),
+    wallpapers: Object.entries(WALL_FINISHES).filter(([k]) => k.startsWith('tapet')).map(([k, f]) => [k, f.name]),
   };
 }
 // conturul casei la parter și partea din față (unde e ușa de intrare)
@@ -2898,6 +2906,16 @@ function applyVoice(acts) {
       } else if (a.a === 'sterge') {
         let n = 0; for (const L of P.levels) { const before = L.items.length; L.items = L.items.filter((it) => !(it.type === a.tip && (!a.camera || L.rooms.some((r) => VOCE.norm(r.name).includes(VOCE.norm(a.camera).split(' ')[0]) && inPoly(it.x, it.y, r.pts))))); n += before - L.items.length; }
         if (n) done.push(`${t('Am șters')}: ${t((BY_TYPE[a.tip] || {}).name || a.tip)} (${n})`);
+      } else if (a.a === 'tapet') {
+        const tip = WALL_FINISHES[a.tip] ? a.tip : 'tapet_in'; let n = 0;
+        for (const { r, li } of roomsNamed(a.camera)) { const keep = P.cur; P.cur = li; for (const w of roomWalls(r)) { w.finish = tip; if (a.culoare) w.color = a.culoare; n++; } P.cur = keep; }
+        if (n) done.push(`${t('Tapet')}: ${t(WALL_FINISHES[tip].name)}${a.camera ? ' (' + a.camera + ')' : ''}`);
+      } else if (a.a === 'jaluzele') {
+        let n = 0; for (const L of P.levels) for (const o of L.openings) if (o.type === 'window') { o.curtain = a.tip; if (a.culoare) o.curtainColor = a.culoare; n++; }
+        if (n) done.push(`${t('Ferestre')} (${n}): ${t(CURTAINS[a.tip] || a.tip)}`);
+      } else if (a.a === 'geam') {
+        let n = 0; for (const L of P.levels) for (const o of L.openings) if (o.type === 'window') { o.glazing = a.tip; n++; }
+        if (n) done.push(`${t('Geam')}: ${t((GLAZING[a.tip] || [a.tip])[0])} (${n})`);
       } else if (a.a === 'separa_bucataria') { const n = separaBucataria(); if (n) done.push(t('Bucătăria e separată de living')); }
       else if (a.a === 'instalatii') { setInst({ on: !!a.on }); done.push(t(a.on ? 'Instalațiile sunt la vedere' : 'Instalațiile sunt ascunse')); }
     } catch (e) { console.warn('voce', a, e); }
@@ -2942,6 +2960,47 @@ function startVoice() {
   rec.onend = () => { voiceRec = null; $('#voiceMic').classList.remove('on'); $('#voiceMic').textContent = '🎤 ' + t('Vorbește'); };
   try { rec.start(); } catch (e) { rec.onend(); }
 }
+
+// ---------- produse din magazinele din Olanda și Moldova: le alegi și le pui direct în casă ----------
+const shopState = { tara: 'toate', cat: 'tapet' };
+function renderShops() {
+  const list = PRODUCTS.filter((p) => p.cat === shopState.cat && (shopState.tara === 'toate' || SHOPS[p.shop][1] === shopState.tara));
+  const selRoom = sel && sel.kind === 'room' ? P.rooms.find((r) => r.id === sel.id) : null, selWin = sel && sel.kind === 'opening' ? P.openings.find((o) => o.id === sel.id) : null;
+  const where = selRoom ? `${t('în camera selectată')}: <b>${esc(selRoom.name)}</b>` : selWin ? t('pe fereastra selectată') : t('Selectează întâi o cameră (sau o fereastră) pe plan; altfel se pune peste tot / în prima cameră.');
+  $('#shopBody').innerHTML = `<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">${[['toate', '🌍 Toate'], ['NL', '🇳🇱 Olanda'], ['MD', '🇲🇩 Moldova']].map(([v, n]) => `<button class="chip ${shopState.tara === v ? 'on' : ''}" data-tara="${v}">${esc(t(n))}</button>`).join('')}</div>
+    <div class="gal" style="margin-bottom:8px">${SHOP_CATS.map(([v, n]) => `<button data-scat="${v}" class="${shopState.cat === v ? 'on' : ''}">${esc(t(n))}</button>`).join('')}</div>
+    <p class="hint" style="margin:4px 0 8px">${where} · ${esc(t('verificat la'))} ${esc(CHECKED_SHOPS)}; ${esc(t('prețurile se pot schimba'))}</p>
+    ${list.length ? list.map((p, i) => { const [sn, tara] = SHOPS[p.shop]; return `<div class="card" style="background:#f6f7f9;border-radius:10px;padding:10px;margin:6px 0">
+      <b>${esc(t(p.name))}</b><br><span class="hint">${tara === 'NL' ? '🇳🇱' : '🇲🇩'} ${esc(sn)} · ${esc(t(p.pret))}</span>
+      <p style="margin:6px 0">${esc(t(p.det))}</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap">${p.aplica ? `<button class="btn primary" data-shopuse="${PRODUCTS.indexOf(p)}">✨ ${esc(t('Pune în casă'))}</button>` : ''}<a class="btn" href="${esc(p.link)}" target="_blank" rel="noopener">${esc(t('Vezi la'))} ${esc(sn)}</a></div></div>`; }).join('') : `<p class="hint">${esc(t('Nu am încă produse din această țară la categoria asta.'))}</p>`}`;
+  $$('#shopBody [data-tara]').forEach((b) => b.addEventListener('click', () => { shopState.tara = b.dataset.tara; renderShops(); }));
+  $$('#shopBody [data-scat]').forEach((b) => b.addEventListener('click', () => { shopState.cat = b.dataset.scat; renderShops(); }));
+  $$('#shopBody [data-shopuse]').forEach((b) => b.addEventListener('click', () => { const msg = useProduct(PRODUCTS[+b.dataset.shopuse], selRoom, selWin); toast(msg, 4000); renderShops(); }));
+}
+function useProduct(p, room, win) {
+  const a = p.aplica, rooms = room ? [room] : P.rooms;
+  if (a.finish) { let n = 0; for (const r of rooms) for (const w of roomWalls(r)) { w.finish = a.finish; if (a.color) w.color = a.color; n++; } changed(); return `${t('Tapetul e pus')}: ${t(p.name)} (${room ? room.name : t('toate camerele')})`; }
+  if (a.curtain) { const ws = win && win.type === 'window' ? [win] : P.openings.filter((o) => o.type === 'window'); for (const o of ws) { o.curtain = a.curtain; if (a.curtainColor) o.curtainColor = a.curtainColor; } changed(); return `${t(p.name)}: ${ws.length} ${t('ferestre')}`; }
+  if (a.glazing) { let n = 0; for (const L of P.levels) for (const o of L.openings) if (o.type === 'window') { o.glazing = a.glazing; n++; } changed(); return `${t(p.name)}: ${n} ${t('ferestre')}`; }
+  if (a.door) return applyVoice([{ a: 'usi', stil: a.door, unde: 'interior' }]).join(' · ') || t('Nu am găsit uși de interior.');
+  if (a.handle) return applyVoice([{ a: 'manere', model: a.handle, unde: 'usi' }]).join(' · ');
+  if (a.floor) { for (const r of rooms) r.floor = a.floor; changed(); return `${t('Pardoseală')}: ${t(p.name)}`; }
+  if (a.lights) { P.env.lights = a.lights; if (P.env.hour < 18) P.env.hour = 19.5; applyEnv(); changed(); return t('Lămpile sunt aprinse (seara), ca să vezi lumina caldă.'); }
+  if (a.item) {
+    const pref = { baie: /baie|bath|wc/, dulapuri: /dormitor|hol|bedroom|dressing/, dining: /bucat|living|dining|sufrag|kitchen/ }[p.cat];
+    const fits = (x) => !pref || pref.test(VOCE.norm(x.name));
+    const r = (room && fits(room) ? room : null) || P.rooms.find(fits) || room || P.rooms[0]; if (!r) return t('Desenează întâi o cameră.');
+    const [cx, cy] = polyCenter(r.pts), def = BY_TYPE[a.item];
+    const it = addItem(a.item, cx, cy, 0); if (it && a.color) it.color = a.color;
+    if (a.chairs && def) { const sx = def.w / 2 + 0.3, sy = def.d / 2 + 0.3; for (const [dx, dy, rot] of [[-def.w / 4, -sy, 180], [def.w / 4, -sy, 180], [-def.w / 4, sy, 0], [def.w / 4, sy, 0]]) addItem(a.chairs, cx + dx, cy + dy, rot); void sx; }
+    if (a.also && BY_TYPE[a.also]) addItem(a.also, cx + 0.6, cy, 0);
+    changed(); return `${t('Am pus')}: ${t(p.name)} (${r.name}). ${t('Trage-l pe plan unde vrei.')}`;
+  }
+  return '';
+}
+$('#shopBtn').addEventListener('click', () => { renderShops(); openModal('#mShop'); });
+
 $('#voiceBtn').addEventListener('click', () => { openModal('#mVoice'); });
 $('#voiceMic').addEventListener('click', startVoice);
 $('#voiceGo').addEventListener('click', () => runVoice($('#voiceText').value));
@@ -3011,6 +3070,7 @@ function renderProps() {
       ${num(t('Lățime'), 'w', o.w, 0.05, 0.3, 6)}${num(t('Înălțime'), 'h', o.h, 0.05, 0.3, 4)}${num(t('Parapet'), 'sill', o.sill, 0.05, 0, 3)}${num(t('Poziție'), 'pos', o.pos, 0.05, 0, 50)}
       ${o.type === 'door' && !isGarage(o.style) && !ENTRANCE_STYLES.includes(o.style) ? `<h3 style="margin-top:12px">${t('Mâner ușă')}</h3><div class="gal">${Object.entries(HANDLES).map(([id, [n]]) => `<button data-set="handle" data-val="${id}" class="${(o.handle || 'inox') === id ? 'on' : ''}">${esc(t(n))}</button>`).join('')}</div>` : ''}
       ${o.type === 'door' ? `<h3 style="margin-top:12px">${t(isGarage(o.style) ? 'Culoare poartă garaj' : 'Culoare ușă')}</h3><div class="sws">${Object.entries(FRAME_COLORS).map(([id, [n, hx]]) => `<button class="sw ${(o.frame || (isGarage(o.style) ? 'antracit' : ENTRANCE_STYLES.includes(o.style) ? 'negru' : 'alb')) === id ? 'on' : ''}" style="background:${hx}" title="${esc(t(n))}" data-set="frame" data-val="${id}"></button>`).join('')}</div>` : ''}
+      ${o.type === 'window' ? `<h3 style="margin-top:12px">${t('Tip de geam')}</h3><div class="gal">${Object.entries(GLAZING).map(([id, [n, u]]) => `<button data-set="glazing" data-val="${id}" class="${(o.glazing || 'hrpp') === id ? 'on' : ''}" title="${esc(t(u))}">${esc(t(n))}</button>`).join('')}</div><p class="hint" style="margin:4px 0">${esc(t((GLAZING[o.glazing || 'hrpp'] || GLAZING.hrpp)[1]))}</p>` : ''}
       ${o.type === 'window' ? `<h3 style="margin-top:12px">${t('Tâmplărie')}</h3><div class="sws">${Object.entries(FRAME_COLORS).map(([id, [n, hx]]) => `<button class="sw ${(o.frame || 'alb') === id ? 'on' : ''}" style="background:${hx}" title="${esc(t(n))}" data-set="frame" data-val="${id}"></button>`).join('')}</div>
       <h3 style="margin-top:12px">${t('Perdele și jaluzele')}</h3><div class="gal">${Object.entries(CURTAINS).map(([id, n]) => `<button data-set="curtain" data-val="${id}" class="${(o.curtain || 'none') === id ? 'on' : ''}">${esc(t(n))}</button>`).join('')}</div>
       ${['draperie', 'roleta'].includes(o.curtain) ? `<div class="sws" style="margin-top:6px">${['#cfc3ae', '#e9e2d4', '#8a9a86', '#b4704a', '#3a3d42', '#6d2e34', '#2f5560'].map((hx) => `<button class="sw ${o.curtainColor === hx ? 'on' : ''}" style="background:${hx}" data-set="curtainColor" data-val="${hx}"></button>`).join('')}</div>` : ''}

@@ -1492,7 +1492,37 @@ export const WALL_FINISHES = {
   piatra: { name: 'Piatră naturală', size: 2.2, tint: false, make: () => stone(12), rough: 0.95 },
   lemn: { name: 'Lambriu din lemn', size: 1.6, tint: false, make: () => cladding(4), rough: 0.7 },
   beton: { name: 'Beton aparent', size: 3, tint: false, make: () => concrete(9), rough: 0.85 },
+  // tapet (vliesbehang): rola de 53 cm × 10,05 m; culoarea de bază se alege ca la vopsea
+  tapet_in: { name: 'Tapet aspect in (uni)', size: 1.06, tint: true, make: () => wallpaper('in'), rough: 0.95 },
+  tapet_dungi: { name: 'Tapet cu dungi verticale', size: 1.06, tint: true, make: () => wallpaper('dungi'), rough: 0.9 },
+  tapet_floral: { name: 'Tapet cu flori', size: 1.06, tint: true, make: () => wallpaper('flori'), rough: 0.9 },
+  tapet_geometric: { name: 'Tapet geometric', size: 1.06, tint: true, make: () => wallpaper('geometric'), rough: 0.9 },
+  tapet_ornamente: { name: 'Tapet cu ornamente clasice', size: 1.06, tint: true, make: () => wallpaper('ornamente'), rough: 0.9 },
+  tapet_terrazzo: { name: 'Tapet terrazzo', size: 1.06, tint: false, make: () => wallpaper('terrazzo'), rough: 0.85 },
 };
+// modele de tapet desenate pe o bucată de 1,06 m (două lățimi de rolă)
+function wallpaper(kind) {
+  return canvasTex(512, (g, s) => {
+    const r = rng(kind.length * 17 + 3);
+    g.fillStyle = '#f2efe9'; g.fillRect(0, 0, s, s);
+    if (kind === 'in') { for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(120,110,95,${0.03 + r() * 0.05})`; g.fillRect(r() * s, r() * s, r() < 0.5 ? 1 : 6 + r() * 20, r() < 0.5 ? 6 + r() * 20 : 1); } }
+    else if (kind === 'dungi') { for (let x = 0; x < s; x += s / 16) { g.fillStyle = 'rgba(90,85,80,.16)'; g.fillRect(x, 0, s / 32, s); g.fillStyle = 'rgba(90,85,80,.07)'; g.fillRect(x + s / 22, 0, 3, s); } }
+    else if (kind === 'flori') {
+      for (let k = 0; k < 18; k++) { const cx = r() * s, cy = r() * s, R = 14 + r() * 16; g.fillStyle = 'rgba(160,110,110,.32)';
+        for (let p = 0; p < 5; p++) { const a = p * Math.PI * 2 / 5; g.beginPath(); g.ellipse(cx + Math.cos(a) * R * 0.6, cy + Math.sin(a) * R * 0.6, R * 0.45, R * 0.25, a, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = 'rgba(110,130,95,.35)'; g.beginPath(); g.ellipse(cx + R * 1.2, cy + R, R * 0.5, R * 0.18, 0.7, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(200,170,90,.5)'; g.beginPath(); g.arc(cx, cy, R * 0.18, 0, Math.PI * 2); g.fill(); }
+    } else if (kind === 'geometric') {
+      g.strokeStyle = 'rgba(70,70,70,.28)'; g.lineWidth = 3; const n = 8, c = s / n;
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const x = i * c, y = j * c + (i % 2) * c / 2; g.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; const px = x + Math.cos(a) * c * 0.45, py = y + Math.sin(a) * c * 0.45; k ? g.lineTo(px, py) : g.moveTo(px, py); } g.closePath(); g.stroke(); }
+    } else if (kind === 'ornamente') {
+      g.strokeStyle = 'rgba(120,105,85,.35)'; g.lineWidth = 2.5; const c = s / 4;
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = i * c + c / 2, y = j * c + c / 2 + (i % 2) * c / 2; for (const sc of [1, 0.6]) { g.beginPath(); g.moveTo(x, y - c * 0.42 * sc); g.bezierCurveTo(x + c * 0.4 * sc, y - c * 0.2 * sc, x + c * 0.4 * sc, y + c * 0.2 * sc, x, y + c * 0.42 * sc); g.bezierCurveTo(x - c * 0.4 * sc, y + c * 0.2 * sc, x - c * 0.4 * sc, y - c * 0.2 * sc, x, y - c * 0.42 * sc); g.stroke(); } }
+    } else if (kind === 'terrazzo') {
+      g.fillStyle = '#ece6dc'; g.fillRect(0, 0, s, s); const cols = ['#c98f6a', '#7d8f7a', '#3d4650', '#d8b98a', '#b9b2a6'];
+      for (let i = 0; i < 260; i++) { g.fillStyle = cols[i % cols.length]; g.beginPath(); const cx = r() * s, cy = r() * s, R = 2 + r() * 9; for (let k = 0; k < 5; k++) { const a = k * 1.256 + r() * 0.6; const px = cx + Math.cos(a) * R * (0.6 + r() * 0.6), py = cy + Math.sin(a) * R * (0.6 + r() * 0.6); k ? g.lineTo(px, py) : g.moveTo(px, py); } g.closePath(); g.fill(); }
+    }
+  });
+}
 const wfCache = {};
 export function finishTexture(id) { return wfCache[id] || (wfCache[id] = (WALL_FINISHES[id] || WALL_FINISHES.vopsea).make()); }
 let roofTex;
