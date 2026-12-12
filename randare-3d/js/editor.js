@@ -540,6 +540,8 @@ function templateBloc() {
     if (li < N - 1) { addItem('scara_u', 12, 9.3, 0, { w: 2.6, d: 4.4 }); addItem('lift', 12, 3.4, 0, { w: 1.6, d: 1.6 }); }
     setWallH(2.8);
   }
+  // bucătăria separată de living pe fiecare etaj (perete cu geam fix și ușă de sticlă)
+  for (let i = 0; i < P.levels.length; i++) { P.cur = i; separaBucatariaNivel(); }
   // curtea blocului
   P.cur = 0;
   P.paths.push({ id: uid('a'), pts: [[12, 12.2], [12, 19]], w: 2.4, mat: 'dale' });
@@ -1743,7 +1745,32 @@ function disposeGroup(g) { g.traverse((o) => { if (o.geometry) o.geometry.dispos
 
 // ---------- instalații și verificarea ușilor ----------
 let instPlan = null, instGroups = [];
-function instState() { return Object.assign({ on: false, el: true, apa: true, canal: true, net: true, flow: true, doors: false }, P.env.inst || {}); }
+function instState() { return Object.assign({ on: false, el: true, apa: true, canal: true, net: true, gaz: true, caldura: true, solar: true, heat: 'mixt', flow: true, doors: false }, P.env.inst || {}); }
+function instOpts() { const I = instState(); return { slab: SLAB, gaz: I.gaz, heat: I.caldura ? I.heat : 'niciuna', solar: I.solar, roof: P.env.roof, north: P.env.north }; }
+// peretele dintre bucătărie și living: perete despărțitor cu geam fix (se vede ce se face în bucătărie) și ușă de sticlă (mirosul rămâne în bucătărie)
+function separaBucatariaNivel() {
+  let n = 0; const L = P.levels[P.cur], kind = (r) => INST.roomKind(r, P.items);
+  for (const k of P.rooms.filter((r) => kind(r) === 'bucatarie')) for (const l of P.rooms.filter((r) => kind(r) === 'living')) {
+    const e = INST.sharedEdge(k, l, L); if (!e) continue;
+    const len = dist(e.x1, e.y1, e.x2, e.y2), ux = (e.x2 - e.x1) / len, uy = (e.y2 - e.y1) / len;
+    addWall(e.x1, e.y1, e.x2, e.y2, { t: 0.1, h: levelTop(L) });
+    const door = e.ops.find((p) => p.o.type === 'door');
+    let gStart = 0.15, gEnd = len - 0.15;
+    if (door) { door.o.style = 'sticla'; if (door.s - door.o.w / 2 > len / 2) gEnd = door.s - door.o.w / 2 - 0.15; else gStart = door.s + door.o.w / 2 + 0.15; }
+    else {
+      // ușa la capătul unde nu sunt mobile în cale (nu în dreptul corpului de bucătărie)
+      const room = (x, y) => P.items.filter((it) => inPoly(it.x, it.y, k.pts) || inPoly(it.x, it.y, l.pts));
+      const free = (c) => { const x = e.x1 + ux * c, y = e.y1 + uy * c; return Math.min(9, ...room(x, y).map((it) => dist(x, y, it.x, it.y) - Math.max(it.w, it.d) / 2)); };
+      const at = free(0.6) >= free(len - 0.6) ? 0.6 : len - 0.6;
+      const d = addOpening('door', e.x1 + ux * at, e.y1 + uy * at, { w: 0.9, h: 2.1, style: 'sticla' });
+      if (d) { if (at < len / 2) gStart = 1.2; else gEnd = len - 1.2; }
+    }
+    if (gEnd - gStart >= 0.8 && !e.ops.some((p) => p.o.type === 'window')) { const c = (gStart + gEnd) / 2; addOpening('window', e.x1 + ux * c, e.y1 + uy * c, { w: r2(gEnd - gStart), h: 2.2, sill: 0.1, style: 'fixa' }); }
+    n++;
+  }
+  return n;
+}
+function separaBucataria() { let n = 0; eachLevel(() => { n += separaBucatariaNivel(); }); changed(); toast(n ? `${t('Bucătăria e separată de living (perete cu geam și ușă de sticlă)')}: ${n}` : t('Nu am găsit o bucătărie lipită de living.')); return n; }
 function setInst(o) { P.env.inst = Object.assign(instState(), o); rebuild3D(); draw2D(); syncInstUI(); }
 function doorZones3D(L) {
   const g = new THREE.Group();
@@ -1760,10 +1787,14 @@ function syncInstUI() {
   if ($('#mInst').classList.contains('open')) renderInst();
 }
 function renderInst() {
-  const I = instState(), plan = INST.planHouse(P.levels, { slab: SLAB }), rows = INST.qtyRows(plan.total);
-  const G = { el: '⚡ Electricitate', apa: '💧 Apă', canal: '🚽 Canalizare', net: '🌐 Internet și TV', buc: '🔩 Piese (bucăți)' };
+  const I = instState(), plan = INST.planHouse(P.levels, instOpts()), rows = INST.qtyRows(plan.total);
+  const G = { el: '⚡ Electricitate', apa: '💧 Apă', canal: '🚽 Canalizare', gaz: '🔥 Gaz', caldura: '🌡 Încălzire', solar: '☀️ Panouri solare', net: '🌐 Internet și TV', buc: '🔩 Piese și cifre' };
   const chk = (k, label) => `<label class="row" style="gap:6px"><input type="checkbox" data-inst="${k}" ${I[k] ? 'checked' : ''}> ${esc(t(label))}</label>`;
-  let h = `<div class="row" style="flex-wrap:wrap;gap:14px;margin-bottom:10px">${chk('on', 'Arată instalațiile în 3D și pe plan')}${chk('el', 'Electricitate')}${chk('apa', 'Apă')}${chk('canal', 'Canalizare')}${chk('net', 'Internet și TV')}${chk('flow', 'Apa curge (animație)')}</div>`;
+  let h = `<div class="row" style="flex-wrap:wrap;gap:14px;margin-bottom:10px">${chk('on', 'Arată instalațiile în 3D și pe plan')}${chk('el', 'Electricitate')}${chk('apa', 'Apă')}${chk('canal', 'Canalizare')}${chk('net', 'Internet și TV')}${chk('gaz', 'Gaz (plită și centrală pe gaz)')}${chk('caldura', 'Încălzire')}${chk('solar', 'Panouri solare')}${chk('flow', 'Apa curge (animație)')}</div>`;
+  h += `<div class="row" style="flex-wrap:wrap;gap:10px;margin-bottom:10px"><label>${esc(t('Încălzire'))}: <select id="instHeat">${[['mixt', 'Mixt: pardoseală în baie, bucătărie, hol; calorifere în rest'], ['calorifere', 'Doar calorifere'], ['pardoseala', 'Doar în pardoseală']].map(([v, n]) => `<option value="${v}" ${I.heat === v ? 'selected' : ''}>${esc(t(n))}</option>`).join('')}</select></label><button class="btn" id="instKitchen">🍳 ${esc(t('Separă bucătăria de living (perete cu geam + ușă de sticlă)'))}</button></div>`;
+  if (I.solar && plan.total.solar) h += `<p>☀️ <b>${plan.total.solar.n} ${esc(t('panouri'))}, ${plan.total.solar.kwp} kWp</b> · ~${plan.total.solar.kwh} kWh ${esc(t('pe an (estimare)'))}. ${esc(t('Drumul curentului: panouri (curent continuu) → cabluri DC cu siguranțe → invertor → tablou → prizele casei; ce nu consumi merge în rețea prin contorul bidirecțional sau se încarcă în baterie.'))}</p>`;
+  if (plan.total.apartamente) h += `<p><b>🏢 ${plan.total.apartamente} ${esc(t('apartamente'))}</b>: ${esc(t('fiecare are tabloul lui electric, contor de apă, distribuitor, centrală și contor de gaz; coloanele blocului urcă prin casa scării.'))}</p>`;
+  h += `<p class="hint">${esc(t('Atinge orice țeavă, cablu, robinet sau priză în 3D ca să vezi ce este și cum se schimbă.'))}</p>`;
   h += `<table class="qty"><tbody>`;
   for (const g of Object.keys(G)) {
     const rs = rows.filter((r) => r.g === g); if (!rs.length) continue;
@@ -1777,8 +1808,11 @@ function renderInst() {
   if (!res.length) h += `<p class="hint">${esc(t('Nu există uși pe acest nivel.'))}</p>`;
   else if (!bad.length) h += `<p>✅ ${esc(t('Toate ușile au cel puțin 90 cm liberi în față, pe ambele părți.'))} (${res.length / 2 | 0} ${esc(t('uși'))})</p>`;
   else h += `<ul>` + bad.map((z) => `<li>⚠ ${esc(t(STYLE_NAMES[z.o.style] || 'Ușă'))}, ${Math.round(z.o.w * 100)} cm: ${z.hits.map((x) => esc(t((BY_TYPE[x.it.type] || {}).name || x.it.type)) + (INST.FIXED.test(x.it.type) ? ` <small>(${esc(t('fix: mută ușa'))})</small>` : '')).join(', ')} <button class="btn" data-door-sel="${z.hits[0].it.id}">${esc(t('Arată'))}</button></li>`).join('') + `</ul>`;
+  h += `<h3 style="margin:16px 0 6px">🔧 ${esc(t('Cum se schimbă și se repară'))}</h3>` + INST.MAINTENANCE.map(([a, b]) => `<details style="margin:4px 0"><summary><b>${esc(t(a))}</b></summary><p style="margin:4px 0 8px">${esc(t(b))}</p></details>`).join('');
   $('#instBody').innerHTML = h;
   $$('#instBody [data-inst]').forEach((el) => el.addEventListener('change', () => setInst({ [el.dataset.inst]: el.checked })));
+  $('#instHeat').addEventListener('change', (e) => setInst({ heat: e.target.value }));
+  $('#instKitchen').addEventListener('click', () => { separaBucataria(); renderInst(); });
   const fx = $('#doorFix'); if (fx) fx.addEventListener('click', () => { const mv = INST.fixDoors(P.levels[P.cur]); toast(`${t('Obiecte mutate')}: ${mv.length}`); changed(); renderInst(); });
   $$('#instBody [data-door-sel]').forEach((b) => b.addEventListener('click', () => { sel = { kind: 'item', id: b.dataset.doorSel }; renderProps(); draw2D(); highlight3D(); $('#mInst').classList.remove('open'); }));
 }
@@ -1792,7 +1826,7 @@ function rebuild3D() { invalidate();
   const show = (P.env.allLevels || P.env.explode) && !P.env.cutaway ? last : keep;
   const GAP = P.env.explode ? 2.4 : 0;
   const IN = instState(); instGroups = [];
-  instPlan = IN.on ? INST.planHouse(P.levels, { slab: SLAB }) : null;
+  instPlan = IN.on ? INST.planHouse(P.levels, instOpts()) : null;
   try {
     for (let i = 0; i <= show; i++) {
       P.cur = i;
@@ -2451,6 +2485,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
+  if (instGroups.length) { const ih = ray.intersectObjects(instGroups, true).find((h) => h.object.userData.instLabel); if (ih) { toast(t(ih.object.userData.instLabel), 6000); return; } }
   const hit = ray.intersectObjects(world.children, true).find((h) => h.object.userData.ref);
   sel = hit ? hit.object.userData.ref : null;
   renderProps(); draw2D(); highlight3D();
@@ -3739,7 +3774,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 let toastT;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 
 new ResizeObserver(() => { resize2D(); resize3D(); }).observe($('#stage'));
 
@@ -4115,6 +4150,6 @@ loop();
 window.planora = {
   get project() { return P; }, costData, scene, loadTemplate, setCam, renderPhoto, renderPanorama, recordTour, tourPlan, tourSet, setLevel, addLevel, setWalk, get walk() { return walk; },
   setEnv(o) { Object.assign(P.env, o); rebuild3D(); applyEnv(); renderProps(); },
-  instalatii: () => INST.planHouse(P.levels, { slab: SLAB }), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, setInst,
+  instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, setInst, separaBucataria,
   camera, controls, presentationBoard, plan3D, frontView, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
 };
