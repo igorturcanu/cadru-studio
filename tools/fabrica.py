@@ -37,10 +37,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 AICI = Path(__file__).resolve().parent
+START = Path.cwd()
 REPO = AICI.parent
 sys.path.insert(0, str(AICI))
 
-TEXT_MODEL = os.environ.get("FABRICA_TEXT_MODEL", "gemini-2.5-flash")
+# modelele se încearcă pe rând: Google redenumește sau retrage modele vechi
+TEXT_MODELE = [m for m in [os.environ.get("FABRICA_TEXT_MODEL"), "gemini-flash-latest", "gemini-2.5-flash",
+                           "gemini-2.0-flash"] if m]
+IMAGE_MODELE = [m for m in [os.environ.get("FABRICA_IMAGE_MODEL"), "gemini-2.5-flash-image",
+                            "gemini-2.0-flash-preview-image-generation"] if m]
+MODEL_BUN = {}
 CANAL = "Sounds and Dreamscapes"
 CTA = ("👍 If this music helps you relax, like the video and subscribe to Sounds and Dreamscapes — turn on the bell 🔔\n"
        "💬 Tell us where you are listening from.\n"
@@ -89,14 +95,20 @@ def cere_json(client, prompt, parts=None, incercari=3):
     from google.genai import types
     cfg = types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8)
     ultima = None
-    for i in range(incercari):
-        try:
-            r = client.models.generate_content(model=TEXT_MODEL, contents=(parts or []) + [prompt], config=cfg)
-            return json.loads(r.text)
-        except Exception as e:          # limită de cereri, JSON stricat
-            ultima = e
-            time.sleep(4 * (i + 1))
-    raise RuntimeError(f"Gemini nu a răspuns: {ultima}")
+    modele = [MODEL_BUN["text"]] if "text" in MODEL_BUN else TEXT_MODELE
+    for model in modele:
+        for i in range(incercari):
+            try:
+                r = client.models.generate_content(model=model, contents=(parts or []) + [prompt], config=cfg)
+                MODEL_BUN["text"] = model
+                return json.loads(r.text)
+            except Exception as e:      # limită de cereri, JSON stricat, model inexistent
+                ultima = e
+                log(f"   Gemini ({model}): {str(e)[:300]}")
+                if re.search(r"404|not found|NOT_FOUND|not supported|API key|PERMISSION|401|403", str(e)):
+                    break               # alt model, nu altă încercare
+                time.sleep(4 * (i + 1))
+    raise RuntimeError(f"Gemini nu a răspuns (modele încercate: {', '.join(modele)}). Ultima eroare: {ultima}")
 
 
 def http_json(url, headers=None):
@@ -201,7 +213,7 @@ def poze_unsplash(plan, dest, n, key):
 def poze_gemini(client, plan, dest, n):
     from google.genai import types
     import base64
-    model = os.environ.get("FABRICA_IMAGE_MODEL", "gemini-2.5-flash-image")
+    model = MODEL_BUN.get("imagine", IMAGE_MODELE[0])
     stil = "photorealistic, ultra detailed, vivid natural colors, serene, no people, no text, no watermark, 16:9 landscape"
     poze = []
     for i, pr in enumerate(plan["prompturi_poze"][: n + 4]):
@@ -218,6 +230,11 @@ def poze_gemini(client, plan, dest, n):
                     break
         except Exception as e:
             log("   imagine:", e)
+            alt = [m for m in IMAGE_MODELE if m != model]
+            if i == 0 and alt and re.search(r"404|not found|NOT_FOUND|not supported", str(e)):
+                model = alt[0]
+        else:
+            MODEL_BUN["imagine"] = model
     return poze
 
 
@@ -509,4 +526,16 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except BaseException as e:          # eroarea pe înțeles, pentru mesajul de pe GitHub
+        if isinstance(e, SystemExit) and e.code in (0, None):
+            raise
+        import traceback
+        out = next((sys.argv[i + 1] for i, x in enumerate(sys.argv[:-1]) if x == "--out"), None)
+        if out:
+            (START / out).mkdir(parents=True, exist_ok=True)
+            text = str(e.code) if isinstance(e, SystemExit) else f"{type(e).__name__}: {e}"
+            ((START / out) / "eroare.txt").write_text(
+                text[:1500] + "\n\n" + "".join(traceback.format_exc()[-1200:]))
+        raise
