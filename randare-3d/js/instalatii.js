@@ -44,18 +44,21 @@ const RULES = {
 
 // cablurile și țevile (cheie → nume, culoare în 3D, raza tubului desenat)
 export const LINES = {
-  lumina: ['Cablu lumină NYM 3×1,5 mm²', '#f2c230', 0.009],
+  lumina: ['Cablu lumină NYM 3×1,5 mm²', '#f3e7a1', 0.009],
   priza: ['Cablu prize NYM 3×2,5 mm²', '#e8892b', 0.010],
-  putere: ['Cablu aragaz / plită NYM 3×6 mm²', '#b3261e', 0.013],
-  coloana_el: ['Cablu coloană tablou etaj NYM 5×6 mm²', '#7a1f1a', 0.015],
+  putere: ['Cablu plită electrică NYM 3×6 mm²', '#b3261e', 0.013],
+  coloana_el: ['Cablu coloană / alimentare tablou NYM 5×10 mm²', '#7a1f1a', 0.016],
   internet: ['Cablu internet UTP Cat. 6', '#3fa9f5', 0.007],
   tv: ['Cablu TV coaxial RG6', '#8e5bd0', 0.007],
   rece: ['Țeavă apă rece PPR/PEX Ø20', '#1e6fd9', 0.014],
   calda: ['Țeavă apă caldă PPR/PEX Ø20', '#e03b2f', 0.014],
+  flex: ['Furtun flexibil', '#d5d8db', 0.005],
   scurgere50: ['Țeavă canalizare PVC Ø50', '#8a8f96', 0.026],
   scurgere110: ['Țeavă canalizare PVC Ø110', '#5f646b', 0.055],
+  sifon: ['Sifon', '#eeeeea', 0.02],
+  gaz: ['Țeavă gaz din oțel / cupru, aparentă pe perete', '#ffcc00', 0.012],
 };
-export const GROUPS = { el: ['lumina', 'priza', 'putere', 'coloana_el'], apa: ['rece', 'calda'], canal: ['scurgere50', 'scurgere110'], net: ['internet', 'tv'] };
+export const GROUPS = { el: ['lumina', 'priza', 'putere', 'coloana_el'], apa: ['rece', 'calda', 'flex'], canal: ['scurgere50', 'scurgere110', 'sifon'], net: ['internet', 'tv'], gaz: ['gaz'] };
 const GROUP_OF = Object.fromEntries(Object.entries(GROUPS).flatMap(([g, l]) => l.map((k) => [k, g])));
 
 // ---------- geometrie ----------
@@ -99,7 +102,7 @@ function roomEdges(rm, L) {
     let t = 0.12; const ops = [];
     for (const w of L.walls) {
       const wl = wlen(w); if (wl < 0.01) continue;
-      const d1 = Math.abs((w.x1 - ax) * ny - (w.y1 - ay) * nx), d2 = Math.abs((w.x2 - ax) * ny - (w.y2 - ay) * nx);
+      const d1 = Math.abs((w.x1 - ax) * nx + (w.y1 - ay) * ny), d2 = Math.abs((w.x2 - ax) * nx + (w.y2 - ay) * ny);
       if (d1 > 0.08 || d2 > 0.08) continue;
       const s1 = (w.x1 - ax) * ux + (w.y1 - ay) * uy, s2 = (w.x2 - ax) * ux + (w.y2 - ay) * uy;
       if (Math.max(s1, s2) < 0.05 || Math.min(s1, s2) > len - 0.05) continue;
@@ -138,10 +141,55 @@ function nearestEdge(edges, x, y) {
 // poziția pe perimetru (pentru a lega prizele una după alta de-a lungul pereților)
 function perimPos(edges, e, s) { let p = 0; for (const x of edges) { if (x === e) return p + s; p += x.len; } return p; }
 
+// ---------- apartamente (unități) ----------
+// Camerele comune (casa scării, holul blocului) despart apartamentele. Două camere sunt în același apartament
+// dacă au o ușă între ele sau dacă nu au perete între ele (spațiu deschis).
+const COMMON = /casa scarii|stair ?hall|staircase|hol comun|holul blocului|lobby|лестничн|cage d.escalier|treppenhaus/;
+function roomsTouch(a, b, L) {
+  for (const ea of a.edges) for (const eb of b.edges) {
+    if (Math.abs(ea.ux * eb.uy - ea.uy * eb.ux) > 0.02) continue; // nu sunt paralele
+    if (Math.abs((eb.ax - ea.ax) * -ea.uy + (eb.ay - ea.ay) * ea.ux) > 0.08) continue; // nu sunt pe aceeași linie
+    const s1 = (eb.ax - ea.ax) * ea.ux + (eb.ay - ea.ay) * ea.uy, s2 = (eb.bx - ea.ax) * ea.ux + (eb.by - ea.ay) * ea.uy;
+    const lo = Math.max(0, Math.min(s1, s2)), hi = Math.min(ea.len, Math.max(s1, s2));
+    if (hi - lo < 0.4) continue;
+    if (ea.ops.some((p) => p.o.type === 'door' && p.s > lo && p.s < hi)) return 'door';
+    const mx = ea.ax + ea.ux * (lo + hi) / 2, my = ea.ay + ea.uy * (lo + hi) / 2;
+    const wall = L.walls.some((w) => { const l = wlen(w); if (l < 0.01) return false; const t = Math.max(0, Math.min(l, ((mx - w.x1) * (w.x2 - w.x1) + (my - w.y1) * (w.y2 - w.y1)) / l)); return dist(mx, my, w.x1 + (w.x2 - w.x1) * t / l, w.y1 + (w.y2 - w.y1) * t / l) < 0.08; });
+    if (!wall) return 'open';
+  }
+  return null;
+}
+function splitUnits(info, L) {
+  const common = info.filter((r) => COMMON.test(norm(r.rm.name)));
+  const priv = info.filter((r) => !common.includes(r));
+  if (!common.length) return { common, units: [priv] };
+  const seen = new Set(), units = [];
+  for (const r of priv) {
+    if (seen.has(r)) continue;
+    const comp = [r]; seen.add(r);
+    for (let i = 0; i < comp.length; i++) for (const q of priv) if (!seen.has(q) && roomsTouch(comp[i], q, L)) { seen.add(q); comp.push(q); }
+    units.push(comp);
+  }
+  // o cameră fără ușă spre casa scării sau spre afară ține de apartamentul vecin (cu care are un perete comun)
+  const all = info.map((r) => r.rm);
+  const hasEntry = (u) => u.some((r) => r.edges.some((e) => e.ops.some((p) => {
+    if (p.o.type !== 'door') return false;
+    const ox = e.ax + e.ux * p.s - e.nx * (e.t / 2 + 0.25), oy = e.ay + e.uy * p.s - e.ny * (e.t / 2 + 0.25);
+    return common.some((c) => inPoly(ox, oy, c.rm.pts)) || !all.some((rm) => inPoly(ox, oy, rm.pts));
+  })));
+  const shares = (a, b) => a.edges.some((ea) => b.edges.some((eb) => Math.abs(ea.ux * eb.uy - ea.uy * eb.ux) < 0.02 && Math.abs((eb.ax - ea.ax) * -ea.uy + (eb.ay - ea.ay) * ea.ux) < 0.2 &&
+    Math.min(ea.len, Math.max((eb.ax - ea.ax) * ea.ux + (eb.ay - ea.ay) * ea.uy, (eb.bx - ea.ax) * ea.ux + (eb.by - ea.ay) * ea.uy)) - Math.max(0, Math.min((eb.ax - ea.ax) * ea.ux + (eb.ay - ea.ay) * ea.uy, (eb.bx - ea.ax) * ea.ux + (eb.by - ea.ay) * ea.uy)) > 0.4));
+  for (const u of units.filter((x) => !hasEntry(x))) {
+    const host = units.find((v) => v !== u && v.length && hasEntry(v) && v.some((a) => u.some((b) => shares(a, b))));
+    if (host) { host.push(...u); u.length = 0; }
+  }
+  return { common, units: units.filter((u) => u.length) };
+}
+
 // ---------- calculul instalațiilor pentru un nivel ----------
-// ctx: { H: înălțimea nivelului, elev: cota nivelului, base: {panel, inlet} de la parter, exterior(w) }
+// ctx: { H, elev, base (de la parter), gaz (casa are gaz), unitNo (numărul primului apartament) }
 export function planLevel(L, ctx) {
-  const H = ctx.H || 2.7, pts = [], runs = [], notes = [];
+  const H = ctx.H || 2.7, pts = [], runs = [], notes = [], gaz = ctx.gaz !== false;
   const items = L.items || [];
   const rooms = (L.rooms || []).filter((r) => r.pts && r.pts.length >= 3 && Math.abs(area(r.pts)) > 1);
   const inRoom = (x, y) => rooms.some((r) => inPoly(x, y, r.pts));
@@ -150,191 +198,335 @@ export function planLevel(L, ctx) {
     const nx = -(w.y2 - w.y1) / l, ny = (w.x2 - w.x1) / l, mx = (w.x1 + w.x2) / 2, my = (w.y1 + w.y2) / 2, o = w.t / 2 + 0.2;
     return !(inRoom(mx + nx * o, my + ny * o) && inRoom(mx - nx * o, my - ny * o));
   };
+  const wallOf = (e) => L.walls.find((w) => { if (Math.abs((w.x1 - e.ax) * e.nx + (w.y1 - e.ay) * e.ny) > 0.08 || Math.abs((w.x2 - e.ax) * e.nx + (w.y2 - e.ay) * e.ny) > 0.08) return false; const s1 = (w.x1 - e.ax) * e.ux + (w.y1 - e.ay) * e.uy, s2 = (w.x2 - e.ax) * e.ux + (w.y2 - e.ay) * e.uy; return Math.max(s1, s2) > 0.05 && Math.min(s1, s2) < e.len - 0.05; });
   const info = rooms.map((rm) => ({ rm, kind: roomKind(rm, items), edges: roomEdges(rm, L), c: center(rm.pts), area: Math.abs(area(rm.pts)) }));
-  const roomOf = (x, y) => info.find((r) => inPoly(x, y, r.rm.pts));
-
-  // tabloul electric: lângă ușa de intrare, pe interior (pe etaje: deasupra tabloului de la parter)
-  let panel = ctx.base && ctx.base.panel;
-  if (!panel) {
-    let door = null;
-    for (const r of info) for (const e of r.edges) for (const p of e.ops) if (p.o.type === 'door' && exterior(p.w) && !door) door = { e, p };
-    if (door) {
-      const s = door.p.b + 0.35 < door.e.len - 0.2 ? door.p.b + 0.35 : door.p.a - 0.35;
-      panel = onEdge(door.e, Math.max(0.2, s), 1.6);
-    } else if (info.length) { const r = info[0], e = r.edges[0]; panel = onEdge(e, Math.min(0.5, e.len / 2), 1.6); }
-  }
-  if (!panel) return { pts, runs, notes: ['Nu există camere pe acest nivel.'], qty: {} };
-  pts.push({ kind: 'tablou', ...panel, label: ctx.elev > 0 ? 'Tablou electric de etaj' : 'Tablou electric + cutie media (internet, TV)' });
-  if (ctx.elev > 0) runs.push({ k: 'coloana_el', pts: [[panel.x, -ctx.elev + 1.6, panel.y], [panel.x, 1.6, panel.y]], label: 'Coloană din tabloul de la parter' });
-
+  if (!info.length) return { pts, runs, notes: ['Nu există camere pe acest nivel.'], qty: {}, units: 0 };
+  const { common, units } = splitUnits(info, L);
+  const multi = common.length > 0;
   const top = H - 0.3; // cablurile merg pe sub tavan, la 30 cm
-  const drop = (p) => [[panel.x, panel.h, panel.y], [panel.x, top, panel.y], [p.x, top, panel.y], [p.x, top, p.y], [p.x, p.h, p.y]];
   const add = (kind, p, label, extra = {}) => { const q = { kind, ...p, label, ...extra }; pts.push(q); return q; };
+  const inward = (p) => [Math.sin(p.ang), Math.cos(p.ang)];
+  const along = (p) => [Math.cos(p.ang), -Math.sin(p.ang)];
+  const shift = (p, a, n, h) => { const [ux, uy] = along(p), [nx, ny] = inward(p); return { x: p.x + ux * a + nx * n, y: p.y + uy * a + ny * n, h: h ?? p.h, ang: p.ang }; };
+  const xyz = (p, h) => [p.x, h ?? p.h, p.y];
 
-  for (const r of info) {
-    const R = RULES[r.kind] || RULES.altul;
-    const perim = r.edges.reduce((s, e) => s + e.len, 0);
-    // lumini: una în centru, două în camerele mari
-    const lights = [];
-    const lc = r.area > 22 ? [[r.c[0] - (r.rm.pts[1][0] - r.rm.pts[0][0]) / 4, r.c[1]], [r.c[0] + (r.rm.pts[1][0] - r.rm.pts[0][0]) / 4, r.c[1]]] : [r.c];
-    for (const [x, y] of lc) if (inPoly(x, y, r.rm.pts)) lights.push(add('lumina', { x, y, h: H - 0.02, ang: 0 }, `Punct de lumină: ${r.rm.name}`));
-    if (lights.length) runs.push({ k: 'lumina', pts: drop(lights[0]), label: `Circuit lumină: ${r.rm.name}` });
-    for (let i = 1; i < lights.length; i++) runs.push({ k: 'lumina', pts: [[lights[i - 1].x, top, lights[i - 1].y], [lights[i].x, top, lights[i].y], [lights[i].x, lights[i].h, lights[i].y]], label: `Lumină: ${r.rm.name}` });
-    // întrerupătoare: lângă fiecare ușă a camerei, pe partea clanței, la 1,05 m
-    for (const e of r.edges) for (const p of e.ops) {
-      if (p.o.type !== 'door' || /garaj/.test(p.o.style || '')) continue;
-      const s = p.b + 0.15 < e.len - 0.05 ? p.b + 0.15 : p.a - 0.15;
-      if (s < 0.05) continue;
-      const sw = add('intrerupator', onEdge(e, s, 1.05), `Întrerupător: ${r.rm.name}`);
-      if (lights[0]) runs.push({ k: 'lumina', pts: [[lights[0].x, top, lights[0].y], [sw.x, top, lights[0].y], [sw.x, top, sw.y], [sw.x, sw.h, sw.y]], label: `Comandă lumină: ${r.rm.name}` });
+  // ---------- tabloul general și racordurile blocului (doar la clădirile cu apartamente) ----------
+  let main = ctx.base && ctx.base.main;
+  if (multi && !main) {
+    let door = null;
+    for (const r of common) for (const e of r.edges) for (const p of e.ops) if (p.o.type === 'door' && exterior(p.w) && !door) door = { e, p };
+    const r0 = common[0], e0 = door ? door.e : r0.edges[0];
+    const s = door ? (door.p.a - 0.6 > 0.3 ? door.p.a - 0.6 : door.p.b + 0.6) : e0.len / 2;
+    main = onEdge(e0, Math.max(0.3, Math.min(e0.len - 0.3, s)), 1.6);
+  }
+  if (multi && main) {
+    if (!ctx.elev) {
+      add('tablou_general', main, 'Tablou general al blocului (contoare electrice)');
+      add('robinet_general', shift(main, 0.6, 0, 0.4), 'Branșament apă + robinet general al blocului (închide apa la tot blocul)');
+      if (gaz) add('contor_gaz', shift(main, -0.6, 0, 1.2), 'Branșament gaz + robinet general de gaz al blocului');
     }
-    // prize: pe pereții liberi, la 30 cm de podea
-    const spans = [];
-    for (const e of r.edges) for (const [a, b] of freeSpans(e)) spans.push({ e, a, b });
-    const free = spans.reduce((s, x) => s + x.b - x.a, 0);
-    const n = Math.min(Math.max(R.prize, R.perM ? Math.ceil(perim / R.perM) : 0), Math.floor(free / 0.6));
-    const sockets = [];
-    for (let i = 0; i < n; i++) {
-      let target = (free * (i + 0.5)) / n;
-      for (const sp of spans) { const l = sp.b - sp.a; if (target <= l) { sockets.push(add('priza', onEdge(sp.e, sp.a + target, 0.3), `Priză dublă: ${r.rm.name}`, { e: sp.e, s: sp.a + target })); break; } target -= l; }
+    // coloanele blocului urcă prin casa scării
+    runs.push({ k: 'coloana_el', pts: [[main.x, -ctx.elev + 1.6, main.y], [main.x, H, main.y]], label: 'Coloană electrică a blocului' });
+    const wm = shift(main, 0.6, 0, 0);
+    runs.push({ k: 'rece', pts: [[wm.x, -ctx.elev + 0.12, wm.y], [wm.x, H, wm.y]], label: 'Coloană apă rece a blocului', flow: 1 });
+    if (gaz) { const gm = shift(main, -0.6, 0, 0); runs.push({ k: 'gaz', pts: [[gm.x, -ctx.elev + 1.2, gm.y], [gm.x, H, gm.y]], label: 'Coloană gaz a blocului (aparentă)' }); }
+  }
+
+  let unitNo = ctx.unitNo || 1;
+  const allWet = [];
+  for (const unit of units) {
+    if (!unit.length) continue;
+    const name = multi ? `Apartament ${unitNo}` : '';
+    const lab = (s) => (name ? `${name}: ${s}` : s);
+    const roomOf = (x, y) => unit.find((r) => inPoly(x, y, r.rm.pts));
+    // intrarea unității: ușa spre casa scării sau spre exterior
+    let door = null;
+    for (const r of unit) for (const e of r.edges) for (const p of e.ops) {
+      if (p.o.type !== 'door' || door) continue;
+      const ox = e.ax + e.ux * p.s - e.nx * (e.t / 2 + 0.25), oy = e.ay + e.uy * p.s - e.ny * (e.t / 2 + 0.25);
+      const outside = common.find((c) => inPoly(ox, oy, c.rm.pts)) || !inRoom(ox, oy);
+      if (outside) door = { e, p, r };
     }
-    // prize de bucătărie și băi, lângă obiectele care au nevoie de curent sau apă
-    const inside = items.filter((it) => inPoly(it.x, it.y, r.rm.pts));
-    for (const it of inside) {
-      const ne = nearestEdge(r.edges, it.x, it.y); if (!ne) continue;
-      const ty = it.type;
-      if (/^(bucatarie|insula)/.test(ty)) {
-        const c = Math.max(2, Math.round(it.w / 1.2));
-        for (let k = 0; k < c; k++) { const off = (k - (c - 1) / 2) * (it.w / c); const s = Math.max(0.2, Math.min(ne.e.len - 0.2, ne.s + off)); sockets.push(add('priza', onEdge(ne.e, s, 1.1), `Priză blat bucătărie`, { e: ne.e, s })); }
-        if (!inside.some((x) => x.type === 'coloana') && !pts.some((q) => q.kind === 'putere' && roomOf(q.x, q.y) === r)) {
-          const q = add('putere', onEdge(ne.e, ne.s, 0.6), 'Priză aragaz / plită (circuit separat)');
-          runs.push({ k: 'putere', pts: drop(q), label: 'Circuit aragaz / plită' });
+    // tabloul: lângă ușa de intrare, pe interior (în case cu etaje: deasupra tabloului de la parter)
+    let panel = !multi && ctx.base && ctx.base.panel;
+    if (!panel) {
+      if (door) { const s = door.p.b + 0.35 < door.e.len - 0.2 ? door.p.b + 0.35 : door.p.a - 0.35; panel = onEdge(door.e, Math.max(0.2, s), 1.6); }
+      else { const e = unit[0].edges[0]; panel = onEdge(e, Math.min(0.5, e.len / 2), 1.6); }
+    }
+    add('tablou', panel, lab(multi ? 'Tablou electric al apartamentului (siguranțe + diferențial) și cutie media' : ctx.elev > 0 ? 'Tablou electric de etaj' : 'Tablou electric (siguranțe + diferențial) și cutie media (internet, TV)'));
+    if (multi && main) runs.push({ k: 'coloana_el', pts: [[main.x, top, main.y], [panel.x, top, main.y], [panel.x, top, panel.y], [panel.x, panel.h, panel.y]], label: lab('Alimentare tablou din coloana blocului') });
+    else if (ctx.elev > 0) runs.push({ k: 'coloana_el', pts: [[panel.x, -ctx.elev + 1.6, panel.y], [panel.x, 1.6, panel.y]], label: 'Coloană din tabloul de la parter' });
+    const drop = (p) => [[panel.x, panel.h, panel.y], [panel.x, top, panel.y], [p.x, top, panel.y], [p.x, top, p.y], [p.x, p.h, p.y]];
+
+    // ---------- bucătăria: unde stau chiuveta și aragazul ----------
+    // pe corpul de bucătărie: chiuveta într-o treime, plita în cealaltă (cel puțin 60 cm între ele)
+    const counter = items.find((it) => /^bucatarie/.test(it.type) && roomOf(it.x, it.y));
+    const island = items.find((it) => it.type === 'insula' && roomOf(it.x, it.y));
+    let sinkAt = null, stoveAt = null;
+    if (counter) {
+      const r = counter.rot * DEG, c = Math.cos(r), s = Math.sin(r), q = counter.w >= 1.4 ? counter.w / 4 : 0;
+      sinkAt = { x: counter.x - c * q, y: counter.y - s * q, top: (counter.h || 0.9) + 0.01, it: counter };
+      stoveAt = island && counter.w < 1.4 ? { x: island.x, y: island.y, top: (island.h || 0.92) + 0.01, it: island } : { x: counter.x + c * q, y: counter.y + s * q, top: (counter.h || 0.9) + 0.01, it: counter, ang: -r };
+    }
+
+    // ---------- electricitate, cameră cu cameră ----------
+    for (const r of unit) {
+      const R = RULES[r.kind] || RULES.altul;
+      const perim = r.edges.reduce((s, e) => s + e.len, 0);
+      const lights = [];
+      const lc = r.area > 22 ? [[r.c[0] - (r.rm.pts[1][0] - r.rm.pts[0][0]) / 4, r.c[1]], [r.c[0] + (r.rm.pts[1][0] - r.rm.pts[0][0]) / 4, r.c[1]]] : [r.c];
+      for (const [x, y] of lc) if (inPoly(x, y, r.rm.pts)) lights.push(add('lumina', { x, y, h: H - 0.02, ang: 0 }, lab(`Punct de lumină: ${r.rm.name}`)));
+      if (lights.length) runs.push({ k: 'lumina', pts: drop(lights[0]), label: lab(`Circuit lumină: ${r.rm.name}`) });
+      for (let i = 1; i < lights.length; i++) runs.push({ k: 'lumina', pts: [[lights[i - 1].x, top, lights[i - 1].y], [lights[i].x, top, lights[i].y], [lights[i].x, lights[i].h, lights[i].y]], label: lab(`Lumină: ${r.rm.name}`) });
+      for (const e of r.edges) for (const p of e.ops) {
+        if (p.o.type !== 'door' || /garaj/.test(p.o.style || '')) continue;
+        const s = p.b + 0.15 < e.len - 0.05 ? p.b + 0.15 : p.a - 0.15;
+        if (s < 0.05) continue;
+        const sw = add('intrerupator', onEdge(e, s, 1.05), lab(`Întrerupător: ${r.rm.name}`));
+        if (lights[0]) runs.push({ k: 'lumina', pts: [[lights[0].x, top, lights[0].y], [sw.x, top, lights[0].y], [sw.x, top, sw.y], [sw.x, sw.h, sw.y]], label: lab(`Comandă lumină: ${r.rm.name}`) });
+      }
+      const spans = [];
+      for (const e of r.edges) for (const [a, b] of freeSpans(e)) spans.push({ e, a, b });
+      const free = spans.reduce((s, x) => s + x.b - x.a, 0);
+      const n = Math.min(Math.max(R.prize, R.perM ? Math.ceil(perim / R.perM) : 0), Math.floor(free / 0.6));
+      const sockets = [];
+      for (let i = 0; i < n; i++) {
+        let target = (free * (i + 0.5)) / n;
+        for (const sp of spans) { const l = sp.b - sp.a; if (target <= l) { sockets.push(add('priza', onEdge(sp.e, sp.a + target, 0.3), lab(`Priză dublă: ${r.rm.name}`), { e: sp.e, s: sp.a + target })); break; } target -= l; }
+      }
+      const inside = items.filter((it) => inPoly(it.x, it.y, r.rm.pts));
+      for (const it of inside) {
+        const ne = nearestEdge(r.edges, it.x, it.y); if (!ne) continue;
+        const ty = it.type;
+        if (/^(bucatarie|insula)/.test(ty)) {
+          const c = Math.max(2, Math.round(it.w / 1.2));
+          for (let k = 0; k < c; k++) { const off = (k - (c - 1) / 2) * (it.w / c); const s = Math.max(0.2, Math.min(ne.e.len - 0.2, ne.s + off)); sockets.push(add('priza', onEdge(ne.e, s, 1.1), lab('Priză blat bucătărie (deasupra blatului, la 1,10 m)'), { e: ne.e, s })); }
+        } else if (ty === 'coloana') { const q = add('putere', onEdge(ne.e, ne.s, 0.6), lab('Priză cuptor încorporat (circuit separat 16 A)')); runs.push({ k: 'priza', pts: drop(q), label: lab('Circuit cuptor') }); }
+        else if (/^frigider/.test(ty)) { const q = add('priza', onEdge(ne.e, ne.s, 0.4), lab('Priză frigider (circuit separat)')); runs.push({ k: 'priza', pts: drop(q), label: lab('Circuit frigider') }); }
+        else if (/^hota/.test(ty)) { const q = add('priza', onEdge(ne.e, ne.s, 2.1), lab('Priză hotă (la 2,10 m, ascunsă de hotă)')); runs.push({ k: 'priza', pts: drop(q), label: lab('Circuit hotă') }); }
+        else if (ty === 'masina_spalat') { const q = add('priza', onEdge(ne.e, ne.s, 1.0), lab('Priză mașină de spălat, IP44, cu împământare (circuit separat)')); runs.push({ k: 'priza', pts: drop(q), label: lab('Circuit mașină de spălat') }); }
+        else if (/^lavoar/.test(ty) && (r.kind === 'baie' || r.kind === 'wc')) { const s = Math.min(ne.e.len - 0.2, ne.s + it.w / 2 + 0.25); sockets.push(add('priza', onEdge(ne.e, s, 1.2), lab('Priză baie IP44 cu capac (lângă oglindă, la 60 cm de apă)'), { e: ne.e, s })); }
+      }
+      if (sockets.length) {
+        const order = sockets.map((q) => ({ q, p: perimPos(r.edges, q.e, q.s) })).sort((a, b) => a.p - b.p);
+        runs.push({ k: 'priza', pts: drop(order[0].q), label: lab(`Circuit prize: ${r.rm.name}`) });
+        for (let i = 1; i < order.length; i++) {
+          const a = order[i - 1].q, b = order[i].q, path = [[a.x, a.h, a.y]];
+          const hh = Math.min(a.h, b.h) <= 0.35 ? 0.3 : 1.1;
+          path.push([a.x, hh, a.y]);
+          let ei = r.edges.indexOf(a.e); const eb = r.edges.indexOf(b.e);
+          while (ei !== eb && ei >= 0 && eb >= 0) { const e = r.edges[ei]; const c = onEdge(e, e.len, hh); path.push([c.x, hh, c.y]); ei = (ei + 1) % r.edges.length; }
+          path.push([b.x, hh, b.y], [b.x, b.h, b.y]);
+          runs.push({ k: 'priza', pts: path, label: lab(`Prize: ${r.rm.name}`) });
         }
-      } else if (ty === 'coloana') { const q = add('putere', onEdge(ne.e, ne.s, 0.6), 'Priză cuptor (circuit separat)'); runs.push({ k: 'putere', pts: drop(q), label: 'Circuit cuptor' }); }
-      else if (/^frigider/.test(ty)) { const q = add('priza', onEdge(ne.e, ne.s, 0.4), 'Priză frigider (circuit separat)'); runs.push({ k: 'priza', pts: drop(q), label: 'Circuit frigider' }); }
-      else if (/^hota/.test(ty)) { const q = add('priza', onEdge(ne.e, ne.s, 2.1), 'Priză hotă'); runs.push({ k: 'priza', pts: drop(q), label: 'Circuit hotă' }); }
-      else if (ty === 'masina_spalat') { const q = add('priza', onEdge(ne.e, ne.s, 1.0), 'Priză mașină de spălat, IP44 (circuit separat)'); runs.push({ k: 'priza', pts: drop(q), label: 'Circuit mașină de spălat' }); }
-      else if (/^lavoar/.test(ty) && (r.kind === 'baie' || r.kind === 'wc')) { const s = Math.min(ne.e.len - 0.2, ne.s + it.w / 2 + 0.25); sockets.push(add('priza', onEdge(ne.e, s, 1.2), 'Priză baie IP44 (lângă oglindă)', { e: ne.e, s })); }
-    }
-    // prizele camerei, legate una după alta pe lângă perete
-    if (sockets.length) {
-      const order = sockets.map((q) => ({ q, p: perimPos(r.edges, q.e, q.s) })).sort((a, b) => a.p - b.p);
-      runs.push({ k: 'priza', pts: drop(order[0].q), label: `Circuit prize: ${r.rm.name}` });
-      for (let i = 1; i < order.length; i++) {
-        const a = order[i - 1].q, b = order[i].q, path = [[a.x, a.h, a.y]];
-        const hh = Math.min(a.h, b.h) <= 0.35 ? 0.3 : 1.1;
-        path.push([a.x, hh, a.y]);
-        // pe la colțuri, dacă prizele sunt pe pereți diferiți
-        let ei = r.edges.indexOf(a.e); const eb = r.edges.indexOf(b.e);
-        while (ei !== eb && ei >= 0 && eb >= 0) { const e = r.edges[ei]; const c = onEdge(e, e.len, hh); path.push([c.x, hh, c.y]); ei = (ei + 1) % r.edges.length; }
-        path.push([b.x, hh, b.y], [b.x, b.h, b.y]);
-        runs.push({ k: 'priza', pts: path, label: `Prize: ${r.rm.name}` });
       }
+      const media = inside.find((it) => /tv|birou|pat/.test(it.type));
+      const longest = r.edges.slice().sort((a, b) => b.len - a.len)[0];
+      const at = (k, label, j) => {
+        let e = longest, s = longest ? longest.len / 2 + j * 0.25 : 0;
+        if (media) { const ne = nearestEdge(r.edges, media.x, media.y); e = ne.e; s = Math.max(0.2, Math.min(e.len - 0.2, ne.s + j * 0.25 + 0.4)); }
+        if (!e) return; const q = add(k, onEdge(e, s, 0.3), lab(`${label}: ${r.rm.name}`)); runs.push({ k: k === 'rj45' ? 'internet' : 'tv', pts: drop(q), label: lab(`${label}: ${r.rm.name}`) });
+      };
+      for (let j = 0; j < R.rj; j++) at('rj45', 'Priză internet RJ45', j);
+      for (let j = 0; j < R.tv; j++) at('tvpriza', 'Priză TV', R.rj + j);
     }
-    // internet și TV: lângă comoda TV, birou sau pat, altfel pe cel mai lung perete
-    const media = inside.find((it) => /tv|birou|pat/.test(it.type));
-    const longest = r.edges.slice().sort((a, b) => b.len - a.len)[0];
-    const at = (k, label, j) => {
-      let e = longest, s = longest ? longest.len / 2 + j * 0.25 : 0;
-      if (media) { const ne = nearestEdge(r.edges, media.x, media.y); e = ne.e; s = Math.max(0.2, Math.min(e.len - 0.2, ne.s + j * 0.25 + 0.4)); }
-      if (!e) return; const q = add(k, onEdge(e, s, 0.3), `${label}: ${r.rm.name}`); runs.push({ k: k === 'rj45' ? 'internet' : 'tv', pts: drop(q), label: `${label}: ${r.rm.name}` });
-    };
-    for (let j = 0; j < R.rj; j++) at('rj45', 'Priză internet RJ45', j);
-    for (let j = 0; j < R.tv; j++) at('tvpriza', 'Priză TV', R.rj + j);
-  }
 
-  // ---------- apă și canalizare ----------
-  const wet = [];
-  for (const it of items) {
-    const ty = it.type; let f = null;
-    if (/^wc/.test(ty)) f = { cold: 0.2, hot: null, drain: 110, name: 'Toaletă' };
-    else if (ty === 'bidet') f = { cold: 0.2, hot: 0.2, drain: 50, name: 'Bideu' };
-    else if (/^lavoar/.test(ty)) f = { cold: 0.55, hot: 0.55, drain: 50, name: 'Lavoar' };
-    else if (/^dus/.test(ty)) f = { cold: 1.1, hot: 1.1, drain: 50, name: 'Duș' };
-    else if (/^cada/.test(ty)) f = { cold: 0.7, hot: 0.7, drain: 50, name: 'Cadă' };
-    else if (ty === 'masina_spalat') f = { cold: 0.8, hot: null, drain: 50, name: 'Mașină de spălat' };
-    else if (/^(bucatarie|insula)/.test(ty) && !wet.some((x) => x.name === 'Chiuvetă bucătărie')) f = { cold: 0.55, hot: 0.55, drain: 50, name: 'Chiuvetă bucătărie' };
-    if (!f) continue;
-    const r = roomOf(it.x, it.y); if (!r) continue;
-    const ne = nearestEdge(r.edges, it.x, it.y); if (!ne) continue;
-    wet.push({ ...f, it, r, p: onEdge(ne.e, ne.s, 0) });
-  }
-  if (wet.length) {
-    // racordul de apă și ieșirea la canalizare: pe peretele exterior cel mai apropiat de obiectele cu apă
-    let inlet = ctx.base && ctx.base.inlet;
-    if (!inlet) {
-      const cx = wet.reduce((s, w) => s + w.p.x, 0) / wet.length, cy = wet.reduce((s, w) => s + w.p.y, 0) / wet.length;
-      let best = null;
-      for (const r of info) for (const e of r.edges) {
-        const ws = L.walls.find((w) => Math.abs((w.x1 - e.ax) * e.ny - (w.y1 - e.ay) * e.nx) < 0.08 && Math.abs((w.x2 - e.ax) * e.ny - (w.y2 - e.ay) * e.nx) < 0.08);
-        if (!ws || !exterior(ws)) continue;
-        for (const [a, b] of freeSpans(e, 0.15, 0.2)) { const s = Math.max(a, Math.min(b, (cx - e.ax) * e.ux + (cy - e.ay) * e.uy)); const p = onEdge(e, s, 0); const d = dist(p.x, p.y, cx, cy); if (!best || d < best.d) best = { d, p }; }
+    // ---------- aragazul / plita ----------
+    let stoveWall = null;
+    if (stoveAt) {
+      const r = roomOf(stoveAt.x, stoveAt.y) || unit[0];
+      const ne = nearestEdge(r.edges, stoveAt.x, stoveAt.y);
+      stoveWall = onEdge(ne.e, ne.s, 0.6);
+      add('plita', { x: stoveAt.x, y: stoveAt.y, h: stoveAt.top, ang: stoveWall.ang }, lab(gaz ? 'Plită pe gaz (aragaz): la cel puțin 60 cm de chiuvetă și 30 cm de perete lateral, sub hotă' : 'Plită electrică / cu inducție: la cel puțin 60 cm de chiuvetă, sub hotă'));
+      if (gaz) {
+        const q = add('priza', shift(stoveWall, -0.3, 0, 0.6), lab('Priză pentru aprinderea electrică a plitei pe gaz'));
+        runs.push({ k: 'priza', pts: drop(q), label: lab('Circuit aprindere plită') });
+      } else {
+        const q = add('putere', stoveWall, lab('Doză plită electrică (circuit separat 32 A, cablu 3×6)'));
+        runs.push({ k: 'putere', pts: drop(q), label: lab('Circuit plită electrică') });
       }
-      inlet = best ? best.p : wet[0].p;
     }
-    pts.push({ kind: 'racord', ...inlet, h: 0.3, label: ctx.elev > 0 ? 'Coloană apă și canalizare' : 'Racord apă (contor) și ieșire la canalizare' });
-    pts.push({ kind: 'boiler', x: inlet.x + Math.sin(inlet.ang) * 0.3, y: inlet.y + Math.cos(inlet.ang) * 0.3, h: 1.2, ang: inlet.ang, label: 'Boiler / centrală (apă caldă)' });
-    if (ctx.elev > 0) {
-      runs.push({ k: 'rece', pts: [[inlet.x + 0.05, -ctx.elev, inlet.y], [inlet.x + 0.05, 0.12, inlet.y]], label: 'Coloană apă rece' });
-      runs.push({ k: 'calda', pts: [[inlet.x - 0.05, -ctx.elev, inlet.y], [inlet.x - 0.05, 0.18, inlet.y]], label: 'Coloană apă caldă' });
-      runs.push({ k: 'scurgere110', pts: [[inlet.x, -0.1, inlet.y + 0.12], [inlet.x, -ctx.elev - 0.4, inlet.y + 0.12]], label: 'Coloană canalizare' });
+
+    // ---------- apă și canalizare ----------
+    const wet = [];
+    for (const it of items) {
+      const ty = it.type; let f = null;
+      if (!roomOf(it.x, it.y)) continue;
+      if (/^wc/.test(ty)) f = { kind: 'wc', hot: false, drain: 110, name: 'Toaletă' };
+      else if (ty === 'bidet') f = { kind: 'lavoar', hot: true, drain: 50, name: 'Bideu', top: 0.4 };
+      else if (/^lavoar/.test(ty)) f = { kind: 'lavoar', hot: true, drain: 50, name: 'Lavoar', top: Math.max(0.8, (it.elev || 0) + (it.h || 0.85)) };
+      else if (/^dus/.test(ty)) f = { kind: 'dus', hot: true, drain: 50, name: 'Duș' };
+      else if (/^cada/.test(ty)) f = { kind: 'cada', hot: true, drain: 50, name: 'Cadă' };
+      else if (ty === 'masina_spalat') f = { kind: 'masina', hot: false, drain: 50, name: 'Mașină de spălat' };
+      if (f) wet.push({ ...f, it, x: it.x, y: it.y });
     }
-    const bx = inlet.x + Math.sin(inlet.ang) * 0.3, by = inlet.y + Math.cos(inlet.ang) * 0.3;
-    for (const w of wet) {
-      const p = w.p;
-      pts.push({ kind: 'robinet', x: p.x, y: p.y, h: w.cold, ang: p.ang, label: `${w.name}: ${w.hot != null ? 'apă rece + caldă' : 'apă rece'}` });
-      // distribuitor: câte o țeavă de la racord la fiecare obiect (în șapă, apoi urcă în perete)
-      runs.push({ k: 'rece', pts: [[inlet.x, 0.12, inlet.y], [p.x, 0.12, inlet.y], [p.x, 0.12, p.y], [p.x, w.cold, p.y]], label: `Apă rece: ${w.name}`, flow: 1 });
-      if (w.hot != null) runs.push({ k: 'calda', pts: [[bx, 1.0, by], [bx, 0.18, by], [p.x + 0.06, 0.18, by], [p.x + 0.06, 0.18, p.y], [p.x + 0.06, w.hot, p.y]], label: `Apă caldă: ${w.name}`, flow: 1 });
-      // scurgerea: coboară sub podea și merge cu pantă de 2% spre ieșire
-      const k = w.drain === 110 ? 'scurgere110' : 'scurgere50';
-      const L1 = Math.abs(p.x - inlet.x) + Math.abs(p.y - inlet.y), d0 = -0.06, d1 = d0 - 0.02 * L1;
-      const mid = d0 - 0.02 * Math.abs(p.y - inlet.y);
-      runs.push({ k, pts: [[p.x, 0.05, p.y], [p.x, d0, p.y], [p.x, mid, inlet.y], [inlet.x, d1, inlet.y + 0.12]], label: `Canalizare: ${w.name}`, flow: -1 });
+    if (sinkAt) wet.push({ kind: 'lavoar', hot: true, drain: 50, name: 'Chiuvetă bucătărie', top: sinkAt.top, it: sinkAt.it, x: sinkAt.x, y: sinkAt.y });
+    for (const w of wet) { const r = roomOf(w.x, w.y); const ne = r && nearestEdge(r.edges, w.x, w.y); w.p = ne ? onEdge(ne.e, ne.s, 0) : null; }
+    const wetOk = wet.filter((w) => w.p);
+    const needGas = gaz && (stoveAt || wetOk.some((w) => w.hot));
+    if (wetOk.length || needGas) {
+      // contorul de apă (și de gaz): în casa scării la blocuri, pe peretele exterior la case
+      let inlet = !multi && ctx.base && ctx.base.inlet;
+      if (!inlet) {
+        const ref = wetOk.length ? wetOk : [{ p: stoveWall || panel }];
+        const cx = ref.reduce((s, w) => s + w.p.x, 0) / ref.length, cy = ref.reduce((s, w) => s + w.p.y, 0) / ref.length;
+        let best = null;
+        for (const r of unit) for (const e of r.edges) {
+          const ws = wallOf(e); if (!ws) continue;
+          const mx = e.ax + e.ux * e.len / 2 - e.nx * (e.t / 2 + 0.25), my = e.ay + e.uy * e.len / 2 - e.ny * (e.t / 2 + 0.25);
+          const ok = multi ? common.some((c) => inPoly(mx, my, c.rm.pts)) || exterior(ws) : exterior(ws);
+          if (!ok) continue;
+          for (const [a, b] of freeSpans(e, 0.15, 0.2)) { const s = Math.max(a, Math.min(b, (cx - e.ax) * e.ux + (cy - e.ay) * e.uy)); const p = onEdge(e, s, 0); const d = dist(p.x, p.y, cx, cy); if (!best || d < best.d) best = { d, p }; }
+        }
+        inlet = best ? best.p : (wetOk[0] ? wetOk[0].p : panel);
+      }
+      add('racord', { ...inlet, h: 0.35 }, lab(ctx.elev > 0 && !multi ? 'Coloane apă, canalizare (și gaz) de la parter' : 'Contor apă + robinet general (închide toată apa ca să schimbi ceva)'));
+      add('distribuitor', shift(inlet, 0.45, 0, 0.45), lab('Distribuitor (cutie în perete cu câte un robinet pe fiecare traseu: închizi doar ce repari)'));
+      const boil = shift(inlet, -0.55, 0.25, 1.45);
+      add('boiler', boil, lab(gaz ? 'Centrală termică pe gaz (apă caldă + încălzire), cu tub de evacuare prin peretele exterior; revizie anuală obligatorie' : 'Boiler electric (apă caldă), circuit separat 16 A'));
+      if (!gaz) { const q = add('priza', shift(boil, 0.35, -0.25, 1.9), lab('Priză boiler (circuit separat)')); runs.push({ k: 'priza', pts: drop(q), label: lab('Circuit boiler') }); }
+      else { const q = add('priza', shift(boil, 0.35, -0.25, 1.9), lab('Priză centrală (pompă și aprindere)')); runs.push({ k: 'priza', pts: drop(q), label: lab('Circuit centrală') }); }
+
+      // legătura la coloane
+      if (multi && main) {
+        const wm = shift(main, 0.6, 0, 0);
+        runs.push({ k: 'rece', pts: [[wm.x, 0.12, wm.y], [inlet.x, 0.12, wm.y], [inlet.x, 0.12, inlet.y], [inlet.x, 0.35, inlet.y]], label: lab('Apă rece de la coloana blocului la contor'), flow: 1 });
+      } else if (ctx.elev > 0) {
+        runs.push({ k: 'rece', pts: [[inlet.x + 0.05, -ctx.elev, inlet.y], [inlet.x + 0.05, 0.12, inlet.y]], label: 'Coloană apă rece', flow: 1 });
+        runs.push({ k: 'calda', pts: [[inlet.x - 0.05, -ctx.elev, inlet.y], [inlet.x - 0.05, 0.18, inlet.y]], label: 'Coloană apă caldă', flow: 1 });
+      }
+      // coloana de canalizare: coboară până sub parter; la bază are piesă de curățare
+      const st = shift(inlet, 0.15, 0.12, 0);
+      if (multi || ctx.elev > 0) runs.push({ k: 'scurgere110', pts: [[st.x, -0.1, st.y], [st.x, -ctx.elev - 0.4, st.y]], label: lab('Coloană de canalizare Ø110') });
+      if (!ctx.elev) add('curatare', { ...st, h: 0.25 }, lab('Piesă de curățare / vizitare a canalizării (aici se desfundă coloana)'));
+
+      // gazul: țeava merge aparent pe perete, sub tavan, cu robinet înaintea fiecărui aparat
+      if (gaz) {
+        const gm = add('contor_gaz', shift(inlet, multi ? -1.1 : -1.2, 0, 1.4), lab(multi ? 'Contor gaz al apartamentului (în casa scării) + robinet de închidere' : 'Contor gaz în firidă pe fațadă + robinet de închidere'));
+        if (multi && main) { const g0 = shift(main, -0.6, 0, 0); runs.push({ k: 'gaz', pts: [[g0.x, top + 0.1, g0.y], [gm.x, top + 0.1, g0.y], [gm.x, top + 0.1, gm.y], [gm.x, gm.h, gm.y]], label: lab('Gaz de la coloana blocului la contor') }); }
+        else if (ctx.elev > 0) runs.push({ k: 'gaz', pts: [[gm.x, -ctx.elev + 1.4, gm.y], [gm.x, 1.4, gm.y]], label: 'Coloană gaz (aparentă)' });
+        const gtop = top + 0.1;
+        const gasTo = (p, label) => { runs.push({ k: 'gaz', pts: [[gm.x, gm.h, gm.y], [gm.x, gtop, gm.y], [p.x, gtop, gm.y], [p.x, gtop, p.y], [p.x, p.h, p.y]], label: lab(label) }); };
+        gasTo(boil, 'Gaz la centrală');
+        add('robinet_gaz', shift(boil, 0, -0.25, 1.0), lab('Robinet de gaz al centralei (mâner galben)'));
+        if (stoveWall) {
+          const v = add('robinet_gaz', shift(stoveWall, 0.4, 0, 0.7), lab('Robinet de gaz al plitei (mâner galben, mereu la vedere și la îndemână)'));
+          gasTo(v, 'Gaz la plită');
+          runs.push({ k: 'gaz', pts: [[v.x, v.h, v.y], [stoveAt.x, stoveAt.top - 0.15, stoveAt.y]], label: lab('Furtun / racord de gaz la plită (se schimbă la 5 ani)') });
+          const r = roomOf(stoveAt.x, stoveAt.y) || unit[0];
+          const ne = nearestEdge(r.edges, stoveAt.x + 1, stoveAt.y);
+          add('detector_gaz', { ...onEdge(ne.e, ne.s, H - 0.3) }, lab('Detector de gaz cu electrovalvă (sus, la 30 cm de tavan: gazul metan urcă)'));
+        }
+      }
+
+      for (const w of wetOk) {
+        const p = w.p, [nx, ny] = inward(p), [ux, uy] = along(p);
+        const tap = { x: p.x + nx * 0.22, y: p.y + ny * 0.22 };
+        let cold, hot, drainStart;
+        if (w.kind === 'lavoar') {
+          const t = w.top || 0.85;
+          cold = shift(p, -0.1, 0, 0.5); hot = shift(p, 0.1, 0, 0.5);
+          add('valva', cold, lab(`${w.name}: robinet colțar apă rece. Îl închizi (spre dreapta) ca să schimbi furtunul sau bateria`), { color: '#1e6fd9' });
+          if (w.hot) add('valva', hot, lab(`${w.name}: robinet colțar apă caldă`), { color: '#e03b2f' });
+          for (const v of w.hot ? [cold, hot] : [cold]) runs.push({ k: 'flex', pts: [[v.x, 0.5, v.y], [v.x + nx * 0.07, 0.5, v.y + ny * 0.07], [tap.x + (v === cold ? -ux : ux) * 0.02, t - 0.05, tap.y + (v === cold ? -uy : uy) * 0.02]], label: lab(`${w.name}: furtun flexibil de la robinetul colțar la baterie (se schimbă la 5–10 ani)`) });
+          add('baterie', { ...tap, h: t, ang: p.ang }, lab(`${w.name}: baterie (robinet). Se fixează pe blat cu piuliță dedesubt`));
+          const dh = t - 0.38;
+          runs.push({ k: 'sifon', smooth: true, pts: [[tap.x, t - 0.1, tap.y], [tap.x, dh - 0.02, tap.y], [tap.x - nx * 0.05, dh - 0.07, tap.y - ny * 0.05], [tap.x - nx * 0.11, dh, tap.y - ny * 0.11], [p.x + nx * 0.01, dh, p.y + ny * 0.01]], label: lab(`${w.name}: sifon. Desfaci piulițele de plastic cu mâna (pune o găleată dedesubt) ca să-l cureți sau schimbi`) });
+          drainStart = [p.x, dh, p.y];
+        } else if (w.kind === 'wc') {
+          cold = shift(p, 0.22, 0, 0.18);
+          add('valva', cold, lab('Toaletă: robinet colțar pentru rezervor. Îl închizi ca să schimbi mecanismul sau furtunul'), { color: '#1e6fd9' });
+          runs.push({ k: 'flex', pts: [[cold.x, 0.18, cold.y], [cold.x + nx * 0.06, 0.18, cold.y + ny * 0.06], [p.x + nx * 0.12 + ux * 0.12, 0.4, p.y + ny * 0.12 + uy * 0.12]], label: lab('Toaletă: furtun flexibil la rezervor') });
+          drainStart = [p.x + nx * 0.18, 0.18, p.y + ny * 0.18];
+          add('racord_wc', { x: p.x + nx * 0.06, y: p.y + ny * 0.06, h: 0.18, ang: p.ang }, lab('Toaletă: racord Ø110 cu manșon de cauciuc (se schimbă garnitura dacă curge la bază)'));
+        } else if (w.kind === 'dus' || w.kind === 'cada') {
+          const mh = w.kind === 'dus' ? 1.1 : 0.75;
+          cold = shift(p, -0.08, 0, mh); hot = shift(p, 0.08, 0, mh);
+          add('baterie_perete', { ...p, h: mh }, lab(`${w.name}: baterie pe perete. Robinetele de închidere sunt în distribuitor`));
+          if (w.kind === 'dus') { add('cap_dus', { ...p, h: 2.05 }, lab('Duș: pară de duș (se desface și se curăță de calcar)')); runs.push({ k: 'flex', pts: [[p.x + nx * 0.06, mh, p.y + ny * 0.06], [p.x + nx * 0.06, 2.0, p.y + ny * 0.06]], label: lab('Duș: bară cu țeavă de duș') }); }
+          const dx = w.kind === 'dus' ? w.x : p.x + nx * 0.2, dy = w.kind === 'dus' ? w.y : p.y + ny * 0.2;
+          add('scurgere_pardoseala', { x: dx, y: dy, h: w.kind === 'dus' ? 0.012 : 0.05, ang: p.ang }, lab(`${w.name}: scurgere cu sifon. Grătarul se ridică și sifonul se curăță de păr`));
+          drainStart = [dx, 0.0, dy];
+        } else if (w.kind === 'masina') {
+          cold = shift(p, 0.15, 0, 0.8);
+          add('valva', cold, lab('Mașină de spălat: robinet cu racord pentru furtun (3/4")'), { color: '#1e6fd9' });
+          const d0 = shift(p, -0.15, 0, 0.6);
+          add('racord_masina', d0, lab('Mașină de spălat: scurgere cu sifon în perete, la 60 cm'));
+          drainStart = [d0.x, 0.6, d0.y];
+        }
+        allWet.push(w);
+        // țevile de la distribuitor: în șapă, apoi urcă în perete
+        const dist0 = shift(inlet, 0.45, 0, 0.12);
+        if (cold) runs.push({ k: 'rece', pts: [[dist0.x, 0.12, dist0.y], [cold.x, 0.12, dist0.y], [cold.x, 0.12, cold.y], [cold.x, cold.h, cold.y]], label: lab(`Apă rece: ${w.name}`), flow: 1 });
+        if (w.hot && hot) runs.push({ k: 'calda', pts: [[boil.x, boil.h - 0.4, boil.y], [boil.x, 0.18, boil.y], [hot.x, 0.18, boil.y], [hot.x, 0.18, hot.y], [hot.x, hot.h, hot.y]], label: lab(`Apă caldă: ${w.name}`), flow: 1 });
+        // scurgerea: coboară în perete până sub podea și merge cu pantă de 2% spre coloană / ieșire
+        const k = w.drain === 110 ? 'scurgere110' : 'scurgere50';
+        const [sx, sh, sy] = drainStart, out = multi || ctx.elev > 0 ? st : inlet;
+        const Lh = Math.abs(sx - out.x) + Math.abs(sy - out.y), d0 = -0.06, d1 = d0 - 0.02 * Lh, mid = d0 - 0.02 * Math.abs(sy - out.y);
+        runs.push({ k, pts: [[sx, sh, sy], [sx, d0, sy], [sx, mid, out.y], [out.x, d1, out.y]], label: lab(`Canalizare ${w.drain === 110 ? 'Ø110' : 'Ø50'}: ${w.name}`), flow: -1 });
+      }
     }
+    unitNo++;
   }
 
   // ---------- cantități ----------
   const qty = { m: {}, n: {}, coturi: 0 };
   for (const r of runs) {
+    if (r.k === 'flex' || r.k === 'sifon') { qty.n[r.k] = (qty.n[r.k] || 0) + 1; continue; }
     const l = pathLen(r.pts) + (GROUP_OF[r.k] === 'el' || GROUP_OF[r.k] === 'net' ? 0.3 : 0);
     qty.m[r.k] = (qty.m[r.k] || 0) + l;
-    if (GROUP_OF[r.k] === 'apa' || GROUP_OF[r.k] === 'canal') qty.coturi += Math.max(0, r.pts.length - 2);
+    if (GROUP_OF[r.k] !== 'el' && GROUP_OF[r.k] !== 'net') qty.coturi += Math.max(0, r.pts.length - 2);
   }
   for (const p of pts) qty.n[p.kind] = (qty.n[p.kind] || 0) + 1;
-  qty.n.circuite = runs.filter((r) => /^Circuit/.test(r.label)).length;
-  qty.n.sifoane = wet.filter((w) => !/Toaletă/.test(w.name)).length;
-  qty.n.robineti_coltar = wet.reduce((s, w) => s + (w.hot != null ? 2 : 1), 0);
-  return { pts, runs, qty, notes, panel, inlet: pts.find((p) => p.kind === 'racord') };
+  qty.n.circuite = runs.filter((r) => /Circuit/.test(r.label)).length;
+  const firstPanel = pts.find((p) => p.kind === 'tablou'), firstInlet = pts.find((p) => p.kind === 'racord');
+  return { pts, runs, qty, notes, panel: firstPanel, inlet: firstInlet, main, units: multi ? units.length : 0, unitNo };
 }
 
 // toate nivelurile; întoarce câte un plan pe nivel și totalul
-export function planHouse(levels, opts) {
-  const res = []; let base = null, elev = 0;
+export function planHouse(levels, opts = {}) {
+  const res = []; let base = null, elev = 0, unitNo = 1;
   levels.forEach((L, i) => {
     const H = L.walls.length ? Math.max(...L.walls.map((w) => w.h)) : 2.7;
-    const r = planLevel(L, { H, elev, base });
-    if (i === 0) base = { panel: r.panel, inlet: r.inlet };
-    res.push(r); elev += H + (opts && opts.slab != null ? opts.slab : 0.25);
+    const r = planLevel(L, { H, elev, base, gaz: opts.gaz, unitNo });
+    if (i === 0) base = { panel: r.panel, inlet: r.inlet, main: r.main };
+    if (r.unitNo) unitNo = r.unitNo;
+    res.push(r); elev += H + (opts.slab != null ? opts.slab : 0.25);
   });
   const total = { m: {}, n: {}, coturi: 0 };
   for (const r of res) { if (!r.qty || !r.qty.m) continue; for (const [k, v] of Object.entries(r.qty.m)) total.m[k] = (total.m[k] || 0) + v; for (const [k, v] of Object.entries(r.qty.n)) total.n[k] = (total.n[k] || 0) + v; total.coturi += r.qty.coturi; }
+  total.apartamente = res.reduce((s, r) => s + (r.units || 0), 0);
   return { levels: res, total };
 }
 
 // tabelul de cantități (cu 10% rezervă la cabluri și țevi)
 const COUNT_NAMES = {
-  priza: 'Prize simple / duble (doze incluse)', putere: 'Prize de putere (aragaz, cuptor)', intrerupator: 'Întrerupătoare', lumina: 'Puncte de lumină (doze de tavan)',
-  rj45: 'Prize internet RJ45', tvpriza: 'Prize TV', tablou: 'Tablouri electrice', circuite: 'Circuite (siguranțe în tablou)',
-  robinet: 'Puncte de apă (obiecte sanitare)', robineti_coltar: 'Robineți colțar', sifoane: 'Sifoane', boiler: 'Boiler / centrală', racord: 'Racorduri / coloane',
+  priza: 'Prize simple / duble (doze incluse)', putere: 'Prize / doze de putere (plită, cuptor)', intrerupator: 'Întrerupătoare', lumina: 'Puncte de lumină (doze de tavan)',
+  rj45: 'Prize internet RJ45', tvpriza: 'Prize TV', tablou: 'Tablouri electrice (apartament / casă / etaj)', tablou_general: 'Tablou general al blocului', circuite: 'Circuite (siguranțe în tablou)',
+  racord: 'Contoare apă + robinet general', distribuitor: 'Distribuitoare de apă', boiler: 'Centrale termice / boilere', valva: 'Robineți colțar și de racord', flex: 'Furtunuri flexibile',
+  baterie: 'Baterii pe blat (lavoar, chiuvetă)', baterie_perete: 'Baterii de perete (duș, cadă)', cap_dus: 'Seturi de duș', sifon: 'Sifoane lavoar / chiuvetă', scurgere_pardoseala: 'Scurgeri cu sifon (duș, cadă)',
+  racord_wc: 'Racorduri WC Ø110', racord_masina: 'Racorduri mașină de spălat', curatare: 'Piese de curățare canalizare', plita: 'Plite / aragaze',
+  contor_gaz: 'Contoare / robineți generali gaz', robinet_gaz: 'Robineți de gaz (aparate)', detector_gaz: 'Detectoare de gaz cu electrovalvă', robinet_general: 'Branșamente apă bloc',
 };
 export function qtyRows(total) {
   const rows = [];
   for (const [k, [name]] of Object.entries(LINES)) if (total.m[k]) rows.push({ g: GROUP_OF[k], name, val: Math.ceil(total.m[k] * 1.1), unit: 'm', color: LINES[k][1] });
   for (const [k, name] of Object.entries(COUNT_NAMES)) if (total.n[k]) rows.push({ g: 'buc', name, val: total.n[k], unit: 'buc' });
-  if (total.coturi) rows.push({ g: 'buc', name: 'Coturi și teuri (estimat)', val: Math.ceil(total.coturi * 1.2), unit: 'buc' });
+  if (total.coturi) rows.push({ g: 'buc', name: 'Coturi, teuri și mufe (estimat)', val: Math.ceil(total.coturi * 1.2), unit: 'buc' });
   return rows;
 }
+
+// cum se schimbă fiecare piesă (apare în fereastra Instalații)
+export const MAINTENANCE = [
+  ['Sifonul de sub chiuvetă sau lavoar', 'Pui o găleată dedesubt, desfaci cu mâna cele două piulițe de plastic, scoți sifonul, îl cureți sau pui unul nou (aceeași mărime, de obicei Ø40 sau Ø50) și strângi piulițele cu mâna. Lași apa să curgă și verifici că nu picură.'],
+  ['Furtunul flexibil sau bateria', 'Închizi robineții colțar de sub chiuvetă (spre dreapta). Deschizi bateria ca să iasă presiunea. Deșurubezi furtunul de la robinetul colțar (cheie 19), apoi piulița de sub blat care ține bateria. Montezi bateria nouă cu garnituri noi, strângi moderat, deschizi încet robineții.'],
+  ['Robinetul colțar', 'Închizi apa de la distribuitor sau de la robinetul general. Deșurubezi furtunul, apoi robinetul (spre stânga). Pui bandă de teflon sau cânepă cu pastă pe filetul din perete și înșurubezi robinetul nou.'],
+  ['Toaleta curge în vas', 'Închizi robinetul colțar de lângă WC, golești rezervorul, schimbi garnitura clapetei sau tot mecanismul (se vând seturi universale). Dacă apa iese la bază, se schimbă manșonul de cauciuc al racordului Ø110.'],
+  ['Scurgerea dușului e lentă', 'Ridici grătarul, scoți paharul sifonului și cureți părul. Dacă nu ajută, cureți cu o spirală de desfundat prin piesa de curățare a coloanei.'],
+  ['Priza sau întrerupătorul', 'Oprești siguranța circuitului din tablou și verifici cu un tester că nu mai e curent. Desfaci rama, apoi cele două șuruburi ale mecanismului. Muți firele unul câte unul pe mecanismul nou (faza, nulul, împământarea). Dacă nu ești sigur, chemi un electrician.'],
+  ['Siguranța sare mereu', 'Scoți din priză aparatele de pe acel circuit și o urci din nou. Dacă sare fără nimic în priză, e o problemă în instalație: chemi un electrician. Dacă sare diferențialul, de obicei un aparat are pierderi (frecvent mașina de spălat sau boilerul).'],
+  ['Centrala și gazul', 'Revizia centralei se face o dată pe an, de o firmă autorizată. Furtunul de gaz al plitei se schimbă la 5 ani. Dacă miroase a gaz: nu aprinzi lumina, închizi robinetul de la contor, deschizi geamurile și suni la urgențe gaz.'],
+];
 
 // ---------- 3D ----------
 function stripeTex(color) {
@@ -344,46 +536,87 @@ function stripeTex(color) {
   g.fillStyle = '#' + col.clone().lerp(new THREE.Color('#ffffff'), 0.6).getHexString(); g.fillRect(0, 0, 18, 8);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-const plateMat = new THREE.MeshStandardMaterial({ color: '#f6f6f3', roughness: 0.4 });
+let MATS = null;
+function mats() {
+  if (MATS) return MATS;
+  MATS = {
+    plate: new THREE.MeshStandardMaterial({ color: '#f6f6f3', roughness: 0.4 }),
+    chrome: new THREE.MeshStandardMaterial({ color: '#d5d8db', metalness: 0.9, roughness: 0.18 }),
+    plastic: new THREE.MeshStandardMaterial({ color: '#e9e9e6', roughness: 0.5 }),
+    yellow: new THREE.MeshStandardMaterial({ color: '#ffcc00', roughness: 0.4 }),
+    blue: new THREE.MeshStandardMaterial({ color: '#1e6fd9', roughness: 0.4 }),
+    red: new THREE.MeshStandardMaterial({ color: '#e03b2f', roughness: 0.4 }),
+    glass: new THREE.MeshStandardMaterial({ color: '#16181b', roughness: 0.15, metalness: 0.3 }),
+    grey: new THREE.MeshStandardMaterial({ color: '#d7d9db', roughness: 0.6 }),
+    steel: new THREE.MeshStandardMaterial({ color: '#9aa0a6', metalness: 0.7, roughness: 0.35 }),
+  };
+  return MATS;
+}
+const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
+const cyl = (r, h, m, x = 0, y = 0, z = 0, rx = 0) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 14), m); o.position.set(x, y, z); o.rotation.x = rx; return o; };
 function plate(w, h, accent) {
-  const g = new THREE.Group();
-  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.012), plateMat); g.add(b);
-  if (accent) { const a = new THREE.Mesh(new THREE.BoxGeometry(w * 0.5, h * 0.35, 0.006), new THREE.MeshStandardMaterial({ color: accent, roughness: 0.5 })); a.position.z = 0.008; g.add(a); }
+  const g = new THREE.Group(); g.add(box(w, h, 0.012, mats().plate));
+  if (accent) g.add(box(w * 0.5, h * 0.35, 0.006, new THREE.MeshStandardMaterial({ color: accent, roughness: 0.5 }), 0, 0, 0.008));
   return g;
 }
-// opts: { show: {el, apa, canal, net}, flow }
+// fiecare piesă, construită în sistemul ei: z = spre interiorul camerei
+function piece(p) {
+  const M = mats(), g = new THREE.Group();
+  switch (p.kind) {
+    case 'priza': return plate(0.15, 0.08, '#cfcfcb');
+    case 'putere': return plate(0.09, 0.09, '#b3261e');
+    case 'intrerupator': return plate(0.08, 0.08, '#e9e9e5');
+    case 'rj45': return plate(0.08, 0.08, '#3fa9f5');
+    case 'tvpriza': return plate(0.08, 0.08, '#8e5bd0');
+    case 'tablou': g.add(box(0.4, 0.5, 0.1, M.grey, 0, 0, 0.05)); g.add(box(0.3, 0.06, 0.01, M.glass, 0, 0.08, 0.105)); return g;
+    case 'tablou_general': g.add(box(0.8, 1.0, 0.25, M.grey, 0, 0, 0.125)); return g;
+    case 'lumina': return new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshStandardMaterial({ color: '#fff4c2', emissive: '#ffd34d', emissiveIntensity: 1.2 }));
+    case 'valva': g.add(cyl(0.014, 0.07, M.chrome, 0, 0, 0.035, Math.PI / 2)); g.add(box(0.05, 0.012, 0.012, p.color === '#e03b2f' ? M.red : M.blue, 0, 0.02, 0.05)); return g;
+    case 'baterie': g.add(cyl(0.022, 0.16, M.chrome, 0, 0.08, 0)); { const s = cyl(0.012, 0.18, M.chrome, 0, 0.16, 0.08, Math.PI / 2); g.add(s); } g.add(box(0.012, 0.012, 0.08, M.chrome, 0, 0.19, -0.02)); return g;
+    case 'baterie_perete': g.add(box(0.22, 0.06, 0.06, M.chrome, 0, 0, 0.03)); g.add(cyl(0.025, 0.04, M.chrome, -0.08, 0, 0.07, Math.PI / 2)); g.add(cyl(0.025, 0.04, M.chrome, 0.08, 0, 0.07, Math.PI / 2)); return g;
+    case 'cap_dus': g.add(cyl(0.11, 0.015, M.chrome, 0, 0, 0.2)); g.add(box(0.015, 0.015, 0.2, M.chrome, 0, 0.01, 0.1)); return g;
+    case 'scurgere_pardoseala': g.add(box(0.15, 0.006, 0.15, M.steel)); return g;
+    case 'racord_wc': g.add(cyl(0.06, 0.12, M.plastic, 0, 0, 0.06, Math.PI / 2)); return g;
+    case 'racord_masina': g.add(box(0.12, 0.12, 0.03, M.plate, 0, 0, 0.015)); g.add(cyl(0.02, 0.05, M.plastic, 0, 0, 0.05, Math.PI / 2)); return g;
+    case 'curatare': g.add(cyl(0.06, 0.25, M.plastic)); g.add(cyl(0.07, 0.03, M.grey, 0, 0.14, 0)); return g;
+    case 'racord': g.add(box(0.3, 0.3, 0.08, M.blue, 0, 0, 0.04)); g.add(cyl(0.04, 0.06, M.glass, 0, 0, 0.1, Math.PI / 2)); return g;
+    case 'robinet_general': g.add(box(0.3, 0.3, 0.1, M.blue, 0, 0, 0.05)); return g;
+    case 'distribuitor': g.add(box(0.5, 0.35, 0.09, M.plate, 0, 0, 0.045)); for (let i = 0; i < 4; i++) g.add(cyl(0.012, 0.05, M.chrome, -0.15 + i * 0.1, 0, 0.1, Math.PI / 2)); return g;
+    case 'boiler': g.add(box(0.42, 0.7, 0.32, M.plate, 0, 0, 0.16)); g.add(box(0.2, 0.08, 0.01, M.glass, 0, -0.2, 0.325)); g.add(cyl(0.05, 0.3, M.steel, 0, 0.45, 0.16)); return g;
+    case 'plita': g.add(box(0.58, 0.012, 0.5, M.glass)); for (const [x, z] of [[-0.14, -0.12], [0.14, -0.12], [-0.14, 0.12], [0.14, 0.12]]) g.add(cyl(0.065, 0.014, M.steel, x, 0.008, z)); return g;
+    case 'contor_gaz': g.add(box(0.32, 0.36, 0.2, M.yellow, 0, 0, 0.1)); g.add(box(0.12, 0.05, 0.01, M.glass, 0, 0.06, 0.205)); return g;
+    case 'robinet_gaz': g.add(cyl(0.014, 0.06, M.steel, 0, 0, 0.03, Math.PI / 2)); g.add(box(0.07, 0.014, 0.014, M.yellow, 0, 0.02, 0.05)); return g;
+    case 'detector_gaz': g.add(box(0.1, 0.13, 0.04, M.plate, 0, 0, 0.02)); g.add(cyl(0.008, 0.01, M.red, 0, 0.04, 0.045, Math.PI / 2)); return g;
+    default: return null;
+  }
+}
+const ELEC = new Set(['priza', 'putere', 'intrerupator', 'lumina', 'tablou', 'tablou_general']), NET = new Set(['rj45', 'tvpriza']);
+const GAS = new Set(['contor_gaz', 'robinet_gaz', 'detector_gaz']), DRAIN = new Set(['scurgere_pardoseala', 'racord_wc', 'racord_masina', 'curatare']);
+const groupOfPoint = (k) => (ELEC.has(k) ? 'el' : NET.has(k) ? 'net' : GAS.has(k) ? 'gaz' : DRAIN.has(k) ? 'canal' : k === 'plita' ? 'gaz' : 'apa');
+// opts: { show: {el, apa, canal, net, gaz}, flow }
 export function build3D(plan, opts = {}) {
-  const show = opts.show || { el: true, apa: true, canal: true, net: true };
+  const show = opts.show || { el: true, apa: true, canal: true, net: true, gaz: true };
   const grp = new THREE.Group(); grp.userData.inst = true; const anim = [];
   for (const r of plan.runs) {
     const g = GROUP_OF[r.k]; if (!show[g]) continue;
     const [, color, rad] = LINES[r.k];
-    const path = new THREE.CurvePath();
-    for (let i = 1; i < r.pts.length; i++) { const a = new THREE.Vector3(...r.pts[i - 1]), b = new THREE.Vector3(...r.pts[i]); if (a.distanceTo(b) > 1e-3) path.add(new THREE.LineCurve3(a, b)); }
-    if (!path.curves.length) continue;
+    let path;
+    if (r.smooth) path = new THREE.CatmullRomCurve3(r.pts.map((p) => new THREE.Vector3(...p)));
+    else { path = new THREE.CurvePath(); for (let i = 1; i < r.pts.length; i++) { const a = new THREE.Vector3(...r.pts[i - 1]), b = new THREE.Vector3(...r.pts[i]); if (a.distanceTo(b) > 1e-3) path.add(new THREE.LineCurve3(a, b)); } if (!path.curves.length) continue; }
     const len = path.getLength();
-    const geo = new THREE.TubeGeometry(path, Math.max(2, path.curves.length * 6), rad, 8, false);
+    const geo = new THREE.TubeGeometry(path, r.smooth ? 24 : Math.max(2, path.curves.length * 6), rad, 8, false);
     let m;
     if (opts.flow && r.flow) { const t = stripeTex(color); t.repeat.set(Math.max(1, len / 0.3), 1); m = new THREE.MeshBasicMaterial({ map: t }); anim.push({ t, dir: r.flow }); }
-    else m = new THREE.MeshStandardMaterial({ color, roughness: 0.5, emissive: color, emissiveIntensity: 0.25 });
+    else if (r.k === 'flex') m = mats().chrome;
+    else m = new THREE.MeshStandardMaterial({ color, roughness: 0.5, emissive: color, emissiveIntensity: r.k === 'sifon' ? 0.05 : 0.25 });
     const mesh = new THREE.Mesh(geo, m); mesh.userData.instLabel = r.label; mesh.renderOrder = 5; grp.add(mesh);
   }
   for (const p of plan.pts) {
-    let o = null;
-    const elec = ['priza', 'putere', 'intrerupator', 'lumina', 'tablou'].includes(p.kind), net = ['rj45', 'tvpriza'].includes(p.kind);
-    if ((elec && !show.el) || (net && !show.net) || (['robinet', 'boiler', 'racord'].includes(p.kind) && !show.apa && !show.canal)) continue;
-    if (p.kind === 'priza') o = plate(0.15, 0.08, '#cfcfcb');
-    else if (p.kind === 'putere') o = plate(0.09, 0.09, '#b3261e');
-    else if (p.kind === 'intrerupator') o = plate(0.08, 0.08, '#e9e9e5');
-    else if (p.kind === 'rj45') o = plate(0.08, 0.08, '#3fa9f5');
-    else if (p.kind === 'tvpriza') o = plate(0.08, 0.08, '#8e5bd0');
-    else if (p.kind === 'tablou') { o = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.5, 0.1), new THREE.MeshStandardMaterial({ color: '#d7d9db', roughness: 0.6 })); o.position.z = 0.05; const w = new THREE.Group(); w.add(o); o = w; }
-    else if (p.kind === 'lumina') { o = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshStandardMaterial({ color: '#fff4c2', emissive: '#ffd34d', emissiveIntensity: 1.2 })); }
-    else if (p.kind === 'robinet') { const g = new THREE.Group(); const mm = new THREE.MeshStandardMaterial({ color: '#d5d8db', metalness: 0.9, roughness: 0.2 }); const a = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.08, 10), mm); a.rotation.x = Math.PI / 2; a.position.z = 0.04; g.add(a); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 8), mm); b.position.set(0, -0.03, 0.08); g.add(b); o = g; }
-    else if (p.kind === 'boiler') { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.8, 20), new THREE.MeshStandardMaterial({ color: '#f1f1ef', roughness: 0.35 })); g.add(c); o = g; }
-    else if (p.kind === 'racord') { o = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.08), new THREE.MeshStandardMaterial({ color: '#2f6fb3', roughness: 0.5 })); const w = new THREE.Group(); o.position.z = 0.04; w.add(o); o = w; }
-    if (!o) continue;
-    o.position.set(p.x, p.h, p.y); o.rotation.y = p.ang || 0; o.userData.instLabel = p.label; grp.add(o);
+    if (!show[groupOfPoint(p.kind)]) continue;
+    const o = piece(p); if (!o) continue;
+    o.position.set(p.x, p.h, p.y); o.rotation.y = p.ang || 0;
+    o.traverse((c) => { c.userData.instLabel = p.label; });
+    grp.add(o);
   }
   grp.userData.anim = anim;
   return grp;
@@ -394,7 +627,7 @@ export function animate(grp, dt) {
 }
 
 // ---------- 2D: simbolurile pe plan ----------
-const SYM = { priza: ['#e8892b', 'P'], putere: ['#b3261e', 'A'], intrerupator: ['#555', 'I'], lumina: ['#e0ac00', '✳'], rj45: ['#3fa9f5', 'N'], tvpriza: ['#8e5bd0', 'TV'], tablou: ['#334155', 'TE'], robinet: ['#1e6fd9', '💧'], boiler: ['#e03b2f', 'B'], racord: ['#2f6fb3', 'R'] };
+const SYM = { priza: ['#e8892b', 'P'], putere: ['#b3261e', 'A'], intrerupator: ['#555', 'I'], lumina: ['#c9a400', '✳'], rj45: ['#3fa9f5', 'N'], tvpriza: ['#8e5bd0', 'TV'], tablou: ['#334155', 'TE'], tablou_general: ['#111827', 'TG'], baterie: ['#1e6fd9', '💧'], baterie_perete: ['#1e6fd9', '💧'], boiler: ['#e03b2f', 'C'], racord: ['#2f6fb3', 'CA'], distribuitor: ['#2f6fb3', 'D'], plita: ['#111', '◎'], contor_gaz: ['#b38f00', 'CG'], robinet_gaz: ['#b38f00', 'G'], detector_gaz: ['#b38f00', 'DG'], curatare: ['#5f646b', 'V'], robinet_general: ['#2f6fb3', 'RG'] };
 export function draw2D(g2, toS, plan, show, scale) {
   g2.save();
   for (const r of plan.runs) {
@@ -408,8 +641,7 @@ export function draw2D(g2, toS, plan, show, scale) {
   g2.font = `700 ${Math.round(rr)}px system-ui, sans-serif`; g2.textAlign = 'center'; g2.textBaseline = 'middle';
   for (const p of plan.pts) {
     const s = SYM[p.kind]; if (!s) continue;
-    const g = ['rj45', 'tvpriza'].includes(p.kind) ? 'net' : ['robinet', 'boiler', 'racord'].includes(p.kind) ? 'apa' : 'el';
-    if (!show[g] && !(g === 'apa' && show.canal)) continue;
+    if (!show[groupOfPoint(p.kind)]) continue;
     const [sx, sy] = toS(p.x, p.y);
     g2.fillStyle = '#fff'; g2.strokeStyle = s[0]; g2.lineWidth = 1.5; g2.beginPath(); g2.arc(sx, sy, rr, 0, Math.PI * 2); g2.fill(); g2.stroke();
     g2.fillStyle = s[0]; g2.fillText(s[1], sx, sy + 0.5);

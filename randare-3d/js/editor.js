@@ -1743,7 +1743,7 @@ function disposeGroup(g) { g.traverse((o) => { if (o.geometry) o.geometry.dispos
 
 // ---------- instalații și verificarea ușilor ----------
 let instPlan = null, instGroups = [];
-function instState() { return Object.assign({ on: false, el: true, apa: true, canal: true, net: true, flow: true, doors: false }, P.env.inst || {}); }
+function instState() { return Object.assign({ on: false, el: true, apa: true, canal: true, net: true, gaz: true, flow: true, doors: false }, P.env.inst || {}); }
 function setInst(o) { P.env.inst = Object.assign(instState(), o); rebuild3D(); draw2D(); syncInstUI(); }
 function doorZones3D(L) {
   const g = new THREE.Group();
@@ -1760,10 +1760,12 @@ function syncInstUI() {
   if ($('#mInst').classList.contains('open')) renderInst();
 }
 function renderInst() {
-  const I = instState(), plan = INST.planHouse(P.levels, { slab: SLAB }), rows = INST.qtyRows(plan.total);
-  const G = { el: '⚡ Electricitate', apa: '💧 Apă', canal: '🚽 Canalizare', net: '🌐 Internet și TV', buc: '🔩 Piese (bucăți)' };
+  const I = instState(), plan = INST.planHouse(P.levels, { slab: SLAB, gaz: instState().gaz }), rows = INST.qtyRows(plan.total);
+  const G = { el: '⚡ Electricitate', apa: '💧 Apă', canal: '🚽 Canalizare', gaz: '🔥 Gaz', net: '🌐 Internet și TV', buc: '🔩 Piese (bucăți)' };
   const chk = (k, label) => `<label class="row" style="gap:6px"><input type="checkbox" data-inst="${k}" ${I[k] ? 'checked' : ''}> ${esc(t(label))}</label>`;
-  let h = `<div class="row" style="flex-wrap:wrap;gap:14px;margin-bottom:10px">${chk('on', 'Arată instalațiile în 3D și pe plan')}${chk('el', 'Electricitate')}${chk('apa', 'Apă')}${chk('canal', 'Canalizare')}${chk('net', 'Internet și TV')}${chk('flow', 'Apa curge (animație)')}</div>`;
+  let h = `<div class="row" style="flex-wrap:wrap;gap:14px;margin-bottom:10px">${chk('on', 'Arată instalațiile în 3D și pe plan')}${chk('el', 'Electricitate')}${chk('apa', 'Apă')}${chk('canal', 'Canalizare')}${chk('net', 'Internet și TV')}${chk('gaz', 'Gaz (plită și centrală pe gaz)')}${chk('flow', 'Apa curge (animație)')}</div>`;
+  if (plan.total.apartamente) h += `<p><b>🏢 ${plan.total.apartamente} ${esc(t('apartamente'))}</b>: ${esc(t('fiecare are tabloul lui electric, contor de apă, distribuitor, centrală și contor de gaz; coloanele blocului urcă prin casa scării.'))}</p>`;
+  h += `<p class="hint">${esc(t('Atinge orice țeavă, cablu, robinet sau priză în 3D ca să vezi ce este și cum se schimbă.'))}</p>`;
   h += `<table class="qty"><tbody>`;
   for (const g of Object.keys(G)) {
     const rs = rows.filter((r) => r.g === g); if (!rs.length) continue;
@@ -1777,6 +1779,7 @@ function renderInst() {
   if (!res.length) h += `<p class="hint">${esc(t('Nu există uși pe acest nivel.'))}</p>`;
   else if (!bad.length) h += `<p>✅ ${esc(t('Toate ușile au cel puțin 90 cm liberi în față, pe ambele părți.'))} (${res.length / 2 | 0} ${esc(t('uși'))})</p>`;
   else h += `<ul>` + bad.map((z) => `<li>⚠ ${esc(t(STYLE_NAMES[z.o.style] || 'Ușă'))}, ${Math.round(z.o.w * 100)} cm: ${z.hits.map((x) => esc(t((BY_TYPE[x.it.type] || {}).name || x.it.type)) + (INST.FIXED.test(x.it.type) ? ` <small>(${esc(t('fix: mută ușa'))})</small>` : '')).join(', ')} <button class="btn" data-door-sel="${z.hits[0].it.id}">${esc(t('Arată'))}</button></li>`).join('') + `</ul>`;
+  h += `<h3 style="margin:16px 0 6px">🔧 ${esc(t('Cum se schimbă și se repară'))}</h3>` + INST.MAINTENANCE.map(([a, b]) => `<details style="margin:4px 0"><summary><b>${esc(t(a))}</b></summary><p style="margin:4px 0 8px">${esc(t(b))}</p></details>`).join('');
   $('#instBody').innerHTML = h;
   $$('#instBody [data-inst]').forEach((el) => el.addEventListener('change', () => setInst({ [el.dataset.inst]: el.checked })));
   const fx = $('#doorFix'); if (fx) fx.addEventListener('click', () => { const mv = INST.fixDoors(P.levels[P.cur]); toast(`${t('Obiecte mutate')}: ${mv.length}`); changed(); renderInst(); });
@@ -1792,7 +1795,7 @@ function rebuild3D() { invalidate();
   const show = (P.env.allLevels || P.env.explode) && !P.env.cutaway ? last : keep;
   const GAP = P.env.explode ? 2.4 : 0;
   const IN = instState(); instGroups = [];
-  instPlan = IN.on ? INST.planHouse(P.levels, { slab: SLAB }) : null;
+  instPlan = IN.on ? INST.planHouse(P.levels, { slab: SLAB, gaz: instState().gaz }) : null;
   try {
     for (let i = 0; i <= show; i++) {
       P.cur = i;
@@ -2451,6 +2454,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
+  if (instGroups.length) { const ih = ray.intersectObjects(instGroups, true).find((h) => h.object.userData.instLabel); if (ih) { toast(t(ih.object.userData.instLabel), 6000); return; } }
   const hit = ray.intersectObjects(world.children, true).find((h) => h.object.userData.ref);
   sel = hit ? hit.object.userData.ref : null;
   renderProps(); draw2D(); highlight3D();
@@ -3739,7 +3743,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 let toastT;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 
 new ResizeObserver(() => { resize2D(); resize3D(); }).observe($('#stage'));
 
@@ -4115,6 +4119,6 @@ loop();
 window.planora = {
   get project() { return P; }, costData, scene, loadTemplate, setCam, renderPhoto, renderPanorama, recordTour, tourPlan, tourSet, setLevel, addLevel, setWalk, get walk() { return walk; },
   setEnv(o) { Object.assign(P.env, o); rebuild3D(); applyEnv(); renderProps(); },
-  instalatii: () => INST.planHouse(P.levels, { slab: SLAB }), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, setInst,
+  instalatii: () => INST.planHouse(P.levels, { slab: SLAB, gaz: instState().gaz }), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, setInst,
   camera, controls, presentationBoard, plan3D, frontView, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
 };
