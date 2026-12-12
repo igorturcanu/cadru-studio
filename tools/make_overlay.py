@@ -70,7 +70,7 @@ def pill(dr, box, fill, text, f, tcolor, icon=None, outline=None):
 
 def cta_row(W, H, avatar, name, message):
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    k = W / 1920
+    k = W / 1920 if W >= H else W / 1080      # vertical (Short): butoane mari, pe toată lățimea
     bh = int(86 * k)
     d = int(118 * k)
     f_btn = font(BOLD, int(36 * k))
@@ -78,7 +78,7 @@ def cta_row(W, H, avatar, name, message):
     gap = int(26 * k)
     total = sum(widths) + gap * 3
     x = (W - total) // 2
-    cy = int(H * 0.66)                      # puțin sub mijloc
+    cy = int(H * (0.66 if W >= H else 0.6))  # puțin sub mijloc; la Short mai sus, peste butoanele YouTube nu
     # fundal discret, ca butoanele să se vadă pe orice imagine
     shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     sd = ImageDraw.Draw(shadow)

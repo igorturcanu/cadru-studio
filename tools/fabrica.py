@@ -18,6 +18,11 @@ Face TOT, de la temă la fișierul gata de urcat, și verifică rezultatul:
   python3 tools/fabrica.py --out iesire                      # alege singur tema următoare
   python3 tools/fabrica.py --tema "..." --schimbari "muzică mai lentă, fără ceață" --out iesire
 
+Programul pe 60 de zile (program-fabrica.json): fără --tema, fabrica ia tema zilei din program.
+  python3 tools/fabrica.py --format short --out iesire          # Shortul de azi: 58 s, 1080x1920, 6 poze verticale
+  python3 tools/fabrica.py --format short --zi 2026-12-20 --out iesire
+  python3 tools/fabrica.py --out iesire                         # clipul de 3 ore: azi sau următoarea zi cu „3 ore”
+
 Test fără chei și fără internet (poze și sunete false, 6 minute):
   python3 tools/fabrica.py --test --hours 0.1 --out /tmp/test_fabrica
 """
@@ -161,6 +166,30 @@ def descarca(url, dest, headers=None):
 # ----------------------------------------------------------------------------
 # 1. Tema și planul
 # ----------------------------------------------------------------------------
+PROGRAM = REPO / "program-fabrica.json"
+
+
+def zi_azi():
+    """Data de azi la Igor (Olanda), ca AAAA-LL-ZZ."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("Europe/Amsterdam")).strftime("%Y-%m-%d")
+    except Exception:
+        return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def rand_program(zi, lung):
+    """Rândul din programul pe 60 de zile (program-fabrica.json).
+    Short: rândul zilei. Clip de 3 ore: rândul zilei, dacă are „3 ore”, altfel următoarea zi cu clip de 3 ore."""
+    try:
+        rows = sorted(json.loads(PROGRAM.read_text())["rows"], key=lambda r: r.get("zi", ""))
+    except Exception:
+        return None
+    if lung:
+        return next((r for r in rows if r.get("zi", "") >= zi and "3 ore" in str(r.get("format", ""))), None)
+    return next((r for r in rows if r.get("zi") == zi), None)
+
+
 def alege_tema(istoric):
     folosite = {str(x.get("tema", "")).lower() for x in istoric}
     teme_fisier = REPO / "tools" / "fabrica_teme.txt"
@@ -171,9 +200,24 @@ def alege_tema(istoric):
     return (libere or teme)[0] if libere else random.choice(teme)
 
 
-def fa_planul(client, tema, schimbari, deja):
-    prompt = f"""Ești regizorul canalului YouTube „{CANAL}”: clipuri de 3 ore cu poze de natură 4K, treceri lente și pian original liniștit.
+def fa_planul(client, tema, schimbari, deja, program=None, short=False):
+    din_program = ""
+    if program:
+        din_program = (f"Din programul lui Igor pe 60 de zile, ziua {program.get('zi')} ({program.get('ziua')}): "
+                       f"titlul propus „{program.get('titlu', '')}”; pozele: {program.get('imagini', '')} "
+                       f"Culorile: {program.get('culori', '')}. Etichetele propuse: {program.get('etichete', '')}. "
+                       "Pornește de la ele (le poți face mai bune). Pozele rămân clare și colorate chiar dacă tema pomenește ceața.")
+    if short:
+        ce_fel = f"un YouTube Short de 58 de secunde, vertical 9:16, cu 6 poze de natură, treceri lente și pian original liniștit"
+        regula_titlu = "titlu în engleză, sub 70 de caractere, cu un emoji potrivit, se termină cu #shorts"
+        nr_poze, unghi = 10, "poze VERTICALE (portret), variate (unghi, oră, detaliu)"
+    else:
+        ce_fel = "un clip de 3 ore cu poze de natură 4K, treceri lente și pian original liniștit"
+        regula_titlu = "titlu în engleză, sub 70 de caractere, începe cu expresia căutată (ex. Relaxing Piano), se termină cu • 3 Hours"
+        nr_poze, unghi = 22, "variate (unghi, oră, detaliu)"
+    prompt = f"""Ești regizorul canalului YouTube „{CANAL}”. Acum faci {ce_fel}.
 Tema clipului (în română): {tema}
+{din_program}
 {('Schimbări cerute de Igor față de varianta trecută: ' + schimbari) if schimbari else ''}
 Clipuri deja făcute (nu repeta titlurile): {deja}
 
@@ -184,15 +228,17 @@ Răspunde DOAR cu JSON:
 {{
  "tema_en": "tema în engleză, 3-6 cuvinte",
  "slug": "2-4 cuvinte în engleză cu cratimă, ex. misty-mountain-lake",
- "cautari": ["8 căutări scurte în engleză pentru Unsplash, toate pe aceeași temă, variate (unghi, oră, detaliu)"],
- "prompturi_poze": ["22 de descrieri în engleză pentru poze generate, fiecare alt moment/unghi al temei, fără oameni și fără text"],
+ "cautari": ["8 căutări scurte în engleză pentru Unsplash, toate pe aceeași temă, {unghi}"],
+ "prompturi_poze": ["{nr_poze} descrieri în engleză pentru poze generate, fiecare alt moment/unghi al temei, fără oameni și fără text"],
  "muzica": "prompt în engleză pentru Lyria: slow solo piano ..., fără tobe, fără voce",
  "bpm": 60,
  "sunet": "unul din: water, rain, wind, none (sunetul de natură potrivit temei)",
  "se_vede": "o propoziție în română: ce se vede",
- "titlu": "titlu în engleză, sub 70 de caractere, începe cu expresia căutată (ex. Relaxing Piano), se termină cu • 3 Hours",
+ "titlu": "{regula_titlu}",
+ "titlu_ro": "traducerea titlului în română",
  "titluri_rezerva": ["2 titluri de rezervă"],
  "descriere_inceput": "2 rânduri în engleză: expresia căutată și ce primește omul (somn, lectură, concentrare)",
+ "descriere_ro": "traducerea în română a celor 2 rânduri",
  "pentru_ce": ["4 scurte în engleză: falling asleep, reading and studying, ..."],
  "hashtaguri": ["#relaxingmusic", "#...", "#..."],
  "etichete": ["20-28 etichete în engleză, de la exacte la largi, include «Sounds and Dreamscapes»"]
@@ -214,19 +260,19 @@ Răspunde DOAR cu JSON:
 # ----------------------------------------------------------------------------
 # 2-3. Pozele și controlul lor
 # ----------------------------------------------------------------------------
-def poze_unsplash(plan, dest, n, key):
+def poze_unsplash(plan, dest, n, key, vertical=False):
     h = {"Authorization": f"Client-ID {key}", "Accept-Version": "v1"}
     vazute, candidati = set(), []
     for q in plan["cautari"]:
         url = ("https://api.unsplash.com/search/photos?" +
-               urllib.parse.urlencode({"query": q, "orientation": "landscape", "per_page": 12, "content_filter": "high"}))
+               urllib.parse.urlencode({"query": q, "orientation": "portrait" if vertical else "landscape", "per_page": 12, "content_filter": "high"}))
         try:
             res = http_json(url, h).get("results", [])
         except Exception as e:
             log("   Unsplash:", e)
             continue
         for p in res:
-            if p["id"] in vazute or p.get("width", 0) < 2400:
+            if p["id"] in vazute or max(p.get("width", 0), p.get("height", 0)) < 2400:
                 continue
             text = " ".join(str(p.get(k) or "") for k in ("description", "alt_description"))
             if INTERZIS.search(text) or CEATA.search(text):
@@ -240,7 +286,8 @@ def poze_unsplash(plan, dest, n, key):
             break
         f = dest / f"u_{len(poze):02d}_{p['id']}.jpg"
         try:
-            descarca(p["urls"]["raw"] + "&w=1920&h=1080&fit=crop&crop=entropy&q=85&fm=jpg", f)
+            marime = "&w=1080&h=1920" if vertical else "&w=1920&h=1080"
+            descarca(p["urls"]["raw"] + marime + "&fit=crop&crop=entropy&q=85&fm=jpg", f)
             try:                         # regula Unsplash: anunțăm descărcarea
                 http_json(p["links"]["download_location"], h)
             except Exception:
@@ -251,19 +298,19 @@ def poze_unsplash(plan, dest, n, key):
     return poze
 
 
-def poze_gemini(client, plan, dest, n):
+def poze_gemini(client, plan, dest, n, vertical=False):
     from google.genai import types
     import base64
     descopera_modele(client)
     model = MODEL_BUN.get("imagine", IMAGE_MODELE[0])
     stil = ("photorealistic, ultra detailed, vivid saturated natural colors, crisp and sharp, clear air, bright light, "
-            "no fog, no mist, no haze, serene, no people, no text, no watermark, 16:9 landscape")
+            "no fog, no mist, no haze, serene, no people, no text, no watermark, " + ("9:16 vertical portrait" if vertical else "16:9 landscape"))
     poze = []
     for i, pr in enumerate(plan["prompturi_poze"][: n + 4]):
         f = dest / f"g_{i:02d}.png"
         try:
             cfg = types.GenerateContentConfig(response_modalities=["TEXT", "IMAGE"],
-                                              image_config=types.ImageConfig(aspect_ratio="16:9"))
+                                              image_config=types.ImageConfig(aspect_ratio="9:16" if vertical else "16:9"))
             r = client.models.generate_content(model=model, contents=f"{pr}. {stil}", config=cfg)
             for part in r.candidates[0].content.parts:
                 if getattr(part, "inline_data", None) and part.inline_data.data:
@@ -315,7 +362,7 @@ def controleaza_poze(client, poze, tema_en, n):
             continue
         mic = p["fisier"].with_suffix(".mic.jpg")
         run(["ffmpeg", "-y", "-v", "error", "-i", p["fisier"], "-vf", "scale=768:-2", mic])
-        intrebare = (f"This photo is for a calm 3-hour relaxation video about: {tema_en}. Answer ONLY JSON "
+        intrebare = (f"This photo is for a calm relaxation video about: {tema_en}. Answer ONLY JSON "
                      '{"ok": true/false, "motiv": "scurt, în română"}. ok=false if: people or faces are visible, '
                      "any text/logo/watermark, holiday decorations (Christmas trees, festive lights, wreaths, pumpkins, "
                      "fireworks), blurry, soft or out of focus, fog/mist/haze/smoke, grey overcast or washed-out dull colors, "
@@ -395,6 +442,121 @@ def fals(work, n, secunde_piesa):
     return poze
 
 
+def main_short(a, out, work, plan, raport, verifica, client, tema):
+    """Shortul zilei: 58 s, 1080x1920, 6 poze verticale, o piesă de pian nouă, butoanele canalului la început."""
+    n = max(4, min(a.poze, 7))
+    brute = work / "poze_brute"
+    brute.mkdir(exist_ok=True)
+    if a.test:
+        poze = fals(work, n, 75)
+        bune, respinse = poze[:n], []
+    else:
+        key = os.environ.get("UNSPLASH_ACCESS_KEY")
+        poze = poze_unsplash(plan, brute, n, key, vertical=True) if key else []
+        if len(poze) < n:
+            log("Pozele verticale de pe Unsplash nu ajung; generez cu Gemini.")
+            poze += poze_gemini(client, plan, brute, n - len(poze), vertical=True)
+        bune, respinse = controleaza_poze(client, poze, plan["tema_en"], n)
+    verifica("Pozele", len(bune) >= 4, f"{len(bune)} bune, {len(respinse)} respinse la control")
+    if len(bune) < 3:
+        raport["eroare"] = "Prea puține poze bune pentru Short."
+        (out / "rezultat.json").write_text(json.dumps(raport, ensure_ascii=False, indent=1, default=str))
+        sys.exit(raport["eroare"])
+    imagini = work / "imagini"
+    shutil.rmtree(imagini, ignore_errors=True)
+    imagini.mkdir()
+    for i, p in enumerate(bune):
+        run(["ffmpeg", "-y", "-v", "error", "-i", p["fisier"], "-q:v", "2", imagini / f"img_{i:02d}.jpg"])
+
+    # o piesă nouă de pian (sau două, ca să avem de unde alege)
+    import make_video as mv
+    os.chdir(work)
+    mv.MUSIC_DIR = Path("muzica")
+    if not a.test:
+        mv.MUSIC_PROMPT = plan["muzica"] + ", slow, calm, beautiful melody, no drums, no vocals"
+        if MODEL_BUN.get("lyria"):
+            mv.MUSIC_MODEL = MODEL_BUN["lyria"]
+        mv.MUSIC_BPM = plan["bpm"]
+        mv.make_music(Namespace(music_dir=None, tracks=2, track_seconds=75))
+    piese = [p for p in controleaza_piese(work / "muzica") if p["ok"]]
+    verifica("Muzica", bool(piese), f"{len(piese)} piese bune (durată, volum, fără tăceri)")
+    if not piese:
+        raport["eroare"] = "Lyria nu a dat nicio piesă bună pentru Short."
+        (out / "rezultat.json").write_text(json.dumps(raport, ensure_ascii=False, indent=1, default=str))
+        sys.exit(raport["eroare"])
+    piesa = work / "piesa.wav"
+    run(["ffmpeg", "-y", "-v", "error", "-i", work / "muzica" / piese[0]["fisier"],
+         "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000", "-ac", "2", piesa])
+
+    # montajul: butoanele canalului în primele 10 s, cadrul cu logo la final
+    cta = work / "cta.png"
+    avatar = ["--avatar", str(LOGO)] if LOGO.exists() else []
+    run([sys.executable, AICI / "make_overlay.py", *avatar, "--size", "1080x1920", "--out", cta])
+    final = REPO / "media" / "short-final.jpg"           # poza de final a lui Igor, dacă o pune în repo
+    video = out / "short.mp4"
+    run([sys.executable, AICI / "make_short.py", "--images", imagini, "--audio", piesa, "--audio-start", 0,
+         *avatar, "--hook", "", "--end-text", "Subscribe for more calm music", "--size", "1080x1920",
+         "--fps", 30, "--seconds", 58, "--zoom", 0.04, "--cta", cta, "--cta-start", 0.5, "--cta-seconds", 10,
+         *(["--final", final] if final.exists() else []), "--work", work / "short", "--out", video])
+
+    # control final
+    d = durata(video)
+    verifica("Durata", 57 <= d <= 59.5, f"{d:.1f} s")
+    wh = probe(video, "stream=width,height").split()
+    verifica("Format vertical 9:16", wh[:2] == ["1080", "1920"], "x".join(wh[:2]))
+    vol = lufs(video, 3, 50)
+    verifica("Volumul", vol is not None and -22 <= vol <= -10, f"{vol:.1f} LUFS" if vol is not None else "?")
+    neg = cadre_negre(video)
+    verifica("Fără ecran negru", neg == 0, f"{neg} bucăți negre")
+    mar = video.stat().st_size
+
+    # livrabile
+    run(["ffmpeg", "-y", "-v", "error", "-ss", 2, "-i", video, "-frames:v", "1", "-vf", "scale=720:1280", "-q:v", "2",
+         out / "miniatura.jpg"])
+    lst = sorted(imagini.iterdir())
+    ins = []
+    for f in lst:
+        ins += ["-i", f]
+    flt = ";".join(f"[{i}:v]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,setsar=1[s{i}]" for i in range(len(lst)))
+    lay = "|".join(f"{i * 270}_0" for i in range(len(lst)))
+    run(["ffmpeg", "-y", "-v", "error", *ins, "-filter_complex",
+         flt + ";" + "".join(f"[s{i}]" for i in range(len(lst))) + f"xstack=inputs={len(lst)}:layout={lay}[o]",
+         "-map", "[o]", "-frames:v", "1", "-q:v", "3", out / "poze.jpg"])
+    credite = [p["credit"] for p in bune if p.get("credit")]
+    descr = [plan["descriere_inceput"].strip(), "",
+             f"🌿 {plan['tema_en'].capitalize()} · 🎹 original calm piano", "",
+             "👍 Like, subscribe to Sounds and Dreamscapes and share it with someone who needs a calm moment.", "",
+             " ".join((plan.get("hashtaguri", [])[:3]) + ["#shorts"])]
+    if plan.get("descriere_ro"):
+        descr += ["", "🇷🇴 RO: " + plan["descriere_ro"].strip()]
+    descr += ["", ("📷 Photos: Unsplash — " + "; ".join(credite)) if credite else "🖼️ Images: created with AI for Sounds and Dreamscapes",
+              "🎵 Music: original piano created with Google Lyria (AI) for Sounds and Dreamscapes"]
+    etichete = list(dict.fromkeys([e.strip() for e in plan.get("etichete", []) if e.strip()] + [CANAL, "shorts"]))[:30]
+    titlu = plan["titlu"] if "#shorts" in plan["titlu"].lower() else (plan["titlu"][:90] + " #shorts")
+    texte = (f"TITLU:\n{titlu}\n\n" + (f"TITLUL ÎN ROMÂNĂ (doar pentru tine):\n{plan['titlu_ro']}\n\n" if plan.get("titlu_ro") else "") +
+             "DESCRIERE:\n" + "\n".join(descr) + "\n\nETICHETE:\n" + ", ".join(etichete) + "\n\n"
+             "COMENTARIU FIXAT:\nWhere are you listening from today? 🌍 Subscribe for a new calm moment every day. ✨\n")
+    (out / "texte.txt").write_text(texte)
+    verifica("Textele", len(titlu) <= 100 and not INTERZIS.search(texte), f"titlu {len(titlu)} caractere")
+
+    r = [f"# Raport Short: {titlu}", "", f"**Tema:** {tema}" + (f"  \n**Ziua din program:** {raport.get('program_nr')} ({raport.get('program_zi')})" if raport.get("program_zi") else ""),
+         f"**Durata:** {d:.1f} s · **Mărimea:** {mar / 1e6:.1f} MB · 1080×1920", "", "## Verificări", ""] + \
+        [("✅ " if v["ok"] else "❌ ") + f"**{v['nume']}** — {v['detalii']}" for v in raport["verificari"]] + \
+        ["", f"{len(bune)} poze verticale cu zoom foarte lent și treceri line; butoanele canalului (logo, LIKE, SUBSCRIBE) în primele 10 s, "
+         "puse mai sus, ca să nu se suprapună cu butoanele YouTube; la final cadrul cu logo-ul și SUBSCRIBE."
+         + (" Ultima poză: poza ta de final (media/short-final.jpg)." if final.exists() else ""), ""]
+    if respinse:
+        r += ["Respinse la control:", ""] + [f"- {Path(p['fisier']).name}: {p.get('motiv', '')}" for p in respinse] + [""]
+    (out / "raport.md").write_text("\n".join(r) + "\n")
+    raport["ok"] = all(v["ok"] for v in raport["verificari"])
+    raport.update({"titlu": titlu, "slug": plan.get("slug", "short"), "durata": round(d), "marime": mar,
+                   "se_vede": plan.get("se_vede", ""), "credite": credite, "piese": 1, "poze": len(bune), "sunet": None,
+                   "gata": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    (out / "rezultat.json").write_text(json.dumps(raport, ensure_ascii=False, indent=1, default=str))
+    shutil.rmtree(work, ignore_errors=True)
+    log("\nGATA Short:", out, "· verificări:", "toate trecute" if raport["ok"] else "unele au picat (vezi raport.md)")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tema", default="")
@@ -406,6 +568,8 @@ def main():
     ap.add_argument("--secunde-piesa", type=int, default=180)
     ap.add_argument("--maxrate", default="1.2M", help="1.2M ține 3 ore 1080p sub 2 GB")
     ap.add_argument("--test", action="store_true", help="fără chei și fără internet")
+    ap.add_argument("--format", choices=["lung", "short"], default="lung", help="lung = 3 ore 16:9; short = 58 s 9:16")
+    ap.add_argument("--zi", default="", help="ziua din programul pe 60 de zile (AAAA-LL-ZZ); gol = azi")
     a = ap.parse_args()
 
     out = Path(a.out).resolve()
@@ -413,9 +577,16 @@ def main():
     work.mkdir(parents=True, exist_ok=True)
     istoric_f = REPO / "fabrica" / "istoric.json"
     istoric = json.loads(istoric_f.read_text()) if istoric_f.exists() else []
-    tema = a.tema.strip() or alege_tema(istoric)
+    zi = a.zi.strip() or zi_azi()
+    rand = rand_program(zi, a.format == "lung")
+    if a.tema.strip() and rand and a.tema.strip().lower() != str(rand.get("tema", "")).lower():
+        rand = None                      # tema dată de mână (ex. „Refă”) are întâietate față de program
+    tema = a.tema.strip() or (rand or {}).get("tema") or alege_tema(istoric)
     raport = {"tema": tema, "schimbari": a.schimbari, "inceput": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-              "verificari": [], "ok": False}
+              "verificari": [], "ok": False, "format": a.format,
+              "program_zi": (rand or {}).get("zi"), "program_nr": (rand or {}).get("nr")}
+    if rand:
+        log(f"Din program: ziua {rand.get('nr')} ({rand.get('zi')}, {rand.get('ziua')}) · {rand.get('format')} · {tema}")
 
     def verifica(nume, ok, detalii=""):
         raport["verificari"].append({"nume": nume, "ok": bool(ok), "detalii": detalii})
@@ -430,14 +601,19 @@ def main():
     if a.test:
         client = None
         plan = {"tema_en": "test theme", "slug": "test", "cautari": [], "prompturi_poze": [], "muzica": "test",
-                "bpm": 60, "sunet": "water", "se_vede": "Poze de test.", "titlu": "Relaxing Piano Test • 3 Hours",
-                "titluri_rezerva": [], "descriere_inceput": "Relaxing piano music for a calm test.\nThree hours of test.",
+                "bpm": 60, "sunet": "water", "se_vede": "Poze de test.",
+                "titlu": "Calm Test Lake 🌊 Relaxing Piano #shorts" if a.format == "short" else "Relaxing Piano Test • 3 Hours",
+                "titlu_ro": "Lac de test 🌊 Pian relaxant", "titluri_rezerva": [],
+                "descriere_inceput": "Relaxing piano music for a calm test.\nThree hours of test.",
+                "descriere_ro": "Muzică relaxantă de pian pentru un test liniștit.",
                 "pentru_ce": ["testing"], "hashtaguri": ["#test"], "etichete": ["test", CANAL]}
     else:
         client = gemini()
-        plan = fa_planul(client, tema, a.schimbari, "; ".join(deja[-30:]))
+        plan = fa_planul(client, tema, a.schimbari, "; ".join(deja[-30:]), program=rand, short=a.format == "short")
     raport["plan"] = plan
     verifica("Planul clipului", True, plan["titlu"])
+    if a.format == "short":
+        return main_short(a, out, work, plan, raport, verifica, client, tema)
 
     # 2-3. poze
     brute = work / "poze_brute"
@@ -562,10 +738,13 @@ def main():
         descr += ["🖼️ Images: created with AI (Google Gemini) for Sounds and Dreamscapes"]
     descr += ["🎵 Music: original piano created with Google Lyria (AI) for Sounds and Dreamscapes", "", CTA, "",
               " ".join(plan.get("hashtaguri", [])[:3])]
+    if plan.get("descriere_ro"):
+        descr += ["", "🇷🇴 RO: " + plan["descriere_ro"].strip()]
     if credite:
         descr += ["", "Photo credits:"] + credite
     etichete = list(dict.fromkeys([e.strip() for e in plan.get("etichete", []) if e.strip()] + [CANAL]))[:30]
-    texte = f"TITLU:\n{plan['titlu']}\n\nTITLURI DE REZERVĂ:\n" + "\n".join(plan.get("titluri_rezerva", [])) + \
+    texte = f"TITLU:\n{plan['titlu']}\n\n" + (f"TITLUL ÎN ROMÂNĂ (doar pentru tine):\n{plan['titlu_ro']}\n\n" if plan.get("titlu_ro") else "") + \
+            "TITLURI DE REZERVĂ:\n" + "\n".join(plan.get("titluri_rezerva", [])) + \
             "\n\nDESCRIERE:\n" + "\n".join(descr) + "\n\nETICHETE:\n" + ", ".join(etichete) + "\n"
     (out / "texte.txt").write_text(texte)
     verifica("Textele", len(plan["titlu"]) <= 100 and not INTERZIS.search(texte), f"titlu {len(plan['titlu'])} caractere")

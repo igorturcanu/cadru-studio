@@ -1,18 +1,26 @@
-# Fabrica automată: face singură un clip relaxant de 3 ore, îl verifică și îl pune la descărcat.
-# Pornește: luni, miercuri și vineri dimineața; sau la cerere (Actions → Fabrica → Run workflow);
-# sau când deschizi un „issue” cu titlul „Refă: …” ori „Clip nou: …” (din panou, cu un buton).
+# Fabrica automată: urmează programul pe 60 de zile (program-fabrica.json).
+# În fiecare noapte (3:17 la Igor) face Shortul zilei (58 s, 9:16), iar miercurea și duminica și clipul de 3 ore,
+# le verifică și le pune la descărcat (GitHub Releases) cu titlul, descrierea și etichetele gata. Igor doar verifică și urcă.
+# Pornește și la cerere (Actions → Fabrica → Run workflow), sau când deschizi un „issue” „Refă: …” ori „Clip nou: …”.
 name: Fabrica
 
 on:
   schedule:
-    - cron: "17 2 * * 1,3,5"
+    - cron: "17 2 * * *"
   workflow_dispatch:
     inputs:
       tema:
-        description: "Tema clipului (gol = o alege singură)"
+        description: "Tema clipului (gol = tema din program)"
         required: false
       schimbari:
         description: "Ce să fie altfel (pentru „Refă”)"
+        required: false
+      format:
+        description: "lung (3 ore) sau short (58 s)"
+        required: false
+        default: "lung"
+      zi:
+        description: "Ziua din program, AAAA-LL-ZZ (gol = azi)"
         required: false
   issues:
     types: [opened]
@@ -26,11 +34,91 @@ permissions:
   issues: write
 
 jobs:
-  clip:
+  program:
     if: >-
       github.event_name != 'issues' ||
       (github.event.issue.user.login == github.repository_owner &&
        (startsWith(github.event.issue.title, 'Refă') || startsWith(github.event.issue.title, 'Clip nou')))
+    runs-on: ubuntu-latest
+    outputs:
+      lung: ${{ steps.p.outputs.lung }}
+      short: ${{ steps.p.outputs.short }}
+      zi: ${{ steps.p.outputs.zi }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ce e de făcut azi, după program
+        id: p
+        env:
+          EV: ${{ github.event_name }}
+          FORMAT_IN: ${{ github.event.inputs.format }}
+          ZI_IN: ${{ github.event.inputs.zi }}
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          from datetime import datetime, timedelta, timezone
+          from zoneinfo import ZoneInfo
+          acum = datetime.now(ZoneInfo("Europe/Amsterdam"))
+          zi = (os.environ.get("ZI_IN") or "").strip() or acum.strftime("%Y-%m-%d")
+          rows = json.load(open("program-fabrica.json"))["rows"]
+          rand = next((r for r in rows if r["zi"] == zi), None)
+          try:
+              ist = json.load(open("fabrica/istoric.json"))
+          except Exception:
+              ist = []
+          ev = os.environ["EV"]
+          if ev == "schedule":
+              if rand:
+                  short, lung = True, "3 ore" in rand["format"]
+              else:                                  # după cele 60 de zile: clipul de 3 ore miercurea și duminica, cu temă aleasă singură
+                  short, lung = False, acum.weekday() in (2, 6)
+              # nu face de două ori: Short deja făcut pentru ziua asta / clip de 3 ore făcut în ultimele 36 de ore
+              if any(x.get("format") == "short" and x.get("program_zi") == zi for x in ist):
+                  short = False
+              prag = datetime.now(timezone.utc) - timedelta(hours=36)
+              if any(x.get("format", "lung") == "lung" and datetime.fromisoformat(x["data"]) >= prag for x in ist if x.get("data")):
+                  lung = False
+          elif ev == "workflow_dispatch":
+              f = (os.environ.get("FORMAT_IN") or "lung").strip().lower()
+              short, lung = f == "short", f != "short"
+          else:
+              short, lung = False, True
+          with open(os.environ["GITHUB_OUTPUT"], "a") as o:
+              o.write(f"lung={'da' if lung else 'nu'}\nshort={'da' if short else 'nu'}\nzi={zi}\n")
+          print("Ziua", zi, "·", (rand or {}).get("format", "nu e în program"), "· Short:", short, "· 3 ore:", lung)
+          EOF
+
+  short:
+    needs: program
+    if: needs.program.outputs.short == 'da'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unelte
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install -q google-genai pillow numpy
+      - name: Face Shortul zilei
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          TEMA: ${{ github.event.inputs.tema }}
+          SCHIMBARI: ${{ github.event.inputs.schimbari }}
+          ZI: ${{ needs.program.outputs.zi }}
+        run: python tools/fabrica.py --format short --out iesire --tema "$TEMA" --schimbari "$SCHIMBARI" --zi "$ZI"
+      - name: Pune Shortul la descărcat
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/fabrica_livrare.py iesire
+
+  clip:
+    needs: [program, short]
+    if: >-
+      always() && needs.program.result == 'success' && needs.program.outputs.lung == 'da'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -86,7 +174,8 @@ jobs:
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
           TEMA: ${{ steps.cerere.outputs.tema }}
           SCHIMBARI: ${{ steps.cerere.outputs.schimbari }}
-        run: python tools/fabrica.py --out iesire --tema "$TEMA" --schimbari "$SCHIMBARI"
+          ZI: ${{ needs.program.outputs.zi }}
+        run: python tools/fabrica.py --out iesire --tema "$TEMA" --schimbari "$SCHIMBARI" --zi "$ZI"
 
       - name: Pune clipul la descărcat și pe site
         id: livrare
