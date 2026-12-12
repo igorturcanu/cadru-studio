@@ -13,7 +13,7 @@ Repo-ul are două aplicații web statice, publicate pe GitHub Pages:
 
 6. **Nu spui „gata” înainte să rulezi verificarea.** Rulezi testele sau comanda care dovedește schimbarea și spui rezultatul real. Dacă nu ai putut rula ceva, spui asta clar.
 7. **Cereri de confirmare la comenzi care șterg** (`rm -rf`, `git reset --hard`, ștergeri de foldere sau de ramuri): întrebi înainte și spui exact ce se șterge.
-8. **Economie de citit:** nu citești și nu cauți în `media/`, `muzica/`, `randare-3d/vendor/` și `test-out/` decât dacă sarcina cere asta (sunt fișiere mari sau gata făcute, fără cod de editat).
+8. **Economie de citit:** nu citești și nu cauți în `media/`, `muzica/mostre/`, `muzica/samples/` și `randare-3d/vendor/` decât dacă sarcina cere asta (sunt imagini, sunete și biblioteci gata făcute, fără cod de editat). Restul din `muzica/` (aplicația și `server/`) e cod și se citește normal.
 
 ## Înainte de PR (Planora)
 - `node randare-3d/tools/test-editor.mjs` trebuie să treacă (are nevoie de `npm i --no-save playwright && npx playwright install chromium`). Testele rulează și automat pe GitHub la fiecare PR (`.github/workflows/teste-planora.yml`).
