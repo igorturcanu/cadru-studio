@@ -6,6 +6,7 @@ import { KIT_HANDLES, KIT_FRONTS } from './furniture.js';
 import { KITCHENS, BATHS, KITCHEN_TYPES, BATH_TYPES, GARDENS, gardenFromText, BEDROOMS, BEDROOM_TYPES } from './layouts.js';
 import { entranceDoor, interiorDoor, garageDoor, windowExtras, windowCurtain, ENTRANCE_STYLES, INTERIOR_NEW, GARAGE_STYLES, WINDOW_NEW, CURTAINS, isGarage, ROLE_STYLES } from './openings.js';
 import { DOOR_SHOP, CHECKED as DOOR_CHECKED } from './usi-magazin.js';
+import * as VOCE from './voce.js';
 import { REGIONS, PRICES, TOOLS, ROOF_COVERS, PRICE_INFO, applyPriceFile, costLines } from './costs.js';
 import { flowerBedZone } from './natural.js';
 import { skyTexture as natureSky, treeLine, grassField } from './nature.js';
@@ -2766,6 +2767,186 @@ function setCam(kind) {
 $$('#camBtns .chip').forEach((b) => b.addEventListener('click', () => setCam(b.dataset.cam)));
 $('#hqBtn').addEventListener('click', () => { P.env.hq = !P.env.hq; $('#hqBtn').classList.toggle('on', P.env.hq); commit(); });
 $('#explodeBtn').addEventListener('click', () => { P.env.explode = !P.env.explode; if (P.env.explode) { P.env.cutaway = false; $('#cutBtn').classList.remove('on'); } $('#explodeBtn').classList.toggle('on', !!P.env.explode); rebuild3D(); commit(); });
+
+// ---------- comenzi pe voce: „schimbă gardul spre vecini”, „bucătăria albă”, „pune acoperiș în patru ape” ----------
+const FENCE_TYPES = CATALOG.filter((c) => /^gard/.test(c.type)).map((c) => [c.type, c.name]);
+const GATE_TYPES = CATALOG.filter((c) => /^poarta/.test(c.type)).map((c) => [c.type, c.name]);
+function voiceCtx() {
+  return {
+    rooms: [...new Set(P.levels.flatMap((L) => L.rooms.map((r) => r.name)))], fences: FENCE_TYPES, gates: GATE_TYPES,
+    doorStyles: DOOR_STYLES.map((k) => [k, STYLE_NAMES[k] || k]), windowStyles: WINDOW_STYLES.map((k) => [k, STYLE_NAMES[k] || k]),
+    frameColors: Object.entries(FRAME_COLORS).map(([k, [n]]) => [k, n]), handles: Object.entries(HANDLES).map(([k, [n]]) => [k, n]),
+    kitHandles: Object.entries(KIT_HANDLES).map(([k, [n]]) => [k, n]), floors: Object.entries(FLOORS).map(([k, f]) => [k, f.name]),
+    roofs: [['fara', 'Fără acoperiș'], ['doua_ape', 'În două ape'], ['patru_ape', 'În patru ape'], ['patru_ape_jos', 'În patru ape, jos, cu streașină lată'], ['plat', 'Terasă (plat)'], ['plat_streasina', 'Plat cu streașină lată și LED'], ['doua_ape_modern', 'În două ape, modern, fără streașină'], ['o_apa', 'Într-o apă (modern)']],
+    palettes: KITCHEN_PALETTES, catalog: CATALOG.map((c) => [c.type, c.name]),
+  };
+}
+// conturul casei la parter și partea din față (unde e ușa de intrare)
+function houseFrame() {
+  const L = P.levels[0]; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const w of L.walls) { x0 = Math.min(x0, w.x1, w.x2); x1 = Math.max(x1, w.x1, w.x2); y0 = Math.min(y0, w.y1, w.y2); y1 = Math.max(y1, w.y1, w.y2); }
+  let front = [0, 1], doorAt = null;
+  for (const o of L.openings) {
+    if (o.type !== 'door') continue; const w = L.walls.find((x) => x.id === o.wall); if (!w) continue;
+    const l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1), px = w.x1 + (w.x2 - w.x1) * o.pos / l, py = w.y1 + (w.y2 - w.y1) * o.pos / l;
+    const side = [[Math.abs(py - y1), [0, 1]], [Math.abs(py - y0), [0, -1]], [Math.abs(px - x1), [1, 0]], [Math.abs(px - x0), [-1, 0]]].sort((a, b) => a[0] - b[0])[0];
+    if (side[0] < 0.3) { front = side[1]; doorAt = [px, py]; if (!/garaj/.test(o.style || '')) break; }
+  }
+  return { x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, front, doorAt };
+}
+function fenceSide(it, F) {
+  const dx = it.x - F.cx, dy = it.y - F.cy, d = Math.hypot(dx, dy) || 1, dot = (dx * F.front[0] + dy * F.front[1]) / d;
+  return dot > 0.6 ? 'fata' : dot < -0.6 ? 'spate' : 'vecini';
+}
+function applyVoice(acts) {
+  const done = [], cur = P.cur, F = houseFrame();
+  const roomsNamed = (name) => P.levels.flatMap((L, li) => L.rooms.filter((r) => !name || VOCE.norm(r.name).includes(VOCE.norm(name).split(' ')[0])).map((r) => ({ r, li })));
+  for (const a of acts) {
+    try {
+      if (a.a === 'anuleaza') { undo(); done.push(t('Am anulat ultima schimbare')); continue; }
+      if (a.a === 'gard') {
+        const tip = a.tip && BY_TYPE[a.tip] ? a.tip : 'gard_lamele', def = BY_TYPE[tip], unde = (a.unde || ['tot']).includes('tot') ? ['fata', 'vecini', 'spate'] : a.unde;
+        const L = P.levels[0], have = L.items.filter((it) => /^gard/.test(it.type));
+        let n = 0; const sides = new Set();
+        for (const it of have) { const sd = fenceSide(it, F); if (!unde.includes(sd)) continue; Object.assign(it, { type: tip, h: def.h, d: def.d }); if (a.culoare) it.color = a.culoare; n++; sides.add(sd); }
+        // unde nu e gard încă: îl tragem pe marginea curții (5 m în față și în spate, 3 m lateral), cu loc pentru poartă în față
+        P.cur = 0;
+        const mF = 5, mS = 3, f = F.front, X0 = F.x0 - (f[0] < 0 ? mF : f[0] > 0 ? mF : mS), X1 = F.x1 + (f[0] > 0 ? mF : f[0] < 0 ? mF : mS), Y0 = F.y0 - (f[1] < 0 ? mF : f[1] > 0 ? mF : mS), Y1 = F.y1 + (f[1] > 0 ? mF : f[1] < 0 ? mF : mS);
+        const lines = { fata: [], spate: [], vecini: [] };
+        const edge = { top: [X0, Y0, X1, Y0], bottom: [X0, Y1, X1, Y1], left: [X0, Y0, X0, Y1], right: [X1, Y0, X1, Y1] };
+        const fk = f[1] > 0 ? 'bottom' : f[1] < 0 ? 'top' : f[0] > 0 ? 'right' : 'left', bk = { bottom: 'top', top: 'bottom', right: 'left', left: 'right' }[fk];
+        lines.fata.push(fk); lines.spate.push(bk); lines.vecini.push(...['top', 'bottom', 'left', 'right'].filter((k) => k !== fk && k !== bk));
+        for (const sd of unde) {
+          if (sides.has(sd) || have.some((it) => fenceSide(it, F) === sd)) continue;
+          for (const k of lines[sd]) {
+            const [ax, ay, bx, by] = edge[k], gaps = [];
+            if (sd === 'fata') { const g = F.doorAt ? (ay === by ? F.doorAt[0] : F.doorAt[1]) : (ay === by ? (ax + bx) / 2 : (ay + by) / 2); gaps.push([g, 1.3], [g + 3.2 * (ay === by ? 1 : 1), 4.4]); }
+            fenceLine(tip, ax, ay, bx, by, gaps);
+            if (sd === 'fata') { const g = gaps[0][0], g2 = gaps[1][0], rot = ay === by ? 0 : 90; addItem('poarta', ay === by ? g : ax, ay === by ? ay : g, rot); addItem('poarta_auto', ay === by ? g2 : ax, ay === by ? ay : g2, rot); }
+            n++;
+          }
+        }
+        P.cur = cur;
+        done.push(`${t('Gard')}: ${t(def.name)} (${unde.map((u) => t({ fata: 'în față', vecini: 'spre vecini', spate: 'în spate' }[u])).join(', ')})`);
+      } else if (a.a === 'poarta') {
+        const L = P.levels[0]; let n = 0;
+        const auto = (k) => /auto|batanta/.test(k);
+        let tip = a.tip && BY_TYPE[a.tip] ? a.tip : null;
+        for (const it of L.items.filter((x) => /^poarta/.test(x.type))) {
+          if (a.fel && (a.fel === 'auto') !== auto(it.type)) continue;
+          const nt = tip && auto(tip) === auto(it.type) ? tip : tip ? null : null; if (!nt) continue;
+          Object.assign(it, { type: nt, w: BY_TYPE[nt].w, h: BY_TYPE[nt].h, d: BY_TYPE[nt].d }); n++;
+        }
+        if (!n && tip) { const fr = houseFrame(); P.cur = 0; addItem(tip, fr.cx + fr.front[0] * ((fr.x1 - fr.x0) / 2 + 5), fr.cy + fr.front[1] * ((fr.y1 - fr.y0) / 2 + 5), fr.front[0] ? 90 : 0); P.cur = cur; n = 1; }
+        if (n) done.push(`${t('Poartă')}: ${t(BY_TYPE[tip].name)}`);
+      } else if (a.a === 'bucatarie') {
+        const pal = a.paleta != null ? KITCHEN_PALETTES[a.paleta] : null; let n = 0;
+        for (const L of P.levels) for (const it of L.items) if (BY_TYPE[it.type] && BY_TYPE[it.type].kitchen) { it.color = pal ? pal[0] : a.culoare; if (pal && BY_TYPE[it.type].c2) it.color2 = pal[1]; else if (a.blat && BY_TYPE[it.type].c2) it.color2 = a.blat; n++; }
+        if (n) done.push(`${t('Bucătăria')}: ${pal ? t(pal[2]) : t('culoare nouă')}`);
+      } else if (a.a === 'usi' || a.a === 'ferestre') {
+        const isDoor = a.a === 'usi'; let n = 0;
+        P.levels.forEach((L, li) => {
+          const rooms = L.rooms, named = typeof a.unde === 'string' && !['intrare', 'interior', 'toate'].includes(a.unde) ? rooms.filter((r) => VOCE.norm(r.name).includes(VOCE.norm(a.unde).split(' ')[0])) : null;
+          for (const o of L.openings) {
+            if ((o.type === 'door') !== isDoor || (isDoor && isGarage(o.style))) continue;
+            const w = L.walls.find((x) => x.id === o.wall); if (!w) continue;
+            const l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1), px = w.x1 + (w.x2 - w.x1) * o.pos / l, py = w.y1 + (w.y2 - w.y1) * o.pos / l;
+            const nx = -(w.y2 - w.y1) / l, ny = (w.x2 - w.x1) / l, o2 = w.t / 2 + 0.3;
+            const inA = rooms.some((r) => inPoly(px + nx * o2, py + ny * o2, r.pts)), inB = rooms.some((r) => inPoly(px - nx * o2, py - ny * o2, r.pts));
+            const ext = !(inA && inB);
+            if (isDoor) {
+              if (a.unde === 'intrare' && !ext) continue; if ((a.unde === 'interior' || !a.unde) && ext) continue;
+              if (named && !named.some((r) => inPoly(px + nx * o2, py + ny * o2, r.pts) || inPoly(px - nx * o2, py - ny * o2, r.pts))) continue;
+            }
+            if (a.stil) { const d = STYLE_DEF[a.stil] || {}; o.style = a.stil; if (d.glass) o.glass = d.glass; }
+            if (a.culoare && FRAME_COLORS[a.culoare]) o.frame = a.culoare;
+            n++;
+          }
+        });
+        if (n) done.push(`${t(isDoor ? 'Uși' : 'Ferestre')} (${n}): ${[a.stil && t(STYLE_NAMES[a.stil]), a.culoare && FRAME_COLORS[a.culoare] && t(FRAME_COLORS[a.culoare][0])].filter(Boolean).join(', ')}`);
+      } else if (a.a === 'manere') {
+        let n = 0, model = a.model;
+        if (a.unde === 'bucatarie') {
+          if (!model || !KIT_HANDLES[model]) model = a.culoare === 'negru' ? 'bara_neagra' : 'bara_inox';
+          for (const L of P.levels) for (const it of L.items) if (BY_TYPE[it.type] && BY_TYPE[it.type].kitchen) { it.handle = model; n++; }
+          if (n) done.push(`${t('Mânere bucătărie')}: ${t(KIT_HANDLES[model][0])}`);
+        } else {
+          if (!model || !HANDLES[model]) model = a.culoare === 'negru' ? 'negru' : a.culoare === 'alama' ? 'alama' : 'inox';
+          for (const L of P.levels) for (const o of L.openings) if (o.type === 'door' && !isGarage(o.style)) { o.handle = model; n++; }
+          if (n) done.push(`${t('Clanțe')}: ${t(HANDLES[model][0])}`);
+        }
+      } else if (a.a === 'pardoseala') {
+        const tip = FLOORS[a.tip] ? a.tip : null; if (!tip) continue;
+        const list = roomsNamed(a.camera); for (const { r } of list) r.floor = tip;
+        if (list.length) done.push(`${t('Pardoseală')}: ${t(FLOORS[tip].name)}${a.camera ? ' (' + a.camera + ')' : ''}`);
+      } else if (a.a === 'pereti') {
+        if (a.fatada || !a.camera) { if (a.fatada) { P.env.wallColor = a.culoare; done.push(t('Fațada a fost revopsită')); continue; } }
+        let n = 0; for (const { r, li } of roomsNamed(a.camera)) { const keep = P.cur; P.cur = li; for (const w of roomWalls(r)) { w.finish = 'vopsea'; w.color = a.culoare; n++; } P.cur = keep; }
+        if (n) done.push(`${t('Pereți revopsiți')}${a.camera ? ' (' + a.camera + ')' : ''}`);
+      } else if (a.a === 'acoperis') {
+        if (a.tip) P.env.roof = a.tip; if (a.culoare) P.env.roofColor = a.culoare; if (a.invelitoare) P.env.roofCover = a.invelitoare;
+        done.push(`${t('Acoperiș')}: ${[a.tip && t(voiceCtx().roofs.find(([k]) => k === a.tip)?.[1] || a.tip), a.invelitoare && t(a.invelitoare === 'tabla' ? 'tablă' : 'țiglă'), a.culoare && t('culoare nouă')].filter(Boolean).join(', ')}`);
+      } else if (a.a === 'lumina') {
+        if (a.ora != null) P.env.hour = Math.max(5, Math.min(23, a.ora)); if (a.lampi) P.env.lights = a.lampi;
+        applyEnv(); done.push(`${t('Lumină')}: ${a.ora != null ? t('ora') + ' ' + a.ora : ''} ${a.lampi ? t(a.lampi === 'on' ? 'lămpi aprinse' : a.lampi === 'off' ? 'lămpi stinse' : 'lămpi automat') : ''}`);
+      } else if (a.a === 'adauga') {
+        const c = BY_TYPE[a.tip]; if (!c) continue;
+        const target = roomsNamed(a.camera)[0] || { r: P.rooms[0], li: P.cur };
+        if (!target.r) continue;
+        const keep = P.cur; P.cur = target.li; const [cx, cy] = polyCenter(target.r.pts); addItem(a.tip, cx, cy, 0); P.cur = keep;
+        done.push(`${t('Am adăugat')}: ${t(c.name)} (${target.r.name})`);
+      } else if (a.a === 'sterge') {
+        let n = 0; for (const L of P.levels) { const before = L.items.length; L.items = L.items.filter((it) => !(it.type === a.tip && (!a.camera || L.rooms.some((r) => VOCE.norm(r.name).includes(VOCE.norm(a.camera).split(' ')[0]) && inPoly(it.x, it.y, r.pts))))); n += before - L.items.length; }
+        if (n) done.push(`${t('Am șters')}: ${t((BY_TYPE[a.tip] || {}).name || a.tip)} (${n})`);
+      } else if (a.a === 'separa_bucataria') { const n = separaBucataria(); if (n) done.push(t('Bucătăria e separată de living')); }
+      else if (a.a === 'instalatii') { setInst({ on: !!a.on }); done.push(t(a.on ? 'Instalațiile sunt la vedere' : 'Instalațiile sunt ascunse')); }
+    } catch (e) { console.warn('voce', a, e); }
+  }
+  P.cur = cur;
+  if (done.length && !(acts.length === 1 && acts[0].a === 'anuleaza')) { changed(); rebuild3D(); applyEnv(); }
+  return done;
+}
+async function aiVoice(text) {
+  let key = null, model = 'gemini-flash-latest';
+  try { key = localStorage.getItem(PF_KEY); model = localStorage.getItem(PF_MODEL) || model; } catch (e) { }
+  if (!key) return null;
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({ contents: [{ parts: [{ text: VOCE.aiPrompt(text, voiceCtx()) }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }),
+  });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
+  const out = (((j.candidates || [])[0] || {}).content || {}).parts?.map((p) => p.text || '').join('') || '[]';
+  const arr = JSON.parse(out.replace(/^```json|```$/g, '').trim()); return Array.isArray(arr) ? arr : [arr];
+}
+async function runVoice(text) {
+  text = String(text || '').trim(); if (!text) return;
+  const log = $('#voiceLog'), line = (h) => { log.insertAdjacentHTML('afterbegin', `<div style="margin:4px 0">${h}</div>`); };
+  line(`🗣 <b>${esc(text)}</b>`);
+  let acts = VOCE.parseCommand(text, voiceCtx()), how = 'local';
+  const hasKey = (() => { try { return !!localStorage.getItem(PF_KEY); } catch (e) { return false; } })();
+  if (hasKey) { try { const ai = await aiVoice(text); if (ai && ai.length) { acts = ai; how = 'ai'; } } catch (e) { line(`<span class="hint">${esc(t('AI nu a răspuns, folosesc varianta simplă'))}: ${esc(e.message)}</span>`); } }
+  const done = acts.length ? applyVoice(acts) : [];
+  if (done.length) { line(done.map((d) => `✅ ${esc(d)}`).join('<br>')); toast(done.join(' · '), 4000); }
+  else line(`🤔 ${esc(t('Nu am înțeles ce să schimb. Încearcă de exemplu: „pune gard din lamele spre vecini”, „bucătăria verde salvie”, „ușile pe role albe”, „acoperiș în patru ape cu țiglă”, „pardoseală linoleum în dormitor”, „seara cu lămpile aprinse”.'))}${how === 'local' && !hasKey ? '<br>' + esc(t('Pentru fraze mai libere, pune cheia Gemini la „Plan din poză”: atunci înțelege și AI-ul.')) : ''}`);
+}
+let voiceRec = null;
+function startVoice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast(t('Browserul nu are recunoaștere vocală. Scrie comanda în căsuță (sau folosește Chrome).'), 5000); $('#voiceText').focus(); return; }
+  if (voiceRec) { voiceRec.stop(); return; }
+  const rec = new SR(); voiceRec = rec;
+  rec.lang = { ro: 'ro-RO', en: 'en-US', ru: 'ru-RU', fr: 'fr-FR', de: 'de-DE' }[LANG] || 'ro-RO'; rec.interimResults = true; rec.maxAlternatives = 1;
+  $('#voiceMic').classList.add('on'); $('#voiceMic').textContent = '⏺ ' + t('Ascult… (atinge ca să oprești)');
+  rec.onresult = (e) => { let fin = '', tmp = ''; for (const r of e.results) (r.isFinal ? (fin += r[0].transcript) : (tmp += r[0].transcript)); $('#voiceText').value = fin || tmp; if (fin) runVoice(fin); };
+  rec.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') toast(t('Microfonul nu merge') + ': ' + e.error, 4000); };
+  rec.onend = () => { voiceRec = null; $('#voiceMic').classList.remove('on'); $('#voiceMic').textContent = '🎤 ' + t('Vorbește'); };
+  try { rec.start(); } catch (e) { rec.onend(); }
+}
+$('#voiceBtn').addEventListener('click', () => { openModal('#mVoice'); });
+$('#voiceMic').addEventListener('click', startVoice);
+$('#voiceGo').addEventListener('click', () => runVoice($('#voiceText').value));
+$('#voiceText').addEventListener('keydown', (e) => { if (e.key === 'Enter') runVoice($('#voiceText').value); });
+
 $('#instBtn').addEventListener('click', () => { const on = !instState().on; setInst({ on }); if (on) { renderInst(); openModal('#mInst'); } commit(); });
 $('#doorBtn').addEventListener('click', () => { setInst({ doors: !instState().doors }); renderInst(); openModal('#mInst'); });
 $('#cutBtn').addEventListener('click', () => { P.env.cutaway = !P.env.cutaway; $('#cutBtn').classList.toggle('on', P.env.cutaway); changed(); });
@@ -4183,6 +4364,6 @@ loop();
 window.planora = {
   get project() { return P; }, costData, scene, loadTemplate, setCam, renderPhoto, renderPanorama, recordTour, tourPlan, tourSet, setLevel, addLevel, setWalk, get walk() { return walk; },
   setEnv(o) { Object.assign(P.env, o); rebuild3D(); applyEnv(); renderProps(); },
-  instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, setInst, separaBucataria, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
+  instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, setInst, separaBucataria, comanda: (text) => runVoice(text), aplica: (acts) => applyVoice(acts), select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
   camera, controls, presentationBoard, plan3D, frontView, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
 };

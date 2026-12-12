@@ -71,6 +71,7 @@ const BASE = {
   jgheab: ['Jgheab', 'm', [12, 25], [120, 250]],
   burlan: ['Burlan', 'm', [10, 20], [100, 200]],
   stejar: ['Parchet', 'm²', [30, 60], [350, 700]], nuc: ['Parchet nuc', 'm²', [40, 75], [450, 900]], frasin: ['Parchet frasin', 'm²', [30, 60], [350, 700]],
+  linoleum: ['Linoleum / PVC', 'm²', [12, 30], [150, 350]], laminat_gri: ['Parchet laminat', 'm²', [15, 35], [180, 400]],
   gresie: ['Gresie', 'm²', [25, 50], [250, 500]], ardezie: ['Gresie gri', 'm²', [25, 50], [250, 500]],
   marmura: ['Marmură', 'm²', [70, 150], [1000, 2000]], beton_slefuit: ['Beton șlefuit', 'm²', [40, 80], [400, 800]],
   vopsea: ['Vopsea lavabilă', 'L', [8, 15], [70, 140]],
