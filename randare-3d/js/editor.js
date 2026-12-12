@@ -2790,6 +2790,10 @@ function voiceCtx() {
   };
 }
 // conturul casei la parter și partea din față (unde e ușa de intrare)
+// obiecte care stau afară: grădină, panouri la sol, stâlpi, camere de exterior
+const OUTDOOR = (c) => !!c && (['Exterior', 'Grădină'].includes(c.cat) || /^(panou_pv_sol|panou_termosolar|statie_ev|cutie_postala_stalp|cutie_postala_colet|proiector_led|lampa_solara)$/.test(c.type));
+let outN = 0;
+function outdoorSpot(c) { const F = houseFrame(), g = 2.5 + Math.max(c.w, c.d) / 2, k = ((outN++ % 5) - 2) * 3.2; return [F.cx - F.front[0] * ((F.x1 - F.x0) / 2 + g) + F.front[1] * k, F.cy - F.front[1] * ((F.y1 - F.y0) / 2 + g) + F.front[0] * k]; }
 function houseFrame() {
   const L = P.levels[0]; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const w of L.walls) { x0 = Math.min(x0, w.x1, w.x2); x1 = Math.max(x1, w.x1, w.x2); y0 = Math.min(y0, w.y1, w.y2); y1 = Math.max(y1, w.y1, w.y2); }
@@ -2899,7 +2903,7 @@ function applyVoice(acts) {
         applyEnv(); done.push(`${t('Lumină')}: ${a.ora != null ? t('ora') + ' ' + a.ora : ''} ${a.lampi ? t(a.lampi === 'on' ? 'lămpi aprinse' : a.lampi === 'off' ? 'lămpi stinse' : 'lămpi automat') : ''}`);
       } else if (a.a === 'adauga') {
         const c = BY_TYPE[a.tip]; if (!c) continue;
-        if (c.cat === 'Exterior') { const F = houseFrame(), g = 2.5 + Math.max(c.w, c.d) / 2; addItem(a.tip, F.cx - F.front[0] * ((F.x1 - F.x0) / 2 + g), F.cy - F.front[1] * ((F.y1 - F.y0) / 2 + g), 0); done.push(`${t('Am adăugat')}: ${t(c.name)} (${t('în grădină, în spatele casei')})`); continue; }
+        if (OUTDOOR(c)) { const [ox, oy] = outdoorSpot(c); addItem(a.tip, ox, oy, 0); done.push(`${t('Am adăugat')}: ${t(c.name)} (${t('în grădină, în spatele casei')})`); continue; }
         const EN = { baie: 'bath', bucatarie: 'kitchen', dormitor: 'bedroom', living: 'living', hol: 'hall' }, cam = a.camera && VOCE.norm(a.camera).split(' ')[0];
         const target = roomsNamed(a.camera)[0] || (cam && EN[cam] && roomsNamed(EN[cam])[0]) || { r: P.rooms[0], li: P.cur };
         if (!target.r) continue;
@@ -2990,13 +2994,12 @@ function useProduct(p, room, win) {
   if (a.floor) { for (const r of rooms) r.floor = a.floor; changed(); return `${t('Pardoseală')}: ${t(p.name)}`; }
   if (a.lights) { P.env.lights = a.lights; if (P.env.hour < 18) P.env.hour = 19.5; applyEnv(); changed(); return t('Lămpile sunt aprinse (seara), ca să vezi lumina caldă.'); }
   if (a.item) {
-    if (BY_TYPE[a.item] && BY_TYPE[a.item].cat === 'Exterior') { // obiect de grădină: în spatele casei, la 2,5 m de perete
-      const F = houseFrame(), d = BY_TYPE[a.item], gap = 2.5 + Math.max(d.w, d.d) / 2;
-      const x = F.cx - F.front[0] * ((F.x1 - F.x0) / 2 + gap), y = F.cy - F.front[1] * ((F.y1 - F.y0) / 2 + gap);
+    if (OUTDOOR(BY_TYPE[a.item])) { // obiect de grădină: în spatele casei, la 2,5 m de perete, unul lângă altul
+      const [x, y] = outdoorSpot(BY_TYPE[a.item]);
       const it = addItem(a.item, x, y, 0); if (it && a.size) Object.assign(it, a.size); if (it && a.color) it.color = a.color;
       changed(); return `${t(p.name)}: ${t('în grădină, în spatele casei')}`;
     }
-    const pref = { saune: /baie|bath|sauna|spa|subsol/, baie: /baie|bath|wc/, dus: /baie|bath/, spalat: /baie|bath|spalat|debara/, chiuvete: /bucat|kitchen/, dulapuri: /dormitor|hol|bedroom|dressing/, dining: /bucat|living|dining|sufrag|kitchen/ }[p.cat];
+    const pref = { hol: /hol|hall|intrare|entr|antre/, smart: /hol|hall|intrare|living/, electrice: /hol|hall|debara|tehnic|garaj|garage/, bricolaj: /garaj|garage|atelier|debara|tehnic/, mobila: /living|dormitor|bedroom|sufrag/, decor: /living|sufrag|dormitor/, solare: /garaj|garage|tehnic|debara/, saune: /baie|bath|sauna|spa|subsol/, baie: /baie|bath|wc/, dus: /baie|bath/, spalat: /baie|bath|spalat|debara/, chiuvete: /bucat|kitchen/, dulapuri: /dormitor|hol|bedroom|dressing/, dining: /bucat|living|dining|sufrag|kitchen/ }[p.cat];
     const fits = (x) => !pref || pref.test(VOCE.norm(x.name));
     const r = (room && fits(room) ? room : null) || P.rooms.find(fits) || room || P.rooms[0]; if (!r) return t('Desenează întâi o cameră.');
     const [cx, cy] = polyCenter(r.pts), def = BY_TYPE[a.item];
@@ -3446,7 +3449,7 @@ function drawFloorPreviews() {
 
 // ================= Catalogul din stânga =================
 const cats = [...new Set(CATALOG.map((c) => c.cat))];
-const CAT_ICON = { 'Bucătărie': '🍳', 'Baie': '🛁', 'Dormitor': '🛏️', 'Living': '🛋️', 'Birou': '💼', 'Decor': '🖼️', 'Lumini': '💡', 'Lumini grădină': '🏮', 'Grădină': '🌳', 'Copaci și flori': '🌸', 'Piscine': '🏊', 'Porți și garduri': '🚧', 'Scări': '🪜', 'Fațadă': '🏠', 'Construcție': '🧱', 'Exterior': '🌤️' };
+const CAT_ICON = { 'Bucătărie': '🍳', 'Baie': '🛁', 'Dormitor': '🛏️', 'Living': '🛋️', 'Birou': '💼', 'Decor': '🖼️', 'Lumini': '💡', 'Lumini grădină': '🏮', 'Grădină': '🌳', 'Copaci și flori': '🌸', 'Piscine': '🏊', 'Porți și garduri': '🚧', 'Scări': '🪜', 'Fațadă': '🏠', 'Construcție': '🧱', 'Exterior': '🌤️', 'Smart Home': '📹', 'Electrice': '⚡', 'Panouri solare': '☀️', 'Atelier': '🔧', 'Hol și depozitare': '🧥' };
 const catIcon = (c) => CAT_ICON[c] || (CATALOG.find((x) => x.cat === c) || {}).icon || '▫️';
 const CAT_LAYOUTS = { 'Bucătărie': ['k', KITCHENS, 'Bucătării complete'], 'Baie': ['b', BATHS, 'Băi complete'], 'Dormitor': ['d', BEDROOMS, 'Dormitoare complete'] };
 const norm = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
