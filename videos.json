@@ -1,5 +1,53 @@
 [
   {
+    "id": "fab-2026-12-12-1642-serene-alpine-lake-sunrise",
+    "title": "Relaxing Piano Music 🌄 Serene Alpine Lake Sunrise • 3 Hours",
+    "date": "2026-12-12",
+    "duration": 10800,
+    "size": "1,1 GB",
+    "thumb": "media/fab-202612121642-serene-alpine-lake-sunrise.jpg",
+    "preview": "https://github.com/igorturcanu/cadru-studio/releases/download/clip-2026-12-12-1642-serene-alpine-lake-sunrise/previzualizare.mp4",
+    "download": "https://github.com/igorturcanu/cadru-studio/releases/download/clip-2026-12-12-1642-serene-alpine-lake-sunrise/serene-alpine-lake-sunrise-3-ore.mp4",
+    "short": null,
+    "youtube": null,
+    "seen": "Un lac de munte cristalin reflectă vârfurile stâncoase luminate de razele aurii ale răsăritului, înconjurat de păduri liniștite de brazi și o briză calmă de dimineață. 20 poze, treceri lente variate, butoanele canalului la început, mijloc și final.",
+    "heard": "Pian original (6 piese Lyria noi), apă liniștită la 12 dB sub pian.",
+    "credits": {
+      "photos": [
+        "Achim Ruhnau – https://unsplash.com/photos/wyml2OgJiTA",
+        "Alexander Höhn – https://unsplash.com/photos/VMlMN9OkAbU",
+        "Alex Moliski – https://unsplash.com/photos/3ovsoOzaVZY",
+        "Rafael Peier – https://unsplash.com/photos/g8tptpViao0",
+        "Tobias Reich – https://unsplash.com/photos/kOFvKxzph30",
+        "Rowan Heuvel – https://unsplash.com/photos/9X9KkyF_7oc",
+        "Adam Davis – https://unsplash.com/photos/zvsPDltpOcQ",
+        "Priyank Pathak – https://unsplash.com/photos/1nS2U_4tZlg",
+        "Balu Gáspár – https://unsplash.com/photos/eG83hMYIK-Q",
+        "Christian Cueni – https://unsplash.com/photos/_KDlD-6KrFA",
+        "Andrew Ly – https://unsplash.com/photos/KZ0SZ2fEd20",
+        "Joel Holland – https://unsplash.com/photos/TRhGEGdw-YY",
+        "boris misevic – https://unsplash.com/photos/cmoUsx9DlGU",
+        "William King – https://unsplash.com/photos/uRiCN9xgP1c",
+        "Sylwia Bartyzel – https://unsplash.com/photos/tU1D9MdsAyU",
+        "Sergei A – https://unsplash.com/photos/EiuR8rzBD-o",
+        "Tobias Reich – https://unsplash.com/photos/JLl83G_pFpc",
+        "Neil Thomas – https://unsplash.com/photos/dGyshquBzOc",
+        "Aman Kumar – https://unsplash.com/photos/PUNvz7Ohgpo",
+        "Mark Koch – https://unsplash.com/photos/KiRlN3jjVNU"
+      ],
+      "music": "Muzică: pian original generat cu Google Lyria (AI) pentru canalul Sounds and Dreamscapes."
+    },
+    "note": "Făcut de Fabrica automată. Raport: https://github.com/igorturcanu/cadru-studio/releases/download/clip-2026-12-12-1642-serene-alpine-lake-sunrise/raport.md · Texte: https://github.com/igorturcanu/cadru-studio/releases/download/clip-2026-12-12-1642-serene-alpine-lake-sunrise/texte.txt",
+    "fabrica": {
+      "tag": "clip-2026-12-12-1642-serene-alpine-lake-sunrise",
+      "ok": true,
+      "raport": "https://github.com/igorturcanu/cadru-studio/releases/download/clip-2026-12-12-1642-serene-alpine-lake-sunrise/raport.md",
+      "texte": "https://github.com/igorturcanu/cadru-studio/releases/download/clip-2026-12-12-1642-serene-alpine-lake-sunrise/texte.txt",
+      "poze": "https://github.com/igorturcanu/cadru-studio/releases/download/clip-2026-12-12-1642-serene-alpine-lake-sunrise/poze.jpg",
+      "tema": "lac de munte la răsărit"
+    }
+  },
+  {
     "id": "relaxant-3h-2026-10-31",
     "title": "Peaceful Nature & Gentle Piano • 3 Hours",
     "date": "2026-10-31",
