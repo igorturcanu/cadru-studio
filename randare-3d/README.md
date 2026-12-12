@@ -52,6 +52,15 @@ Sait de prezentare + editor web pentru randări 3D de case, construit după mode
 - **Plan din poză (📐):** fotografiezi un plan (și unul desenat de mână) și Planora construiește pereții, camerele, ușile, ferestrele și mobila. Recunoașterea se face cu Gemini (cheia gratuită a utilizatorului, ținută doar în browser și trimisă doar la Google) sau fără cheie: instrucțiunea se copiază în Claude sau Kitty împreună cu poza, iar răspunsul JSON se lipește înapoi. Marginile apropiate se aliniază singure, camerele în L nu primesc perete între bucăți, pereții de pe contur se fac de 30 cm, iar lățimea casei, dacă o știi, corectează scara. Poza poate rămâne sub planul 2D (butonul „Poza planului”) ca să compari sau să desenezi peste ea.
 - **Proiecte:** salvare automată în browser, anulare/refacere, export/import `.json`, galerie „Randările mele” (IndexedDB).
 
+## Instalațiile casei și verificarea ușilor
+
+- **🔌 Instalații** (butonul din colțul vederii 3D): din plan se calculează automat electricitatea (tablou lângă intrare, puncte de lumină, întrerupătoare lângă uși, prize pe pereții liberi, prize de blat în bucătărie, circuite separate pentru aragaz/cuptor, frigider, hotă, mașina de spălat, priză IP44 în baie), internetul (RJ45) și TV-ul (coaxial), apa rece și caldă (racord, boiler, câte o țeavă la fiecare obiect sanitar) și canalizarea (Ø50 / Ø110, cu pantă de 2%). Pe etaje: tablou de etaj și coloane.
+- În 3D pereții și mobila devin transparente și se văd cablurile, țevile, prizele, robinetele și boilerul, în culori diferite; opțiunea „Apa curge” arată sensul apei. Pe plan apar simbolurile și traseele.
+- **Cantități:** metri de cablu pe tip (NYM 3×1,5, 3×2,5, 3×6, 5×6, UTP, RG6), metri de țeavă (apă rece, caldă, PVC 50/110), prize, întrerupătoare, doze, circuite, sifoane, robineți, coturi; cu 10% rezervă.
+- **🚪 Verifică ușile:** în fața fiecărei uși, pe ambele părți, trebuie să rămână 90 cm liberi. Zonele libere sunt verzi, cele blocate roșii; butonul „Mută obiectele care blochează ușile” mută mobila cât mai puțin, în aceeași cameră. Liftul, coloanele, scările și șemineul doar se semnalează.
+- Cod: `js/instalatii.js`. Din consolă: `planora.instalatii()`, `planora.verificaUsi()`, `planora.reparaUsi()`.
+- Regulile sunt simplificate, pentru ofertă și prezentare: proiectul de execuție îl face un electrician / instalator autorizat.
+
 ## Realism (casă modernă, nu machete)
 
 - `js/realism.js`: materiale PBR cu texturi procedurale și normal map (lemn, stofă cu fibre, piele, bumbac, marmură, piatră, inox periat, lac), cutii cu muchii rotunjite, perne bombate, frunze cu nervură.
