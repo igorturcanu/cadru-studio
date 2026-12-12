@@ -161,10 +161,20 @@ def descarca(url, dest, headers=None):
 # ----------------------------------------------------------------------------
 # 1. Tema și planul
 # ----------------------------------------------------------------------------
+def citeste_analiza():
+    """Lecțiile din analiza canalului (fabrica/analiza-canal.json): teme prioritare și ce merge în titluri."""
+    f = REPO / "fabrica" / "analiza-canal.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    except ValueError:
+        return {}
+
+
 def alege_tema(istoric):
     folosite = {str(x.get("tema", "")).lower() for x in istoric}
     teme_fisier = REPO / "tools" / "fabrica_teme.txt"
-    teme = TEME_IMPLICITE
+    prioritare = [t for t in citeste_analiza().get("teme_prioritare", []) if isinstance(t, str)]
+    teme = prioritare + [t for t in TEME_IMPLICITE if t not in prioritare]
     if teme_fisier.exists():
         teme = [t.strip() for t in teme_fisier.read_text().splitlines() if t.strip() and not t.startswith("#")] or teme
     libere = [t for t in teme if t.lower() not in folosite]
@@ -172,11 +182,16 @@ def alege_tema(istoric):
 
 
 def fa_planul(client, tema, schimbari, deja):
+    an = citeste_analiza()
+    lectii = ""
+    if an:
+        lectii = ("Lecții din analiza canalului (date reale): " + " ".join(an.get("ce_merge", [])) +
+                  " De evitat în titlu: " + " ".join(an.get("de_evitat_in_titlu", [])) + "\n")
     prompt = f"""Ești regizorul canalului YouTube „{CANAL}”: clipuri de 3 ore cu poze de natură 4K, treceri lente și pian original liniștit.
 Tema clipului (în română): {tema}
 {('Schimbări cerute de Igor față de varianta trecută: ' + schimbari) if schimbari else ''}
 Clipuri deja făcute (nu repeta titlurile): {deja}
-
+{lectii}
 Reguli: doar natură, culori vii, liniștit; poze CLARE și luminoase, cu aer limpede: FĂRĂ ceață, abur, pâclă, cer gri înnorat sau culori spălăcite (nu folosi cuvintele fog, mist, misty, haze în căutări); fără oameni, fără animale în prim-plan, fără text; FĂRĂ sărbători
 (Crăciun, Anul Nou, Halloween, Paște etc.); fără promisiuni medicale (nu „vindecă”, „tratează”); nimic inventat.
 
