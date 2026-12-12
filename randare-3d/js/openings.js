@@ -17,7 +17,7 @@ export const ROLE_STYLES = ['role_moderna', 'role_panouri', 'role_cover_sticla',
 export const INTERIOR_NEW = ['moderna', 'franceza', 'granar', 'loft', 'shaker', 'rustica', ...ROLE_STYLES];
 export const GARAGE_STYLES = ['garaj', 'garaj_lamele', 'garaj_vitrat', 'garaj_rulou', 'garaj_batant', 'garaj_panouri'];
 export const WINDOW_NEW = ['fixa', 'colonial', 'tripla', 'inalta', 'rulou'];
-export const CURTAINS = { none: 'Fără perdea', voal: 'Voal transparent', draperie: 'Draperii laterale', jaluzele: 'Jaluzele albe', roleta: 'Rolă (storuri)', lemn: 'Jaluzele din lemn' };
+export const CURTAINS = { none: 'Fără perdea', voal: 'Voal transparent', draperie: 'Draperii laterale', jaluzele: 'Jaluzele albe', roleta: 'Rolă (storuri)', lemn: 'Jaluzele din lemn', duo: 'Rolă duo (zebra)', plisse: 'Plisse', verduisterend: 'Rolă opacă (blackout)' };
 export const isGarage = (s) => !!s && String(s).startsWith('garaj');
 
 // ============ USI DE INTRARE (12 modele, după panourile moderne din oțel negru) ============
@@ -315,6 +315,20 @@ export function windowCurtain(g, o, a, b, top, t, outSide, ctx) {
     const m = k === 'lemn' ? M.wood('#c79a63', 'stejar') : M.lacquer('#f1efea', { roughness: 0.4 }), n = Math.round(h * 0.82 / 0.05);
     for (let i = 0; i < n; i++) mkBox(w - 0.03, 0.035, 0.012, m, mid, top - 0.05 - i * 0.05, z - zs * 0.0).rotation.x = zs * 0.35;
     mkBox(w, 0.05, 0.05, M.matte('#d6d3cc'), mid, top - 0.02, z); mkBox(w - 0.03, 0.02, 0.03, M.matte('#d6d3cc'), mid, top - 0.05 - n * 0.05, z);
+  } else if (k === 'duo') {
+    // rolă duo: benzi transparente și opace alternate
+    const m = M.fabric(o.curtainColor || '#ece7dd'), vo = new THREE.MeshPhysicalMaterial({ color: '#f4f1ea', roughness: 0.95, transparent: true, opacity: 0.4, depthWrite: false }), dropH = h * 0.7, n = Math.round(dropH / 0.1);
+    for (let i = 0; i < n; i++) mkBox(w - 0.02, 0.05, 0.01, i % 2 ? vo : m, mid, top - 0.05 - i * 0.1 - 0.025, z);
+    for (let i = 0; i < n; i++) mkBox(w - 0.02, 0.05, 0.01, i % 2 ? m : vo, mid, top - 0.05 - i * 0.1 - 0.075, z);
+    mkBox(w, 0.08, 0.08, M.matte('#e2dfd8'), mid, top - 0.02, z - zs * 0.01); mkBox(w - 0.02, 0.03, 0.025, M.matte('#d6d3cc'), mid, top - 0.05 - dropH, z);
+  } else if (k === 'plisse') {
+    // plisse: material pliat în acordeon, prins pe tocul ferestrei
+    const m = M.fabric(o.curtainColor || '#efe9de'), dropH = h * 0.55, n = Math.round(dropH / 0.025);
+    for (let i = 0; i < n; i++) mkBox(w - 0.04, 0.026, 0.006, m, mid, top - 0.03 - i * 0.025, z + zs * (i % 2 ? 0.006 : -0.006)).rotation.x = (i % 2 ? 1 : -1) * 0.35;
+    mkBox(w - 0.02, 0.025, 0.02, M.matte('#d6d3cc'), mid, top - 0.01, z); mkBox(w - 0.02, 0.025, 0.02, M.matte('#d6d3cc'), mid, top - 0.04 - dropH, z);
+  } else if (k === 'verduisterend') {
+    const m = M.fabric(o.curtainColor || '#3e4247'), dropH = h * 0.9;
+    mkBox(w - 0.02, dropH, 0.012, m, mid, top - dropH / 2, z); mkBox(w, 0.07, 0.07, M.matte('#d6d3cc'), mid, top - 0.02, z - zs * 0.01);
   } else if (k === 'roleta') {
     const m = M.fabric(o.curtainColor || '#e4ddcf'), dropH = h * 0.62;
     mkBox(w - 0.02, dropH, 0.01, m, mid, top - dropH / 2, z); mkBox(w, 0.06, 0.06, M.matte('#d6d3cc'), mid, top - 0.02, z - zs * 0.01); mkBox(w - 0.02, 0.03, 0.025, M.brass(), mid, top - dropH - 0.01, z);
