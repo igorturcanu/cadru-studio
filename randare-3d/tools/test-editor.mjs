@@ -1,0 +1,67 @@
+// Teste automate pentru editorul Planora 3D.
+// Deschide editorul în Chromium (fără ecran) pe mai multe modele de case și verifică:
+//  - pagina se încarcă fără erori JavaScript;
+//  - modelul are pereți, camere și obiecte;
+//  - instalațiile se calculează (cabluri, prize, lumini, tablou);
+//  - verificarea ușilor merge, iar după „repară” nu mai rămân uși blocate de mobilă care se poate muta;
+//  - 2D și 3D se desenează (captură de ecran în test-out/).
+// Pornire:  node randare-3d/tools/test-editor.mjs        (din rădăcina repo-ului)
+// Nevoie:   npm i playwright && npx playwright install chromium
+import { createServer } from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { extname, join, normalize, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = join(ROOT, '..', 'test-out');
+const TEMPLATES = (process.env.SABLOANE || 'casa,apartament,vila,bloc,duplex,casa_moderna,casa_etaj').split(',');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.hdr': 'application/octet-stream' };
+
+const server = createServer(async (req, res) => {
+  const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
+  try { const b = await readFile(join(ROOT, p || 'index.html')); res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }); res.end(b); }
+  catch { res.writeHead(404); res.end(); }
+});
+await new Promise((r) => server.listen(0, r));
+const base = `http://localhost:${server.address().port}`;
+await mkdir(OUT, { recursive: true });
+
+const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
+let failed = 0;
+const fail = (tpl, msg) => { failed++; console.log(`  ✗ ${tpl}: ${msg}`); };
+
+for (const tpl of TEMPLATES) {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 850 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  try {
+    await page.goto(`${base}/editor.html?lang=ro&sablon=${tpl}`, { waitUntil: 'networkidle', timeout: 60000 });
+    await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+    await page.waitForTimeout(1500);
+    const r = await page.evaluate(() => {
+      const pl = window.planora, P = pl.project;
+      const walls = P.levels.reduce((s, L) => s + L.walls.length, 0), rooms = P.levels.reduce((s, L) => s + L.rooms.length, 0), items = P.levels.reduce((s, L) => s + L.items.length, 0);
+      const inst = pl.instalatii(), n = inst.total.n, m = inst.total.m;
+      const before = pl.verificaUsi().filter((z) => z.hits.length).length;
+      pl.reparaUsi();
+      const left = pl.verificaUsi().flatMap((z) => z.hits.map((h) => h.it.type)).filter((t) => !/^(lift|coloana_decor|semineu|scara|piscina|fantana)/.test(t));
+      pl.setInst({ on: true, doors: true });
+      return { levels: P.levels.length, walls, rooms, items, prize: n.priza || 0, lumini: n.lumina || 0, tablou: n.tablou || 0, cabluLumina: Math.round(m.lumina || 0), cabluPrize: Math.round(m.priza || 0), robinete: n.robinet || 0, usiBlocate: before, ramase: left };
+    });
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: join(OUT, `${tpl}.png`) });
+    if (errors.length) fail(tpl, `erori JavaScript: ${errors.slice(0, 3).join(' | ')}`);
+    if (!r.walls || !r.rooms) fail(tpl, 'modelul nu are pereți sau camere');
+    if (!r.tablou) fail(tpl, 'lipsește tabloul electric');
+    if (!r.prize || !r.lumini) fail(tpl, 'nu s-au pus prize sau lumini');
+    if (!r.cabluLumina || !r.cabluPrize) fail(tpl, 'lungimea cablurilor e 0');
+    if (r.ramase.length) fail(tpl, `uși încă blocate de: ${r.ramase.join(', ')}`);
+    console.log(`${errors.length || !r.tablou || r.ramase.length ? '✗' : '✓'} ${tpl}: ${r.levels} niv., ${r.rooms} camere, ${r.items} obiecte · ${r.prize} prize, ${r.lumini} lumini, ${r.robinete} puncte apă · cablu lumină ${r.cabluLumina} m, prize ${r.cabluPrize} m · uși blocate ${r.usiBlocate} → reparate`);
+  } catch (e) { fail(tpl, e.message.split('\n')[0]); }
+  await page.close();
+}
+await browser.close(); server.close();
+console.log(failed ? `\n${failed} probleme găsite.` : '\nToate testele au trecut.');
+process.exit(failed ? 1 : 0);
