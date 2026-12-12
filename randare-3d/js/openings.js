@@ -13,7 +13,8 @@ function bar(g, m, x1, y1, x2, y2, th, depth, z = 0) {
 }
 
 export const ENTRANCE_STYLES = ['ent_orizontal', 'ent_labirint', 'ent_vertical', 'ent_jaluzele', 'ent_hexagon', 'ent_unghiular', 'ent_grila', 'ent_chevron', 'ent_curba_vert', 'ent_curba_oriz', 'ent_perforata', 'ent_vitraj'];
-export const INTERIOR_NEW = ['moderna', 'franceza', 'granar', 'loft', 'shaker', 'rustica'];
+export const ROLE_STYLES = ['role_moderna', 'role_panouri', 'role_cover_sticla', 'role_japandi', 'role_otel_sticla', 'role_in_perete', 'role_skytta'];
+export const INTERIOR_NEW = ['moderna', 'franceza', 'granar', 'loft', 'shaker', 'rustica', ...ROLE_STYLES];
 export const GARAGE_STYLES = ['garaj', 'garaj_lamele', 'garaj_vitrat', 'garaj_rulou', 'garaj_batant', 'garaj_panouri'];
 export const WINDOW_NEW = ['fixa', 'colonial', 'tripla', 'inalta', 'rulou'];
 export const CURTAINS = { none: 'Fără perdea', voal: 'Voal transparent', draperie: 'Draperii laterale', jaluzele: 'Jaluzele albe', roleta: 'Rolă (storuri)', lemn: 'Jaluzele din lemn' };
@@ -110,6 +111,81 @@ export function entranceDoor(g, o, a, b, top, t, ctx) {
 function swingLeaf(g, a, leafW, t, angle) {
   const pv = new THREE.Group(); pv.position.set(a, 0, t / 2 - 0.03); pv.rotation.y = -angle * DEG; g.add(pv); return pv;
 }
+
+// ---------- uși glisante (pe role), după modelele din magazinele din Olanda (vezi usi-magazin.js) ----------
+// foaia stă pe fața peretelui și alunecă spre partea „sg”; o.rail = tipul șinei, o.glass = tipul geamului
+const GLASS_KIND = { clar: () => M.glass('#d8ecf2'), mat: () => M.glass('#eef2f3', { opacity: 0.82, roughness: 0.85, clearcoat: 0 }), fumuriu: () => M.glass('#4d5459', { opacity: 0.6 }) };
+function slidingRail(g, kind, mid, dw, dh, z, sg, blk) {
+  if (kind === 'ascuns' || kind === 'podea') return;
+  if (kind === 'modern') { bx(g, dw * 2.05, 0.07, 0.06, M.lacquer('#eeeeec', { roughness: 0.35 }), mid + sg * dw * 0.52, dh + 0.06, z - 0.005); return; }
+  bx(g, dw * 1.9, 0.04, 0.03, blk, mid + sg * dw * 0.45, dh + 0.14, z - 0.02);
+  for (const sx of [-0.3, 0.3]) {
+    bx(g, 0.04, 0.16, 0.03, blk, mid + sx * dw, dh + 0.06, z);
+    const wheel = mesh(g, new THREE.CylinderGeometry(kind === 'spaak' ? 0.06 : 0.04, kind === 'spaak' ? 0.06 : 0.04, 0.02, 20), blk, mid + sx * dw, dh + 0.14, z + 0.025); wheel.rotation.x = Math.PI / 2;
+    if (kind === 'spaak') for (let k = 0; k < 3; k++) { const sp = mesh(g, new THREE.BoxGeometry(0.11, 0.008, 0.008), M.brushed('#c4c7cb'), mid + sx * dw, dh + 0.14, z + 0.037); sp.rotation.z = (k * Math.PI) / 3; }
+  }
+}
+function slidingDoor(g, o, s, a, b, top, t, { leafM, blk, steel, col }) {
+  const mid = (a + b) / 2, w = b - a, sg = o.flip ? -1 : 1;
+  const glass = (GLASS_KIND[o.glass] || GLASS_KIND.clar)();
+  if (s === 'role_in_perete') {
+    // ușa intră în perete: foaia e în planul peretelui, cu baghete de finisaj și mâner îngropat; nu se vede nicio șină
+    bx(g, w - 0.02, top - 0.01, 0.04, leafM, mid, (top - 0.01) / 2, 0);
+    for (const sd of [-1, 1]) { bx(g, 0.02, 0.22, 0.008, blk, mid - sg * (w / 2 - 0.06), 1.0, sd * 0.024); }
+    for (const sd of [-1, 1]) for (const x of [a + 0.01, b - 0.01]) bx(g, 0.07, top + 0.04, 0.012, M.lacquer('#f4f2ed'), x, (top + 0.04) / 2, sd * (t / 2 + 0.006));
+    return;
+  }
+  if (s === 'role_skytta') {
+    // ramă de aluminiu cu două panouri, șină pe tavan și pe podea (IKEA SKYTTA)
+    const z = t / 2 + 0.05, dw = w + 0.06, dh = top + 0.05, fr = col === '#1f2124' || col === '#3a3d42' ? blk : M.lacquer('#ececea', { roughness: 0.3 });
+    const x0 = mid - dw / 2;
+    bx(g, 0.03, dh, 0.027, fr, x0 + 0.015, dh / 2, z); bx(g, 0.03, dh, 0.027, fr, x0 + dw - 0.015, dh / 2, z);
+    for (const yy of [0.02, dh * 0.5, dh - 0.02]) bx(g, dw, 0.03, 0.027, fr, mid, yy, z);
+    bx(g, dw - 0.06, dh * 0.5 - 0.05, 0.006, glass, mid, dh * 0.75, z);
+    bx(g, dw - 0.06, dh * 0.5 - 0.05, 0.012, o.glass === 'clar' ? glass : M.lacquer('#f5f5f2', { roughness: 0.5 }), mid, dh * 0.25, z);
+    bx(g, dw * 2.05, 0.03, 0.08, fr, mid + sg * dw * 0.52, dh + 0.015, z); bx(g, dw * 2.05, 0.012, 0.08, fr, mid + sg * dw * 0.52, 0.006, z);
+    return;
+  }
+  const z = t / 2 + 0.04, dw = w + 0.1, dh = top + 0.03, x0 = mid - dw / 2;
+  const rail = o.rail || (s === 'role_otel_sticla' || s === 'role_cover_sticla' ? 'basic' : 'modern');
+  if (s === 'role_moderna') {
+    bx(g, dw, dh, 0.04, leafM, mid, dh / 2, z);
+  } else if (s === 'role_panouri') {
+    bx(g, dw, dh, 0.04, leafM, mid, dh / 2, z);
+    const groove = M.matte('#000000', { roughness: 0.9, transparent: true, opacity: 0.18 });
+    for (const [y0, y1] of [[0.18, dh * 0.42], [dh * 0.48, dh - 0.18]]) for (const sd of [-1, 1]) {
+      const pw = dw - 0.3, ph = y1 - y0, zz = z + sd * 0.0205;
+      bx(g, pw, 0.006, 0.003, groove, mid, y0, zz); bx(g, pw, 0.006, 0.003, groove, mid, y1, zz); bx(g, 0.006, ph, 0.003, groove, x0 + 0.15, (y0 + y1) / 2, zz); bx(g, 0.006, ph, 0.003, groove, x0 + dw - 0.15, (y0 + y1) / 2, zz);
+    }
+  } else if (s === 'role_cover_sticla') {
+    // ramă lată lăcuită, trei geamuri orizontale despărțite de traverse
+    const st = 0.13; bx(g, st, dh, 0.04, leafM, x0 + st / 2, dh / 2, z); bx(g, st, dh, 0.04, leafM, x0 + dw - st / 2, dh / 2, z);
+    for (const yy of [0.1, dh - 0.08]) bx(g, dw, yy < 1 ? 0.2 : 0.16, 0.04, leafM, mid, yy, z);
+    const g0 = 0.2, g1 = dh - 0.16, ph = (g1 - g0) / 3;
+    for (let i = 1; i < 3; i++) bx(g, dw - 2 * st, 0.06, 0.04, leafM, mid, g0 + i * ph, z);
+    bx(g, dw - 2 * st, g1 - g0, 0.008, glass, mid, (g0 + g1) / 2, z);
+  } else if (s === 'role_japandi') {
+    // geam mare cu colțuri rotunjite și baghete curbe
+    bx(g, dw, 0.35, 0.04, leafM, mid, 0.175, z); bx(g, dw, 0.15, 0.04, leafM, mid, dh - 0.075, z);
+    bx(g, 0.12, dh, 0.04, leafM, x0 + 0.06, dh / 2, z); bx(g, 0.12, dh, 0.04, leafM, x0 + dw - 0.06, dh / 2, z);
+    bx(g, dw - 0.24, dh - 0.5, 0.008, glass, mid, 0.35 + (dh - 0.5) / 2, z);
+    const ring = mesh(g, new THREE.TorusGeometry((dw - 0.24) / 2 - 0.02, 0.012, 8, 40, Math.PI), leafM, mid, dh - 0.15 - (dw - 0.24) / 2, z); void ring;
+    bx(g, 0.024, dh - 0.5, 0.024, leafM, mid, 0.35 + (dh - 0.5) / 2 - (dw - 0.24) / 4, z);
+  } else if (s === 'role_otel_sticla') {
+    // oțel negru: montanți de 32 mm, baghete de 20 mm, geam de 5 mm
+    const st = 0.032, bar2 = 0.02;
+    bx(g, st, dh, 0.035, blk, x0 + st / 2, dh / 2, z); bx(g, st, dh, 0.035, blk, x0 + dw - st / 2, dh / 2, z);
+    bx(g, dw, st, 0.035, blk, mid, st / 2, z); bx(g, dw, st, 0.035, blk, mid, dh - st / 2, z);
+    for (const f of [0.33, 0.66]) bx(g, dw, bar2, 0.03, blk, mid, dh * f, z);
+    bx(g, dw - 2 * st, dh - 2 * st, 0.005, glass, mid, dh / 2, z);
+  }
+  // mâner: îngropat la ușile netede, bară la cele cu geam
+  if (s === 'role_moderna' || s === 'role_panouri') bx(g, 0.025, 0.32, 0.012, blk, mid - sg * (dw / 2 - 0.08), 1.0, z + 0.022);
+  else bx(g, 0.022, 0.4, 0.022, s === 'role_otel_sticla' ? blk : steel, mid - sg * (dw / 2 - 0.1), 1.0, z + 0.04);
+  slidingRail(g, rail, mid, dw, dh, z, sg, blk);
+  bx(g, 0.02, 0.04, 0.02, blk, mid, 0.02, z - 0.035); // ghidajul de podea
+}
+
 export function interiorDoor(g, o, a, b, top, t, ctx) {
   const FC = ctx.FRAME_COLORS, col = (FC[o.frame] || FC.alb)[1], isWood = o.frame === 'lemn';
   const lacq = M.lacquer(col, { roughness: 0.4, clearcoat: 0.3 }), wood = M.wood('#b98b5a', 'stejar'), blk = M.blackMetal(), steel = M.brushed('#c4c7cb', { roughness: 0.3 });
@@ -128,6 +204,7 @@ export function interiorDoor(g, o, a, b, top, t, ctx) {
     for (const sx of [-0.3, 0.3]) { bx(g, 0.04, 0.16, 0.03, blk, mid + sx * dw, dh + 0.06, z); mesh(g, new THREE.CylinderGeometry(0.04, 0.04, 0.02, 20), blk, mid + sx * dw, dh + 0.14, z + 0.025).rotation.x = Math.PI / 2; }
     bx(g, 0.03, 0.3, 0.03, blk, mid + sg * dw * 0.4, 1.0, z + 0.035); return;
   }
+  if (s.startsWith('role_')) { slidingDoor(g, o, s, a, b, top, t, { leafM, blk, steel, col }); return; }
   const pv = swingLeaf(g, a + fw, w - 2 * fw, t, s === 'franceza' ? 40 : 28); const lw = w - 2 * fw - 0.01, hh = top - fw - 0.01;
   const addL = (x, y, ww, hh2, d, m, z = 0, group = pv) => bx(group, ww, hh2, d, m, x, y, z);
   if (s === 'moderna') {

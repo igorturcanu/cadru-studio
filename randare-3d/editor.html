@@ -384,6 +384,7 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
         <div class="overlay br">
           <button class="chip" id="hqBtn">✨ <span data-i18n>Calitate înaltă</span></button>
           <button class="chip" id="lvlAllBtn" hidden>🏢 <span data-i18n>Toate nivelurile</span></button>
+          <button class="chip" id="voiceBtn">🎤 <span data-i18n>Voce</span></button>
           <button class="chip" id="instBtn">🔌 <span data-i18n>Instalații</span></button>
           <button class="chip" id="doorBtn">🚪 <span data-i18n>Verifică ușile</span></button>
           <button class="chip" id="cutBtn">✂ <span data-i18n>Pereți tăiați</span></button>
@@ -526,6 +527,18 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
     <div class="body">
       <div class="row noprint" style="margin:0 0 14px"><button class="btn primary" id="shPrint">🖨 <span data-i18n>Tipărește / Salvează PDF</span></button><button class="btn" id="shBoard">🖼 <span data-i18n>Descarcă planșa de prezentare</span></button><span class="hint" id="shStatus"></span></div>
       <div class="sheet" id="sheet"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="mVoice" role="dialog" aria-modal="true" aria-labelledby="mVoiceT">
+  <div class="dialog">
+    <header><h2 id="mVoiceT">🎤 <span data-i18n>Spune ce să schimb</span></h2><button class="x" data-close>×</button></header>
+    <div class="body">
+      <p class="hint" data-i18n>De exemplu: „pune gard din lamele spre vecini”, „schimbă poarta auto cu una din lemn”, „bucătăria verde salvie”, „ușile pe role albe”, „clanțe negre”, „ferestre antracit”, „pardoseală linoleum în dormitor”, „pereții din living bej”, „acoperiș în patru ape cu țiglă”, „seara cu lămpile aprinse”, „anulează”.</p>
+      <button class="btn primary" id="voiceMic" style="width:100%;font-size:18px;padding:14px">🎤 <span data-i18n>Vorbește</span></button>
+      <div class="row" style="margin-top:10px;gap:8px"><input type="text" id="voiceText" style="flex:1" placeholder="…"><button class="btn" id="voiceGo" data-i18n>Fă</button></div>
+      <div id="voiceLog" style="margin-top:10px;max-height:40vh;overflow:auto"></div>
     </div>
   </div>
 </div>

@@ -1394,6 +1394,8 @@ function waterNormals() {
 export const FLOORS = {
   stejar: { name: 'Parchet stejar', size: 2.4, make: () => planks('#c39a6b', 0.12, 11) },
   nuc: { name: 'Parchet nuc', size: 2.4, make: () => planks('#6e4a32', 0.1, 23) },
+  linoleum: { name: 'Linoleum / PVC aspect lemn', size: 2.4, make: () => planks('#b9a184', 0.06, 37) },
+  laminat_gri: { name: 'Parchet laminat stejar gri', size: 2.4, make: () => planks('#a59d92', 0.09, 41) },
   frasin: { name: 'Parchet frasin deschis', size: 2.4, make: () => planks('#e2cfae', 0.08, 37) },
   gresie: { name: 'Gresie albă 60×60', size: 3.6, make: () => tiles('#ecebe7', '#c9c6bf', 6, 5) },
   marmura: { name: 'Marmură', size: 3.0, make: () => tiles('#f1efec', '#d8d4cc', 4, 9, true) },
