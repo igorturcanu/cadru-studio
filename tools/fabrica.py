@@ -82,8 +82,8 @@ CANAL = "Sounds and Dreamscapes"
 CTA = ("👍 If this music helps you relax, like the video and subscribe to Sounds and Dreamscapes — turn on the bell 🔔\n"
        "💬 Tell us where you are listening from.\n"
        "📤 Share it with someone who needs a calm moment today.")
-INTERZIS = re.compile(r"christmas|xmas|santa|halloween|easter|new year|valentine|thanksgiving|"
-                      r"crăciun|craciun|anul nou|paște|paste\b|ornament|wreath|fireworks", re.I)
+INTERZIS = re.compile(r"\b(christmas|xmas|santa claus|halloween|easter|new year'?s?|valentine'?s?|thanksgiving|"
+                      r"crăciun|craciun|anul nou|paște|paste|christmas tree|wreaths?|fireworks|jack-o)\b", re.I)
 MAX_BYTES = 1_990_000_000           # sub limita de 2 GiB a unui fișier din GitHub Releases
 TEME_IMPLICITE = [
     "lac de munte în ceață la răsărit", "pădure de bambus cu lumină blândă", "cascadă ascunsă în junglă",
@@ -194,11 +194,17 @@ Răspunde DOAR cu JSON:
  "hashtaguri": ["#relaxingmusic", "#...", "#..."],
  "etichete": ["20-28 etichete în engleză, de la exacte la largi, include «Sounds and Dreamscapes»"]
 }}"""
-    plan = cere_json(client, prompt)
+    for _ in range(3):                  # dacă scapă un cuvânt de sărbătoare, cere alt plan
+        plan = cere_json(client, prompt)
+        gasit = INTERZIS.search(json.dumps(plan, ensure_ascii=False))
+        if not gasit:
+            break
+        log(f"   planul are „{gasit.group(0)}”, cer altul")
+        prompt += f"\nNU folosi cuvântul „{gasit.group(0)}” și nimic legat de sărbători."
+    else:
+        raise RuntimeError(f"Planul tot conține o temă de sărbători („{gasit.group(0)}”); schimbă tema.")
     plan["sunet"] = plan.get("sunet") if plan.get("sunet") in ("water", "rain", "wind") else None
     plan["bpm"] = int(plan.get("bpm") or 60)
-    if INTERZIS.search(json.dumps(plan, ensure_ascii=False)):
-        raise RuntimeError("Planul conține o temă de sărbători; schimbă tema.")
     return plan
 
 
