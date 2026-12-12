@@ -4,7 +4,8 @@ import { OrbitControls } from '../vendor/OrbitControls.js';
 import { shade, CATALOG, BY_TYPE, buildItem, FLOORS, floorTexture, grassTexture, WALL_COLORS, mat, WALL_FINISHES, finishTexture, roofTexture, STRUCTURES, PARTITIONS, KITCHEN_PALETTES, PATH_MATS, ZONE_TYPES, gardenTexture, FAMILIES, familyOf } from './catalog.js';
 import { KIT_HANDLES, KIT_FRONTS } from './furniture.js';
 import { KITCHENS, BATHS, KITCHEN_TYPES, BATH_TYPES, GARDENS, gardenFromText, BEDROOMS, BEDROOM_TYPES } from './layouts.js';
-import { entranceDoor, interiorDoor, garageDoor, windowExtras, windowCurtain, ENTRANCE_STYLES, INTERIOR_NEW, GARAGE_STYLES, WINDOW_NEW, CURTAINS, isGarage } from './openings.js';
+import { entranceDoor, interiorDoor, garageDoor, windowExtras, windowCurtain, ENTRANCE_STYLES, INTERIOR_NEW, GARAGE_STYLES, WINDOW_NEW, CURTAINS, isGarage, ROLE_STYLES } from './openings.js';
+import { DOOR_SHOP, CHECKED as DOOR_CHECKED } from './usi-magazin.js';
 import { REGIONS, PRICES, TOOLS, ROOF_COVERS, PRICE_INFO, applyPriceFile, costLines } from './costs.js';
 import { flowerBedZone } from './natural.js';
 import { skyTexture as natureSky, treeLine, grassField } from './nature.js';
@@ -127,15 +128,15 @@ const OPENING_TOOLS = {
 const STYLE_NAMES = { simpla: 'Ușă simplă', dubla: 'Ușă dublă', glisanta: 'Ușă glisantă', normala: 'Fereastră', balcon: 'Ușă de balcon', garaj: 'Ușă de garaj',
   pivot: 'Ușă pivot din lemn', sticla: 'Ușă cu sticlă', clasica: 'Ușă clasică cu panouri', usa_arcada: 'Ușă arcuită',
   ent_orizontal: 'Intrare: lamele orizontale + mâner lemn', ent_labirint: 'Intrare: model geometric (labirint)', ent_vertical: 'Intrare: bare verticale cu triunghi', ent_jaluzele: 'Intrare: jaluzele + fâșie de lemn', ent_hexagon: 'Intrare: fagure hexagonal', ent_unghiular: 'Intrare: linii unghiulare', ent_grila: 'Intrare: grilă pătrată', ent_chevron: 'Intrare: lamele în V (chevron)', ent_curba_vert: 'Intrare: curbă + bare verticale', ent_curba_oriz: 'Intrare: curbă + lamele orizontale', ent_perforata: 'Intrare: oțel perforat în val', ent_vitraj: 'Intrare: dungă luminoasă verticală',
-  moderna: 'Ușă modernă cu caneluri', franceza: 'Ușă franțuzească cu geam', granar: 'Ușă glisantă de hambar', loft: 'Ușă loft (oțel și sticlă)', shaker: 'Ușă shaker cu panouri', rustica: 'Ușă rustică din scânduri',
+  moderna: 'Ușă modernă cu caneluri', franceza: 'Ușă franțuzească cu geam', granar: 'Ușă glisantă de hambar', role_moderna: 'Pe role: netedă (CanDo Pure, Praxis)', role_panouri: 'Pe role: albă cu panouri (Pertura 5000, Hornbach)', role_cover_sticla: 'Pe role: cu geam, industrială (CanDo Cover Glass, Praxis)', role_japandi: 'Pe role: Japandi (CanDo Elegant Flow, Praxis)', role_otel_sticla: 'Pe role: oțel negru și sticlă (Pertura 2670, Hornbach)', role_in_perete: 'Intră în perete (Eclisse Unico, Hornbach)', role_skytta: 'Pe ramă de aluminiu (IKEA SKYTTA)', loft: 'Ușă loft (oțel și sticlă)', shaker: 'Ușă shaker cu panouri', rustica: 'Ușă rustică din scânduri',
   garaj_lamele: 'Garaj: lamele de lemn', garaj_vitrat: 'Garaj: aluminiu cu sticlă', garaj_rulou: 'Garaj: rulou', garaj_batant: 'Garaj: două canaturi batante', garaj_panouri: 'Garaj: panouri cu casete',
   fixa: 'Fereastră fixă (fără ramă vizibilă)', colonial: 'Fereastră colonială cu sprosuri', tripla: 'Fereastră triplă cu fanlight', inalta: 'Fereastră îngustă înaltă', rulou: 'Fereastră cu rulou exterior',
   rotunda: 'Fereastră rotundă', arcada: 'Fereastră arcuită', inclinata: 'Fereastră înclinată', triunghi: 'Fereastră triunghiulară', panoramica: 'Fereastră panoramică', grilaj: 'Fereastră cu grilaj', obloane: 'Fereastră cu obloane' };
-const DOOR_GROUPS = [['Uși de interior', ['simpla', 'clasica', 'moderna', 'shaker', 'rustica', 'granar', 'loft', 'franceza', 'dubla', 'glisanta', 'sticla', 'pivot', 'usa_arcada']], ['Uși de intrare moderne', ENTRANCE_STYLES], ['Porți de garaj', GARAGE_STYLES]];
+const DOOR_GROUPS = [['Uși pe role și glisante (magazine din Olanda)', ['granar', ...ROLE_STYLES]], ['Uși de interior', ['simpla', 'clasica', 'moderna', 'shaker', 'rustica', 'loft', 'franceza', 'dubla', 'glisanta', 'sticla', 'pivot', 'usa_arcada']], ['Uși de intrare moderne', ENTRANCE_STYLES], ['Porți de garaj', GARAGE_STYLES]];
 const DOOR_STYLES = DOOR_GROUPS.flatMap(([, l]) => l);
 const STYLE_DEF = Object.assign({},
   Object.fromEntries(ENTRANCE_STYLES.map((k) => [k, { type: 'door', w: 1.1, h: 2.3, sill: 0 }])),
-  { moderna: { type: 'door', w: 0.9, h: 2.1, sill: 0 }, shaker: { type: 'door', w: 0.9, h: 2.1, sill: 0 }, rustica: { type: 'door', w: 0.9, h: 2.1, sill: 0 }, loft: { type: 'door', w: 0.9, h: 2.1, sill: 0 }, franceza: { type: 'door', w: 1.4, h: 2.2, sill: 0 }, granar: { type: 'door', w: 1.0, h: 2.1, sill: 0 } },
+  { moderna: { type: 'door', w: 0.9, h: 2.1, sill: 0 }, shaker: { type: 'door', w: 0.9, h: 2.1, sill: 0 }, rustica: { type: 'door', w: 0.9, h: 2.1, sill: 0 }, loft: { type: 'door', w: 0.9, h: 2.1, sill: 0 }, franceza: { type: 'door', w: 1.4, h: 2.2, sill: 0 }, granar: { type: 'door', w: 1.0, h: 2.1, sill: 0 }, role_moderna: { type: 'door', w: 0.83, h: 2.115, sill: 0 }, role_panouri: { type: 'door', w: 0.83, h: 2.115, sill: 0 }, role_cover_sticla: { type: 'door', w: 0.83, h: 2.115, sill: 0 }, role_japandi: { type: 'door', w: 0.83, h: 2.115, sill: 0 }, role_otel_sticla: { type: 'door', w: 1.0, h: 2.15, sill: 0, glass: 'mat' }, role_in_perete: { type: 'door', w: 0.83, h: 2.115, sill: 0 }, role_skytta: { type: 'door', w: 0.77, h: 1.96, sill: 0 } },
   Object.fromEntries(GARAGE_STYLES.map((k) => [k, { type: 'door', w: 2.6, h: 2.25, sill: 0 }])),
   { fixa: { type: 'window', w: 1.6, h: 1.6, sill: 0.6 }, colonial: { type: 'window', w: 1.2, h: 1.5, sill: 0.8 }, tripla: { type: 'window', w: 1.8, h: 1.5, sill: 0.8 }, inalta: { type: 'window', w: 0.5, h: 2.0, sill: 0.3 }, rulou: { type: 'window', w: 1.4, h: 1.4, sill: 0.9 } });
 void WINDOW_NEW; void INTERIOR_NEW;
@@ -1298,7 +1299,13 @@ function drawOpening2D(o) {
     g2.strokeStyle = selC; g2.lineWidth = 1; g2.setLineDash([5, 4]);
     for (const k of [0.3, 2.2]) { const [e1, f1] = toS(p0[0] - nx * k, p0[1] - ny * k), [e2, f2] = toS(p1[0] - nx * k, p1[1] - ny * k); g2.beginPath(); g2.moveTo(e1, f1); g2.lineTo(e2, f2); g2.stroke(); }
     g2.setLineDash([]);
-  } else if (o.style === 'granar') {
+  } else if (o.style === 'role_in_perete') {
+    // ușa intră în perete: punctat în grosimea peretelui, unde se ascunde caseta
+    g2.strokeStyle = selC; g2.lineWidth = 1; g2.setLineDash([4, 3]);
+    const sg = o.flip ? -1 : 1, q = (s, n) => toS(w.x1 + ux * s + nx * n, w.y1 + uy * s + ny * n);
+    for (const n of [-w.t * 0.2, w.t * 0.2]) { const [e1, f1] = q(sg > 0 ? s1 : s0, n), [e2, f2] = q(sg > 0 ? s1 + o.w : s0 - o.w, n); g2.beginPath(); g2.moveTo(e1, f1); g2.lineTo(e2, f2); g2.stroke(); }
+    g2.setLineDash([]);
+  } else if (o.style === 'granar' || (o.style || '').startsWith('role_')) {
     // ușă pe role: foaia stă pe perete și alunecă într-o parte (linia plină = ușa, punctat = unde ajunge deschisă)
     g2.strokeStyle = selC; g2.lineWidth = 3;
     const off = w.t / 2 + 0.05, sg = o.flip ? -1 : 1, q = (s, n) => toS(w.x1 + ux * s + nx * n, w.y1 + uy * s + ny * n);
@@ -1756,6 +1763,21 @@ function instState() { return Object.assign({ on: false, el: true, apa: true, ca
 function instOpts() { const I = instState(); return { slab: SLAB, gaz: I.gaz, heat: I.caldura ? I.heat : 'niciuna', solar: I.solar, roof: P.env.roof, north: P.env.north }; }
 // peretele dintre bucătărie și living: perete plin (nu se vede în bucătărie, mirosul rămâne acolo)
 // și o ușă mică pe role, care alunecă pe perete într-o parte: nu se deschide înăuntru sau în afară, nu ocupă loc
+// fișa ușii din magazin: magazin, preț verificat, mărimi, culori, geam, șină, în ce parte alunecă, montaj
+function doorShopInfo(o) {
+  const d = DOOR_SHOP[o.style], opt = (k, list, cur) => list.length > 1 ? `<div class="gal">${list.map(([v, n]) => `<button data-set="${k}" data-val="${v}" class="${cur === v ? 'on' : ''}">${esc(t(n))}</button>`).join('')}</div>` : `<p class="hint" style="margin:2px 0">${esc(t(list[0][1]))}</p>`;
+  return `<div class="card" style="background:#f6f7f9;border-radius:10px;padding:10px;margin:8px 0">
+    <b>🛒 ${esc(t(d.nume))}</b><br><span class="hint">${esc(d.magazin)} · ${esc(t('verificat la'))} ${esc(DOOR_CHECKED)}</span>
+    <p style="margin:6px 0">${esc(t(d.descriere))}</p>
+    <div class="stat" style="gap:10px"><span>${t('Preț')}</span><b style="text-align:right">${esc(t(d.pret))}</b></div>
+    <div class="stat" style="gap:10px"><span>${t('Mărimi')}</span><b style="text-align:right">${esc(t(d.marimi))}</b></div>
+    <h3 style="margin-top:8px">${t('Culori în magazin')}</h3>${opt('frame', d.culori, o.frame)}
+    ${d.sticla ? `<h3 style="margin-top:8px">${t('Geam')}</h3>${opt('glass', d.sticla, o.glass || d.sticla[0][0])}` : ''}
+    <h3 style="margin-top:8px">${t('Șina')}</h3>${opt('rail', d.sina, o.rail || d.sina[0][0])}
+    <h3 style="margin-top:8px">${t('În ce parte se deschide')}</h3><div class="gal"><button data-set="flip" data-val="" class="${o.flip ? '' : 'on'}">${t('Alunecă spre dreapta')}</button><button data-set="flip" data-val="1" class="${o.flip ? 'on' : ''}">${t('Alunecă spre stânga')}</button></div>
+    <details style="margin-top:8px"><summary><b>${t('Cum se montează')}</b></summary><p style="margin:4px 0">${esc(t(d.montaj))}</p></details>
+    <p class="hint" style="margin:6px 0 0"><a href="${esc(d.link)}" target="_blank" rel="noopener">${t('Vezi produsul la')} ${esc(d.magazin)}</a> · ${t('prețurile se pot schimba')}</p></div>`;
+}
 function separaBucatariaNivel() {
   let n = 0; const L = P.levels[P.cur], kind = (r) => INST.roomKind(r, P.items);
   for (const k of P.rooms.filter((r) => kind(r) === 'bucatarie')) for (const l of P.rooms.filter((r) => kind(r) === 'living')) {
@@ -1771,7 +1793,7 @@ function separaBucatariaNivel() {
     const placeAt = door ? null : (free(0.55) >= free(len - 0.55) ? 0.55 : len - 0.55);
     const o = door ? door.o : addOpening('door', e.x1 + ux * placeAt, e.y1 + uy * placeAt, { w: W, h: 2.1 });
     if (!o) continue;
-    Object.assign(o, { style: 'granar', w: Math.min(o.w, 0.9) });
+    Object.assign(o, { style: 'role_moderna', w: Math.min(o.w, 0.9), frame: 'alb', rail: 'modern' });
     // în ce parte alunecă: spre partea peretelui cu mai mult loc
     const wl = getWall(o.wall), wlen2 = wl ? wallLen(wl) : len;
     o.flip = o.pos > wlen2 / 2;
@@ -2804,6 +2826,7 @@ function renderProps() {
     h += `<div class="sec"><h3>${t(STYLE_NAMES[o.style || (o.type === 'door' ? 'simpla' : 'normala')])}</h3>
       ${groups.map(([gn, list]) => `<h3 style="margin-top:10px">${t(gn)}</h3><div class="gal">${list.map((st) => `<button data-style="${st}" class="${(o.style || styles[0]) === st ? 'on' : ''}">${esc(t(STYLE_NAMES[st]))}</button>`).join('')}</div>`).join('')}
       <div class="field"><label>${t('Model')}</label><select data-k="style">${styles.map((st) => `<option value="${st}" ${(o.style || styles[0]) === st ? 'selected' : ''}>${t(STYLE_NAMES[st])}</option>`).join('')}</select></div>
+      ${o.type === 'door' && DOOR_SHOP[o.style] ? doorShopInfo(o) : ''}
       ${num(t('Lățime'), 'w', o.w, 0.05, 0.3, 6)}${num(t('Înălțime'), 'h', o.h, 0.05, 0.3, 4)}${num(t('Parapet'), 'sill', o.sill, 0.05, 0, 3)}${num(t('Poziție'), 'pos', o.pos, 0.05, 0, 50)}
       ${o.type === 'door' && !isGarage(o.style) && !ENTRANCE_STYLES.includes(o.style) ? `<h3 style="margin-top:12px">${t('Mâner ușă')}</h3><div class="gal">${Object.entries(HANDLES).map(([id, [n]]) => `<button data-set="handle" data-val="${id}" class="${(o.handle || 'inox') === id ? 'on' : ''}">${esc(t(n))}</button>`).join('')}</div>` : ''}
       ${o.type === 'door' ? `<h3 style="margin-top:12px">${t(isGarage(o.style) ? 'Culoare poartă garaj' : 'Culoare ușă')}</h3><div class="sws">${Object.entries(FRAME_COLORS).map(([id, [n, hx]]) => `<button class="sw ${(o.frame || (isGarage(o.style) ? 'antracit' : ENTRANCE_STYLES.includes(o.style) ? 'negru' : 'alb')) === id ? 'on' : ''}" style="background:${hx}" title="${esc(t(n))}" data-set="frame" data-val="${id}"></button>`).join('')}</div>` : ''}
@@ -3078,6 +3101,7 @@ function bindProps(obj) {
   props.querySelectorAll('[data-style]').forEach((b) => b.addEventListener('click', () => {
     const v = b.dataset.style, wasG = isGarage(obj.style), nowG = isGarage(v), d = STYLE_DEF[v] || Object.values(OPENING_TOOLS).find((x) => x.style === v);
     obj.style = v; if (d && (wasG !== nowG || d.type !== obj.type)) Object.assign(obj, { w: d.w, h: d.h, sill: d.sill });
+    if (d && DOOR_SHOP[v]) { Object.assign(obj, { w: d.w, h: d.h, sill: 0 }); if (d.glass) obj.glass = d.glass; const c0 = DOOR_SHOP[v].culori[0][0]; if (!DOOR_SHOP[v].culori.some(([k]) => k === obj.frame)) obj.frame = c0; }
     const wl = getWall(obj.wall), L = wallLen(wl); obj.pos = Math.max(obj.w / 2 + 0.02, Math.min(L - obj.w / 2 - 0.02, obj.pos)); changed();
   }));
   props.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => {
@@ -4159,6 +4183,6 @@ loop();
 window.planora = {
   get project() { return P; }, costData, scene, loadTemplate, setCam, renderPhoto, renderPanorama, recordTour, tourPlan, tourSet, setLevel, addLevel, setWalk, get walk() { return walk; },
   setEnv(o) { Object.assign(P.env, o); rebuild3D(); applyEnv(); renderProps(); },
-  instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, setInst, separaBucataria,
+  instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, setInst, separaBucataria, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
   camera, controls, presentationBoard, plan3D, frontView, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
 };
