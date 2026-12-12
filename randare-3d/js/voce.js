@@ -62,6 +62,18 @@ function parseOne(t, ctx) {
   if (/\b(anuleaza|inapoi|undo|da inapoi)\b/.test(t)) return { a: 'anuleaza' };
   if (has(t, 'separa bucatar', 'desparte bucatar', 'perete intre bucatar')) return { a: 'separa_bucataria' };
   if (has(t, 'instalati')) return { a: 'instalatii', on: !has(t, 'ascunde', 'opreste', 'scoate', 'inchide') };
+  if (has(t, 'tapet', 'tapete')) {
+    const m = bestMatch(t.replace(/tapet\w*/g, ''), ctx.wallpapers || []);
+    return { a: 'tapet', tip: m ? m.key : 'tapet_in', culoare: col && col.hex, camera: roomIn(t, ctx) };
+  }
+  if (has(t, 'jaluz', 'rulou', 'rolet', 'plise', 'perde', 'draper', 'storuri') || /\b(rola|role) (duo|opaca|alba|gri)/.test(t) || has(t, 'rola duo')) {
+    const tip = has(t, 'duo', 'zebra') ? 'duo' : has(t, 'plise') ? 'plisse' : has(t, 'opac', 'intuneric', 'blackout') ? 'verduisterend' : has(t, 'lemn') ? 'lemn' : has(t, 'jaluz') ? 'jaluzele' : has(t, 'draper') ? 'draperie' : has(t, 'perde', 'voal') ? 'voal' : 'roleta';
+    return { a: 'jaluzele', tip: has(t, 'scoate', 'fara') ? 'none' : tip, culoare: col && col.hex };
+  }
+  if (has(t, 'termopan', 'geam triplu', 'triplu', 'hr', 'geam mat', 'geam fumuriu', 'geamuri duble', 'geam dublu')) {
+    const tip = has(t, 'tripl', 'hr+++') ? 'triplu' : has(t, 'mat') ? 'mat' : has(t, 'fumuriu') ? 'fumuriu' : has(t, 'hr') ? 'hrpp' : 'dublu';
+    return { a: 'geam', tip };
+  }
   if (has(t, 'gard')) {
     const unde = [];
     if (has(t, 'fata', 'strada', 'drum', 'intrare')) unde.push('fata');
@@ -132,7 +144,7 @@ Acțiuni: {"a":"gard","tip":<gard>,"unde":["fata"|"vecini"|"spate"|"tot"]}; {"a"
 {"a":"manere","model":<mâner>,"unde":"usi"} sau {"a":"manere","model":<mâner bucătărie>,"unde":"bucatarie"}; {"a":"ferestre","stil":<stil fereastră>,"culoare":<culoare tâmplărie>};
 {"a":"pardoseala","tip":<pardoseală>,"camera":<nume cameră sau null>}; {"a":"pereti","culoare":"#hex","camera":<nume>|null,"fatada":true|null};
 {"a":"acoperis","tip":<acoperiș>,"culoare":"#hex","invelitoare":"tigla"|"tabla"}; {"a":"lumina","ora":0-24,"lampi":"on"|"off"|"auto"};
-{"a":"adauga","tip":<obiect>,"camera":<nume>}; {"a":"sterge","tip":<obiect>,"camera":<nume>}; {"a":"separa_bucataria"}; {"a":"instalatii","on":true|false}; {"a":"anuleaza"}.
+{"a":"adauga","tip":<obiect>,"camera":<nume>}; {"a":"sterge","tip":<obiect>,"camera":<nume>}; {"a":"tapet","tip":<tapet>,"culoare":"#hex","camera":<nume>|null}; {"a":"jaluzele","tip":"duo"|"plisse"|"roleta"|"verduisterend"|"jaluzele"|"lemn"|"draperie"|"voal"|"none"}; {"a":"geam","tip":"dublu"|"hrpp"|"triplu"|"mat"|"fumuriu"}; {"a":"separa_bucataria"}; {"a":"instalatii","on":true|false}; {"a":"anuleaza"}.
 Camere: ${(ctx.rooms || []).join('; ')}
 Garduri: ${L(ctx.fences)}
 Porți: ${L(ctx.gates)}
@@ -142,6 +154,7 @@ Culori tâmplărie: ${L(ctx.frameColors)}
 Mânere uși: ${L(ctx.handles)}
 Mânere bucătărie: ${L(ctx.kitHandles)}
 Pardoseli: ${L(ctx.floors)}
+Tapete: ${L(ctx.wallpapers || [])}
 Acoperișuri: ${L(ctx.roofs)}
 Palete bucătărie: ${(ctx.palettes || []).map((p, i) => `${i}=${p[2]}`).join('; ')}
 Obiecte: ${L((ctx.catalog || []).slice(0, 400))}
