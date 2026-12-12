@@ -42,11 +42,41 @@ REPO = AICI.parent
 sys.path.insert(0, str(AICI))
 
 # modelele se încearcă pe rând: Google redenumește sau retrage modele vechi
-TEXT_MODELE = [m for m in [os.environ.get("FABRICA_TEXT_MODEL"), "gemini-flash-latest", "gemini-2.5-flash",
+TEXT_MODELE = [m for m in [os.environ.get("FABRICA_TEXT_MODEL"), "gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash",
                            "gemini-2.0-flash"] if m]
 IMAGE_MODELE = [m for m in [os.environ.get("FABRICA_IMAGE_MODEL"), "gemini-2.5-flash-image",
                             "gemini-2.0-flash-preview-image-generation"] if m]
 MODEL_BUN = {}
+
+
+def _versiune(nume):
+    m = re.search(r"gemini-(\d+(?:\.\d+)?)", nume)
+    return float(m.group(1)) if m else 0.0
+
+
+def descopera_modele(client):
+    """Întreabă Google ce modele sunt acum (numele se schimbă des) și le pune pe cele noi primele."""
+    if "lista" in MODEL_BUN:
+        return
+    MODEL_BUN["lista"] = True
+    try:
+        nume = [str(getattr(m, "name", "")).replace("models/", "") for m in client.models.list()]
+    except Exception as e:
+        log("   lista modelelor:", str(e)[:200])
+        return
+    log("   modele Gemini disponibile:", ", ".join(n for n in nume if "gemini" in n or "lyria" in n)[:900])
+    rau = re.compile(r"image|tts|audio|live|embedding|vision|thinking|robotics|computer|exp-|lite|nano", re.I)
+    text = sorted((n for n in nume if "flash" in n and not rau.search(n)), key=_versiune, reverse=True)
+    imag = sorted((n for n in nume if "image" in n and "gemini" in n), key=_versiune, reverse=True)
+    lyria = [n for n in nume if "lyria" in n and ("realtime" in n or "live" in n)]
+    for n in reversed(text):
+        if n not in TEXT_MODELE:
+            TEXT_MODELE.insert(1 if os.environ.get("FABRICA_TEXT_MODEL") else 0, n)
+    for n in reversed(imag):
+        if n not in IMAGE_MODELE:
+            IMAGE_MODELE.insert(1 if os.environ.get("FABRICA_IMAGE_MODEL") else 0, n)
+    if lyria:
+        MODEL_BUN["lyria"] = "models/" + lyria[0]
 CANAL = "Sounds and Dreamscapes"
 CTA = ("👍 If this music helps you relax, like the video and subscribe to Sounds and Dreamscapes — turn on the bell 🔔\n"
        "💬 Tell us where you are listening from.\n"
@@ -95,7 +125,8 @@ def cere_json(client, prompt, parts=None, incercari=3):
     from google.genai import types
     cfg = types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8)
     ultima = None
-    modele = [MODEL_BUN["text"]] if "text" in MODEL_BUN else TEXT_MODELE
+    descopera_modele(client)
+    modele = [MODEL_BUN["text"]] if "text" in MODEL_BUN else TEXT_MODELE[:8]
     for model in modele:
         for i in range(incercari):
             try:
@@ -213,6 +244,7 @@ def poze_unsplash(plan, dest, n, key):
 def poze_gemini(client, plan, dest, n):
     from google.genai import types
     import base64
+    descopera_modele(client)
     model = MODEL_BUN.get("imagine", IMAGE_MODELE[0])
     stil = "photorealistic, ultra detailed, vivid natural colors, serene, no people, no text, no watermark, 16:9 landscape"
     poze = []
@@ -401,6 +433,9 @@ def main():
     mv.MUSIC_DIR = Path("muzica")
     if not a.test:
         mv.MUSIC_PROMPT = plan["muzica"] + ", slow, calm, no drums, no vocals"
+        if MODEL_BUN.get("lyria"):
+            mv.MUSIC_MODEL = MODEL_BUN["lyria"]
+            log("   muzica cu", mv.MUSIC_MODEL)
         mv.MUSIC_BPM = plan["bpm"]
         mv.make_music(Namespace(music_dir=None, tracks=a.piese, track_seconds=a.secunde_piesa))
     piese = controleaza_piese(work / "muzica")
