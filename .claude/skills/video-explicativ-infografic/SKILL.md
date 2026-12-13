@@ -7,6 +7,9 @@ description: Make or improve infographic-style explainer videos and Shorts in Ca
 
 Igor trimite infografice (Pinterest) despre tehnologie și vrea din ele clipuri explicative scurte. În aplicație asta e la **Scenarii**: rândul de butoane „Idei de clipuri explicative” (`#wIdei`) și stilul **„Explicație tehnologie (infografic)”** din `#wStyle`. Codul e în `index.html`, lângă `$('#wGo').onclick`: lista `INFO_IDEI` (nume, subiect, fapte verificate) și `reguliInfo` (structura cerută modelului).
 
+## Fabrica de Shorturi explicative
+`tools/fabrica_explicativ.py` face din fiecare subiect din `program-explicative.json` un Short gata de urcat (marți, joi, sâmbătă, din `.github/workflows/fabrica.yml`, jobul `explicativ`). Test fără chei: `python3 tools/fabrica_explicativ.py --test --out /tmp/expl`, apoi te uiți la câteva cadre (`ffmpeg -ss 6 -i /tmp/expl/short.mp4 -frames:v 1 cadru.jpg`). Subiectele din aplicație (`INFO_IDEI` din `index.html`) și din program trebuie să rămână la fel: când adaugi unul, îl pui în ambele.
+
 ## Cum adaugi un subiect nou
 1. Adaugi un rând în `INFO_IDEI`: `['Nume scurt', 'Subiectul clipului', 'Fapte verificate, cu anul lor']`.
 2. Faptele care se schimbă (versiuni, prețuri, numere de sateliți, misiuni) le verifici pe web înainte și le scrii cu anul. Fără prețuri exacte în scenariu: diferă pe țări.

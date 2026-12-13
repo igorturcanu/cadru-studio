@@ -1,5 +1,6 @@
 # Fabrica automată: urmează programul pe 60 de zile (program-fabrica.json).
 # În fiecare noapte (3:17 la Igor) face Shortul zilei (58 s, 9:16), iar miercurea și duminica și clipul de 3 ore,
+# iar marțea, joia și sâmbăta (zilele din program-explicative.json) și un Short explicativ de tehnologie,
 # le verifică și le pune la descărcat (GitHub Releases) cu titlul, descrierea și etichetele gata. Igor doar verifică și urcă.
 # Pornește și la cerere (Actions → Fabrica → Run workflow), sau când deschizi un „issue” „Refă: …” ori „Clip nou: …”.
 name: Fabrica
@@ -16,9 +17,12 @@ on:
         description: "Ce să fie altfel (pentru „Refă”)"
         required: false
       format:
-        description: "lung (3 ore) sau short (58 s)"
+        description: "lung (3 ore), short (58 s) sau explicativ (Short de tehnologie)"
         required: false
         default: "lung"
+      nr:
+        description: "Pentru explicativ: numărul subiectului din program-explicative.json (gol = următorul nefăcut)"
+        required: false
       zi:
         description: "Ziua din program, AAAA-LL-ZZ (gol = azi)"
         required: false
@@ -43,6 +47,7 @@ jobs:
     outputs:
       lung: ${{ steps.p.outputs.lung }}
       short: ${{ steps.p.outputs.short }}
+      explicativ: ${{ steps.p.outputs.explicativ }}
       zi: ${{ steps.p.outputs.zi }}
     steps:
       - uses: actions/checkout@v4
@@ -54,7 +59,7 @@ jobs:
           ZI_IN: ${{ github.event.inputs.zi }}
         run: |
           python3 - <<'EOF'
-          import json, os
+          import json, os, unicodedata
           from datetime import datetime, timedelta, timezone
           from zoneinfo import ZoneInfo
           acum = datetime.now(ZoneInfo("Europe/Amsterdam"))
@@ -66,6 +71,17 @@ jobs:
           except Exception:
               ist = []
           ev = os.environ["EV"]
+          # Shortul explicativ: în zilele din program-explicative.json, următorul subiect nefăcut
+          fara = lambda t: unicodedata.normalize("NFD", t).encode("ascii", "ignore").decode().lower().strip()
+          ZILE = ["luni", "marti", "miercuri", "joi", "vineri", "sambata", "duminica"]
+          try:
+              pe = json.load(open("program-explicative.json"))
+          except Exception:
+              pe = {"zile": [], "rows": []}
+          facute = {x.get("program_nr") for x in ist if x.get("format") == "explicativ"}
+          ramase = [r for r in pe.get("rows", []) if r.get("nr") not in facute]
+          explicativ = (bool(ramase) and ZILE[acum.weekday()] in {fara(z) for z in pe.get("zile", [])}
+                        and not any(x.get("format") == "explicativ" and x.get("program_zi") == zi for x in ist))
           if ev == "schedule":
               if rand:
                   short, lung = True, "3 ore" in rand["format"]
@@ -79,12 +95,13 @@ jobs:
                   lung = False
           elif ev == "workflow_dispatch":
               f = (os.environ.get("FORMAT_IN") or "lung").strip().lower()
-              short, lung = f == "short", f != "short"
+              short, lung, explicativ = f == "short", f not in ("short", "explicativ"), f == "explicativ"
           else:
-              short, lung = False, True
+              short, lung, explicativ = False, True, False
           with open(os.environ["GITHUB_OUTPUT"], "a") as o:
-              o.write(f"lung={'da' if lung else 'nu'}\nshort={'da' if short else 'nu'}\nzi={zi}\n")
-          print("Ziua", zi, "·", (rand or {}).get("format", "nu e în program"), "· Short:", short, "· 3 ore:", lung)
+              o.write(f"lung={'da' if lung else 'nu'}\nshort={'da' if short else 'nu'}\nexplicativ={'da' if explicativ else 'nu'}\nzi={zi}\n")
+          print("Ziua", zi, "·", (rand or {}).get("format", "nu e în program"), "· Short:", short, "· 3 ore:", lung,
+                "· Explicativ:", explicativ, f"({len(ramase)} subiecte rămase)")
           EOF
 
   short:
@@ -111,6 +128,33 @@ jobs:
           ZI: ${{ needs.program.outputs.zi }}
         run: python tools/fabrica.py --format short --out iesire --tema "$TEMA" --schimbari "$SCHIMBARI" --zi "$ZI"
       - name: Pune Shortul la descărcat
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/fabrica_livrare.py iesire
+
+  explicativ:
+    needs: [program, short]
+    if: >-
+      always() && needs.program.result == 'success' && needs.program.outputs.explicativ == 'da'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unelte
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install -q google-genai pillow numpy opencv-python-headless
+      - name: Face Shortul explicativ
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          NR: ${{ github.event.inputs.nr }}
+        run: python tools/fabrica_explicativ.py --out iesire --nr "$NR"
+      - name: Pune Shortul explicativ la descărcat
         env:
           GH_TOKEN: ${{ github.token }}
         run: python tools/fabrica_livrare.py iesire

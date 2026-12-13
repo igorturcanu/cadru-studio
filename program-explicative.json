@@ -1,0 +1,89 @@
+{
+ "despre": "Shorturi explicative de tehnologie, în stil infografic (fabrica: tools/fabrica_explicativ.py). În zilele din „zile”, fabrica face următorul subiect nefăcut, în ordine. Adaugi subiecte noi la sfârșit: nume, subiect, fapte verificate (cu anul).",
+ "zile": [
+  "marți",
+  "joi",
+  "sâmbătă"
+ ],
+ "limba": "engleză",
+ "rows": [
+  {
+   "nr": 1,
+   "nume": "Starlink",
+   "subiect": "Ce e Starlink și cum aduce internet din spațiu",
+   "fapte": "Sateliți pe orbită joasă (aprox. 340–550 km), întârziere aprox. 20–40 ms. Antena de acasă vorbește cu satelitul, satelitul cu o stație de la sol legată la internet. Prețurile diferă pe țări și se schimbă: nu da prețuri exacte."
+  },
+  {
+   "nr": 2,
+   "nume": "Wi-Fi acasă",
+   "subiect": "Router, extender, mesh sau punct de acces: ce Wi-Fi ți se potrivește acasă",
+   "fapte": "Router: casă mică. Extender: o cameră cu semnal slab, dar viteza scade. Mesh: casă mare, pe etaje, un singur nume de rețea. Punct de acces pe cablu: cel mai stabil. Powerline: internet prin prize. Cablul de rețea bate Wi-Fi-ul."
+  },
+  {
+   "nr": 3,
+   "nume": "Bluetooth",
+   "subiect": "Cum funcționează Bluetooth, pe înțelesul tuturor",
+   "fapte": "Rază scurtă, 2,4 GHz, de obicei până la 10 m. Bluetooth 4.0 a adus consumul mic (BLE), 5.x rază mai mare, 6.0 (2024) măsurarea distanței, 6.1 a apărut în 2025. NU spune că 5.3 e cea mai nouă."
+  },
+  {
+   "nr": 4,
+   "nume": "Plăți NFC",
+   "subiect": "Cum funcționează plata cu telefonul (NFC)",
+   "fapte": "NFC merge pe câțiva centimetri. Telefonul nu trimite numărul cardului, iar plata merge doar cu telefonul deblocat."
+  },
+  {
+   "nr": 5,
+   "nume": "Smart TV",
+   "subiect": "Sistemele televizoarelor inteligente: Google TV, Tizen, webOS și celelalte",
+   "fapte": "Google TV / Android TV (Google), Tizen (Samsung), webOS (LG), Roku TV, Fire TV (Amazon), VIDAA (Hisense). Toate au aplicațiile mari de streaming; diferă meniul, magazinul și asistentul vocal."
+  },
+  {
+   "nr": 6,
+   "nume": "LED sau OLED",
+   "subiect": "LED, QLED, Mini LED sau OLED: ce ecran alegi",
+   "fapte": "LED: ieftin, bun la lumină. QLED: culori vii, luminos. Mini LED: mii de LED-uri mici, negru mai bun. OLED: fiecare pixel cu lumina lui, negru perfect, cel mai bun pentru filme în întuneric."
+  },
+  {
+   "nr": 7,
+   "nume": "Placa video",
+   "subiect": "De ce are nevoie inteligența artificială de plăci video",
+   "fapte": "Procesorul are câteva nuclee foarte deștepte; placa video are mii de nuclee care lucrează deodată. CUDA (2006) lasă programele să calculeze pe placa video. Arhitecturi NVIDIA recente: Ada Lovelace (2022), apoi Blackwell (2024–2025). Pentru AI contează memoria plăcii video."
+  },
+  {
+   "nr": 8,
+   "nume": "Sateliți",
+   "subiect": "Tipurile de sateliți și orbitele lor",
+   "fapte": "Comunicații, meteo, navigație (GPS, Galileo), observarea Pământului, științifici, căutare și salvare. Orbite: joasă (aprox. 160–2.000 km), medie (până la 35.786 km, GPS), geostaționară (35.786 km, TV și meteo), eliptică înaltă."
+  },
+  {
+   "nr": 9,
+   "nume": "Agenții spațiale",
+   "subiect": "Agențiile spațiale ale lumii și misiunile lor",
+   "fapte": "NASA (Artemis, James Webb), ESA (Ariane 6, JUICE), ISRO (Chandrayaan, Gaganyaan), CNSA (Tiangong, Chang'e), JAXA (SLIM, H3). Misiunile se schimbă repede: doar ce e sigur, cu anul."
+  },
+  {
+   "nr": 10,
+   "nume": "Casa inteligentă",
+   "subiect": "Cum funcționează o casă inteligentă făcută cu Arduino",
+   "fapte": "Senzorii adună date (temperatură, mișcare, lumină, gaz), Arduino decide, releele pornesc lumina sau ventilatorul, telefonul arată totul. Spune clar: ce merge pe 230 V montează doar un electrician."
+  },
+  {
+   "nr": 11,
+   "nume": "Calculatorul",
+   "subiect": "Cum lucrează un calculator, de la problemă la rezultat",
+   "fapte": "Problemă, algoritm, cod, compilare, rulare, rezultat. Straturile: omul, programele, piesele, datele (0 și 1)."
+  },
+  {
+   "nr": 12,
+   "nume": "Dashboard",
+   "subiect": "Ce e un dashboard și cum îți arată datele dintr-o privire",
+   "fapte": "Grafice, cifre cheie și tabele într-un singur loc. Reguli: doar ce contează, graficul potrivit, cifre mari și corecte, culori cu înțeles."
+  },
+  {
+   "nr": 13,
+   "nume": "Cloud",
+   "subiect": "Ce e cloud-ul, pe înțelesul tuturor",
+   "fapte": "Calculatoare închiriate prin internet: stocare, servere, baze de date. Modele: public, privat, hibrid. Plătești cât folosești."
+  }
+ ]
+}
