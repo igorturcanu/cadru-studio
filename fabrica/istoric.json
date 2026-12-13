@@ -5,5 +5,25 @@
   "tag": "clip-2026-12-12-1642-serene-alpine-lake-sunrise",
   "data": "2026-12-12T16:42:24+00:00",
   "ok": true
+ },
+ {
+  "tema": "Starlink",
+  "titlu": "How Satellite Internet Actually Works From Space #shorts",
+  "tag": "explicativ-2026-12-13-0651-satellite-internet-explained",
+  "data": "2026-12-13T06:51:55+00:00",
+  "ok": false,
+  "format": "explicativ",
+  "program_zi": "2026-12-13",
+  "program_nr": 1
+ },
+ {
+  "tema": "Starlink",
+  "titlu": "How Satellite Internet Works from Space #shorts",
+  "tag": "explicativ-2026-12-13-0829-satellite-internet-explained",
+  "data": "2026-12-13T08:29:41+00:00",
+  "ok": false,
+  "format": "explicativ",
+  "program_zi": "2026-12-13",
+  "program_nr": 1
  }
 ]
