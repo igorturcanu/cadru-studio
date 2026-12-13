@@ -137,7 +137,10 @@ def modele_tts(client):
 
 def voce_gemini(client, text, dest, work):
     """Toată narațiunea dintr-o singură cerere (limita zilnică e mică). Întoarce numele modelului sau ridică eroarea."""
+    from google import genai
     from google.genai import types
+    # vocea merge doar pe versiunea v1beta a API-ului (pe v1, Google nu cunoaște „speechConfig”)
+    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"], http_options=types.HttpOptions(api_version="v1beta"))
     cfg = types.GenerateContentConfig(
         response_modalities=["AUDIO"],
         speech_config=types.SpeechConfig(voice_config=types.VoiceConfig(
