@@ -85,6 +85,7 @@ Rules:
 - eticheta, in this order: "", "WHAT IT IS", "STEP 1", "STEP 2", "STEP 3", "BENEFITS", "TIPS", "TAKEAWAY".
 - titlu_ecran: the on-screen headline, at most 5 words.
 - narare: one spoken sentence, 8 to 18 words; the 8 sentences together 100 to 125 words, so they fit in about 50 seconds.
+- write numbers as digits with their unit (340–550 km, 20–40 ms, 2.4 GHz), because the sentence is also shown on screen.
 - cautare: an Unsplash search for a photo that shows the idea: 2 to 4 English words, things and places, no people, no brand or product names.
 - prompt_imagine: an English prompt for an AI image of the same idea: clean, modern, bright vivid colors, no people, no text, no logos.
 - no exact prices, no advertising for companies or brands, no promises; nothing about holidays (Christmas, New Year, Halloween and the like).
