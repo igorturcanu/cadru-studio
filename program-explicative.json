@@ -1,10 +1,5 @@
 {
- "despre": "Shorturi explicative de tehnologie, în stil infografic (fabrica: tools/fabrica_explicativ.py). În zilele din „zile”, fabrica face următorul subiect nefăcut, în ordine. Adaugi subiecte noi la sfârșit: nume, subiect, fapte verificate (cu anul).",
- "zile": [
-  "marți",
-  "joi",
-  "sâmbătă"
- ],
+ "despre": "Shorturi explicative de tehnologie, în stil infografic (tools/fabrica_explicativ.py). Fabrica NU le face singură: noaptea face doar muzică pentru Sounds and Dreamscapes. Un Short explicativ se face doar când îl cere Igor (Actions → Fabrica → Run workflow, format = explicativ, nr = subiectul). Subiecte noi: la sfârșitul listei, cu faptele verificate (cu anul).",
  "limba": "engleză",
  "rows": [
   {

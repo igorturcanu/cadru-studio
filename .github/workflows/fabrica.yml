@@ -1,7 +1,7 @@
 # Fabrica automată: urmează programul pe 60 de zile (program-fabrica.json).
-# În fiecare noapte (3:17 la Igor) face Shortul zilei (58 s, 9:16), iar miercurea și duminica și clipul de 3 ore,
-# iar marțea, joia și sâmbăta (zilele din program-explicative.json) și un Short explicativ de tehnologie,
-# le verifică și le pune la descărcat (GitHub Releases) cu titlul, descrierea și etichetele gata. Igor doar verifică și urcă.
+# În fiecare noapte (3:17 la Igor) face Shortul zilei (58 s, 9:16), iar miercurea și duminica și clipul de 3 ore
+# (doar muzică pentru canal), le verifică și le pune la descărcat (GitHub Releases) cu titlul, descrierea și etichetele gata.
+# Igor doar verifică și urcă. Shortul explicativ de tehnologie se face doar la cerere: Run workflow, format = explicativ.
 # Pornește și la cerere (Actions → Fabrica → Run workflow), sau când deschizi un „issue” „Refă: …” ori „Clip nou: …”.
 name: Fabrica
 
@@ -59,7 +59,7 @@ jobs:
           ZI_IN: ${{ github.event.inputs.zi }}
         run: |
           python3 - <<'EOF'
-          import json, os, unicodedata
+          import json, os
           from datetime import datetime, timedelta, timezone
           from zoneinfo import ZoneInfo
           acum = datetime.now(ZoneInfo("Europe/Amsterdam"))
@@ -71,17 +71,7 @@ jobs:
           except Exception:
               ist = []
           ev = os.environ["EV"]
-          # Shortul explicativ: în zilele din program-explicative.json, următorul subiect nefăcut
-          fara = lambda t: unicodedata.normalize("NFD", t).encode("ascii", "ignore").decode().lower().strip()
-          ZILE = ["luni", "marti", "miercuri", "joi", "vineri", "sambata", "duminica"]
-          try:
-              pe = json.load(open("program-explicative.json"))
-          except Exception:
-              pe = {"zile": [], "rows": []}
-          facute = {x.get("program_nr") for x in ist if x.get("format") == "explicativ"}
-          ramase = [r for r in pe.get("rows", []) if r.get("nr") not in facute]
-          explicativ = (bool(ramase) and ZILE[acum.weekday()] in {fara(z) for z in pe.get("zile", [])}
-                        and not any(x.get("format") == "explicativ" and x.get("program_zi") == zi for x in ist))
+          explicativ = False                         # Shortul explicativ: doar la cerere (Run workflow, format = explicativ)
           if ev == "schedule":
               if rand:
                   short, lung = True, "3 ore" in rand["format"]
@@ -101,7 +91,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as o:
               o.write(f"lung={'da' if lung else 'nu'}\nshort={'da' if short else 'nu'}\nexplicativ={'da' if explicativ else 'nu'}\nzi={zi}\n")
           print("Ziua", zi, "·", (rand or {}).get("format", "nu e în program"), "· Short:", short, "· 3 ore:", lung,
-                "· Explicativ:", explicativ, f"({len(ramase)} subiecte rămase)")
+                "· Explicativ (la cerere):", explicativ)
           EOF
 
   short:

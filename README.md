@@ -94,7 +94,7 @@ Un singur fișier: `index.html`, fără build.
 
 `tools/fabrica_explicativ.py` face un Short vertical (1080×1920, sub 59 s) despre un subiect din `program-explicative.json` (aceleași 13 idei ca butoanele din **Scenarii**): scenariu în 8 scene (cârlig, ce este, 3 pași, avantaje, sfaturi, concluzie) scris de Gemini și verificat a doua oară cu faptele din program → voce Gemini TTS (fără voce dacă nu merge: textul rămâne pe ecran) → câte o poză pe scenă (Unsplash sau Gemini, controlată) → muzică Lyria încet sub voce → montaj OpenCV: panouri grafit cu turcoaz, lime și chihlimbar, titlu, poză cu zoom lent, subtitrare, bară de progres → control (durată, format, volum, ecran negru, texte) → GitHub Release + `explicative.json`.
 
-- **Când:** în zilele din `program-explicative.json` (acum marți, joi și sâmbătă), următorul subiect nefăcut; la cerere din Actions cu `format` = `explicativ` (și `nr` pentru un subiect anume).
+- **Când:** doar la cerere (fabrica de noapte face numai muzică pentru canal): Actions → Fabrica → Run workflow, `format` = `explicativ`, `nr` = subiectul (gol = următorul nefăcut).
 - **Subiecte noi:** le adaugi la sfârșitul listei din `program-explicative.json`, cu faptele verificate și anul lor.
 - **Test fără chei:** `python3 tools/fabrica_explicativ.py --test --out /tmp/expl`
 - Sunt despre tehnologie, nu muzică relaxantă: nu se urcă pe Sounds and Dreamscapes, ci pe un canal separat.
