@@ -45,7 +45,8 @@ REG = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 ACCENTE = [(34, 211, 238), (163, 230, 53), (251, 191, 36)]      # turcoaz, lime, chihlimbar (RGB); fără violet și albastru închis
 CARD = (60, 560, 960, 720)                                       # x, y, lățime, înălțime: fereastra cu poza
 VOCE = os.environ.get("FABRICA_VOCE", "Charon")
-TTS_MODELE = [m for m in [os.environ.get("FABRICA_TTS_MODEL"), "gemini-2.5-flash-preview-tts"] if m]
+# lista de modele de la Google nu le arată mereu pe cele de voce: le încercăm pe rând, cel mai nou primul
+TTS_MODELE = [m for m in [os.environ.get("FABRICA_TTS_MODEL"), "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"] if m]
 CTA_FINAL = "Follow for more simple tech explainers"
 ETICHETE_SCENE = ["", "WHAT IT IS", "STEP 1", "STEP 2", "STEP 3", "BENEFITS", "TIPS", "TAKEAWAY"]
 log, run, durata, probe = fb.log, fb.run, fb.durata, fb.probe
@@ -130,7 +131,8 @@ def modele_tts(client):
         gasite = sorted((n for n in nume if "tts" in n), key=lambda n: (fb._versiune(n), "flash" in n), reverse=True)
     except Exception:
         gasite = []
-    return list(dict.fromkeys([m for m in [os.environ.get("FABRICA_TTS_MODEL")] if m] + gasite + TTS_MODELE))
+    env = [m for m in [os.environ.get("FABRICA_TTS_MODEL")] if m]
+    return list(dict.fromkeys(env + sorted(set(gasite) | set(TTS_MODELE[len(env):]), key=lambda n: (fb._versiune(n), "flash" in n), reverse=True)))
 
 
 def voce_gemini(client, text, dest, work):
