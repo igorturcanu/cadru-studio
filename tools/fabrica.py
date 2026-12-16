@@ -407,6 +407,74 @@ def controleaza_piese(folder):
 
 
 # ----------------------------------------------------------------------------
+# Rezerva muzicală: când Lyria nu dă piese bune (credite epuizate, eroare, lipsă de model),
+# compunem piese din notele de pian din muzica/samples/pian (CC BY 3.0, vezi CREDITE.md).
+# Piesele trec aceleași verificări ca cele de la Lyria.
+# ----------------------------------------------------------------------------
+MUZICA_SURSA = {"sursa": "lyria"}          # schimbat în "samples" când se folosește rezerva
+SAMPLES_DIR = Path(__file__).resolve().parent.parent / "muzica" / "samples"
+PENTATONIC = [0, 2, 4, 7, 9]               # do major pentatonic: calm, fără disonanțe
+
+
+def note_pian():
+    """Dicționar {nota MIDI: fișier} din muzica/samples/pian (numele fișierului e nota, 60 = Do central)."""
+    note = {}
+    for f in (SAMPLES_DIR / "pian").glob("*.mp3"):
+        if f.stem.isdigit():
+            note[int(f.stem)] = f
+    return note
+
+
+def piesa_din_samples(dest, secunde, bpm, seed):
+    """Compune o piesă de `secunde` din note de pian, cu treceri lente. Întoarce calea piesei sau None."""
+    note = note_pian()
+    if not note:
+        return None
+    rnd = random.Random(seed)
+    baza = [n for n in note if (n - 60) % 12 in PENTATONIC]   # notele din scara pentatonică
+    if not baza:
+        baza = list(note)
+    pas = 60.0 / max(40, min(120, bpm)) * 2                    # o notă la două bătăi
+    n_note = max(8, int(secunde / pas))
+    alese = [(rnd.choice(baza), round(i * pas * 1000)) for i in range(n_note)]
+    cmd = ["ffmpeg", "-y", "-v", "error"]
+    for nota, _ in alese:
+        cmd += ["-i", str(note[nota])]
+    parti = []
+    for i, (_, ms) in enumerate(alese):
+        parti.append(f"[{i}:a]adelay={ms}|{ms},volume=0.55[a{i}]")
+    intrari = "".join(f"[a{i}]" for i in range(len(alese)))
+    filtru = ";".join(parti) + f";{intrari}amix=inputs={len(alese)}:normalize=0,"
+    filtru += f"atrim=0:{secunde},afade=t=in:d=3,afade=t=out:st={max(0, secunde - 5)}:d=4,loudnorm=I=-18:TP=-2:LRA=11[out]"
+    cmd += ["-filter_complex", filtru, "-map", "[out]", "-ar", "48000", "-ac", "2", str(dest)]
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError as e:
+        log("   rezerva: ffmpeg a eșuat:", (e.stderr or "")[-300:])
+        return None
+    return dest
+
+
+def rezerva_muzicala(folder, n, secunde, bpm):
+    """Pune n piese compuse din samples în folder. Marchează sursa ca „samples”."""
+    facute = 0
+    for i in range(n):
+        dest = folder / f"rezerva_{i:02d}.wav"
+        if piesa_din_samples(dest, secunde, bpm, seed=i + 1):
+            facute += 1
+    if facute:
+        MUZICA_SURSA["sursa"] = "samples"
+        log(f"   rezerva: {facute} piese compuse din notele de pian (samples)")
+    return facute
+
+
+def linie_muzica():
+    if MUZICA_SURSA["sursa"] == "samples":
+        return "🎵 Music: piano notes from Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0), arranged for Sounds and Dreamscapes"
+    return "🎵 Music: original piano created with Google Lyria (AI) for Sounds and Dreamscapes"
+
+
+# ----------------------------------------------------------------------------
 # 6. Controlul final
 # ----------------------------------------------------------------------------
 def lufs(path, start, cat=60):
@@ -479,7 +547,10 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
         mv.MUSIC_BPM = plan["bpm"]
         mv.make_music(Namespace(music_dir=None, tracks=2, track_seconds=75))
     piese = [p for p in controleaza_piese(work / "muzica") if p["ok"]]
-    verifica("Muzica", bool(piese), f"{len(piese)} piese bune (durată, volum, fără tăceri)")
+    if not piese and not a.test:
+        if rezerva_muzicala(work / "muzica", 2, 75, plan["bpm"]):
+            piese = [p for p in controleaza_piese(work / "muzica") if p["ok"]]
+    verifica("Muzica", bool(piese), f"{len(piese)} piese bune (durată, volum, fără tăceri), sursa: {MUZICA_SURSA['sursa']}")
     if not piese:
         raport["eroare"] = "Lyria nu a dat nicio piesă bună pentru Short."
         (out / "rezultat.json").write_text(json.dumps(raport, ensure_ascii=False, indent=1, default=str))
@@ -530,7 +601,7 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     if plan.get("descriere_ro"):
         descr += ["", "🇷🇴 RO: " + plan["descriere_ro"].strip()]
     descr += ["", ("📷 Photos: Unsplash — " + "; ".join(credite)) if credite else "🖼️ Images: created with AI for Sounds and Dreamscapes",
-              "🎵 Music: original piano created with Google Lyria (AI) for Sounds and Dreamscapes"]
+              linie_muzica()]
     etichete = list(dict.fromkeys([e.strip() for e in plan.get("etichete", []) if e.strip()] + [CANAL, "shorts"]))[:30]
     titlu = plan["titlu"] if "#shorts" in plan["titlu"].lower() else (plan["titlu"][:90] + " #shorts")
     texte = (f"TITLU:\n{titlu}\n\n" + (f"TITLUL ÎN ROMÂNĂ (doar pentru tine):\n{plan['titlu_ro']}\n\n" if plan.get("titlu_ro") else "") +
@@ -662,8 +733,12 @@ def main():
         f.unlink()
         tmp.rename(f.with_suffix(".wav"))
         p["fisier"] = f.with_suffix(".wav").name
+    if len(bune_p) < 2 and not a.test:
+        if rezerva_muzicala(work / "muzica", max(3, a.piese), a.secunde_piesa, plan["bpm"]):
+            piese = controleaza_piese(work / "muzica")
+            bune_p = [p for p in piese if p["ok"]]
     verifica("Muzica", len(bune_p) >= min(3, a.piese),
-             f"{len(bune_p)} piese bune din {len(piese)} (durată, volum, fără tăceri)")
+             f"{len(bune_p)} piese bune din {len(piese)} (durată, volum, fără tăceri), sursa: {MUZICA_SURSA['sursa']}")
     if len(bune_p) < 2:
         raport["eroare"] = "Prea puține piese bune (Lyria nu a mers)."
         (out / "rezultat.json").write_text(json.dumps(raport, ensure_ascii=False, indent=1, default=str))
@@ -736,7 +811,7 @@ def main():
         descr += ["📷 Photos: Unsplash (" + str(len(credite)) + " photographs, credits below)"]
     else:
         descr += ["🖼️ Images: created with AI (Google Gemini) for Sounds and Dreamscapes"]
-    descr += ["🎵 Music: original piano created with Google Lyria (AI) for Sounds and Dreamscapes", "", CTA, "",
+    descr += [linie_muzica(), "", CTA, "",
               " ".join(plan.get("hashtaguri", [])[:3])]
     if plan.get("descriere_ro"):
         descr += ["", "🇷🇴 RO: " + plan["descriere_ro"].strip()]
