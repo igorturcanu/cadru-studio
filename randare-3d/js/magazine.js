@@ -1,3 +1,4 @@
+import { ALTEX_PRODUCTS } from './furniture9.js';
 // Produse din magazinele din Olanda (NL) și Moldova (MD), puse pe categorii, ca să le poți încerca direct în casă.
 // Verificate pe site-urile magazinelor la 12 decembrie 2026. Prețurile se schimbă: în aplicație apar cu data și linkul.
 // „aplica” spune ce face butonul „Pune în casă”:
@@ -23,7 +24,7 @@ export const SHOPS = {
 
 export const CATEGORIES = [
   ['tapet', '🧻 Tapet'], ['lumini', '💡 Lămpi și becuri'], ['jaluzele', '🪟 Jaluzele și rulouri'], ['geam', '🔲 Tipuri de geam'],
-  ['usi', '🚪 Uși'], ['manere', '🔑 Clanțe'], ['dulapuri', '🗄 Dulapuri'], ['dining', '🍽 Masă și scaune'], ['baie', '🛁 Lavoar, oglindă, dulap baie'], ['dus', '🚿 Duș și hidromasaj'], ['saune', '🧖 Saune'], ['chiuvete', '🚰 Chiuvete bucătărie și sifoane'], ['spalat', '🧺 Mașini de spălat'], ['pardoseli', '🟫 Pardoseli'],
+  ['usi', '🚪 Uși'], ['manere', '🔑 Clanțe'], ['dulapuri', '🗄 Dulapuri'], ['dining', '🍽 Masă și scaune'], ['baie', '🛁 Lavoar, oglindă, dulap baie'], ['dus', '🚿 Duș și hidromasaj'], ['saune', '🧖 Saune'], ['chiuvete', '🚰 Chiuvete bucătărie și sifoane'], ['spalat', '🧺 Mașini de spălat'], ['smart', '📹 Smart Home'], ['electrice', '⚡ Electrice'], ['solare', '☀️ Panouri solare'], ['bricolaj', '🔧 Bricolaj / atelier'], ['hol', '🧥 Hol, seifuri, cutii poștale'], ['mobila', '🗄️ Mobilă (console, comode, biblioteci)'], ['decor', '🖼️ Decorațiuni'], ['gradina', '⛱️ Mobilier grădină și grătare'], ['pardoseli', '🟫 Pardoseli'],
 ];
 
 export const PRODUCTS = [
@@ -118,4 +119,5 @@ export const PRODUCTS = [
   { cat: 'baie', shop: 'altex', name: 'Dulap de baie suspendat Oristo Siena 120×45×50 cm, sertar soft-close', pret: '3.637,45 lei (RON)', det: 'Gri mat sau alb lucios; se prinde pe perete, podeaua rămâne liberă (se curăță ușor).', link: 'https://altex.ro/sanitare/cpl/filtru/tip-cabina-11446/simpla/p/36/', aplica: { item: 'dulap_baie' } },
   { cat: 'dus', shop: 'altex', name: 'Grohe Smartcontrol 29149000, 3 ieșiri, crom', pret: '3.636,20 lei (RON)', det: 'Panou de comandă încastrat pentru duș cu trei ieșiri (pară mare, pară de mână, duze); are nevoie de corpul încastrat (separat).', link: 'https://altex.ro/sanitare/cpl/filtru/tip-cabina-11446/simpla/p/36/', aplica: { item: 'dus_italian' } },
   { cat: 'dus', shop: 'altex', name: 'Cabină de duș cu hidromasaj', pret: 'vezi pe site', det: 'Cădiță, pereți de sticlă, coloană cu duze de masaj și pară mare; are nevoie de presiune bună la apă și de priză pentru lumină / radio.', link: 'https://altex.ro/sanitare/cpl/filtru/tip-cabina-11446/simpla/p/36/', aplica: { item: 'dus_hidromasaj' } },
+  ...ALTEX_PRODUCTS,
 ];

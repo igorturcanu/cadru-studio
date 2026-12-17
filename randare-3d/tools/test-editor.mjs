@@ -67,6 +67,28 @@ for (const tpl of TEMPLATES) {
   } catch (e) { fail(tpl, e.message.split('\n')[0]); }
   await page.close();
 }
+// toate modelele noi (familiile Altex): fiecare familie are cel puțin 5 modele și fiecare se construiește fără erori
+{
+  const page = await browser.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/editor.html?lang=ro&sablon=casa`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  const r = await page.evaluate(async () => {
+    const c = await import('./js/catalog.js'), f9 = await import('./js/furniture9.js'), mg = await import('./js/magazine.js');
+    const bad = [], fam = {};
+    for (const e of f9.CAT9) { fam[e.fam9] = (fam[e.fam9] || 0) + 1; try { let m = 0; c.buildItem({ type: e.type, w: e.w, d: e.d, h: e.h, color: e.color }, true).traverse((o) => { if (o.isMesh) m++; }); if (!m) bad.push(e.type); } catch (err) { bad.push(`${e.type}: ${err.message}`); } }
+    const mici = Object.entries(fam).filter(([, n]) => n < 5).map(([k]) => k);
+    const fara = mg.PRODUCTS.filter((p) => p.aplica && p.aplica.item && !c.BY_TYPE[p.aplica.item]).map((p) => p.aplica.item);
+    const voce = window.planora.aplica([{ a: 'adauga', tip: 'gratar_kamado' }, { a: 'adauga', tip: 'cuier_pom', camera: 'hol' }]).length;
+    return { n: f9.CAT9.length, fams: Object.keys(fam).length, bad, mici, fara, voce };
+  });
+  if (errors.length) fail('modele noi', `erori JavaScript: ${errors.slice(0, 3).join(' | ')}`);
+  if (r.bad.length) fail('modele noi', `nu se construiesc: ${r.bad.slice(0, 5).join(', ')}`);
+  if (r.mici.length) fail('modele noi', `familii cu mai puțin de 5 modele: ${r.mici.join(', ')}`);
+  if (r.fara.length) fail('magazin', `produse fără model 3D: ${r.fara.slice(0, 5).join(', ')}`);
+  if (r.voce < 2) fail('modele noi', 'nu s-au putut adăuga pe voce');
+  console.log(`${r.bad.length || r.mici.length || r.fara.length ? '✗' : '✓'} modele noi: ${r.n} modele în ${r.fams} familii (fiecare cu ≥5), toate se construiesc`);
+  await page.close();
+}
 await browser.close(); server.close();
 console.log(failed ? `\n${failed} probleme găsite.` : '\nToate testele au trecut.');
 process.exit(failed ? 1 : 0);

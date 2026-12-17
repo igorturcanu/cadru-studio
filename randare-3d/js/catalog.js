@@ -2,6 +2,7 @@
 // fără fișiere externe. Fiecare model are originea în centrul bazei și dimensiunile date în metri.
 import * as THREE from 'three';
 import { buildFurniture } from './furniture.js';
+import { CAT9, FAM9 } from './furniture9.js';
 import { ALEI_CATALOG, ALEI_FAMILIES } from './alei.js';
 import { deciduous, conifer, birch, thuja, ornamentalGrass, boulder, lavender, shrub, climber, palm } from './nature.js';
 
@@ -325,7 +326,7 @@ export const CATALOG = [
   { type: 'umbrela', name: 'Umbrelă mare cu picior lateral', cat: 'Grădină', icon: '⛱️', w: 3, d: 3, h: 2.6, color: '#e9e2d4', c2: '#2b2d30', c1n: 'Pânză', c2n: 'Stâlp' },
   { type: 'copertina_auto', name: 'Copertină pentru mașină (carport)', cat: 'Grădină', icon: '🚗', w: 3, d: 5.5, h: 2.6, color: '#2b2d30', c2: '#cfe6f3', c1n: 'Cadru', c2n: 'Acoperiș' },
 ];
-CATALOG.push(...ALEI_CATALOG);
+CATALOG.push(...ALEI_CATALOG, ...CAT9);
 export const BY_TYPE = Object.fromEntries(CATALOG.map(c => [c.type, c]));
 
 // Construiește modelul pentru un obiect din plan. it = {type, w, d, h, color}
@@ -1722,6 +1723,7 @@ function washMat(on) {
 
 // Familii de modele care se pot înlocui unul cu altul pe loc (galeria „Schimbă modelul” din panou)
 export const FAMILIES = [
+  ...FAM9,
   ['Stâlpi și lumini de grădină', ['felinar', 'stalp_modern', 'stalp_clasic', 'stalp_glob', 'stalp_ciuperca', 'stalp_led', 'bolard', 'bolard_cub', 'spot', 'stalp_lampa']],
   ['Lămpi de masă', ['veioza_ceramica', 'veioza_sfera', 'veioza_birou']],
   ['Lămpi de podea', ['lampa', 'lampa_arc', 'lampa_trepied', 'lampa_torchiera']],
