@@ -323,6 +323,9 @@ export function planLevel(L, ctx) {
         } else if (ty === 'coloana') { const q = add('putere', onEdge(ne.e, ne.s, 0.6), lab('Priză cuptor încorporat (circuit separat 16 A)')); runs.push({ k: 'priza', pts: drop(q), label: lab('Circuit cuptor') }); }
         else if (/^frigider/.test(ty)) { const q = add('priza', onEdge(ne.e, ne.s, 0.4), lab('Priză frigider (circuit separat)')); runs.push({ k: 'priza', pts: drop(q), label: lab('Circuit frigider') }); }
         else if (/^hota/.test(ty)) { const q = add('priza', onEdge(ne.e, ne.s, 2.1), lab('Priză hotă (la 2,10 m, ascunsă de hotă)')); runs.push({ k: 'priza', pts: drop(q), label: lab('Circuit hotă') }); }
+        else if (/^sauna_(interior|neagra)$/.test(ty)) { const q = add('putere', onEdge(ne.e, ne.s, 1.6), lab('Doză saună: circuit separat 16 A cu diferențial 30 mA (încălzitor 3,5–9 kW: 230 V sau 400 V, după model)')); runs.push({ k: 'putere', pts: drop(q), label: lab('Circuit saună') }); }
+        else if (ty === 'dus_hidromasaj') { const q = add('priza', onEdge(ne.e, ne.s, 1.9), lab('Alimentare cabină hidromasaj (lumină, ventilator), IP44, cu diferențial 30 mA')); runs.push({ k: 'priza', pts: drop(q), label: lab('Circuit cabină hidromasaj') }); }
+        else if (ty === 'coloana_spalat') { for (const [hh, nm] of [[1.0, 'mașină de spălat'], [1.9, 'uscător']]) { const q = add('priza', onEdge(ne.e, ne.s, hh), lab(`Priză ${nm}, IP44, cu împământare (circuit separat)`)); runs.push({ k: 'priza', pts: drop(q), label: lab(`Circuit ${nm}`) }); } }
         else if (ty === 'masina_spalat') { const q = add('priza', onEdge(ne.e, ne.s, 1.0), lab('Priză mașină de spălat, IP44, cu împământare (circuit separat)')); runs.push({ k: 'priza', pts: drop(q), label: lab('Circuit mașină de spălat') }); }
         else if (/^lavoar/.test(ty) && (r.kind === 'baie' || r.kind === 'wc')) { const s = Math.min(ne.e.len - 0.2, ne.s + it.w / 2 + 0.25); sockets.push(add('priza', onEdge(ne.e, s, 1.2), lab('Priză baie IP44 cu capac (lângă oglindă, la 60 cm de apă)'), { e: ne.e, s })); }
       }
@@ -376,7 +379,8 @@ export function planLevel(L, ctx) {
       else if (/^lavoar/.test(ty)) f = { kind: 'lavoar', hot: true, drain: 50, name: 'Lavoar', top: Math.max(0.8, (it.elev || 0) + (it.h || 0.85)) };
       else if (/^dus/.test(ty)) f = { kind: 'dus', hot: true, drain: 50, name: 'Duș' };
       else if (/^cada/.test(ty)) f = { kind: 'cada', hot: true, drain: 50, name: 'Cadă' };
-      else if (ty === 'masina_spalat') f = { kind: 'masina', hot: false, drain: 50, name: 'Mașină de spălat' };
+      else if (ty === 'masina_spalat' || ty === 'coloana_spalat') f = { kind: 'masina', hot: false, drain: 50, name: 'Mașină de spălat' };
+      else if (ty === 'dulap_baie') f = { kind: 'lavoar', hot: true, drain: 50, name: 'Lavoar cu dulap', top: (it.elev || 0.35) + (it.h || 0.5) };
       if (f) wet.push({ ...f, it, x: it.x, y: it.y });
     }
     if (sinkAt) wet.push({ kind: 'lavoar', hot: true, drain: 50, name: 'Chiuvetă bucătărie', top: sinkAt.top, it: sinkAt.it, x: sinkAt.x, y: sinkAt.y });

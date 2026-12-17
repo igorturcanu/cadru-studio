@@ -2899,7 +2899,9 @@ function applyVoice(acts) {
         applyEnv(); done.push(`${t('Lumină')}: ${a.ora != null ? t('ora') + ' ' + a.ora : ''} ${a.lampi ? t(a.lampi === 'on' ? 'lămpi aprinse' : a.lampi === 'off' ? 'lămpi stinse' : 'lămpi automat') : ''}`);
       } else if (a.a === 'adauga') {
         const c = BY_TYPE[a.tip]; if (!c) continue;
-        const target = roomsNamed(a.camera)[0] || { r: P.rooms[0], li: P.cur };
+        if (c.cat === 'Exterior') { const F = houseFrame(), g = 2.5 + Math.max(c.w, c.d) / 2; addItem(a.tip, F.cx - F.front[0] * ((F.x1 - F.x0) / 2 + g), F.cy - F.front[1] * ((F.y1 - F.y0) / 2 + g), 0); done.push(`${t('Am adăugat')}: ${t(c.name)} (${t('în grădină, în spatele casei')})`); continue; }
+        const EN = { baie: 'bath', bucatarie: 'kitchen', dormitor: 'bedroom', living: 'living', hol: 'hall' }, cam = a.camera && VOCE.norm(a.camera).split(' ')[0];
+        const target = roomsNamed(a.camera)[0] || (cam && EN[cam] && roomsNamed(EN[cam])[0]) || { r: P.rooms[0], li: P.cur };
         if (!target.r) continue;
         const keep = P.cur; P.cur = target.li; const [cx, cy] = polyCenter(target.r.pts); addItem(a.tip, cx, cy, 0); P.cur = keep;
         done.push(`${t('Am adăugat')}: ${t(c.name)} (${target.r.name})`);
@@ -2961,17 +2963,17 @@ function startVoice() {
   try { rec.start(); } catch (e) { rec.onend(); }
 }
 
-// ---------- produse din magazinele din Olanda și Moldova: le alegi și le pui direct în casă ----------
+// ---------- produse din magazinele din Olanda, Moldova și România: le alegi și le pui direct în casă ----------
 const shopState = { tara: 'toate', cat: 'tapet' };
 function renderShops() {
   const list = PRODUCTS.filter((p) => p.cat === shopState.cat && (shopState.tara === 'toate' || SHOPS[p.shop][1] === shopState.tara));
   const selRoom = sel && sel.kind === 'room' ? P.rooms.find((r) => r.id === sel.id) : null, selWin = sel && sel.kind === 'opening' ? P.openings.find((o) => o.id === sel.id) : null;
   const where = selRoom ? `${t('în camera selectată')}: <b>${esc(selRoom.name)}</b>` : selWin ? t('pe fereastra selectată') : t('Selectează întâi o cameră (sau o fereastră) pe plan; altfel se pune peste tot / în prima cameră.');
-  $('#shopBody').innerHTML = `<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">${[['toate', '🌍 Toate'], ['NL', '🇳🇱 Olanda'], ['MD', '🇲🇩 Moldova']].map(([v, n]) => `<button class="chip ${shopState.tara === v ? 'on' : ''}" data-tara="${v}">${esc(t(n))}</button>`).join('')}</div>
+  $('#shopBody').innerHTML = `<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">${[['toate', '🌍 Toate'], ['NL', '🇳🇱 Olanda'], ['MD', '🇲🇩 Moldova'], ['RO', '🇷🇴 România']].map(([v, n]) => `<button class="chip ${shopState.tara === v ? 'on' : ''}" data-tara="${v}">${esc(t(n))}</button>`).join('')}</div>
     <div class="gal" style="margin-bottom:8px">${SHOP_CATS.map(([v, n]) => `<button data-scat="${v}" class="${shopState.cat === v ? 'on' : ''}">${esc(t(n))}</button>`).join('')}</div>
     <p class="hint" style="margin:4px 0 8px">${where} · ${esc(t('verificat la'))} ${esc(CHECKED_SHOPS)}; ${esc(t('prețurile se pot schimba'))}</p>
     ${list.length ? list.map((p, i) => { const [sn, tara] = SHOPS[p.shop]; return `<div class="card" style="background:#f6f7f9;border-radius:10px;padding:10px;margin:6px 0">
-      <b>${esc(t(p.name))}</b><br><span class="hint">${tara === 'NL' ? '🇳🇱' : '🇲🇩'} ${esc(sn)} · ${esc(t(p.pret))}</span>
+      <b>${esc(t(p.name))}</b><br><span class="hint">${({ NL: '🇳🇱', MD: '🇲🇩', RO: '🇷🇴' })[tara]} ${esc(sn)} · ${esc(t(p.pret))}</span>
       <p style="margin:6px 0">${esc(t(p.det))}</p>
       <div class="row" style="gap:8px;flex-wrap:wrap">${p.aplica ? `<button class="btn primary" data-shopuse="${PRODUCTS.indexOf(p)}">✨ ${esc(t('Pune în casă'))}</button>` : ''}<a class="btn" href="${esc(p.link)}" target="_blank" rel="noopener">${esc(t('Vezi la'))} ${esc(sn)}</a></div></div>`; }).join('') : `<p class="hint">${esc(t('Nu am încă produse din această țară la categoria asta.'))}</p>`}`;
   $$('#shopBody [data-tara]').forEach((b) => b.addEventListener('click', () => { shopState.tara = b.dataset.tara; renderShops(); }));
@@ -2988,11 +2990,17 @@ function useProduct(p, room, win) {
   if (a.floor) { for (const r of rooms) r.floor = a.floor; changed(); return `${t('Pardoseală')}: ${t(p.name)}`; }
   if (a.lights) { P.env.lights = a.lights; if (P.env.hour < 18) P.env.hour = 19.5; applyEnv(); changed(); return t('Lămpile sunt aprinse (seara), ca să vezi lumina caldă.'); }
   if (a.item) {
-    const pref = { baie: /baie|bath|wc/, dulapuri: /dormitor|hol|bedroom|dressing/, dining: /bucat|living|dining|sufrag|kitchen/ }[p.cat];
+    if (BY_TYPE[a.item] && BY_TYPE[a.item].cat === 'Exterior') { // obiect de grădină: în spatele casei, la 2,5 m de perete
+      const F = houseFrame(), d = BY_TYPE[a.item], gap = 2.5 + Math.max(d.w, d.d) / 2;
+      const x = F.cx - F.front[0] * ((F.x1 - F.x0) / 2 + gap), y = F.cy - F.front[1] * ((F.y1 - F.y0) / 2 + gap);
+      const it = addItem(a.item, x, y, 0); if (it && a.size) Object.assign(it, a.size); if (it && a.color) it.color = a.color;
+      changed(); return `${t(p.name)}: ${t('în grădină, în spatele casei')}`;
+    }
+    const pref = { saune: /baie|bath|sauna|spa|subsol/, baie: /baie|bath|wc/, dus: /baie|bath/, spalat: /baie|bath|spalat|debara/, chiuvete: /bucat|kitchen/, dulapuri: /dormitor|hol|bedroom|dressing/, dining: /bucat|living|dining|sufrag|kitchen/ }[p.cat];
     const fits = (x) => !pref || pref.test(VOCE.norm(x.name));
     const r = (room && fits(room) ? room : null) || P.rooms.find(fits) || room || P.rooms[0]; if (!r) return t('Desenează întâi o cameră.');
     const [cx, cy] = polyCenter(r.pts), def = BY_TYPE[a.item];
-    const it = addItem(a.item, cx, cy, 0); if (it && a.color) it.color = a.color;
+    const it = addItem(a.item, cx, cy, 0); if (it && a.color) it.color = a.color; if (it && a.size) Object.assign(it, a.size); if (it && a.variant) it.variant = a.variant;
     if (a.chairs && def) { const sx = def.w / 2 + 0.3, sy = def.d / 2 + 0.3; for (const [dx, dy, rot] of [[-def.w / 4, -sy, 180], [def.w / 4, -sy, 180], [-def.w / 4, sy, 0], [def.w / 4, sy, 0]]) addItem(a.chairs, cx + dx, cy + dy, rot); void sx; }
     if (a.also && BY_TYPE[a.also]) addItem(a.also, cx + 0.6, cy, 0);
     changed(); return `${t('Am pus')}: ${t(p.name)} (${r.name}). ${t('Trage-l pe plan unde vrei.')}`;
