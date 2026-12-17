@@ -73,6 +73,15 @@ Mostre de un minut în `muzica/mostre/`.
 
 În folderul `randare-3d/` e un sait separat: pagină de prezentare și editor de plan 2D/3D cu randări foto și vederi 360°. Detalii în [randare-3d/README.md](randare-3d/README.md).
 
+## Depou Video (filmările tale, păstrate pe tabletă)
+
+În folderul `depou/` e o aplicație separată: https://igorturcanu.github.io/cadru-studio/depou/
+Copiezi filmările de pe tabletă într-o bibliotecă cu dosare, note, căutare și player. Fișierele rămân pe tabletă
+(memoria privată a browserului), fără cont și fără internet. Alegi o limită (implicit 25 GB); când o depășești,
+aplicația îți propune să ștergi cele mai vechi filmări, în afară de cele marcate cu ★. Butonul „Trimite” le dă
+mai departe prin WhatsApp, e-mail etc. Se poate instala pe ecranul principal (Chrome → „Adaugă pe ecranul de pornire”).
+Atenție: dacă ștergi datele site-ului din Chrome, se șterg și filmările.
+
 ## Pași următori
 
 - Server mic pentru import din linkuri care nu permit descărcarea directă

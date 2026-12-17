@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14161b">
+<title>Depou Video</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<header class="bara">
+  <span class="sigla"><span class="patrat">▶</span> Depou Video</span>
+  <div class="bara-sus">
+    <div class="contor" id="contor">
+      <span id="contor-text">Se încarcă…</span>
+      <div class="progres"><div id="contor-bara"></div></div>
+    </div>
+    <button class="btn mic sec" id="deschide-setari" title="Setări">⚙ Setări</button>
+  </div>
+</header>
+
+<main id="ecran-app">
+  <p id="nesuportat" class="card rosu" hidden>Browserul acesta nu poate păstra fișiere mari. Deschide pagina în Chrome pe tabletă (actualizat).</p>
+
+  <section class="card zona" id="zona">
+    <input type="file" id="alege" multiple accept="video/*,image/*">
+    <div class="zona-text">
+      <div class="icon-mare">⇪</div>
+      <strong>Apasă aici și alege filmările de pe tabletă</strong>
+      <span class="gri">Se copiază în depozit și rămân pe tabletă, fără internet și fără cont.</span>
+    </div>
+    <div class="zona-optiuni">
+      <label>Dosar <input id="dosar" list="dosare" placeholder="ex. Linia 2, Decembrie"></label>
+      <datalist id="dosare"></datalist>
+      <label>Notă <input id="nota" placeholder="ce se vede în filmare (opțional)"></label>
+    </div>
+  </section>
+
+  <section id="coada" class="coada"></section>
+
+  <section class="instrumente">
+    <input id="cauta" type="search" placeholder="Caută după nume, dosar sau notă…">
+    <select id="filtru-dosar"><option value="">Toate dosarele</option></select>
+    <select id="ordine">
+      <option value="nou">Cele mai noi întâi</option>
+      <option value="vechi">Cele mai vechi întâi</option>
+      <option value="mare">Cele mai mari întâi</option>
+    </select>
+  </section>
+
+  <section id="lista" class="grila"></section>
+  <p id="gol" class="gri centru-text" hidden>Încă nu ai nicio filmare în depozit. Începe din caseta de sus.</p>
+</main>
+
+<!-- Player + detalii -->
+<dialog id="dlg-vezi" class="mare">
+  <div class="media" id="vezi-media"></div>
+  <div class="formular">
+    <label>Nume <input id="vezi-nume"></label>
+    <div class="zona-optiuni" style="margin:0">
+      <label>Dosar <input id="vezi-dosar" list="dosare"></label>
+      <label>Notă <input id="vezi-nota"></label>
+    </div>
+    <p class="gri" id="vezi-detalii" style="margin:0"></p>
+  </div>
+  <div class="randuri">
+    <button class="btn sec" id="vezi-trimite">Trimite…</button>
+    <button class="btn sec" id="vezi-salveaza">Salvează în Descărcări</button>
+    <button class="btn" id="vezi-inchide">Gata</button>
+  </div>
+</dialog>
+
+<!-- Confirmare ștergere celor vechi -->
+<dialog id="dlg-limita">
+  <h2>Depozitul trece de limită</h2>
+  <p id="limita-text"></p>
+  <ul id="limita-lista"></ul>
+  <div class="randuri">
+    <button class="btn sec" value="anuleaza" id="limita-anuleaza">Renunță</button>
+    <button class="btn sec" value="pastreaza" id="limita-pastreaza">Copiază fără să șterg</button>
+    <button class="btn" value="sterge" id="limita-sterge">Șterge-le și copiază</button>
+  </div>
+</dialog>
+
+<!-- Setări -->
+<dialog id="dlg-setari">
+  <h2>Setări</h2>
+  <div class="formular">
+    <label>Limita depozitului (GB)
+      <input type="number" id="setare-limita" min="1" max="2000" step="1">
+    </label>
+    <p class="gri" id="setari-info" style="margin:0"></p>
+  </div>
+  <div class="sfat">
+    <strong>Bine de știut</strong><br>
+    • Pune pagina pe ecranul principal: în Chrome, meniul ⋮ → „Adaugă pe ecranul de pornire” (sau „Instalează aplicația”).<br>
+    • Filmările stau în memoria aplicației, nu în Galerie. După ce le copiezi aici, poți șterge originalul din Galerie ca să nu ocupe spațiul de două ori.<br>
+    • Nu șterge „datele site-ului” din setările Chrome: s-ar șterge și filmările.<br>
+    • Ce vrei să păstrezi pentru totdeauna, marchează cu ★: nu va fi propus niciodată la ștergere.
+  </div>
+  <div class="randuri">
+    <button class="btn" id="setari-inchide">Salvează</button>
+  </div>
+</dialog>
+
+<div id="toast" class="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
