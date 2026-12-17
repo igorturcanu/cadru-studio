@@ -68,8 +68,29 @@
   </div>
   <div class="randuri">
     <button class="btn sec" id="vezi-trimite">Trimite…</button>
+    <button class="btn sec" id="vezi-pachet">Pachet YouTube</button>
     <button class="btn sec" id="vezi-salveaza">Salvează în Descărcări</button>
     <button class="btn" id="vezi-inchide">Gata</button>
+  </div>
+</dialog>
+
+<!-- Pachetul pentru YouTube: titlu, descriere, etichete, link (fiecare cu buton de copiere) -->
+<dialog id="dlg-pachet" class="mare">
+  <h2>Pachet pentru YouTube</h2>
+  <p class="gri" id="pachet-nume" style="margin:0"></p>
+  <div class="formular">
+    <label>Titlu <input id="pachet-titlu" maxlength="100"></label>
+    <div><button class="btn mic sec" data-copiaza="pachet-titlu">Copiază titlul</button></div>
+    <label>Descriere <textarea id="pachet-descriere" rows="10"></textarea></label>
+    <div><button class="btn mic sec" data-copiaza="pachet-descriere">Copiază descrierea</button></div>
+    <label>Etichete (separate prin virgulă) <input id="pachet-etichete"></label>
+    <div><button class="btn mic sec" data-copiaza="pachet-etichete">Copiază etichetele</button></div>
+    <label>Link Golifi <input id="pachet-link"></label>
+    <div><button class="btn mic sec" data-copiaza="pachet-link">Copiază linkul</button></div>
+    <p class="gri" id="pachet-lipseste" style="margin:0"></p>
+  </div>
+  <div class="randuri">
+    <button class="btn" id="pachet-inchide">Gata</button>
   </div>
 </dialog>
 

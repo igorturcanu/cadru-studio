@@ -111,9 +111,11 @@ function deseneaza() {
         <div class="titlu">${esc(f.nume)}</div>
         <div class="meta">${f.dosar ? `<span class="eticheta">${esc(f.dosar)}</span>` : ""}${marimeText(f.marime)} · filmat ${dataText(f.filmat)}</div>
         ${f.nota ? `<div class="meta">${esc(f.nota)}</div>` : ""}
+        ${f.pachet ? `<div class="meta">📝 ${lipseste(f.pachet).length ? "lipsește " + lipseste(f.pachet).join(", ") : "pachet complet"}</div>` : ""}
         <div class="actiuni">
           <button class="btn mic" data-act="vezi">Vezi</button>
           <button class="btn mic sec" data-act="trimite">Trimite</button>
+          <button class="btn mic sec" data-act="pachet">Pachet</button>
           <button class="btn mic pericol" data-act="sterge">Șterge</button>
         </div>
       </div>
@@ -312,6 +314,7 @@ async function vezi(id) {
   $("#vezi-nota").value = f.nota;
   $("#vezi-detalii").textContent = `${marimeText(f.marime)}${f.durata ? " · " + timpText(f.durata) : ""} · filmat ${dataText(f.filmat)} · adăugat ${dataText(f.adaugat)}`;
   $("#vezi-trimite").onclick = () => trimite(id);
+  $("#vezi-pachet").onclick = () => { $("#dlg-vezi").close(); deschidePachet(id); };
   $("#vezi-salveaza").onclick = () => salveazaInDescarcari(id);
   const dlg = $("#dlg-vezi");
   dlg.dataset.id = id;
@@ -327,6 +330,56 @@ $("#dlg-vezi").addEventListener("close", async () => {
   const nou = { nume: $("#vezi-nume").value.trim() || f.nume, dosar: $("#vezi-dosar").value.trim(), nota: $("#vezi-nota").value.trim() };
   if (nou.nume !== f.nume || nou.dosar !== f.dosar || nou.nota !== f.nota) {
     Object.assign(f, nou);
+    await salveazaBiblioteca();
+    deseneaza();
+  }
+});
+
+// ---------- pachet YouTube (titlu, descriere, etichete, link; se copiază pe bucăți) ----------
+function lipseste(p) {
+  const l = [];
+  if (!p || !p.titlu) l.push("titlu");
+  if (!p || !p.descriere) l.push("descriere");
+  if (!p || !p.etichete) l.push("etichete");
+  return l;
+}
+function actualizeazaLipsa() {
+  const l = lipseste({ titlu: $("#pachet-titlu").value.trim(), descriere: $("#pachet-descriere").value.trim(), etichete: $("#pachet-etichete").value.trim() });
+  $("#pachet-lipseste").textContent = l.length ? "Lipsește: " + l.join(", ") + "." : "Totul e completat.";
+}
+function deschidePachet(id) {
+  const f = biblioteca.find((x) => x.id === id);
+  const p = f.pachet || {};
+  $("#pachet-nume").textContent = f.nume;
+  $("#pachet-titlu").value = p.titlu || "";
+  $("#pachet-descriere").value = p.descriere || "";
+  $("#pachet-etichete").value = p.etichete || "";
+  $("#pachet-link").value = p.link || "";
+  actualizeazaLipsa();
+  const dlg = $("#dlg-pachet");
+  dlg.dataset.id = id;
+  dlg.showModal();
+}
+["#pachet-titlu", "#pachet-descriere", "#pachet-etichete"].forEach((s) => $(s).addEventListener("input", actualizeazaLipsa));
+async function copiazaCamp(sel) {
+  const el = $(sel);
+  const txt = el.value.trim();
+  if (!txt) return toast("Câmpul e gol.");
+  try { await navigator.clipboard.writeText(txt); toast("Copiat."); }
+  catch { el.select(); document.execCommand("copy"); toast("Copiat."); }
+}
+$("#dlg-pachet").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-copiaza]");
+  if (b) copiazaCamp("#" + b.dataset.copiaza);
+});
+$("#pachet-inchide").onclick = () => $("#dlg-pachet").close();
+$("#dlg-pachet").addEventListener("close", async () => {
+  const dlg = $("#dlg-pachet");
+  const f = biblioteca.find((x) => x.id === dlg.dataset.id);
+  if (!f) return;
+  const nou = { titlu: $("#pachet-titlu").value.trim(), descriere: $("#pachet-descriere").value.trim(), etichete: $("#pachet-etichete").value.trim(), link: $("#pachet-link").value.trim() };
+  if (JSON.stringify(nou) !== JSON.stringify(f.pachet || {})) {
+    f.pachet = nou;
     await salveazaBiblioteca();
     deseneaza();
   }
@@ -362,6 +415,7 @@ $("#lista").addEventListener("click", async (e) => {
   const act = b.dataset.act;
   if (act === "vezi") vezi(id);
   if (act === "trimite") trimite(id);
+  if (act === "pachet") deschidePachet(id);
   if (act === "stea") { f.stea = !f.stea; await salveazaBiblioteca(); deseneaza(); toast(f.stea ? "Marcat ★: nu se va șterge automat" : "Scos ★"); }
   if (act === "sterge") {
     if (!confirm(`Ștergi definitiv „${f.nume}” (${marimeText(f.marime)}) din depozit?`)) return;
