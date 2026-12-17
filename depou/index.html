@@ -66,6 +66,28 @@
     </div>
     <p class="gri" id="vezi-detalii" style="margin:0"></p>
   </div>
+  <section class="yt" id="yt">
+    <div class="yt-cap">
+      <h2>Pentru YouTube</h2>
+      <div class="randuri" style="margin:0">
+        <button class="btn mic" id="yt-ai">✨ Scrie cu AI</button>
+        <button class="btn mic sec" id="yt-sablon">Scrie din notă (fără AI)</button>
+      </div>
+    </div>
+    <p class="gri mic-text" id="yt-stare">Scrie în „Notă” ce se vede în filmare, apoi apasă „Scrie cu AI”. Poți și să le scrii tu.</p>
+    <div class="yt-camp">
+      <div class="yt-eticheta"><span>1. Titlu <small id="yt-n-titlu" class="gri"></small></span><button class="btn mic sec" data-copiaza="yt-titlu">Copiază</button></div>
+      <input id="yt-titlu" maxlength="100" placeholder="Titlul videoclipului (în engleză)">
+    </div>
+    <div class="yt-camp">
+      <div class="yt-eticheta"><span>2. Descriere <small id="yt-n-descriere" class="gri"></small></span><button class="btn mic sec" data-copiaza="yt-descriere">Copiază</button></div>
+      <textarea id="yt-descriere" rows="8" maxlength="5000" placeholder="Descrierea în engleză, apoi traducerea în română"></textarea>
+    </div>
+    <div class="yt-camp">
+      <div class="yt-eticheta"><span>3. Etichete <small id="yt-n-etichete" class="gri"></small></span><button class="btn mic sec" data-copiaza="yt-etichete">Copiază</button></div>
+      <textarea id="yt-etichete" rows="3" placeholder="etichete separate prin virgulă"></textarea>
+    </div>
+  </section>
   <div class="randuri">
     <button class="btn sec" id="vezi-trimite">Trimite…</button>
     <button class="btn sec" id="vezi-salveaza">Salvează în Descărcări</button>
@@ -99,7 +121,8 @@
     • Pune pagina pe ecranul principal: în Chrome, meniul ⋮ → „Adaugă pe ecranul de pornire” (sau „Instalează aplicația”).<br>
     • Filmările stau în memoria aplicației, nu în Galerie. După ce le copiezi aici, poți șterge originalul din Galerie ca să nu ocupe spațiul de două ori.<br>
     • Nu șterge „datele site-ului” din setările Chrome: s-ar șterge și filmările.<br>
-    • Ce vrei să păstrezi pentru totdeauna, marchează cu ★: nu va fi propus niciodată la ștergere.
+    • Ce vrei să păstrezi pentru totdeauna, marchează cu ★: nu va fi propus niciodată la ștergere.<br>
+    • „Scrie cu AI” folosește cheia ta Groq (gratuită), aceeași pe care ai pus-o în Cadru Studio → Scenarii → Cheia ta AI. Trimite spre Groq doar numele, dosarul și nota filmării, nu filmarea.
   </div>
   <div class="randuri">
     <button class="btn" id="setari-inchide">Salvează</button>

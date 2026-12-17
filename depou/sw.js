@@ -1,6 +1,6 @@
 // Ține aplicația disponibilă și fără internet. Întâi încearcă rețeaua (ca să vină versiunile noi),
 // iar dacă nu e semnal, folosește copia salvată.
-const CACHE = "depou-v1";
+const CACHE = "depou-v2";
 const FISIERE = ["./", "index.html", "stil.css", "app.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {

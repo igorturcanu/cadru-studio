@@ -81,6 +81,8 @@ Copiezi filmările de pe tabletă într-o bibliotecă cu dosare, note, căutare 
 aplicația îți propune să ștergi cele mai vechi filmări, în afară de cele marcate cu ★. Butonul „Trimite” le dă
 mai departe prin WhatsApp, e-mail etc. Se poate instala pe ecranul principal (Chrome → „Adaugă pe ecranul de pornire”).
 Atenție: dacă ștergi datele site-ului din Chrome, se șterg și filmările.
+Butonul „YouTube” de pe fiecare filmare deschide titlul, descrierea (engleză + română) și etichetele, fiecare cu „Copiază”,
+salvate împreună cu filmarea. „Scrie cu AI” le scrie din notă cu cheia Groq pusă în Cadru Studio (aceeași, din browser).
 
 ## Pași următori
 

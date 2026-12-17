@@ -109,10 +109,11 @@ function deseneaza() {
       </div>
       <div class="corp">
         <div class="titlu">${esc(f.nume)}</div>
-        <div class="meta">${f.dosar ? `<span class="eticheta">${esc(f.dosar)}</span>` : ""}${marimeText(f.marime)} · filmat ${dataText(f.filmat)}</div>
+        <div class="meta">${f.ytTitlu ? `<span class="eticheta yt-gata">✓ YouTube</span>` : ""}${f.dosar ? `<span class="eticheta">${esc(f.dosar)}</span>` : ""}${marimeText(f.marime)} · filmat ${dataText(f.filmat)}</div>
         ${f.nota ? `<div class="meta">${esc(f.nota)}</div>` : ""}
         <div class="actiuni">
           <button class="btn mic" data-act="vezi">Vezi</button>
+          <button class="btn mic sec" data-act="youtube">YouTube</button>
           <button class="btn mic sec" data-act="trimite">Trimite</button>
           <button class="btn mic pericol" data-act="sterge">Șterge</button>
         </div>
@@ -298,7 +299,7 @@ async function copiaza(fisier, dosar, nota) {
 
 // ---------- vizionare, trimitere, salvare ----------
 let urlVezi = null;
-async function vezi(id) {
+async function vezi(id, laYoutube) {
   const f = biblioteca.find((x) => x.id === id);
   const fisier = await fisierDin(f);
   urlVezi = URL.createObjectURL(fisier);
@@ -310,12 +311,17 @@ async function vezi(id) {
   $("#vezi-nume").value = f.nume;
   $("#vezi-dosar").value = f.dosar;
   $("#vezi-nota").value = f.nota;
+  $("#yt-titlu").value = f.ytTitlu || "";
+  $("#yt-descriere").value = f.ytDescriere || "";
+  $("#yt-etichete").value = f.ytEtichete || "";
+  numaraYt();
   $("#vezi-detalii").textContent = `${marimeText(f.marime)}${f.durata ? " · " + timpText(f.durata) : ""} · filmat ${dataText(f.filmat)} · adăugat ${dataText(f.adaugat)}`;
   $("#vezi-trimite").onclick = () => trimite(id);
   $("#vezi-salveaza").onclick = () => salveazaInDescarcari(id);
   const dlg = $("#dlg-vezi");
   dlg.dataset.id = id;
   dlg.showModal();
+  if (laYoutube) { $("#vezi-media video")?.pause(); $("#yt").scrollIntoView({ block: "start" }); }
 }
 $("#vezi-inchide").onclick = () => $("#dlg-vezi").close();
 $("#dlg-vezi").addEventListener("close", async () => {
@@ -324,8 +330,11 @@ $("#dlg-vezi").addEventListener("close", async () => {
   $("#vezi-media").innerHTML = "";
   if (urlVezi) { URL.revokeObjectURL(urlVezi); urlVezi = null; }
   if (!f) return;
-  const nou = { nume: $("#vezi-nume").value.trim() || f.nume, dosar: $("#vezi-dosar").value.trim(), nota: $("#vezi-nota").value.trim() };
-  if (nou.nume !== f.nume || nou.dosar !== f.dosar || nou.nota !== f.nota) {
+  const nou = {
+    nume: $("#vezi-nume").value.trim() || f.nume, dosar: $("#vezi-dosar").value.trim(), nota: $("#vezi-nota").value.trim(),
+    ytTitlu: $("#yt-titlu").value.trim(), ytDescriere: $("#yt-descriere").value.trim(), ytEtichete: $("#yt-etichete").value.trim(),
+  };
+  if (Object.keys(nou).some((k) => nou[k] !== (f[k] || ""))) {
     Object.assign(f, nou);
     await salveazaBiblioteca();
     deseneaza();
@@ -352,6 +361,108 @@ async function salveazaInDescarcari(id) {
   setTimeout(() => URL.revokeObjectURL(u), 60000);
 }
 
+// ---------- texte pentru YouTube ----------
+function numaraYt() {
+  $("#yt-n-titlu").textContent = `${$("#yt-titlu").value.length}/100`;
+  $("#yt-n-descriere").textContent = `${$("#yt-descriere").value.length}/5000`;
+  const n = $("#yt-etichete").value.length;
+  $("#yt-n-etichete").textContent = `${n}/500` + (n > 500 ? " · prea lungi, YouTube acceptă max. 500" : "");
+}
+["yt-titlu", "yt-descriere", "yt-etichete"].forEach((id) => $("#" + id).addEventListener("input", numaraYt));
+document.querySelectorAll("[data-copiaza]").forEach((b) => b.addEventListener("click", async () => {
+  const text = $("#" + b.dataset.copiaza).value;
+  if (!text) return toast("Câmpul e gol");
+  try { await navigator.clipboard.writeText(text); toast("Copiat"); }
+  catch { const el = $("#" + b.dataset.copiaza); el.select(); document.execCommand("copy"); toast("Copiat"); }
+}));
+
+function eticheteText(lista) {
+  const out = [];
+  let lung = 0;
+  for (const t of lista.map((x) => String(x).replace(/[<>,#]/g, "").trim()).filter(Boolean)) {
+    if (out.some((o) => o.toLowerCase() === t.toLowerCase())) continue;
+    if (lung + t.length + (out.length ? 2 : 0) > 500) break;
+    lung += t.length + (out.length ? 2 : 0);
+    out.push(t);
+  }
+  return out.join(", ");
+}
+
+function campuriFilmare() {
+  const dlg = $("#dlg-vezi");
+  const f = biblioteca.find((x) => x.id === dlg.dataset.id) || {};
+  return { nume: $("#vezi-nume").value.trim(), dosar: $("#vezi-dosar").value.trim(), nota: $("#vezi-nota").value.trim(), durata: f.durata, filmat: f.filmat };
+}
+
+// Varianta fără AI: un șablon simplu din notă, dosar și nume.
+$("#yt-sablon").addEventListener("click", () => {
+  const c = campuriFilmare();
+  const subiect = c.nota || c.nume.replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[_-]+/g, " ");
+  $("#yt-titlu").value = (subiect.charAt(0).toUpperCase() + subiect.slice(1) + (c.dosar ? ` | ${c.dosar}` : "")).slice(0, 100);
+  $("#yt-descriere").value =
+    `${subiect}${c.dosar ? ` (${c.dosar})` : ""}.\nFilmed on ${new Date(c.filmat || Date.now()).toLocaleDateString("en-GB")}.\n\n` +
+    `— Română —\n${subiect}${c.dosar ? ` (${c.dosar})` : ""}.\nFilmat pe ${new Date(c.filmat || Date.now()).toLocaleDateString("ro-RO")}.`;
+  $("#yt-etichete").value = eticheteText([...(c.dosar ? [c.dosar] : []), ...subiect.split(/[\s,]+/).filter((w) => w.length > 3)]);
+  numaraYt();
+  $("#yt-stare").textContent = "Ciornă simplă din notă. Pentru titlu și descriere în engleză, folosește „Scrie cu AI”.";
+});
+
+$("#yt-ai").addEventListener("click", async () => {
+  const cheie = localStorage.getItem("cadru-groq-key") || "";
+  const stare = $("#yt-stare");
+  if (!cheie) {
+    stare.innerHTML = `Lipsește cheia Groq (gratuită). Pune-o o dată în <a href="../#scenarii" target="_blank">Cadru Studio → Scenarii → Cheia ta AI</a>, apoi revino aici.`;
+    return;
+  }
+  const c = campuriFilmare();
+  if (!c.nota && !c.dosar) {
+    stare.textContent = "Scrie întâi în „Notă” ce se vede în filmare (de exemplu: presa hidraulică în lucru, linia 2), ca AI-ul să știe despre ce e.";
+    $("#vezi-nota").focus();
+    return;
+  }
+  const btn = $("#yt-ai");
+  btn.disabled = true;
+  stare.textContent = "Scriu titlul, descrierea și etichetele…";
+  const prompt = `You write YouTube metadata for a video filmed inside a factory by its owner.
+Video file name: ${c.nume}
+Folder: ${c.dosar || "-"}
+What is seen (owner's note, may be in Romanian): ${c.nota || "-"}
+Length: ${c.durata ? Math.round(c.durata) + " seconds" : "unknown"}
+
+Return JSON with keys:
+"title": an engaging, honest English title, max 90 characters, no clickbait, no ALL CAPS;
+"description_en": 3-5 short English paragraphs describing only what the note says is shown (do not invent brands, places, numbers or people), ending with a friendly line inviting viewers to subscribe and 3 relevant hashtags;
+"description_ro": the same description translated into natural Romanian (with diacritics);
+"tags": 12-20 relevant tags (English, plus 3-5 Romanian ones), each 1-4 words.`;
+  try {
+    const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + cheie },
+      body: JSON.stringify({
+        model: localStorage.getItem("cadru-groq-model") || "llama-3.3-70b-versatile",
+        messages: [{ role: "user", content: prompt + "\n\nAnswer strictly with valid JSON and nothing else." }],
+        temperature: 0.5, max_tokens: 2500, response_format: { type: "json_object" },
+      }),
+    });
+    if (!r.ok) {
+      let m = ""; try { m = (await r.json()).error?.message || ""; } catch {}
+      throw new Error(r.status === 401 || r.status === 403 ? "cheia Groq nu e bună" : r.status === 429 ? "prea multe cereri, încearcă peste un minut" : m || "eroare " + r.status);
+    }
+    const d = await r.json();
+    const t = d.choices?.[0]?.message?.content || "";
+    const j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+    $("#yt-titlu").value = String(j.title || "").slice(0, 100);
+    $("#yt-descriere").value = `${String(j.description_en || "").trim()}\n\n— Română —\n${String(j.description_ro || "").trim()}`.slice(0, 5000);
+    $("#yt-etichete").value = eticheteText(Array.isArray(j.tags) ? j.tags : String(j.tags || "").split(","));
+    numaraYt();
+    stare.textContent = "Gata. Citește-le și schimbă ce vrei; se salvează când apeși „Gata”.";
+  } catch (e) {
+    stare.textContent = "Nu am reușit: " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 // ---------- evenimente ----------
 $("#lista").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]");
@@ -361,6 +472,7 @@ $("#lista").addEventListener("click", async (e) => {
   const f = biblioteca.find((x) => x.id === id);
   const act = b.dataset.act;
   if (act === "vezi") vezi(id);
+  if (act === "youtube") vezi(id, true);
   if (act === "trimite") trimite(id);
   if (act === "stea") { f.stea = !f.stea; await salveazaBiblioteca(); deseneaza(); toast(f.stea ? "Marcat ★: nu se va șterge automat" : "Scos ★"); }
   if (act === "sterge") {

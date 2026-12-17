@@ -117,3 +117,12 @@ dialog ul { max-height: 40vh; overflow: auto; padding-left: 1.2rem; color: var(-
 .sfat { font-size: .85rem; color: var(--gri); background: #191b20; border: 1px solid var(--linie); border-radius: 10px; padding: .6rem .8rem; margin-top: 1rem; }
 .bara-sus { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
 @media (max-width: 640px) { .contor { min-width: 0; width: 100%; } .bara { flex-wrap: wrap; } }
+.yt { border-top: 1px solid var(--linie); margin-top: 1rem; padding-top: .9rem; display: grid; gap: .7rem; }
+.yt-cap { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.yt-cap h2 { margin: 0; }
+.yt-camp { display: grid; gap: .3rem; }
+.yt-eticheta { display: flex; justify-content: space-between; align-items: center; font-size: .9rem; color: var(--gri); }
+.mic-text { font-size: .85rem; margin: 0; }
+textarea { background: #15171c; color: var(--text); border: 1px solid var(--linie); border-radius: 10px; padding: .65rem .8rem; font: inherit; width: 100%; resize: vertical; }
+textarea:focus { outline: 2px solid var(--acc); outline-offset: 1px; }
+.eticheta.yt-gata { background: #1d3326; color: var(--verde); }
