@@ -201,3 +201,6 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
   .rand > .btn { margin-left: auto; }
   .unelte #cauta { width: 100%; order: 10; }
 }
+.alegere-nor { border: 1px solid var(--linie); border-radius: 12px; padding: .7rem .9rem; display: grid; gap: .5rem; margin: 0; }
+.alegere-nor legend { color: var(--gri); font-size: .9rem; padding: 0 .3rem; }
+.verde { color: var(--verde); }

@@ -114,9 +114,10 @@ async function actualizeazaContor() {
 }
 function actualizeazaCont() {
   const cont = localStorage.getItem(CHEIE_GOFILE) ? "contul tău" : localStorage.getItem(CHEIE_GOFILE_VIZITATOR) ? "vizitator" : "neconectat";
-  $("#cont-gofile").textContent = "Gofile: " + cont;
+  $("#cont-gofile").textContent = furnizor() === "server" ? "Linkuri: serverul tău" : "Gofile: " + cont;
   const peGofile = biblioteca.filter((f) => f.gofile).length;
-  $("#card-gofile-text").textContent = peGofile ? `${peGofile} fișiere au link pe Gofile` : "prin Gofile, fără cont";
+  $("#card-gofile-text").textContent = peGofile ? `${peGofile} fișiere au link` : furnizor() === "server" ? "prin serverul tău, fără expirare" : "prin Gofile, fără cont";
+  document.querySelectorAll(".nume-nor").forEach((x) => (x.textContent = numeNor()));
 }
 
 // ---------- navigare ----------
@@ -188,7 +189,7 @@ function deseneaza() {
     const din = fisiereDin(dosarCurent), info = dosareInfo[dosarCurent] || {};
     $("#dosar-meta").textContent = `${info.creat ? "📅 " + dataText(info.creat) + " · " : ""}${din.length} ${din.length === 1 ? "fișier" : "fișiere"} · ${marimeText(din.reduce((a, f) => a + f.marime, 0))}${info.nota ? " · " + info.nota : ""}`;
     $("#dosar-insigne").innerHTML = info.gofile
-      ? `<span class="insigna verde">☁ pe Gofile</span>` + insigneAcces(info.gofile.acces)
+      ? `<span class="insigna verde">☁ ${numeNor(info.gofile.furnizor)}</span>` + insigneAcces(info.gofile.acces)
       : `<span class="insigna">📱 doar pe tabletă</span>`;
   } else {
     $("#dosar-meta").textContent = `${dosare.length} ${dosare.length === 1 ? "dosar" : "dosare"} · ${biblioteca.length} ${biblioteca.length === 1 ? "fișier" : "fișiere"} · ${marimeText(totalFolosit())}`;
@@ -205,7 +206,7 @@ function deseneaza() {
         <div class="rand-text" data-act="deschide">
           <span class="rand-nume">${esc(d)}</span>
           <small class="gri">📅 ${info.creat ? dataText(info.creat) : "—"} · ${din.length} ${din.length === 1 ? "fișier" : "fișiere"} · ${marimeText(din.reduce((a, f) => a + f.marime, 0))}</small>
-          ${info.gofile ? `<span class="insigne"><span class="insigna verde">☁ pe Gofile</span>${insigneAcces(info.gofile.acces)}</span>` : ""}
+          ${info.gofile ? `<span class="insigne"><span class="insigna verde">☁ ${numeNor(info.gofile.furnizor)}</span>${insigneAcces(info.gofile.acces)}</span>` : ""}
         </div>
         <button class="btn sec mic" data-act="deschide">Deschide</button>
         <button class="btn-icon" data-act="meniu" title="Mai mult">⋮</button>
@@ -470,29 +471,106 @@ function trimiteLaGofile(fisier, nume, folderId, laProgres) {
   });
 }
 
+// ---------- Serverul tău (Cloudflare Worker + R2, codul e în server/worker.js) ----------
+// Adresa și parola serverului le pune Igor în Setări; stau doar în acest browser (localStorage).
+const CHEIE_FURNIZOR = "depou_furnizor";
+const CHEIE_SERVER_URL = "depou_server_url";
+const CHEIE_SERVER_PAROLA = "depou_server_parola";
+const MARIME_PARTE = 50 * 1024 * 1024; // Cloudflare primește cel mult 100 MB într-o cerere
+const serverUrl = () => (localStorage.getItem(CHEIE_SERVER_URL) || "").trim().replace(/\/+$/, "");
+const furnizor = () => (localStorage.getItem(CHEIE_FURNIZOR) === "server" && serverUrl() ? "server" : "gofile");
+const numeNor = (fz = furnizor()) => (fz === "server" ? "serverul tău" : "Gofile");
+
+async function cerereServer(metoda, cale, corp, adresa = serverUrl(), parola = localStorage.getItem(CHEIE_SERVER_PAROLA) || "") {
+  let r;
+  try {
+    r = await fetch(adresa + cale, {
+      method: metoda,
+      headers: { "x-parola": parola, "content-type": "application/json" },
+      body: corp ? JSON.stringify(corp) : undefined,
+    });
+  } catch { throw new Error("serverul nu răspunde (verifică adresa și internetul)"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.eroare || "serverul a răspuns cu eroarea " + r.status);
+  return j;
+}
+function trimiteParte(url, bucata, laProgres) {
+  return new Promise((ok, nu) => {
+    const x = new XMLHttpRequest();
+    x.open("PUT", url);
+    x.setRequestHeader("x-parola", localStorage.getItem(CHEIE_SERVER_PAROLA) || "");
+    x.upload.onprogress = (e) => laProgres(e.loaded);
+    x.onerror = () => nu(new Error("s-a întrerupt internetul"));
+    x.onload = () => {
+      let j = {};
+      try { j = JSON.parse(x.responseText); } catch {}
+      if (x.status === 200 && j.etag) ok(j); else nu(new Error(j.eroare || "serverul a răspuns cu eroarea " + x.status));
+    };
+    x.send(bucata);
+  });
+}
+// Urcă un fișier pe bucăți de 50 MB; o bucată căzută se mai încearcă de două ori.
+async function trimiteLaServer(fisier, f, dosarId, laProgres) {
+  const st = await cerereServer("POST", "/api/urca/start", { tip: f.tip || fisier.type });
+  const parti = [];
+  try {
+    for (let nr = 1, pozitie = 0; pozitie < fisier.size || nr === 1; nr++, pozitie += MARIME_PARTE) {
+      const bucata = fisier.slice(pozitie, pozitie + MARIME_PARTE);
+      const url = `${serverUrl()}/api/urca/parte?id=${st.id}&uploadId=${encodeURIComponent(st.uploadId)}&nr=${nr}`;
+      for (let incercare = 1; ; incercare++) {
+        try { parti.push(await trimiteParte(url, bucata, (b) => laProgres(pozitie + b, fisier.size))); break; }
+        catch (e) { if (incercare >= 3) throw e; await new Promise((r) => setTimeout(r, 3000 * incercare)); }
+      }
+      if (pozitie + MARIME_PARTE >= fisier.size) break;
+    }
+    laProgres(fisier.size, fisier.size);
+    return await cerereServer("POST", "/api/urca/gata", { id: st.id, uploadId: st.uploadId, parti, nume: f.nume, tipMedia: f.tip || fisier.type, dosar: dosarId || "" });
+  } catch (e) {
+    cerereServer("POST", "/api/urca/anuleaza", { id: st.id, uploadId: st.uploadId }).catch(() => {});
+    throw e;
+  }
+}
+
 // Urcă pe Gofile fișierele date. Cele din același dosar ajung în același dosar Gofile (un singur link).
 async function urcaPeGofile(lista, laProgres) {
   lista = lista.filter((f) => !urcari.has(f.id));
   let reusite = 0;
   for (const f of lista) {
     urcari.add(f.id);
-    const p = randProgres("☁ " + f.nume, `așteaptă urcarea pe Gofile · ${marimeText(f.marime)}`);
+    const p = randProgres("☁ " + f.nume, `așteaptă urcarea pe ${numeNor()} · ${marimeText(f.marime)}`);
     let wakeLock = null;
     try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
     try {
+      const fz = furnizor();
       const info = f.dosar ? (dosareInfo[f.dosar] ||= { creat: Date.now(), nota: "" }) : null;
+      // Un dosar făcut pe celălalt loc (Gofile/server) primește un link nou pe locul ales acum.
+      if (info?.gofile && (info.gofile.furnizor || "gofile") !== fz) delete info.gofile;
       const start = Date.now();
       let terminat = false;
       const cuProgres = (trimis, total) => {
         if (terminat) return;
         const pct = (trimis / total) * 100;
         const viteza = trimis / ((Date.now() - start) / 1000 || 1);
-        const text = trimis >= total ? "Gofile verifică fișierul…"
-          : `Urcă pe Gofile: ${pct.toFixed(0)}% · ${marimeText(trimis)} din ${marimeText(total)} · mai durează ${timpText((total - trimis) / viteza) || "puțin"}`;
+        const text = trimis >= total ? "Se verifică fișierul…"
+          : `Urcă pe ${numeNor(fz)}: ${pct.toFixed(0)}% · ${marimeText(trimis)} din ${marimeText(total)} · mai durează ${timpText((total - trimis) / viteza) || "puțin"}`;
         p.progres(pct, text);
         laProgres?.(f, pct, text);
       };
       const fisier = await fisierDin(f);
+      if (fz === "server") {
+        if (info && !info.gofile) {
+          const dn = await cerereServer("POST", "/api/dosar", { nume: f.dosar });
+          info.gofile = { link: dn.link, id: dn.id, furnizor: "server" };
+        }
+        const r = await trimiteLaServer(fisier, f, info?.gofile?.id, cuProgres);
+        terminat = true;
+        f.gofile = { link: r.link, id: r.id, dosarId: r.dosar || r.id, urcat: Date.now(), furnizor: "server" };
+        await salveaza();
+        p.gata(`Gata, are link: <a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(scurt(r.link))}</a>`);
+        reusite++;
+        deseneaza();
+        continue;
+      }
       let d;
       try {
         d = await trimiteLaGofile(fisier, f.nume, info?.gofile?.id, cuProgres);
@@ -508,18 +586,18 @@ async function urcaPeGofile(lista, laProgres) {
       f.gofile = { link: linkFisier, id: d.id, dosarId: d.parentFolder, urcat: Date.now() };
       if (info && !info.gofile) info.gofile = { link: d.downloadPage, id: d.parentFolder };
       await salveaza();
-      p.gata(`Gata, e pe Gofile: <a href="${esc(linkFisier)}" target="_blank" rel="noopener">${esc(scurt(linkFisier))}</a>`);
+      p.gata(`Gata, are link: <a href="${esc(linkFisier)}" target="_blank" rel="noopener">${esc(scurt(linkFisier))}</a>`);
       reusite++;
       deseneaza();
     } catch (err) {
-      p.esuat("Nu s-a urcat pe Gofile: " + err.message + ". Fișierul e în continuare pe tabletă; poți încerca din nou.");
+      p.esuat(`Nu s-a urcat pe ${numeNor()}: ` + err.message + ". Fișierul e în continuare pe tabletă; poți încerca din nou.");
       laProgres?.(f, 0, "Nu s-a urcat: " + err.message);
     } finally {
       urcari.delete(f.id);
       wakeLock?.release().catch(() => {});
     }
   }
-  if (reusite && lista.length === 1 && !$("#dlg-partajeaza").open) copiazaText(lista[0].gofile.link, "Gata pe Gofile. Linkul e copiat.");
+  if (reusite && lista.length === 1 && !$("#dlg-partajeaza").open) copiazaText(lista[0].gofile.link, "Gata. Linkul e copiat.");
   return reusite;
 }
 
@@ -542,10 +620,15 @@ async function cerereGofile(metoda, cale, corp) {
   }
   throw new Error(ultim);
 }
-async function stergePeGofile(iduri) {
-  if (!iduri.length) return false;
-  try { await cerereGofile("DELETE", "/contents", { contentsId: iduri.join(",") }); return true; }
-  catch { return false; }
+// Șterge copiile online. `tinte` = [{ id, furnizor }]; fiecare merge la locul ei (Gofile sau serverul tău).
+async function stergeOnline(tinte) {
+  if (!tinte.length) return false;
+  const pe = (fz) => tinte.filter((t) => (t.furnizor || "gofile") === fz).map((t) => t.id);
+  try {
+    if (pe("gofile").length) await cerereGofile("DELETE", "/contents", { contentsId: pe("gofile").join(",") });
+    if (pe("server").length) await cerereServer("DELETE", "/api/sterge", { iduri: pe("server") });
+    return true;
+  } catch { return false; }
 }
 const schimbaPeGofile = (id, atribut, valoare) => cerereGofile("PUT", `/contents/${id}/update`, { attribute: atribut, attributeValue: valoare });
 
@@ -567,7 +650,7 @@ function deschideAcces(t) {
   const a = t.obiect.acces || {};
   $("#acces-titlu").textContent = "Acces și protecție — " + t.titlu;
   $("#acces-despre").textContent = t.dosar
-    ? `Se aplică întregului dosar de pe Gofile (${scurt(t.obiect.link)}) și tuturor linkurilor din el.`
+    ? `Se aplică întregului dosar (${scurt(t.obiect.link)}) și tuturor linkurilor din el.`
     : `Se aplică linkului ${scurt(t.obiect.link)}.`;
   $("#acces-public").checked = a.public !== false;
   $("#acces-parola").value = "";
@@ -586,18 +669,26 @@ function deschideAcces(t) {
     const nou = { ...a, public: $("#acces-public").checked };
     $("#acces-salveaza").disabled = true;
     try {
-      if (nou.public !== (a.public !== false)) await schimbaPeGofile(t.id, "public", nou.public ? "true" : "false");
-      if (parola) { await schimbaPeGofile(t.id, "password", parola); nou.parola = true; }
-      else if ($("#acces-scoate").checked) { await schimbaPeGofile(t.id, "password", ""); nou.parola = false; }
-      if ((expira || 0) !== (a.expira || 0)) { await schimbaPeGofile(t.id, "expiry", expira ? String(Math.floor(expira / 1000)) : ""); nou.expira = expira || 0; }
+      const sch = {};
+      if (nou.public !== (a.public !== false)) sch.public = nou.public;
+      if (parola) { sch.parola = parola; nou.parola = true; }
+      else if ($("#acces-scoate").checked) { sch.parola = ""; nou.parola = false; }
+      if ((expira || 0) !== (a.expira || 0)) { sch.expira = expira || 0; nou.expira = expira || 0; }
+      if (t.obiect.furnizor === "server") {
+        if (Object.keys(sch).length) await cerereServer("PUT", "/api/acces/" + t.id, sch);
+      } else {
+        if ("public" in sch) await schimbaPeGofile(t.id, "public", sch.public ? "true" : "false");
+        if ("parola" in sch) await schimbaPeGofile(t.id, "password", sch.parola);
+        if ("expira" in sch) await schimbaPeGofile(t.id, "expiry", sch.expira ? String(Math.floor(sch.expira / 1000)) : "");
+      }
       t.obiect.acces = nou;
       await salveaza();
       $("#dlg-acces").close();
       deseneaza();
       if ($("#dlg-partajeaza").open) arataPartajare();
-      toast(parola ? "Salvat. Spune-i parola celui care primește linkul." : "Salvat pe Gofile");
+      toast(parola ? "Salvat. Spune-i parola celui care primește linkul." : "Salvat");
     } catch (e) {
-      $("#acces-eroare").textContent = "Gofile nu a acceptat schimbarea (" + e.message + "). Încearcă din nou.";
+      $("#acces-eroare").textContent = `${numeNor(t.obiect.furnizor)} nu a acceptat schimbarea (` + e.message + "). Încearcă din nou.";
       $("#acces-salveaza").disabled = false;
     }
   };
@@ -634,7 +725,7 @@ function arataPartajare() {
   if (lipsa.length) {
     const marime = lipsa.reduce((a, f) => a + f.marime, 0);
     $("#part-fara-detalii").textContent = `${lipsa.length === 1 ? "1 fișier" : lipsa.length + " fișiere"} · ${marimeText(marime)} de urcat. Originalele rămân pe tabletă.`;
-    $("#part-urca").textContent = link ? `☁ Urcă și restul (${lipsa.length})` : "☁ Urcă pe Gofile și fă link";
+    $("#part-urca").textContent = link ? `☁ Urcă și restul (${lipsa.length})` : `☁ Urcă pe ${numeNor()} și fă link`;
     $("#part-urca").disabled = lipsa.every((f) => urcari.has(f.id));
     $("#part-fara-link").querySelector("p").hidden = !!link;
     $("#part-trimite-fisier").hidden = t.fisiere.length !== 1 || !!link;
@@ -756,7 +847,7 @@ async function mutaFisiere(lista) {
   await salveaza();
   selectate.clear();
   deseneaza();
-  toast(`Mutat ${lista.length === 1 ? "1 fișier" : lista.length + " fișiere"} în ${tinta ? "„" + tinta + "”" : "Fișierele mele"}. Linkurile Gofile rămân cum erau.`);
+  toast(`Mutat ${lista.length === 1 ? "1 fișier" : lista.length + " fișiere"} în ${tinta ? "„" + tinta + "”" : "Fișierele mele"}. Linkurile rămân cum erau.`);
 }
 
 function intreabaSterge(fisiere, dosare) {
@@ -767,7 +858,7 @@ function intreabaSterge(fisiere, dosare) {
       `${nrF} ${nrF === 1 ? "fișier" : "fișiere"} (${marimeText(marime)}) se șterg definitiv de pe tabletă.`) +
     (fisiere.some((f) => f.stea) ? " Atenție: printre ele sunt fișiere marcate cu ★." : "");
   const peGofile = fisiere.some((f) => f.gofile) || dosare.some((d) => dosareInfo[d]?.gofile);
-  $("#sterge-gofile-rand").hidden = !peGofile || !tokenGofile();
+  $("#sterge-gofile-rand").hidden = !peGofile;
   $("#sterge-gofile").checked = false;
   const dlg = $("#dlg-sterge");
   return new Promise((ok) => {
@@ -784,9 +875,10 @@ async function sterge(fisiere, dosare = []) {
   const r = await intreabaSterge(fisiere, dosare);
   if (!r) return;
   if (r.siGofile) {
-    const dosareGofile = dosare.map((d) => dosareInfo[d]?.gofile?.id).filter(Boolean);
-    const iduri = [...dosareGofile, ...fisiere.filter((f) => f.gofile && !dosareGofile.includes(f.gofile.dosarId)).map((f) => f.gofile.id)];
-    toast((await stergePeGofile(iduri)) ? "Șters și de pe Gofile" : "Pe Gofile nu s-a putut șterge (poate era deja șters)");
+    const dosareOnline = dosare.map((d) => dosareInfo[d]?.gofile).filter(Boolean);
+    const ids = dosareOnline.map((g) => g.id);
+    const tinte = [...dosareOnline, ...fisiere.filter((f) => f.gofile && !ids.includes(f.gofile.dosarId)).map((f) => f.gofile)];
+    toast((await stergeOnline(tinte)) ? "Șters și copia online" : "Copia online nu s-a putut șterge (poate era deja ștearsă)");
   }
   for (const f of fisiere) await stergeLocal(f.id);
   for (const d of dosare) delete dosareInfo[d];
@@ -806,14 +898,14 @@ const proprietatiFisier = (f) => arataProprietati([
   ["Nume", f.nume], ["Tip", f.tip || "necunoscut"], ["Mărime", marimeText(f.marime)], ["Durată", timpText(f.durata)],
   ["Filmat", dataText(f.filmat)], ["Adăugat", dataText(f.adaugat)], ["Dosar", f.dosar || "Fișierele mele"],
   ["Descriere", f.nota], ["Etichete", f.etichete], ["Descărcări", String(f.descarcari || 0)], ["Protejat ★", f.stea ? "da" : "nu"],
-  ["Link Gofile", f.gofile?.link, true], ["Urcat pe Gofile", f.gofile ? dataText(f.gofile.urcat) : ""],
+  ["Link", f.gofile?.link, true], ["Urcat pe", f.gofile ? `${numeNor(f.gofile.furnizor)}, ${dataText(f.gofile.urcat)}` : ""],
 ]);
 const proprietatiDosar = (d) => {
   const din = fisiereDin(d), info = dosareInfo[d] || {};
   arataProprietati([
     ["Nume", d], ["Creat", info.creat ? dataText(info.creat) : ""], ["Fișiere", String(din.length)],
     ["Mărime", marimeText(din.reduce((a, f) => a + f.marime, 0))], ["Descriere", info.nota],
-    ["Pe Gofile", `${din.filter((f) => f.gofile).length} din ${din.length}`], ["Link Gofile", info.gofile?.link, true],
+    ["Cu link", `${din.filter((f) => f.gofile).length} din ${din.length}`], ["Link", info.gofile?.link, true],
   ]);
 };
 
@@ -1024,6 +1116,11 @@ $("#nav-setari").onclick = (e) => {
   inchideMeniuLateral();
   $("#setare-limita").value = limitaGB;
   $("#setare-gofile").value = localStorage.getItem(CHEIE_GOFILE) || "";
+  $("#setare-server-url").value = localStorage.getItem(CHEIE_SERVER_URL) || "";
+  $("#setare-server-parola").value = localStorage.getItem(CHEIE_SERVER_PAROLA) || "";
+  document.querySelector(`input[name=furnizor][value=${furnizor()}]`).checked = true;
+  $("#server-stare").textContent = "";
+  arataAlegereNor();
   arataSetariInfo();
   $("#dlg-setari").showModal();
 };
@@ -1033,8 +1130,38 @@ $("#setari-salveaza").onclick = () => {
   if (v >= 1) { limitaGB = v; localStorage.setItem("depou_limita_gb", String(v)); }
   const tok = $("#setare-gofile").value.trim();
   if (tok) localStorage.setItem(CHEIE_GOFILE, tok); else localStorage.removeItem(CHEIE_GOFILE);
+  const fz = document.querySelector("input[name=furnizor]:checked")?.value || "gofile";
+  const adresa = $("#setare-server-url").value.trim().replace(/\/+$/, "");
+  if (fz === "server" && !/^(https:\/\/.+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(adresa)) { $("#server-stare").textContent = "Scrie adresa serverului (începe cu https://)."; return; }
+  localStorage.setItem(CHEIE_FURNIZOR, fz);
+  if (adresa) localStorage.setItem(CHEIE_SERVER_URL, adresa); else localStorage.removeItem(CHEIE_SERVER_URL);
+  const par = $("#setare-server-parola").value;
+  if (par) localStorage.setItem(CHEIE_SERVER_PAROLA, par); else localStorage.removeItem(CHEIE_SERVER_PAROLA);
   $("#dlg-setari").close();
   deseneaza();
+};
+
+function arataAlegereNor() {
+  const fz = document.querySelector("input[name=furnizor]:checked")?.value;
+  $("#setari-gofile").hidden = fz !== "gofile";
+  $("#setari-server").hidden = fz !== "server";
+}
+document.querySelectorAll("input[name=furnizor]").forEach((r) => (r.onchange = arataAlegereNor));
+$("#server-verifica").onclick = async () => {
+  const adresa = $("#setare-server-url").value.trim().replace(/\/+$/, "");
+  const st = $("#server-stare");
+  st.className = "gri";
+  st.textContent = "Verific…";
+  try {
+    await cerereServer("POST", "/api/verifica", {}, adresa, $("#setare-server-parola").value);
+    const sp = await cerereServer("GET", "/api/spatiu", null, adresa, $("#setare-server-parola").value);
+    st.className = "verde";
+    st.textContent = `Merge ✔ Pe server sunt ${sp.nr} fișiere (${marimeText(sp.marime)}).`;
+  } catch (e) { st.className = "rosu"; st.textContent = "Nu merge: " + e.message; }
+};
+$("#server-copiaza-cod").onclick = async () => {
+  try { copiazaText(await (await fetch("server/worker.js", { cache: "no-store" })).text(), "Codul serverului e copiat. Lipește-l în Cloudflare."); }
+  catch { toast("Nu am putut citi codul; deschide linkul de lângă buton."); }
 };
 
 // ---------- pornire ----------
