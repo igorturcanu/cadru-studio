@@ -117,3 +117,6 @@ dialog ul { max-height: 40vh; overflow: auto; padding-left: 1.2rem; color: var(-
 .sfat { font-size: .85rem; color: var(--gri); background: #191b20; border: 1px solid var(--linie); border-radius: 10px; padding: .6rem .8rem; margin-top: 1rem; }
 .bara-sus { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
 @media (max-width: 640px) { .contor { min-width: 0; width: 100%; } .bara { flex-wrap: wrap; } }
+.link-gofile{word-break:break-all}
+.link-gofile a{color:inherit}
+.rand-coada .stare a{color:inherit;word-break:break-all}

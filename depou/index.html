@@ -65,6 +65,7 @@
       <label>Notă <input id="vezi-nota"></label>
     </div>
     <p class="gri" id="vezi-detalii" style="margin:0"></p>
+    <p class="link-gofile" id="vezi-gofile" style="margin:0"></p>
   </div>
   <div class="randuri">
     <button class="btn sec" id="vezi-trimite">Trimite…</button>
@@ -113,6 +114,10 @@
     <label>Limita depozitului (GB)
       <input type="number" id="setare-limita" min="1" max="2000" step="1">
     </label>
+    <label>Token Gofile (opțional)
+      <input type="password" id="setare-gofile" autocomplete="off" placeholder="lasă gol ca să urci fără cont">
+    </label>
+    <p class="gri" style="margin:0">Tokenul îl găsești pe gofile.io → „My profile” → „API token”. Cu el, filmările urcate apar în contul tău Gofile. Stă doar pe tableta asta, în browser.</p>
     <p class="gri" id="setari-info" style="margin:0"></p>
   </div>
   <div class="sfat">
@@ -120,7 +125,8 @@
     • Pune pagina pe ecranul principal: în Chrome, meniul ⋮ → „Adaugă pe ecranul de pornire” (sau „Instalează aplicația”).<br>
     • Filmările stau în memoria aplicației, nu în Galerie. După ce le copiezi aici, poți șterge originalul din Galerie ca să nu ocupe spațiul de două ori.<br>
     • Nu șterge „datele site-ului” din setările Chrome: s-ar șterge și filmările.<br>
-    • Ce vrei să păstrezi pentru totdeauna, marchează cu ★: nu va fi propus niciodată la ștergere.
+    • Ce vrei să păstrezi pentru totdeauna, marchează cu ★: nu va fi propus niciodată la ștergere.<br>
+    • „☁ Urcă pe Gofile” pune o copie a filmării pe internet și îți dă un link de trimis. Originalul rămâne pe tabletă. Ține ecranul aprins până se termină. Pe contul gratuit, Gofile poate șterge fișierele pe care nu le descarcă nimeni o perioadă.
   </div>
   <div class="randuri">
     <button class="btn" id="setari-inchide">Salvează</button>

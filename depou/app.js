@@ -1,11 +1,12 @@
 // Depou Video (varianta pentru tabletă).
 // Filmările se păstrează în memoria privată a browserului (Origin Private File System),
-// pe dispozitiv. Nu pleacă nimic pe internet. Lista lor stă în fișierul "biblioteca.json".
+// pe dispozitiv. Lista lor stă în fișierul "biblioteca.json".
+// Pe internet pleacă o filmare doar când apeși „Urcă și pe Gofile” (copie în cloud + link).
 
 const $ = (s) => document.querySelector(s);
 const GB = 1024 ** 3;
 let limitaGB = Number(localStorage.getItem("depou_limita_gb")) || 25;
-let biblioteca = []; // { id, nume, tip, marime, filmat, adaugat, dosar, nota, durata, stea }
+let biblioteca = []; // { id, nume, tip, marime, filmat, adaugat, dosar, nota, durata, stea, gofile? }
 let radacina, dirFisiere, dirMini;
 const urlMini = new Map();
 
@@ -112,10 +113,14 @@ function deseneaza() {
         <div class="meta">${f.dosar ? `<span class="eticheta">${esc(f.dosar)}</span>` : ""}${marimeText(f.marime)} · filmat ${dataText(f.filmat)}</div>
         ${f.nota ? `<div class="meta">${esc(f.nota)}</div>` : ""}
         ${f.pachet ? `<div class="meta">📝 ${lipseste(f.pachet).length ? "lipsește " + lipseste(f.pachet).join(", ") : "pachet complet"}</div>` : ""}
+        ${f.gofile ? `<div class="meta link-gofile">☁ <a href="${esc(f.gofile.link)}" target="_blank" rel="noopener">${esc(f.gofile.link.replace(/^https:\/\//, ""))}</a></div>` : ""}
         <div class="actiuni">
           <button class="btn mic" data-act="vezi">Vezi</button>
           <button class="btn mic sec" data-act="trimite">Trimite</button>
           <button class="btn mic sec" data-act="pachet">Pachet</button>
+          ${f.gofile
+            ? `<button class="btn mic sec" data-act="copiaza-link" title="Copiază linkul Gofile">🔗 Copiază link</button>`
+            : `<button class="btn mic sec" data-act="gofile" title="Urcă o copie pe Gofile și primește un link">☁ Urcă pe Gofile</button>`}
           <button class="btn mic pericol" data-act="sterge">Șterge</button>
         </div>
       </div>
@@ -218,7 +223,7 @@ function intreabaLimita(alese, eliberat, deEliberat, nou) {
 
 // ---------- copiere în depozit ----------
 let copieriActive = 0;
-window.addEventListener("beforeunload", (e) => { if (copieriActive) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", (e) => { if (copieriActive || urcari.size) { e.preventDefault(); e.returnValue = ""; } });
 
 async function adaugaFisiere(lista) {
   lista = [...lista];
@@ -313,6 +318,7 @@ async function vezi(id) {
   $("#vezi-dosar").value = f.dosar;
   $("#vezi-nota").value = f.nota;
   $("#vezi-detalii").textContent = `${marimeText(f.marime)}${f.durata ? " · " + timpText(f.durata) : ""} · filmat ${dataText(f.filmat)} · adăugat ${dataText(f.adaugat)}`;
+  arataGofileInVezi(f);
   $("#vezi-trimite").onclick = () => trimite(id);
   $("#vezi-pachet").onclick = () => { $("#dlg-vezi").close(); deschidePachet(id); };
   $("#vezi-salveaza").onclick = () => salveazaInDescarcari(id);
@@ -354,7 +360,7 @@ function deschidePachet(id) {
   $("#pachet-titlu").value = p.titlu || "";
   $("#pachet-descriere").value = p.descriere || "";
   $("#pachet-etichete").value = p.etichete || "";
-  $("#pachet-link").value = p.link || "";
+  $("#pachet-link").value = p.link || (f.gofile ? f.gofile.link : "");
   actualizeazaLipsa();
   const dlg = $("#dlg-pachet");
   dlg.dataset.id = id;
@@ -405,6 +411,109 @@ async function salveazaInDescarcari(id) {
   setTimeout(() => URL.revokeObjectURL(u), 60000);
 }
 
+
+// ---------- Gofile: copie în cloud + link de partajat ----------
+// Filmarea rămâne și pe tabletă; pe Gofile urcă doar o copie.
+// Documentație: https://gofile.io/api (POST https://upload.gofile.io/uploadfile, câmpul "file").
+// Tokenul contului Gofile (opțional) îl pune Igor în Setări și stă doar în acest browser (localStorage).
+// Fără token, Gofile face un cont de vizitator; tokenul lui îl păstrăm ca urcările să stea împreună.
+const CHEIE_GOFILE = "depou_gofile_token";
+const CHEIE_GOFILE_VIZITATOR = "depou_gofile_vizitator";
+const ADRESA_GOFILE = "https://upload.gofile.io/uploadfile";
+const urcari = new Set();
+
+async function copiazaText(text, mesaj) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const t = document.createElement("textarea");
+    t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
+    document.body.appendChild(t); t.select();
+    try { document.execCommand("copy"); } catch {}
+    t.remove();
+  }
+  toast(mesaj || "Copiat");
+}
+
+function trimiteLaGofile(fisier, nume, laProgres) {
+  const token = localStorage.getItem(CHEIE_GOFILE) || localStorage.getItem(CHEIE_GOFILE_VIZITATOR) || "";
+  const date = new FormData();
+  date.append("file", fisier, nume);
+  return new Promise((ok, nu) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", ADRESA_GOFILE);
+    if (token) x.setRequestHeader("Authorization", "Bearer " + token);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) laProgres(e.loaded, e.total); };
+    x.onerror = () => nu(new Error("nu merge internetul sau Gofile nu răspunde"));
+    x.ontimeout = () => nu(new Error("a durat prea mult"));
+    x.onload = () => {
+      let r = null;
+      try { r = JSON.parse(x.responseText); } catch {}
+      if (x.status === 401 || x.status === 403) return nu(new Error("tokenul Gofile din Setări nu e bun"));
+      if (x.status !== 200 || r?.status !== "ok" || !r.data?.downloadPage) {
+        return nu(new Error(`Gofile a răspuns ${r?.status || "cu eroarea " + x.status}`));
+      }
+      ok(r.data);
+    };
+    x.send(date);
+  });
+}
+
+async function urcaGofile(id) {
+  const f = biblioteca.find((x) => x.id === id);
+  if (!f || urcari.has(id)) return;
+  if (f.gofile && !confirm(`„${f.nume}” e deja pe Gofile. O urci din nou (link nou)?`)) return;
+  urcari.add(id);
+  const rand = document.createElement("div");
+  rand.className = "rand-coada";
+  rand.innerHTML = `<div class="sus"><span class="nume">☁ ${esc(f.nume)}</span><span class="stare gri">se pregătește urcarea pe Gofile · ${marimeText(f.marime)}</span></div><div class="progres"><div></div></div>`;
+  $("#coada").prepend(rand);
+  rand.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  const stare = rand.querySelector(".stare");
+  const bara = rand.querySelector(".progres > div");
+  let wakeLock = null;
+  try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
+  try {
+    const start = Date.now();
+    let terminat = false;
+    const d = await trimiteLaGofile(await fisierDin(f), f.nume, (trimis, total) => {
+      if (terminat) return;
+      const pct = (trimis / total) * 100;
+      const viteza = trimis / ((Date.now() - start) / 1000 || 1);
+      bara.style.width = pct.toFixed(1) + "%";
+      stare.textContent = trimis >= total
+        ? "Gofile verifică fișierul…"
+        : `Urcă pe Gofile: ${pct.toFixed(0)}% · ${marimeText(trimis)} din ${marimeText(total)} · mai durează ${timpText((total - trimis) / viteza) || "puțin"}`;
+    });
+    terminat = true;
+    if (d.guestToken && !localStorage.getItem(CHEIE_GOFILE)) localStorage.setItem(CHEIE_GOFILE_VIZITATOR, d.guestToken);
+    f.gofile = { link: d.downloadPage, id: d.id, dosar: d.parentFolder, urcat: Date.now() };
+    await salveazaBiblioteca();
+    rand.classList.add("gata");
+    bara.style.width = "100%";
+    stare.innerHTML = `Gata, e pe Gofile: <a href="${esc(d.downloadPage)}" target="_blank" rel="noopener">${esc(d.downloadPage)}</a>`;
+    deseneaza();
+    if ($("#dlg-vezi").open && $("#dlg-vezi").dataset.id === id) arataGofileInVezi(f);
+    copiazaText(d.downloadPage, "Gata pe Gofile. Linkul e copiat.");
+  } catch (err) {
+    rand.classList.add("esuat");
+    stare.textContent = "Nu s-a urcat pe Gofile: " + err.message + ". Filmarea e în continuare pe tabletă; poți încerca din nou.";
+  } finally {
+    urcari.delete(id);
+    wakeLock?.release().catch(() => {});
+  }
+}
+
+function arataGofileInVezi(f) {
+  const z = $("#vezi-gofile");
+  if (f.gofile) {
+    z.innerHTML = `☁ Pe Gofile: <a href="${esc(f.gofile.link)}" target="_blank" rel="noopener">${esc(f.gofile.link)}</a> <button class="btn mic sec" id="vezi-copiaza-link">🔗 Copiază link</button>`;
+    $("#vezi-copiaza-link").onclick = () => copiazaText(f.gofile.link, "Linkul Gofile e copiat");
+  } else {
+    z.innerHTML = `<button class="btn mic sec" id="vezi-urca-gofile">☁ Urcă și pe Gofile</button> <span class="gri">copie în cloud + link de trimis; rămâne și pe tabletă</span>`;
+    $("#vezi-urca-gofile").onclick = () => { $("#dlg-vezi").close(); urcaGofile(f.id); }; // progresul se vede în listă
+  }
+}
+
 // ---------- evenimente ----------
 $("#lista").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]");
@@ -416,6 +525,8 @@ $("#lista").addEventListener("click", async (e) => {
   if (act === "vezi") vezi(id);
   if (act === "trimite") trimite(id);
   if (act === "pachet") deschidePachet(id);
+  if (act === "gofile") urcaGofile(id);
+  if (act === "copiaza-link") copiazaText(f.gofile.link, "Linkul Gofile e copiat");
   if (act === "stea") { f.stea = !f.stea; await salveazaBiblioteca(); deseneaza(); toast(f.stea ? "Marcat ★: nu se va șterge automat" : "Scos ★"); }
   if (act === "sterge") {
     if (!confirm(`Ștergi definitiv „${f.nume}” (${marimeText(f.marime)}) din depozit?`)) return;
@@ -444,10 +555,17 @@ async function arataSetariInfo() {
   } catch {}
   $("#setari-info").textContent = t;
 }
-$("#deschide-setari").onclick = () => { $("#setare-limita").value = limitaGB; arataSetariInfo(); $("#dlg-setari").showModal(); };
+$("#deschide-setari").onclick = () => {
+  $("#setare-limita").value = limitaGB;
+  $("#setare-gofile").value = localStorage.getItem(CHEIE_GOFILE) || "";
+  arataSetariInfo();
+  $("#dlg-setari").showModal();
+};
 $("#setari-inchide").onclick = () => {
   const v = Math.round(Number($("#setare-limita").value));
   if (v >= 1) { limitaGB = v; localStorage.setItem("depou_limita_gb", String(v)); }
+  const tok = $("#setare-gofile").value.trim();
+  if (tok) localStorage.setItem(CHEIE_GOFILE, tok); else localStorage.removeItem(CHEIE_GOFILE);
   $("#dlg-setari").close();
   actualizeazaContor();
 };
