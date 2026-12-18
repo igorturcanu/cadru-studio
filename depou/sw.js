@@ -1,7 +1,7 @@
 // Ține aplicația disponibilă și fără internet. Întâi încearcă rețeaua (ca să vină versiunile noi),
 // iar dacă nu e semnal, folosește copia salvată.
-const CACHE = "depou-v3";
-const FISIERE = ["./", "index.html", "stil.css", "app.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];
+const CACHE = "depou-v4";
+const FISIERE = ["./", "index.html", "stil.css", "app.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "vendor/qrcode.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FISIERE)).then(() => self.skipWaiting()));

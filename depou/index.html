@@ -11,108 +11,273 @@
 <link rel="stylesheet" href="stil.css">
 </head>
 <body>
-<header class="bara">
-  <span class="sigla"><span class="patrat">▶</span> Depou Video</span>
-  <div class="bara-sus">
-    <div class="contor" id="contor">
-      <span id="contor-text">Se încarcă…</span>
-      <div class="progres"><div id="contor-bara"></div></div>
-    </div>
-    <button class="btn mic sec" id="deschide-setari" title="Setări">⚙ Setări</button>
+<div class="umbra-meniu" id="umbra-meniu"></div>
+
+<!-- Meniul din stânga -->
+<aside class="lateral" id="lateral">
+  <a class="sigla" href="#/"><span class="patrat">▶</span> Depou Video</a>
+  <div class="cont" id="cont">
+    <span class="avatar">T</span>
+    <span class="cont-text"><strong>Tableta mea</strong><small id="cont-gofile">Gofile: neconectat</small></span>
   </div>
-</header>
-
-<main id="ecran-app">
-  <p id="nesuportat" class="card rosu" hidden>Browserul acesta nu poate păstra fișiere mari. Deschide pagina în Chrome pe tabletă (actualizat).</p>
-
-  <section class="card zona" id="zona">
-    <input type="file" id="alege" multiple accept="video/*,image/*">
-    <div class="zona-text">
-      <div class="icon-mare">⇪</div>
-      <strong>Apasă aici și alege filmările de pe tabletă</strong>
-      <span class="gri">Se copiază în depozit și rămân pe tabletă, fără internet și fără cont.</span>
-    </div>
-    <div class="zona-optiuni">
-      <label>Dosar <input id="dosar" list="dosare" placeholder="ex. Linia 2, Decembrie"></label>
-      <datalist id="dosare"></datalist>
-      <label>Notă <input id="nota" placeholder="ce se vede în filmare (opțional)"></label>
-    </div>
-  </section>
-
-  <section id="coada" class="coada"></section>
-
-  <section class="instrumente">
-    <input id="cauta" type="search" placeholder="Caută după nume, dosar sau notă…">
-    <select id="filtru-dosar"><option value="">Toate dosarele</option></select>
-    <select id="ordine">
-      <option value="nou">Cele mai noi întâi</option>
-      <option value="vechi">Cele mai vechi întâi</option>
-      <option value="mare">Cele mai mari întâi</option>
-    </select>
-  </section>
-
-  <section id="lista" class="grila"></section>
-  <p id="gol" class="gri centru-text" hidden>Încă nu ai nicio filmare în depozit. Începe din caseta de sus.</p>
-</main>
-
-<!-- Player + detalii -->
-<dialog id="dlg-vezi" class="mare">
-  <div class="media" id="vezi-media"></div>
-  <div class="formular">
-    <label>Nume <input id="vezi-nume"></label>
-    <div class="zona-optiuni" style="margin:0">
-      <label>Dosar <input id="vezi-dosar" list="dosare"></label>
-      <label>Notă <input id="vezi-nota"></label>
-    </div>
-    <p class="gri" id="vezi-detalii" style="margin:0"></p>
-    <p class="link-gofile" id="vezi-gofile" style="margin:0"></p>
+  <nav class="navigare">
+    <a href="#/" data-pag="acasa"><span class="ic">⌂</span> Acasă</a>
+    <a href="#/fisiere" data-pag="fisiere"><span class="ic">▤</span> Fișierele mele</a>
+    <a href="#" id="nav-setari"><span class="ic">⚙</span> Setări</a>
+    <a href="#" id="nav-ajutor"><span class="ic">?</span> Ajutor</a>
+  </nav>
+  <div class="contor" id="contor">
+    <span id="contor-text">Se încarcă…</span>
+    <div class="progres"><div id="contor-bara"></div></div>
   </div>
-  <div class="randuri">
-    <button class="btn sec" id="vezi-trimite">Trimite…</button>
-    <button class="btn sec" id="vezi-salveaza">Salvează în Descărcări</button>
-    <button class="btn" id="vezi-inchide">Gata</button>
+</aside>
+
+<div class="principal">
+  <header class="bara">
+    <button class="btn-icon" id="buton-meniu" title="Meniu">☰</button>
+    <h1 id="titlu-pagina">Acasă</h1>
+  </header>
+
+  <main>
+    <p id="nesuportat" class="card rosu" hidden>Browserul acesta nu poate păstra fișiere mari. Deschide pagina în Chrome pe tabletă (actualizat).</p>
+
+    <!-- ACASĂ -->
+    <section id="pag-acasa">
+      <div class="erou">
+        <div class="erou-icon">▶</div>
+        <h2>Filmările tale, la un loc</h2>
+        <p class="gri">Le păstrezi pe tabletă, le pui în dosare și, când vrei să le trimiți cuiva, primești un link de partajat.</p>
+      </div>
+      <div class="carduri">
+        <a class="card card-link" href="#/fisiere">
+          <span class="ic-card">▤</span>
+          <span><strong>Fișierele mele</strong><small class="gri">Dosare, căutare, descărcare, partajare</small></span>
+          <span class="sageata">→</span>
+        </a>
+        <div class="card card-link" id="card-gofile">
+          <span class="ic-card">☁</span>
+          <span><strong>Link de partajat</strong><small class="gri" id="card-gofile-text">prin Gofile, fără cont</small></span>
+        </div>
+      </div>
+
+      <section class="card zona" id="zona">
+        <input type="file" id="alege" multiple accept="video/*,image/*">
+        <div class="zona-icon">⇪</div>
+        <strong class="zona-titlu">Trage fișierele aici</strong>
+        <span class="gri">sau</span>
+        <button class="btn" id="buton-alege" type="button">Alege fișiere</button>
+        <div class="zona-optiuni">
+          <label>Dosar <input id="dosar" list="dosare" placeholder="ex. Linia 2, Decembrie"></label>
+          <datalist id="dosare"></datalist>
+          <label>Descriere <input id="nota" placeholder="ce se vede în filmare (opțional)"></label>
+        </div>
+        <label class="bifa"><input type="checkbox" id="si-gofile"> Pune și pe Gofile și dă-mi linkul de partajat</label>
+        <small class="gri">Fișierele rămân pe tabletă. Pe Gofile urcă doar o copie, ca să ai link.</small>
+      </section>
+
+      <section id="coada" class="coada"></section>
+    </section>
+
+    <!-- FIȘIERELE MELE -->
+    <section id="pag-fisiere" hidden>
+      <div class="card antet-dosar">
+        <button class="btn-icon" id="inapoi" title="Înapoi">←</button>
+        <span class="ic-dosar">📂</span>
+        <div class="antet-text">
+          <strong id="dosar-nume">Fișierele mele</strong>
+          <small class="gri" id="dosar-meta"></small>
+          <div id="dosar-insigne" class="insigne"></div>
+        </div>
+        <button class="btn sec mic" id="dosar-partajeaza">⤴ Partajează</button>
+        <button class="btn-icon" id="dosar-meniu" title="Mai mult">⋮</button>
+      </div>
+
+      <div class="card unelte">
+        <button class="btn-icon" id="selecteaza-tot" title="Selectează tot">☐</button>
+        <button class="btn mic" id="unelte-urca">⇪ Urcă</button>
+        <button class="btn sec mic" id="unelte-dosar-nou">＋ Dosar nou</button>
+        <span class="spatiu-liber"></span>
+        <input id="cauta" type="search" placeholder="Caută…" hidden>
+        <button class="btn-icon" id="buton-cauta" title="Caută">🔍</button>
+        <select id="filtru" title="Arată">
+          <option value="">Toate</option>
+          <option value="video">Doar video</option>
+          <option value="imagine">Doar imagini</option>
+          <option value="gofile">Cu link Gofile</option>
+          <option value="local">Doar pe tabletă</option>
+          <option value="stea">Marcate ★</option>
+        </select>
+        <select id="ordine" title="Ordine">
+          <option value="nou">Cele mai noi</option>
+          <option value="vechi">Cele mai vechi</option>
+          <option value="mare">Cele mai mari</option>
+          <option value="nume">Nume A–Z</option>
+        </select>
+        <button class="btn-icon" id="reimprospateaza" title="Reîmprospătează">⟳</button>
+        <input type="file" id="alege-aici" multiple accept="video/*,image/*" hidden>
+      </div>
+
+      <div class="card bara-selectie" id="bara-selectie" hidden>
+        <strong id="nr-selectate"></strong>
+        <span class="spatiu-liber"></span>
+        <button class="btn sec mic" data-grup="descarca">⬇ Descarcă</button>
+        <button class="btn sec mic" data-grup="gofile">☁ Link Gofile</button>
+        <button class="btn sec mic" data-grup="muta">↦ Mută</button>
+        <button class="btn mic pericol" data-grup="sterge">🗑 Șterge</button>
+        <button class="btn-icon" data-grup="anuleaza" title="Renunță">✕</button>
+      </div>
+
+      <section class="coada" id="coada-fisiere"></section>
+      <section id="lista" class="lista"></section>
+      <p id="gol" class="gri centru-text" hidden></p>
+    </section>
+  </main>
+</div>
+
+<!-- Meniu ⋮ (unul singur, se mută lângă buton) -->
+<div class="meniu" id="meniu" hidden></div>
+
+<!-- Partajează -->
+<dialog id="dlg-partajeaza">
+  <div class="dlg-antet"><h2 id="part-titlu">Partajează</h2><button class="btn-icon" data-inchide>✕</button></div>
+  <div id="part-cu-link">
+    <div class="rand-link">
+      <input id="part-link" readonly>
+      <button class="btn sec" id="part-copiaza">⧉ Copiază</button>
+    </div>
+    <div class="qr" id="part-qr"></div>
+    <p class="gri centru-text mic-text">Scanează cu telefonul ca să deschizi linkul</p>
+    <div class="randuri">
+      <button class="btn sec" id="part-trimite-link">Trimite linkul…</button>
+      <a class="btn sec" id="part-deschide" target="_blank" rel="noopener">Deschide pe Gofile</a>
+    </div>
+    <p class="sfat mic-text" id="part-sfat"></p>
+    <div id="part-insigne" class="insigne"></div>
+    <button class="btn sec" id="part-acces">🔒 Acces, parolă și expirare</button>
+  </div>
+  <div id="part-fara-link">
+    <p>Fișierele stau doar pe tabletă. Ca să ai un link pe care îl poate deschide oricine, urc o copie pe Gofile.</p>
+    <p class="gri mic-text" id="part-fara-detalii"></p>
+    <div class="randuri">
+      <button class="btn sec" id="part-trimite-fisier">Trimite fișierul direct…</button>
+      <button class="btn" id="part-urca">☁ Urcă pe Gofile și fă link</button>
+    </div>
   </div>
 </dialog>
 
-<!-- Confirmare ștergere celor vechi -->
+<!-- Player + detalii -->
+<dialog id="dlg-vezi" class="mare">
+  <div class="dlg-antet"><h2 id="vezi-titlu"></h2><button class="btn-icon" data-inchide>✕</button></div>
+  <div class="media" id="vezi-media"></div>
+  <p class="gri" id="vezi-detalii"></p>
+  <div class="randuri">
+    <button class="btn sec" id="vezi-partajeaza">⤴ Partajează</button>
+    <button class="btn sec" id="vezi-descarca">⬇ Descarcă</button>
+    <button class="btn" data-inchide>Gata</button>
+  </div>
+</dialog>
+
+<!-- Câmp de text (redenumire, dosar nou, descriere) -->
+<dialog id="dlg-text">
+  <h2 id="text-titlu"></h2>
+  <div class="formular" id="text-campuri"></div>
+  <div class="randuri">
+    <button class="btn sec" id="text-renunta">Renunță</button>
+    <button class="btn" id="text-ok">Salvează</button>
+  </div>
+</dialog>
+
+<!-- Mută -->
+<dialog id="dlg-muta">
+  <h2>Mută în dosar</h2>
+  <div class="lista-dosare" id="muta-lista"></div>
+  <label>sau un dosar nou <input id="muta-nou" placeholder="numele dosarului"></label>
+  <div class="randuri">
+    <button class="btn sec" id="muta-renunta">Renunță</button>
+    <button class="btn" id="muta-ok">Mută</button>
+  </div>
+</dialog>
+
+<!-- Șterge -->
+<dialog id="dlg-sterge">
+  <h2>Ștergi?</h2>
+  <p id="sterge-text"></p>
+  <label class="bifa" id="sterge-gofile-rand"><input type="checkbox" id="sterge-gofile" checked> Șterge și copia de pe Gofile (linkul nu va mai merge)</label>
+  <div class="randuri">
+    <button class="btn sec" id="sterge-renunta">Renunță</button>
+    <button class="btn pericol-plin" id="sterge-ok">Șterge</button>
+  </div>
+</dialog>
+
+<!-- Acces, parolă, expirare (pe Gofile) -->
+<dialog id="dlg-acces">
+  <div class="dlg-antet"><h2 id="acces-titlu">Acces și protecție</h2><button class="btn-icon" data-inchide>✕</button></div>
+  <p class="gri mic-text" id="acces-despre"></p>
+  <div class="formular">
+    <label class="bifa"><input type="checkbox" id="acces-public"> Public: oricine are linkul îl poate deschide</label>
+    <label>Parolă <input type="password" id="acces-parola" autocomplete="new-password" placeholder="fără parolă (minim 4 caractere)"></label>
+    <label class="bifa" id="acces-scoate-rand"><input type="checkbox" id="acces-scoate"> Scoate parola</label>
+    <label>Linkul expiră la <input type="datetime-local" id="acces-expira"></label>
+    <small class="gri">Lasă gol ca linkul să nu expire. După expirare linkul nu mai merge; fișierul rămâne pe tabletă.</small>
+  </div>
+  <p class="rosu" id="acces-eroare"></p>
+  <div class="randuri">
+    <button class="btn sec" data-inchide>Renunță</button>
+    <button class="btn" id="acces-salveaza">Salvează</button>
+  </div>
+</dialog>
+
+<!-- Proprietăți -->
+<dialog id="dlg-proprietati">
+  <div class="dlg-antet"><h2>Proprietăți</h2><button class="btn-icon" data-inchide>✕</button></div>
+  <dl class="proprietati" id="prop-lista"></dl>
+</dialog>
+
+<!-- Depozitul trece de limită -->
 <dialog id="dlg-limita">
   <h2>Depozitul trece de limită</h2>
   <p id="limita-text"></p>
   <ul id="limita-lista"></ul>
   <div class="randuri">
-    <button class="btn sec" value="anuleaza" id="limita-anuleaza">Renunță</button>
-    <button class="btn sec" value="pastreaza" id="limita-pastreaza">Copiază fără să șterg</button>
-    <button class="btn" value="sterge" id="limita-sterge">Șterge-le și copiază</button>
+    <button class="btn sec" id="limita-anuleaza">Renunță</button>
+    <button class="btn sec" id="limita-pastreaza">Copiază fără să șterg</button>
+    <button class="btn" id="limita-sterge">Șterge-le și copiază</button>
   </div>
 </dialog>
 
 <!-- Setări -->
 <dialog id="dlg-setari">
-  <h2>Setări</h2>
+  <div class="dlg-antet"><h2>Setări</h2><button class="btn-icon" data-inchide>✕</button></div>
   <div class="formular">
-    <label>Limita depozitului (GB)
+    <label>Limita depozitului pe tabletă (GB)
       <input type="number" id="setare-limita" min="1" max="2000" step="1">
     </label>
+    <p class="gri" id="setari-info" style="margin:0"></p>
     <label>Token Gofile (opțional)
       <input type="password" id="setare-gofile" autocomplete="off" placeholder="lasă gol ca să urci fără cont">
     </label>
-    <p class="gri" style="margin:0">Tokenul îl găsești pe gofile.io → „My profile” → „API token”. Cu el, filmările urcate apar în contul tău Gofile. Stă doar pe tableta asta, în browser.</p>
-    <p class="gri" id="setari-info" style="margin:0"></p>
-  </div>
-  <div class="sfat">
-    <strong>Bine de știut</strong><br>
-    • Pune pagina pe ecranul principal: în Chrome, meniul ⋮ → „Adaugă pe ecranul de pornire” (sau „Instalează aplicația”).<br>
-    • Filmările stau în memoria aplicației, nu în Galerie. După ce le copiezi aici, poți șterge originalul din Galerie ca să nu ocupe spațiul de două ori.<br>
-    • Nu șterge „datele site-ului” din setările Chrome: s-ar șterge și filmările.<br>
-    • Ce vrei să păstrezi pentru totdeauna, marchează cu ★: nu va fi propus niciodată la ștergere.<br>
-    • „☁ Urcă pe Gofile” pune o copie a filmării pe internet și îți dă un link de trimis. Originalul rămâne pe tabletă. Ține ecranul aprins până se termină. Pe contul gratuit, Gofile poate șterge fișierele pe care nu le descarcă nimeni o perioadă.
+    <p class="gri mic-text" style="margin:0">Tokenul e pe pagina profilului tău de pe gofile.io. Cu el, ce urci apare în contul tău Gofile. Stă doar pe tableta asta, în browser.</p>
   </div>
   <div class="randuri">
-    <button class="btn" id="setari-inchide">Salvează</button>
+    <button class="btn" id="setari-salveaza">Salvează</button>
+  </div>
+</dialog>
+
+<!-- Ajutor -->
+<dialog id="dlg-ajutor">
+  <div class="dlg-antet"><h2>Bine de știut</h2><button class="btn-icon" data-inchide>✕</button></div>
+  <div class="sfat">
+    • Pune pagina pe ecranul principal: în Chrome, meniul ⋮ → „Adaugă pe ecranul de pornire” (sau „Instalează aplicația”).<br>
+    • Filmările stau în memoria aplicației, nu în Galerie. După ce le copiezi aici, poți șterge originalul din Galerie.<br>
+    • Nu șterge „datele site-ului” din setările Chrome: s-ar șterge și filmările.<br>
+    • Ce vrei să păstrezi pentru totdeauna, marchează cu ★: nu va fi propus niciodată la ștergere.<br>
+    • „Partajează” îți dă un link: aplicația urcă o copie pe Gofile. Originalul rămâne pe tabletă. Ține ecranul aprins până se termină.<br>
+    • Pe Gofile gratuit, fișierele pe care nu le descarcă nimeni o vreme se șterg singure. Pe tabletă rămân.
   </div>
 </dialog>
 
 <div id="toast" class="toast"></div>
+<script src="vendor/qrcode.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
