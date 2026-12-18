@@ -361,11 +361,19 @@ function deschidePachet(id) {
   $("#pachet-descriere").value = p.descriere || "";
   $("#pachet-etichete").value = p.etichete || "";
   $("#pachet-link").value = p.link || (f.gofile ? f.gofile.link : "");
+  actualizeazaDescarca();
   actualizeazaLipsa();
   const dlg = $("#dlg-pachet");
   dlg.dataset.id = id;
   dlg.showModal();
 }
+function actualizeazaDescarca() {
+  const a = $("#pachet-descarca"), l = $("#pachet-link").value.trim();
+  a.href = /^https?:\/\//.test(l) ? l : "#";
+  a.style.opacity = a.href.endsWith("#") ? ".4" : "1";
+  a.style.pointerEvents = a.href.endsWith("#") ? "none" : "auto";
+}
+$("#pachet-link").addEventListener("input", actualizeazaDescarca);
 ["#pachet-titlu", "#pachet-descriere", "#pachet-etichete"].forEach((s) => $(s).addEventListener("input", actualizeazaLipsa));
 async function copiazaCamp(sel) {
   const el = $(sel);
