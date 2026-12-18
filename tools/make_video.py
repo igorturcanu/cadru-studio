@@ -175,9 +175,13 @@ async def _lyria_track(client, out_path, seconds):
             await session.set_weighted_prompts(
                 prompts=[types.WeightedPrompt(text=MUSIC_PROMPT, weight=1.0)]
             )
-            await session.set_music_generation_config(
-                config=types.LiveMusicGenerationConfig(bpm=MUSIC_BPM, temperature=1.0)
-            )
+            # sunet întunecat și rar (fără note înalte, fără aglomerare), fără tobe
+            try:
+                cfg = types.LiveMusicGenerationConfig(bpm=MUSIC_BPM, temperature=0.9, brightness=0.2,
+                                                      density=0.25, mute_drums=True)
+            except Exception:
+                cfg = types.LiveMusicGenerationConfig(bpm=MUSIC_BPM, temperature=0.9)
+            await session.set_music_generation_config(config=cfg)
             await session.play()
             async for msg in session.receive():
                 sc = getattr(msg, "server_content", None)
