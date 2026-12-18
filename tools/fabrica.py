@@ -221,7 +221,7 @@ Tema clipului (în română): {tema}
 {('Schimbări cerute de Igor față de varianta trecută: ' + schimbari) if schimbari else ''}
 Clipuri deja făcute (nu repeta titlurile): {deja}
 
-Reguli: doar natură, culori vii, liniștit; poze CLARE și luminoase, cu aer limpede: FĂRĂ ceață, abur, pâclă, cer gri înnorat sau culori spălăcite (nu folosi cuvintele fog, mist, misty, haze în căutări); fără oameni, fără animale în prim-plan, fără text; FĂRĂ sărbători
+Reguli: doar natură, culori vii, liniștit; poze CLARE și luminoase, cu aer limpede: FĂRĂ ceață, abur, pâclă, cer gri înnorat sau culori spălăcite (nu folosi cuvintele fog, mist, misty, haze în căutări); fără oameni, fără animale mari în prim-plan, fără text; scene cu ADÂNCIME (prim-plan, plan mijlociu, fundal), ca omul să simtă că e în mijlocul peisajului; în fiecare scenă ține mici viețuitoare naturale, vii și clare (albine pe flori, fluturi, păsări în depărtare, pești sau valuri pe apă, libelule) unde se potrivește; dacă tema e despre ceață sau burniță, poza rămâne totuși CLARĂ și LUMINOASĂ (ceața doar ca nori joși, văzuți de departe, nu peste prim-plan); FĂRĂ sărbători
 (Crăciun, Anul Nou, Halloween, Paște etc.); fără promisiuni medicale (nu „vindecă”, „tratează”); nimic inventat.
 
 Răspunde DOAR cu JSON:
@@ -229,7 +229,7 @@ Răspunde DOAR cu JSON:
  "tema_en": "tema în engleză, 3-6 cuvinte",
  "slug": "2-4 cuvinte în engleză cu cratimă, ex. misty-mountain-lake",
  "cautari": ["8 căutări scurte în engleză pentru Unsplash, toate pe aceeași temă, {unghi}"],
- "prompturi_poze": ["{nr_poze} descrieri în engleză pentru poze generate, fiecare alt moment/unghi al temei, fără oameni și fără text"],
+ "prompturi_poze": ["{nr_poze} descrieri în engleză pentru poze generate, fiecare alt moment/unghi al temei, cu adâncime (foreground, middle ground, background) și un mic detaliu viu (ex. bees over flowers, butterflies, birds, ripples on water), fără oameni și fără text"],
  "muzica": "prompt în engleză pentru Lyria: slow solo piano ..., fără tobe, fără voce",
  "bpm": 60,
  "sunet": "unul din: water, rain, wind, none (sunetul de natură potrivit temei)",
@@ -304,7 +304,9 @@ def poze_gemini(client, plan, dest, n, vertical=False):
     descopera_modele(client)
     model = MODEL_BUN.get("imagine", IMAGE_MODELE[0])
     stil = ("photorealistic, ultra detailed, vivid saturated natural colors, crisp and sharp, clear air, bright light, "
-            "no fog, no mist, no haze, serene, no people, no text, no watermark, " + ("9:16 vertical portrait" if vertical else "16:9 landscape"))
+            "no fog, no mist, no haze, serene, immersive depth with foreground, middle ground and background, "
+            "tiny natural life such as bees, butterflies, birds or ripples on water, no people, no text, no watermark, "
+            + ("9:16 vertical portrait" if vertical else "16:9 landscape"))
     poze = []
     for i, pr in enumerate(plan["prompturi_poze"][: n + 4]):
         f = dest / f"g_{i:02d}.png"
@@ -337,6 +339,10 @@ def claritate(f):
     g = np.asarray(im.convert("L")).astype(float)
     detaliu = np.abs(4 * g[1:-1, 1:-1] - g[:-2, 1:-1] - g[2:, 1:-1] - g[1:-1, :-2] - g[1:-1, 2:]).mean()
     ceata = np.percentile(np.asarray(im).astype(float).min(axis=2), 10)   # ceața ridică „canalul întunecat”
+    # întunecat: media luminii mică ȘI niciun loc luminos (peisajele de noapte cu aurore au zone luminoase și trec)
+    lum, varf = g.mean(), np.percentile(g, 95)
+    if lum < 60 and varf < 140:
+        return False, f"prea întunecată (luminozitate {lum:.0f}, vârf {varf:.0f})"
     if detaliu < 9:
         return False, f"neclară sau încețoșată (detaliu {detaliu:.1f})"
     if sat < 38:
