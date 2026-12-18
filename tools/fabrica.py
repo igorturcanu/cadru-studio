@@ -230,8 +230,8 @@ Răspunde DOAR cu JSON:
  "slug": "2-4 cuvinte în engleză cu cratimă, ex. misty-mountain-lake",
  "cautari": ["8 căutări scurte în engleză pentru Unsplash, toate pe aceeași temă, {unghi}"],
  "prompturi_poze": ["{nr_poze} descrieri în engleză pentru poze generate, fiecare alt moment/unghi al temei, cu adâncime (foreground, middle ground, background) și un mic detaliu viu (ex. bees over flowers, butterflies, birds, ripples on water), fără oameni și fără text"],
- "muzica": "prompt în engleză pentru Lyria: slow solo piano ..., fără tobe, fără voce",
- "bpm": 60,
+ "muzica": "prompt scurt în engleză pentru Lyria: atmosfera temei pentru pian solo foarte lin și calm (muzică de somn); fără note înalte, fără sunete ascuțite, fără tobe, fără voce",
+ "bpm": "un număr între 50 și 64",
  "sunet": "unul din: water, rain, wind, none (sunetul de natură potrivit temei)",
  "se_vede": "o propoziție în română: ce se vede",
  "titlu": "{regula_titlu}",
@@ -253,7 +253,11 @@ Răspunde DOAR cu JSON:
     else:
         raise RuntimeError(f"Planul tot conține o temă de sărbători („{gasit.group(0)}”); schimbă tema.")
     plan["sunet"] = plan.get("sunet") if plan.get("sunet") in ("water", "rain", "wind") else None
-    plan["bpm"] = int(plan.get("bpm") or 60)
+    try:
+        bpm = int(plan.get("bpm") or 56)
+    except (TypeError, ValueError):
+        bpm = 56
+    plan["bpm"] = max(BPM_MIN, min(BPM_MAX, bpm))
     return plan
 
 
@@ -399,14 +403,46 @@ def volum_mediu(path):
     return float(m.group(1)) if m else -99.0
 
 
+def inalte_db(path):
+    """Cât de tari sunt sunetele înalte (peste 2500 Hz) față de toată piesa, în dB (mai mic = mai lin)."""
+    r = subprocess.run(["ffmpeg", "-v", "info", "-i", str(path), "-af", "highpass=f=2500,highpass=f=2500,volumedetect",
+                        "-f", "null", "-"], capture_output=True, text=True)
+    m = re.search(r"mean_volume:\s*(-?[\d.]+)", r.stderr)
+    return round((float(m.group(1)) if m else -99.0) - volum_mediu(path), 1)
+
+
+def salt_lu(path):
+    """Cu cât e cel mai tare moment (3 s) peste media piesei, în LU (mic = fără salturi care trezesc)."""
+    r = subprocess.run(["ffmpeg", "-v", "info", "-i", str(path), "-af", "ebur128", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    s = [float(x) for x in re.findall(r"\bS:\s*(-?[\d.]+)", r.stderr) if float(x) > -70]
+    i = re.findall(r"\bI:\s*(-?[\d.]+) LUFS", r.stderr)
+    if not s or not i:
+        return 0.0
+    return round(max(s[3:] or s) - float(i[-1]), 1)
+
+
+def fa_lina(f):
+    """Trece piesa prin FILTRU_LIN și o salvează ca .wav. Întoarce noul fișier."""
+    dest = f.with_name("lin_" + f.stem + ".wav")
+    run(["ffmpeg", "-y", "-v", "error", "-i", f, "-af", FILTRU_LIN, "-ar", "48000", "-ac", "2", dest])
+    f.unlink()
+    return dest
+
+
 def controleaza_piese(folder):
     piese = []
     for f in sorted(folder.iterdir()):
         if f.suffix.lower() not in (".wav", ".mp3", ".m4a", ".flac", ".ogg"):
             continue
+        if not f.stem.startswith("lin_"):
+            f = fa_lina(f)
         d, vol, tac = durata(f), volum_mediu(f), tacere(f)
-        ok = d >= 60 and vol > -45 and tac == 0
-        piese.append({"fisier": f.name, "durata": round(d), "volum_db": vol, "taceri": tac, "ok": ok})
+        inalte, salt = inalte_db(f), salt_lu(f)
+        lina = inalte <= PRAG_INALTE_DB and salt <= PRAG_SALT_LU
+        ok = d >= 60 and vol > -45 and tac == 0 and lina
+        piese.append({"fisier": f.name, "durata": round(d), "volum_db": vol, "taceri": tac,
+                      "inalte_db": inalte, "salt_lu": salt, "lina": lina, "ok": ok})
         if not ok:
             f.rename(f.with_suffix(f.suffix + ".respinsa"))
     return piese
@@ -417,6 +453,20 @@ def controleaza_piese(folder):
 # compunem piese din notele de pian din muzica/samples/pian (CC BY 3.0, vezi CREDITE.md).
 # Piesele trec aceleași verificări ca cele de la Lyria.
 # ----------------------------------------------------------------------------
+# Regulile muzicii (cerute de Igor): lină, calmă, liniștită, să aducă pace și să lase omul să doarmă.
+# Fără note înalte, fără sunete ascuțite, fără salturi bruște de volum care să trezească.
+REGULI_MUZICA = ("very soft slow gentle solo piano for sleep with a simple clear flowing melody, "
+                 "low and middle register only, no high notes, "
+                 "no bright or piercing tones, no sudden loud notes, quiet even dynamics, warm mellow sustained sound, "
+                 "long soft reverb, peaceful and soothing, no drums, no percussion, no vocals")
+BPM_MIN, BPM_MAX = 50, 64                  # tempo lent
+NOTA_MIN, NOTA_MAX = 45, 69                # rezerva: doar notele La2–La4 (fără note înalte)
+# Filtrul care face orice piesă mai lină: taie sunetele ascuțite și netezește notele prea tari.
+FILTRU_LIN = ("lowpass=f=6000,highshelf=f=2500:g=-2,"
+              "acompressor=threshold=-26dB:ratio=2:attack=30:release=500:makeup=1")
+PRAG_INALTE_DB = -20                       # sunetele de peste 2500 Hz (după filtru): cel puțin 20 dB sub restul piesei
+PRAG_SALT_LU = 8                           # cel mai tare moment: cel mult 8 LU peste media piesei
+
 MUZICA_SURSA = {"sursa": "lyria"}          # schimbat în "samples" când se folosește rezerva
 SAMPLES_DIR = Path(__file__).resolve().parent.parent / "muzica" / "samples"
 PENTATONIC = [0, 2, 4, 7, 9]               # do major pentatonic: calm, fără disonanțe
@@ -437,10 +487,10 @@ def piesa_din_samples(dest, secunde, bpm, seed):
     if not note:
         return None
     rnd = random.Random(seed)
-    baza = [n for n in note if (n - 60) % 12 in PENTATONIC]   # notele din scara pentatonică
+    baza = [n for n in note if (n - 60) % 12 in PENTATONIC and NOTA_MIN <= n <= NOTA_MAX]  # pentatonic, fără note înalte
     if not baza:
-        baza = list(note)
-    pas = 60.0 / max(40, min(120, bpm)) * 2                    # o notă la două bătăi
+        baza = [n for n in note if NOTA_MIN <= n <= NOTA_MAX] or list(note)
+    pas = 60.0 / max(BPM_MIN, min(BPM_MAX, bpm)) * 2                    # o notă la două bătăi
     n_note = max(8, int(secunde / pas))
     alese = [(rnd.choice(baza), round(i * pas * 1000)) for i in range(n_note)]
     cmd = ["ffmpeg", "-y", "-v", "error"]
@@ -448,10 +498,10 @@ def piesa_din_samples(dest, secunde, bpm, seed):
         cmd += ["-i", str(note[nota])]
     parti = []
     for i, (_, ms) in enumerate(alese):
-        parti.append(f"[{i}:a]adelay={ms}|{ms},volume=0.55[a{i}]")
+        parti.append(f"[{i}:a]adelay={ms}|{ms},volume=0.45[a{i}]")
     intrari = "".join(f"[a{i}]" for i in range(len(alese)))
     filtru = ";".join(parti) + f";{intrari}amix=inputs={len(alese)}:normalize=0,"
-    filtru += f"atrim=0:{secunde},afade=t=in:d=3,afade=t=out:st={max(0, secunde - 5)}:d=4,loudnorm=I=-18:TP=-2:LRA=11[out]"
+    filtru += f"atrim=0:{secunde},afade=t=in:d=3,afade=t=out:st={max(0, secunde - 5)}:d=4,{FILTRU_LIN},loudnorm=I=-18:TP=-2:LRA=11[out]"
     cmd += ["-filter_complex", filtru, "-map", "[out]", "-ar", "48000", "-ac", "2", str(dest)]
     try:
         subprocess.run(cmd, check=True, capture_output=True, text=True)
@@ -547,7 +597,8 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     os.chdir(work)
     mv.MUSIC_DIR = Path("muzica")
     if not a.test:
-        mv.MUSIC_PROMPT = plan["muzica"] + ", slow, calm, beautiful melody, no drums, no vocals"
+        mv.MUSIC_PROMPT = plan["muzica"]
+        mv.MUSIC_STYLE = REGULI_MUZICA
         if MODEL_BUN.get("lyria"):
             mv.MUSIC_MODEL = MODEL_BUN["lyria"]
         mv.MUSIC_BPM = plan["bpm"]
@@ -556,7 +607,7 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     if not piese and not a.test:
         if rezerva_muzicala(work / "muzica", 2, 75, plan["bpm"]):
             piese = [p for p in controleaza_piese(work / "muzica") if p["ok"]]
-    verifica("Muzica", bool(piese), f"{len(piese)} piese bune (durată, volum, fără tăceri), sursa: {MUZICA_SURSA['sursa']}")
+    verifica("Muzica", bool(piese), f"{len(piese)} piese bune (durată, volum, fără tăceri, lină: fără note înalte și fără salturi), sursa: {MUZICA_SURSA['sursa']}")
     if not piese:
         raport["eroare"] = "Lyria nu a dat nicio piesă bună pentru Short."
         (out / "rezultat.json").write_text(json.dumps(raport, ensure_ascii=False, indent=1, default=str))
@@ -724,7 +775,8 @@ def main():
     mv.IMG_DIR = mv.WORK / "images"
     mv.MUSIC_DIR = Path("muzica")
     if not a.test:
-        mv.MUSIC_PROMPT = plan["muzica"] + ", slow, calm, no drums, no vocals"
+        mv.MUSIC_PROMPT = plan["muzica"]
+        mv.MUSIC_STYLE = REGULI_MUZICA
         if MODEL_BUN.get("lyria"):
             mv.MUSIC_MODEL = MODEL_BUN["lyria"]
             log("   muzica cu", mv.MUSIC_MODEL)
@@ -744,7 +796,7 @@ def main():
             piese = controleaza_piese(work / "muzica")
             bune_p = [p for p in piese if p["ok"]]
     verifica("Muzica", len(bune_p) >= min(3, a.piese),
-             f"{len(bune_p)} piese bune din {len(piese)} (durată, volum, fără tăceri), sursa: {MUZICA_SURSA['sursa']}")
+             f"{len(bune_p)} piese bune din {len(piese)} (durată, volum, fără tăceri, lină: fără note înalte și fără salturi), sursa: {MUZICA_SURSA['sursa']}")
     if len(bune_p) < 2:
         raport["eroare"] = "Prea puține piese bune (Lyria nu a mers)."
         (out / "rezultat.json").write_text(json.dumps(raport, ensure_ascii=False, indent=1, default=str))
