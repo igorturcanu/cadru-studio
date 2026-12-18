@@ -449,7 +449,8 @@ def controleaza_piese(folder):
 # ----------------------------------------------------------------------------
 # Regulile muzicii (cerute de Igor): lină, calmă, liniștită, să aducă pace și să lase omul să doarmă.
 # Fără note înalte, fără sunete ascuțite, fără salturi bruște de volum care să trezească.
-REGULI_MUZICA = ("very soft slow gentle solo piano for sleep, low and middle register only, no high notes, "
+REGULI_MUZICA = ("very soft slow gentle solo piano for sleep with a simple clear flowing melody, "
+                 "low and middle register only, no high notes, "
                  "no bright or piercing tones, no sudden loud notes, quiet even dynamics, warm mellow sustained sound, "
                  "long soft reverb, peaceful and soothing, no drums, no percussion, no vocals")
 BPM_MIN, BPM_MAX = 50, 64                  # tempo lent
@@ -590,7 +591,8 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     os.chdir(work)
     mv.MUSIC_DIR = Path("muzica")
     if not a.test:
-        mv.MUSIC_PROMPT = plan["muzica"] + ", " + REGULI_MUZICA
+        mv.MUSIC_PROMPT = plan["muzica"]
+        mv.MUSIC_STYLE = REGULI_MUZICA
         if MODEL_BUN.get("lyria"):
             mv.MUSIC_MODEL = MODEL_BUN["lyria"]
         mv.MUSIC_BPM = plan["bpm"]
@@ -767,7 +769,8 @@ def main():
     mv.IMG_DIR = mv.WORK / "images"
     mv.MUSIC_DIR = Path("muzica")
     if not a.test:
-        mv.MUSIC_PROMPT = plan["muzica"] + ", " + REGULI_MUZICA
+        mv.MUSIC_PROMPT = plan["muzica"]
+        mv.MUSIC_STYLE = REGULI_MUZICA
         if MODEL_BUN.get("lyria"):
             mv.MUSIC_MODEL = MODEL_BUN["lyria"]
             log("   muzica cu", mv.MUSIC_MODEL)
