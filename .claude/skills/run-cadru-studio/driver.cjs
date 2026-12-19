@@ -1,6 +1,6 @@
 // Cadru Studio driver: serves index.html locally, drives it with headless Chromium,
 // mocks the external APIs (Openverse, Google sign-in, YouTube upload) and saves screenshots.
-// Usage (from repo root): node .claude/skills/run-cadru-studio/driver.cjs [smoke|create|export|publish|videos|videoai|all]
+// Usage (from repo root): node .claude/skills/run-cadru-studio/driver.cjs [smoke|create|export|publish|videos|videoai|agenti|all]
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../..');
@@ -45,7 +45,7 @@ const srv = http.createServer((q, r) => {
   const go = async h => { await p.goto(URL0 + '#' + h); await p.waitForSelector('#v-' + h + ':not([hidden])'); await p.waitForTimeout(400); };
 
   if (flow === 'smoke' || flow === 'all') {
-    for (const v of ['creeaza', 'montaj', 'scenarii', 'miniaturi', 'proiecte', 'publica', 'videoai', 'ai', 'ghid']) { await go(v); await shot('tab-' + v); }
+    for (const v of ['creeaza', 'agenti', 'montaj', 'scenarii', 'miniaturi', 'proiecte', 'publica', 'videoai', 'ai', 'ghid']) { await go(v); await shot('tab-' + v); }
   }
   if (flow === 'create' || flow === 'export' || flow === 'all') {
     await go('creeaza');
@@ -166,6 +166,48 @@ const srv = http.createServer((q, r) => {
     await p.waitForFunction(() => document.querySelector('#mTitle').textContent === 'Video gata', null, { timeout: 120000 });
     await p.waitForTimeout(1500); const vdim = await p.evaluate(() => new Promise(res => { const v = document.querySelector('#mVideo'); const f = () => res(v.videoWidth + 'x' + v.videoHeight); v.readyState >= 1 ? f() : v.addEventListener('loadedmetadata', f); }));
     console.log('4K export:', vdim, await p.textContent('#mText')); await shot('videoai-export'); await p.click('#mCancel');
+  }
+  if (flow === 'agenti' || flow === 'all') {
+    // Echipa de agenți: Groq mock (răspunde după rolul din prompt), poze Openverse mock cu imagini reale făcute cu ffmpeg.
+    const { execFileSync } = require('child_process'); const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ag-'));
+    const imgs = [0, 1, 2, 3, 4, 5].map(i => { const f = path.join(tmp, i + '.jpg'); execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `gradients=s=1280x720:seed=${i + 3}`, '-frames:v', '1', '-y', f]); return fs.readFileSync(f); });
+    await p.route('https://img.mock/**', r => { const i = [...r.request().url() + r.request().headers()['referer']].reduce((x, ch) => x + ch.charCodeAt(0), 0) + (++imgN); r.fulfill({ headers: CORS, contentType: 'image/jpeg', body: imgs[i % imgs.length] }); });
+    const asked = []; let imgN = 0;
+    await p.route('https://api.groq.com/**', r => { const q = r.request(); if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+      const pr = q.postDataJSON().messages[0].content; let c = 'ok';
+      const role = /scenaristul/.test(pr) ? 'scenarist' : /film director/.test(pr) ? 'regizor' : /casting/.test(pr) ? 'casting' : /designerul/.test(pr) ? 'locatii' : /colourist/.test(pr) ? 'colorist' : /music supervisor/.test(pr) ? 'muzica' : /YouTube metadata/.test(pr) ? 'publicare' : 'altul';
+      asked.push(role + (/Notele regizorului/.test(pr) ? '+nota' : ''));
+      if (role === 'scenarist') c = 'Ana urcă în pod.\n\nGăsește aparatul.\n\nPrima poză: iarna.\n\nA doua: vara.\n\nBunica tânără.\n\nFotografia de familie.';
+      if (role === 'regizor') c = JSON.stringify(['Podul', 'Aparatul', 'Iarna', 'Vara', 'Bunica', 'Familia'].map((t, i) => ({ title: t, text: 'Textul scenei ' + (i + 1) + '.', camera: i % 2 ? 'panoramare' : 'apropiere lentă', duration: 5, prompt: 'Scene ' + (i + 1) + ' prompt', kw: 'attic ' + i })));
+      if (role === 'casting') c = /Notele regizorului/.test(pr) ? 'Ana, 9 ani, pulover ROȘU, codițe.\nBunica, 70 de ani, ochelari rotunzi.' : 'Ana, 9 ani, pulover galben, codițe.\nBunica, 70 de ani, ochelari rotunzi.';
+      if (role === 'locatii') c = 'Podul bunicii: grinzi de lemn, praf în lumină.';
+      if (role === 'colorist') c = '{"look":"decolorat","palette":"Pastel cald, ca o fotografie veche."}';
+      if (role === 'muzica') c = '{"query":"nostalgic piano"}';
+      if (role === 'publicare') c = '{"title":"Aparatul de fotografiat al bunicii","description":"O poveste scurtă.\\n\\n#film #ai #familie","tags":["film scurt","bunica","amintiri"]}';
+      r.fulfill({ headers: CORS, json: { choices: [{ message: { content: c }, finish_reason: 'stop' }] } }); });
+    await p.goto(URL0 + '#agenti'); await p.evaluate(() => { localStorage.setItem('cadru-groq-key', 'gsk_' + 'x'.repeat(40)); localStorage.removeItem('cadru-echipa'); });
+    await p.reload(); await p.waitForSelector('#v-agenti:not([hidden])'); await p.waitForFunction(() => /Groq/.test(document.querySelector('#agAi').textContent), null, { timeout: 5000 });
+    console.log('ai:', await p.textContent('#agAi'), '| crew:', await p.locator('#agCrew .agent').count());
+    await p.click('#agGo');
+    await p.waitForFunction(() => !document.querySelector('#agGo').disabled && /Gata!|problemă/.test(document.querySelector('#agNote').textContent), null, { timeout: 90000 });
+    console.log('note:', await p.textContent('#agNote')); console.log('asked:', asked.join(','));
+    console.log('memorie personaje:', await p.inputValue('#agMemPers'));
+    await p.waitForTimeout(400); await shot('agenti-echipa');
+    await p.locator('#agSb').scrollIntoViewIfNeeded(); await shot('agenti-storyboard');
+    // notă pentru Casting: se reface, iar agenții care depind de el sunt marcați „de refăcut” și refac
+    asked.length = 0;
+    const cast = p.locator('.agent', { hasText: 'Casting' }).first();
+    await cast.locator('[data-agnotebtn]').click(); await cast.locator('textarea').fill('Puloverul Anei să fie roșu.'); await cast.locator('[data-agsend]').click();
+    await p.waitForFunction(() => !document.querySelector('#agGo').disabled && /Gata!/.test(document.querySelector('#agNote').textContent), null, { timeout: 90000 });
+    console.log('după notă, întrebați:', asked.join(','), '| memorie:', (await p.inputValue('#agMemPers')).split('\n')[0]);
+    console.log('log:', (await p.locator('#agLog .m').allTextContents()).filter(t => /Refaceți/.test(t)).join(' | '));
+    await go('montaj'); await p.waitForTimeout(500); console.log('timeline:', (await p.textContent('.tl')).replace(/\s+/g, ' ').slice(0, 200)); await shot('agenti-montaj');
+    await p.locator('.tl', { hasText: 'Textul scenei 2.' }).getByText('Textul scenei 2.').first().click(); await p.waitForTimeout(500);
+    console.log('inspector efect:', await p.locator('#iFilter option:checked').textContent(), '|', await p.locator('#iMove option:checked').textContent(), '|', await p.locator('#iTrans option:checked').textContent()); await shot('agenti-efect');
+    // mod cu aprobare: agentul așteaptă „✓ Aprobă”
+    await go('agenti'); await p.click('#agReset'); await p.check('#agApprove'); await p.click('#agGo');
+    await p.waitForSelector('[data-agok]', { timeout: 10000 }); console.log('aprobare:', await p.locator('.pill.astept').count(), 'așteaptă'); await p.click('[data-agok]');
+    await p.waitForTimeout(300); await p.click('#agStop'); await p.waitForFunction(() => !document.querySelector('#agGo').disabled, null, { timeout: 15000 }); console.log('stop:', await p.textContent('#agNote'));
   }
   console.log('downloads:', downloads); console.log('page errors:', errs.length ? errs : 'none');
   await b.close(); srv.close(); process.exit(errs.length ? 1 : 0);

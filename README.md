@@ -8,6 +8,8 @@ Studio video în română care merge direct în browser. Faci video-uri pentru c
 
 - **Creează:** scenariu → voce → fundal → opțiuni, apoi „Generează video” construiește montajul scenă cu scenă.
 - **Montaj:** încarci, lipești sau imporți din link filme, poze și audio. Le pui pe timeline, le tai și adaugi text (subtitrare, titlu, karaoke), filtre, zoom, voce și muzică. Exporți video WebM sau MP4.
+- **Agenți:** o echipă de agenți AI (Scenarist, Regizor, Casting, Design de producție, Colorist, Compozitor, agenți de scenă, Tranziții, Montajist, Finisare 4K, Publicare, plus agenți personalizați) care lucrează în paralel din aceeași memorie, își spun ce s-a schimbat și pun filmul pe timeline. Tu dai note fiecăruia și aprobi rezultatele.
+- **Efecte:** efecte de culoare (Oră de aur, Albastru rece, Culori vii, Visător, Film decolorat, Noir, alb-negru, sepia), mișcări (zoom înăuntru/în afară, panoramări) și tranziții (fade prin negru, flash alb, tăietură).
 - **Video AI 4K:** clipuri generate cu Gemini Omni Flash, Kling 3.0, Seedance 2.5, Veo 3.1 sau Grok Imagine 1.5, crescute la 4K.
 - **Export 4K:** Montajul exportă la 720p, 1080p sau 4K (3840×2160).
 - **Miniaturi:** editor de thumbnail 1280×720, salvat ca PNG.
@@ -25,6 +27,15 @@ Totul rulează local, în browser. Fișierele nu pleacă de pe dispozitiv.
 În tabul **Scenarii → 🔑 Cheia ta AI (Groq)** pui cheia ta Groq (`gsk_…`) și alegi modelul. Apoi „Scrie scenariul”, „5 idei de titlu” și „Împarte cu AI” merg direct pe GitHub Pages, fără claude.ai. Cheia se păstrează doar în browserul tău (localStorage) și se trimite doar la `api.groq.com`. Nu o pune niciodată în cod sau în repo.
 
 În claude.ai, aceleași butoane folosesc Claude. Bifa „Folosește Groq și în claude.ai” forțează Groq și acolo.
+
+## Agenți (echipa de producție)
+
+Fila **Agenți** pornește o echipă de agenți, fiecare cu o singură treabă. Un dirijor simplu pornește în paralel fiecare agent ale cărui dependențe sunt gata (de ex. Casting, Design de producție, Colorist și Compozitor pornesc împreună după Scenarist; agenții de scenă își împart scenele). Toți citesc **Memoria comună** (personaje, locuri, stil, reguli). Când un agent refăcut e aprobat, cei care depind de el sunt marcați „de refăcut” și apare un mesaj în **Discuția echipei**. Cu „Aprob eu fiecare rezultat”, nimic nu merge mai departe fără „✓ Aprobă”.
+
+- Agenții care scriu folosesc Claude (în claude.ai) sau cheia Groq din Scenarii; fără AI, echipa împarte ideea în fraze și caută poze/muzică.
+- Cadrele scenelor: poze gratuite din Openverse (cu credite) sau clipuri AI prin modelul ales în Video AI 4K (costă la fal.ai; o scenă deja făcută nu se regenerează decât la cerere).
+- Montajistul pune totul pe timeline cu titlu, subtitrări, efectul de culoare, mișcări și tranziții; Finisarea pune exportul pe 4K și spune ce surse sunt sub 4K.
+- Echipa, memoria și discuția se păstrează în browser (`localStorage`, cheia `cadru-echipa`); pozele și clipurile nu, se refac după reîncărcare.
 
 ## Video AI 4K (Gemini Omni Flash, Kling 3.0, Seedance 2.5, Veo 3.1, Grok Imagine)
 
