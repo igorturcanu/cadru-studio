@@ -332,6 +332,8 @@ def poze_gemini(client, plan, dest, n, vertical=False):
 
 def claritate(f):
     """Măsoară poza (micșorată la 384 px): culoare, detaliu fin și ceață. Întoarce (ok, motiv)."""
+    # Aceleași praguri sunt și în Cadru Studio (index.html, qcImage), la agenții de scenă și la Controlorul de calitate.
+    # Dacă le schimbi aici, schimbă-le și acolo.
     import numpy as np
     from PIL import Image
     im = Image.open(f).convert("RGB").resize((384, 216), Image.LANCZOS)

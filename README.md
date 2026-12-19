@@ -35,6 +35,9 @@ Fila **Agenți** pornește o echipă de agenți, fiecare cu o singură treabă. 
 - Agenții care scriu folosesc Claude (în claude.ai) sau cheia Groq din Scenarii; fără AI, echipa împarte ideea în fraze și caută poze/muzică.
 - Cadrele scenelor: poze gratuite din Openverse (cu credite) sau clipuri AI prin modelul ales în Video AI 4K (costă la fal.ai; o scenă deja făcută nu se regenerează decât la cerere).
 - Montajistul pune totul pe timeline cu titlu, subtitrări, efectul de culoare, mișcări și tranziții; Finisarea pune exportul pe 4K și spune ce surse sunt sub 4K.
+- Fiecare departament are agentul lui: Scriere, Regie, Imagine, Sunet, Post-producție, Miniaturi (miniatura din cea mai bună poză), Publicare, Calitate și Arhivă (salvează proiectul în Proiecte).
+- **Controlul calității** folosește aceleași praguri ca `tools/fabrica.py` (`claritate`, `controleaza_piese`): agenții de scenă resping singuri pozele întunecate, neclare, spălăcite sau cu ceață; **Controlorul de calitate** verifică la final pozele (și dublurile, rezoluția, forma), muzica (volum, pauze de peste 3 s, distorsiuni, repetări), montajul, exportul, textele și miniatura, dă un scor și „↻ Refă ce a picat”. După export, Montajul verifică și fișierul (rezoluție, durată, sunet).
+- **🏭 Tema zilei din fabrică** ia tema, titlul, descrierea și etichetele din `program-fabrica.json` și avertizează dacă `fabrica/istoric.json` arată că fabrica a făcut-o deja.
 - Echipa, memoria și discuția se păstrează în browser (`localStorage`, cheia `cadru-echipa`); pozele și clipurile nu, se refac după reîncărcare.
 
 ## Video AI 4K (Gemini Omni Flash, Kling 3.0, Seedance 2.5, Veo 3.1, Grok Imagine)
