@@ -6,7 +6,8 @@ Face TOT, de la temă la fișierul gata de urcat, și verifică rezultatul:
   1. Planul (Gemini): tema, ce poze se caută, muzica, sunetul de natură, titlul, descrierea, etichetele.
   2. Pozele: Unsplash (gratuit, cu numele fotografilor) sau, fără cheie Unsplash, generate cu Gemini.
   3. Controlul pozelor (Gemini vede fiecare poză): fără oameni, fără text, fără sărbători, clare.
-  4. Muzica: piese noi de pian cu Lyria (Gemini). Controlul pieselor: durată, volum, fără tăceri.
+  4. Muzica: piese noi de pian cu Lyria (Gemini); dacă Lyria nu merge, compozitorul propriu
+     (tools/compune_muzica.py, ~8 piese diferite de ~7 min). Controlul pieselor: durată, volum, fără tăceri.
   5. Montajul (tools/make_video.py): treceri lente, sunetul de natură sub pian, butoanele canalului.
   6. Controlul final: durata, volumul (LUFS) la început/mijloc/sfârșit, cadre negre, mărimea.
   7. Livrabile: video.mp4, previzualizare.mp4 (2 min), poze.jpg (toate pozele), miniatura.jpg,
@@ -408,7 +409,7 @@ def controleaza_piese(folder):
 # compunem piese din notele de pian din muzica/samples/pian (CC BY 3.0, vezi CREDITE.md).
 # Piesele trec aceleași verificări ca cele de la Lyria.
 # ----------------------------------------------------------------------------
-MUZICA_SURSA = {"sursa": "lyria"}          # schimbat în "samples" când se folosește rezerva
+MUZICA_SURSA = {"sursa": "lyria", "piese": []}   # "compozitor" sau "samples" când se folosește rezerva
 SAMPLES_DIR = Path(__file__).resolve().parent.parent / "muzica" / "samples"
 PENTATONIC = [0, 2, 4, 7, 9]               # do major pentatonic: calm, fără disonanțe
 
@@ -452,20 +453,49 @@ def piesa_din_samples(dest, secunde, bpm, seed):
     return dest
 
 
-def rezerva_muzicala(folder, n, secunde, bpm):
-    """Pune n piese compuse din samples în folder. Marchează sursa ca „samples”."""
+def rezerva_muzicala(folder, n, secunde, bpm, tema=""):
+    """Pune n piese în folder când Lyria nu merge.
+
+    Întâi compozitorul tools/compune_muzica.py: fiecare piesă are altă tonalitate, alt mod și alte
+    instrumente (pian, harpă, chitară, vioară, violoncel, flaut…), cu formă intro-A-B-A-C-A-final.
+    Seed-urile vin din temă + data zilei, deci fiecare clip are muzică nouă.
+    Dacă lipsește numpy sau sample-urile, cade pe vechile note de pian pentatonice."""
     facute = 0
-    for i in range(n):
-        dest = folder / f"rezerva_{i:02d}.wav"
-        if piesa_din_samples(dest, secunde, bpm, seed=i + 1):
+    try:
+        import compune_muzica as cm
+        seeds = cm.plan_piese(f"{tema}|{datetime.now(timezone.utc):%Y-%m-%d}", n)
+        for i, seed in enumerate(seeds):
+            dest = folder / f"rezerva_{i:02d}.wav"
+            info = cm.compune(dest, seed, secunde=secunde)
+            MUZICA_SURSA["piese"].append({"fisier": dest.name, "tonalitate": info["tonalitate"],
+                                          "instrumente": list(dict.fromkeys(info["instrumente"])),
+                                          "bpm": info["bpm"], "secunde": info["secunde"]})
+            log(f"   compozitor: {dest.name} · {info['tonalitate']} · {', '.join(dict.fromkeys(info['instrumente']))}")
             facute += 1
-    if facute:
-        MUZICA_SURSA["sursa"] = "samples"
-        log(f"   rezerva: {facute} piese compuse din notele de pian (samples)")
+        if facute:
+            MUZICA_SURSA["sursa"] = "compozitor"
+    except Exception as e:                                   # numpy sau sample-uri lipsă: varianta veche
+        log("   compozitor indisponibil:", str(e)[:200])
+    if not facute:
+        for i in range(n):
+            dest = folder / f"rezerva_{i:02d}.wav"
+            if piesa_din_samples(dest, secunde, bpm, seed=i + 1):
+                facute += 1
+        if facute:
+            MUZICA_SURSA["sursa"] = "samples"
+            log(f"   rezerva: {facute} piese compuse din notele de pian (samples)")
     return facute
 
 
 def linie_muzica():
+    if MUZICA_SURSA["sursa"] == "compozitor":
+        instr = sorted({i for p in MUZICA_SURSA["piese"] for i in p["instrumente"]})
+        nume = {"pian": "piano", "harpa": "harp", "chitara": "guitar", "vioara": "violin", "violoncel": "cello",
+                "contrabas": "double bass", "flaut": "flute", "corn": "French horn"}
+        lista = ", ".join(nume.get(i, i) for i in instr)
+        return ("🎵 Music: original compositions for Sounds and Dreamscapes (" + lista + "), arranged from "
+                "Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0) and tonejs-instruments samples "
+                "by Nicholaus Brosowsky (CC BY 3.0)")
     if MUZICA_SURSA["sursa"] == "samples":
         return "🎵 Music: piano notes from Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0), arranged for Sounds and Dreamscapes"
     return "🎵 Music: original piano created with Google Lyria (AI) for Sounds and Dreamscapes"
@@ -545,7 +575,7 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
         mv.make_music(Namespace(music_dir=None, tracks=2, track_seconds=75))
     piese = [p for p in controleaza_piese(work / "muzica") if p["ok"]]
     if not piese and not a.test:
-        if rezerva_muzicala(work / "muzica", 2, 75, plan["bpm"]):
+        if rezerva_muzicala(work / "muzica", 2, 75, plan["bpm"], tema=plan["tema_en"] + " short"):
             piese = [p for p in controleaza_piese(work / "muzica") if p["ok"]]
     verifica("Muzica", bool(piese), f"{len(piese)} piese bune (durată, volum, fără tăceri), sursa: {MUZICA_SURSA['sursa']}")
     if not piese:
@@ -720,13 +750,13 @@ def main():
     random.Random(len(bune)).shuffle(bune)        # clipurile și pozele amestecate în ciclu
     for i, p in enumerate(bune):
         tinta = imagini / f"img_{i:02d}{p['fisier'].suffix.lower()}"
-        if args.stil:   # agentul Colorist: aceleași poze, alte culori
+        if a.stil:   # agentul Colorist: aceleași poze, alte culori
             import coloreaza
-            coloreaza.coloreaza(p["fisier"], tinta, args.stil)
+            coloreaza.coloreaza(p["fisier"], tinta, a.stil)
         else:
             shutil.copy(p["fisier"], tinta)
-    if args.stil:
-        raport["stil"] = args.stil
+    if a.stil:
+        raport["stil"] = a.stil
     nr_clipuri = sum(1 for p in bune if p.get("tip") == "clip")
     raport["media"] = [{"id": p["id"], "amprenta": p.get("amprenta")} for p in bune if p.get("id")]
 
@@ -753,11 +783,14 @@ def main():
         tmp.rename(f.with_suffix(".wav"))
         p["fisier"] = f.with_suffix(".wav").name
     if len(bune_p) < 2 and not a.test:
-        if rezerva_muzicala(work / "muzica", max(3, a.piese), a.secunde_piesa, plan["bpm"]):
+        if rezerva_muzicala(work / "muzica", max(8, a.piese), max(400, a.secunde_piesa), plan["bpm"], tema=plan["tema_en"]):
             piese = controleaza_piese(work / "muzica")
             bune_p = [p for p in piese if p["ok"]]
     verifica("Muzica", len(bune_p) >= min(3, a.piese),
              f"{len(bune_p)} piese bune din {len(piese)} (durată, volum, fără tăceri), sursa: {MUZICA_SURSA['sursa']}")
+    if MUZICA_SURSA["piese"]:                # doar piesele care au trecut controlul
+        MUZICA_SURSA["piese"] = [m for m in MUZICA_SURSA["piese"] if m["fisier"] in {p["fisier"] for p in bune_p}]
+        raport["muzica"] = MUZICA_SURSA["piese"]
     if len(bune_p) < 2:
         raport["eroare"] = "Prea puține piese bune (Lyria nu a mers)."
         (out / "rezultat.json").write_text(json.dumps(raport, ensure_ascii=False, indent=1, default=str))
@@ -832,7 +865,7 @@ def main():
     descr = [plan["descriere_inceput"].strip(), "",
              f"🌿 What you see: {plan['tema_en']} in {len(bune) - nr_clipuri} calm photographs"
              + (f" and {nr_clipuri} real nature video clips" if nr_clipuri else "") + ", with slow, gentle transitions."
-             + (f" Colours are an artistic \"{args.stil}\" grade made in editing, not a special camera." if args.stil else ""),
+             + (f" Colours are an artistic \"{a.stil}\" grade made in editing, not a special camera." if a.stil else ""),
              "🎹 What you hear: slow, gentle original piano (" + str(len(bune_p)) + " pieces)" +
              (f" with {sunete[plan['sunet']]} softly in the background." if plan["sunet"] else "."), "",
              "Good for:"] + [f"• {x}" for x in plan.get("pentru_ce", [])] + [""]
@@ -865,7 +898,10 @@ def main():
          "## Verificări", ""] + [("✅ " if v["ok"] else "❌ ") + f"**{v['nume']}** — {v['detalii']}" for v in raport["verificari"]] + [
          "", "## Muzica (un ciclu; se repetă până la final)", "", "| Piesa | Începe la | Durata | Volum înainte de egalizare |", "|---|---|---|---|"] + pornire + [
          "", f"Între piese: dizolvare de 4 s. Sunet de natură: **{plan['sunet'] or 'fără'}**, la 12 dB sub pian. "
-         "Toate piesele egalizate la aceeași tărie (-18 LUFS). Început: muzica intră lin în 3 s; final: se stinge în 8 s.", "",
+         "Toate piesele egalizate la aceeași tărie (-18 LUFS). Început: muzica intră lin în 3 s; final: se stinge în 8 s.", ""] + (
+        ["Piese compuse de compozitorul propriu (fiecare altă tonalitate și alte instrumente):", ""] +
+        [f"- {m['fisier']}: {m['tonalitate']}, {m['bpm']} BPM, {', '.join(m['instrumente'])}" for m in MUZICA_SURSA["piese"]] + [""]
+        if MUZICA_SURSA["piese"] else []) + [
          "## Pozele și trecerile", "",
          f"{len(bune)} poze, câte {spi} s fiecare, treceri de {fade} s, pe rând: {', '.join(treceri)}. "
          "Butoanele canalului: la început (secunda 8), la mijloc și înainte de final; cadrul de final în ultimele 25 s.", ""]
