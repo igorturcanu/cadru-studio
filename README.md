@@ -111,11 +111,33 @@ Atenție: dacă ștergi datele site-ului din Chrome, se șterg și filmările.
 
 Un singur fișier: `index.html`, fără build.
 
+## Aspect: Crom, Neon sau Simplu
+
+Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc, rame metalice, butoane aurii, titluri cromate), **💠 Neon** (cyan, violet, roz) sau **Simplu** (aspectul vechi). Alegerea rămâne în browser (`cadru-skin`). Crom și Neon sunt întunecate; tema luminoasă (◐) le oprește.
+
+## Galerie + agenții Fotograf și Clipuri
+
+- Tab-ul **Galerie** caută poze și clipuri video 1080p / 4K / 8K doar în surse care dau voie la folosire pe YouTube: Pexels (poze + clipuri), Unsplash, Pixabay, Wikimedia Commons (CC0, CC BY, CC BY-SA), Openverse (fără NC) și NASA. Respinge ce e prea mic, clipurile sub 8 s, oamenii/textul/sărbătorile și ce s-a folosit deja. „☆ Păstrează” pune în galeria ta (în browser), „＋ Montaj” aduce fișierul în Materiale și pune creditul la descriere.
+- Cheile gratuite (Pexels, Unsplash, Pixabay) se scriu în pagină și rămân doar în browser. Fără chei merg Wikimedia, Openverse și NASA.
+- **🤖 Cere agenților** deschide un issue „Caută poze: …”; `.github/workflows/fotograf.yml` rulează `tools/fotograf.py`, adaugă rezultatele în `galerie.json` (galeria canalului) și răspunde în issue. Merge și din Actions › Fotograf.
+- YouTube, Google Images și Pinterest nu sunt surse: pozele de acolo sunt ale autorilor.
+- Test fără rețea: `python3 tools/fotograf.py --test`.
+
+## Agentul Colorist (stiluri de culoare pe poze și clipuri reale)
+
+`tools/coloreaza.py` schimbă doar culorile, contrastul și strălucirea, cu ffmpeg (gratuit, fără AI, orice rezoluție): `vii` (tropical, ca pe Pinterest), `neon`, `cyber` (albastru strălucitor), `uv`, `termic`, `infrarosu`, `polarizare`, `fuziune`.
+
+- `python3 tools/coloreaza.py poza.jpg --toate --out foaie.jpg` face o foaie cu originalul și toate stilurile; `--stil termic --out x.jpg` aplică unul; merge și pe `.mp4`.
+- Fabrica: `python3 tools/fabrica.py --stil vii …` colorează toate pozele și clipurile clipului; descrierea spune că e un efect de montaj, nu o cameră specială.
+
 ## Fabrica automată (clipuri de 3 ore, singure)
 
-`.github/workflows/fabrica.yml` + `tools/fabrica.py` fac un clip întreg fără om: plan (Gemini) → poze (Unsplash, sau Gemini) → controlul pozelor (fără oameni, text, sărbători) → muzică nouă (Lyria) egalizată la -18 LUFS → montaj cu `make_video.py` (treceri, sunet de natură, butoanele canalului) → control final (durată, volum la început/mijloc/sfârșit, tăceri, ecran negru, mărime) → texte YouTube → GitHub Release (clipul, previzualizare de 2 min, toate pozele, miniatura, texte, raport) → `videos.json`.
+`.github/workflows/fabrica.yml` + `tools/fabrica.py` fac un clip întreg fără om: plan (Gemini) → poze și clipuri (agentul Fotograf: Pexels, Unsplash, Pixabay, apoi Wikimedia/Openverse; sar peste ce s-a folosit deja) → controlul pozelor (fără oameni, text, sărbători) → muzică nouă (Lyria) egalizată la -18 LUFS → montaj cu `make_video.py` (treceri, sunet de natură, butoanele canalului) → control final (durată, volum la început/mijloc/sfârșit, tăceri, ecran negru, mărime) → texte YouTube → GitHub Release (clipul, previzualizare de 2 min, toate pozele, miniatura, texte, raport) → `videos.json`.
 
 - **Când:** luni, miercuri și vineri dimineața; la cerere din Actions; sau când proprietarul deschide un issue „Clip nou: …” ori „Refă: …” (butoanele din panou).
-- **Secrete (Settings → Secrets → Actions):** `GEMINI_API_KEY` (obligatoriu), `UNSPLASH_ACCESS_KEY` (poze reale, gratuite).
+- **Secrete (Settings → Secrets → Actions):** `GEMINI_API_KEY` (obligatoriu), `UNSPLASH_ACCESS_KEY`, `PEXELS_API_KEY` (poze 4K și clipuri video, gratuit), `PIXABAY_API_KEY` (opțional).
 - **Test fără chei:** `python3 tools/fabrica.py --test --hours 0.1 --poze 10 --secunde-piesa 70 --out /tmp/t`
-- Clipul iese 1080p sub 2 GB (limita unui fișier din Releases). YouTube nu permite urcarea automată ca public fără auditul Google, deci urcarea o faci tu.
+- **Calitate:** implicit 4K (3840×2160, maxrate 8M; Short 2160×3840). Cu `--rezolutie 1080p` iese 1920×1080 la 5M și titlul nu mai spune „4K”. Controlul final verifică rezoluția și bitrate-ul.
+- **Livrare:** clipul 4K de 3 ore are 5–11 GB, deci nu încape în Releases (max 2 GB): se urcă pe gofile.io și linkul ajunge în `videos.json`; dacă gofile nu merge, clipul e tăiat în părți redabile sub 2 GB. Pozele folosite se notează în `fabrica/media-folosite.json`, ca să nu se repete.
+- **De aprobat:** fiecare clip nou al fabricii intră în `videos.json` cu `"stare": "de_aprobat"` și apare în Cadru Studio › Videoclipuri › De aprobat (cu numărul pe tab). „✅ Aprob” deschide issue-ul „Aprob: TAG”; `.github/workflows/aprobare.yml` + `tools/aprobare.py` îl trec în „aprobat” și răspund cu pașii pentru YouTube. „↻ Refă” cere ce să schimbe și deschide „Refă: …” pentru fabrică.
+- YouTube nu permite urcarea automată ca public fără auditul Google, deci urcarea o faci tu.
