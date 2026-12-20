@@ -115,6 +115,10 @@ Un singur fișier: `index.html`, fără build.
 
 Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc, rame metalice, butoane aurii, titluri cromate), **💠 Neon** (cyan, violet, roz) sau **Simplu** (aspectul vechi). Alegerea rămâne în browser (`cadru-skin`). Crom și Neon sunt întunecate; tema luminoasă (◐) le oprește.
 
+## Asistentul de montaj (tehnici ca în CapCut, făcute de noi)
+
+În Montaj, sus: scrii ce vrei sau apeși un buton. Știe: **cârlig în 3 s** (zoom rapid, whoosh, text pop; în dreapta vezi dacă începutul e bun), **tăieturi pe ritm** (BPM din melodia de pe pista Muzică), **zoom rapid (punch-in)** și **puls pe ritm**, **efecte sonore** sintetizate în browser (whoosh, pop, clic, bum, ding; intră în export), **text animat** (pop, cuvânt cu cuvânt, mașină de scris, urcă), **viteză** 0,25×–4× pe filme, **cadru înghețat**, **tăiere la N secunde** pentru Shorts. Ce nu înțelege trimite la AI (cheia Groq) ca să-l transforme în comenzi. **💬 Subtitrări din voce**: vocea de pe pista Voce (sau sunetul filmului selectat) merge la Groq Whisper (`whisper-large-v3-turbo`, cheia gratuită a utilizatorului, bucăți WAV 16 kHz de 10 min); rândurile scurte apar pe video cu cuvântul rostit evidențiat. **📦 Pachet pentru CapCut**: un .zip cu fișierele folosite, `montaj.txt` (ordinea, tăieturile, viteza, textele), `subtitrari.srt` și creditele, ca să continui în CapCut sau alt editor (CapCut nu are API oficial). Pentru agenți: `window.cadruMontaj` (`S`, `op`, `asistent`). Test: flow `montajpro`.
+
 ## Galerie + agenții Fotograf și Clipuri
 
 - Tab-ul **Galerie** caută poze și clipuri video 1080p / 4K / 8K doar în surse care dau voie la folosire pe YouTube: Pexels (poze + clipuri), Unsplash, Pixabay, Wikimedia Commons (CC0, CC BY, CC BY-SA), Openverse (fără NC) și NASA. Respinge ce e prea mic, clipurile sub 8 s, oamenii/textul/sărbătorile și ce s-a folosit deja. „☆ Păstrează” pune în galeria ta (în browser), „＋ Montaj” aduce fișierul în Materiale și pune creditul la descriere.
