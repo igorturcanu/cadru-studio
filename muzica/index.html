@@ -102,6 +102,9 @@ canvas#viz{width:180px;height:40px;flex:0 1 180px;min-width:0;max-width:100%}
 .mza .acts{display:flex;gap:6px;flex-wrap:wrap}.mza .acts .btn{padding:5px 9px;font-size:12px}
 .mzp{font-size:11px;font-family:var(--mono);padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
 .mzp.lucreaza{color:var(--accent)} .mzp.gata{color:var(--accent2)} .mzp.eroare{color:var(--danger)}
+.mzly{margin-top:14px;padding:12px;border:1px solid var(--line,#333);border-radius:12px}
+.mzly h3{margin:0 0 4px;font-size:15px}.mzly .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.mzly textarea{width:100%;min-height:64px}.mzly input[type=password]{min-width:220px}
 .mzlog{display:flex;flex-direction:column;gap:5px;max-height:260px;overflow:auto;margin-top:6px}
 .mzlog div{font-size:12px;background:var(--panel2);border-radius:6px;padding:5px 8px}
 .toast{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(90px + env(safe-area-inset-bottom,0px));background:var(--panel2);border:1px solid var(--accent);padding:10px 14px;border-radius:8px;z-index:30;max-width:min(420px,calc(100vw - 32px))}
@@ -149,6 +152,17 @@ dialog::backdrop{background:#000a}
     </div>
     <div class="mzcrew" id="mzCrew"></div>
     <details><summary class="note" style="cursor:pointer">Discuția echipei</summary><div class="mzlog" id="mzLog"></div></details>
+    <div class="mzly" id="mzLy">
+      <h3>🎼 Lyria (Google): piese AI reale</h3>
+      <p class="note">Agenții scriu promptul din temă, Lyria compune piesa (cu instrumente reale, nu sintetizate). Apoi Sunetistul pune sub ea natura și frecvența alese mai sus, cam 12 dB mai încet, Inginerul face masteringul pe toată piesa, iar Controlorul o verifică. Merge cu cheia ta Gemini din Google AI Studio, cu facturarea pornită (Lyria nu are nivel gratuit, fiecare piesă se plătește la Google). Cheia rămâne doar în acest browser.</p>
+      <div class="row"><input type="password" id="lyKey" placeholder="Cheia Gemini (AIza…)" autocomplete="off" aria-label="Cheia Gemini"><button class="btn" id="lySave">Salvează cheia</button><button class="btn" id="lyDel">Șterge cheia</button><span class="note" id="lyKeyNote"></span></div>
+      <div class="row"><label class="note">Model <select id="lyModel"><option value="lyria-3-pro-preview">Lyria 3 Pro (piesă întreagă, ~3 min)</option><option value="lyria-3-clip-preview">Lyria 3 Clip (30 s, mai ieftin)</option><option value="lyria-3.5">Lyria 3.5</option><option value="lyria-4">Lyria 4</option></select></label>
+        <label class="note">Câte piese <input type="number" id="lyN" min="1" max="8" value="1" style="width:60px"></label>
+        <label class="note"><input type="checkbox" id="lyUnder" checked> natura și frecvența de mai sus sub piesă</label></div>
+      <textarea id="lyPrompt" aria-label="Promptul pentru Lyria" placeholder="Promptul în engleză. Apasă „Scrie promptul din temă” sau „Pornește echipa”."></textarea>
+      <div class="row"><button class="btn" id="lyPrep">✍️ Scrie promptul din temă</button><button class="btn primary" id="lyGo">🎼 Compune cu Lyria</button><span class="note" id="lyNote" role="status"></span></div>
+      <div id="lyOut"></div>
+    </div>
   </section>
 
   <section class="panel" aria-labelledby="h-mostre">
@@ -1372,7 +1386,7 @@ async function mzRun(alt){
   if(mz.busy)return;const tema=$('mzTema').value.trim();if(tema.length<3){$('mzNote').textContent='Scrie întâi tema piesei.';return}
   mz.busy=true;$('mzGo').disabled=$('mzAlt').disabled=true;if(player.playing)stopPlay();mz.st={};mz.out={};mzRender();$('mzNote').textContent='Echipa lucrează…';
   try{const mood=mzMood(tema),t=mzNorm(tema);
-    if(!alt)await mzStep('prod',async()=>{const p=mzPickStyle(tema);selectStyle(p.id);const s=STYLES[p.id];return `Stil: „${s.n}” (${s.cat}). ${s.desc}.`+(p.score<2?'\nTema nu se potrivește clar cu un stil; am ales cel mai apropiat. Poți alege altul în stânga.':'')+`\nAtmosferă: ${mood}.`});
+    if(!alt)await mzStep('prod',async()=>{setTimeout(()=>{$('lyPrompt').value=lyPromptFrom(tema)},0);const p=mzPickStyle(tema);selectStyle(p.id);const s=STYLES[p.id];return `Stil: „${s.n}” (${s.cat}). ${s.desc}.`+(p.score<2?'\nTema nu se potrivește clar cu un stil; am ales cel mai apropiat. Poți alege altul în stânga.':'')+`\nAtmosferă: ${mood}.`});
     else {mz.st.prod='gata';mz.out.prod=`Stil păstrat: „${STYLES[state.style].n}”.`}
     /* Compozitorul, Aranjorul, Sunetistul și Inginerul lucrează în paralel: fiecare pe pistele lui */
     await Promise.all([
@@ -1436,6 +1450,75 @@ $('mzFab').onclick=async()=>{try{const r=await fetch('../program-fabrica.json',{
   const short=/short/i.test(z.format||'');$('mzTema').value=`${z.tema}. ${(z.muzica||'Pian lent, fără tobe').replace(/\.\s*$/,'')}. ${/or[eă]/i.test(z.format||'')?'3 ore':short?'1 minut':'10 minute'}`;$('mzNote').textContent=`Tema zilei ${z.nr}: „${z.tema}” (${z.format}). Apasă „Pornește echipa”.`}
   catch(e){toast('Programul fabricii nu s-a putut încărca. Deschide Cadru Muzică de pe GitHub.')}};
 $('mzState').textContent=MZA.length+' agenți';mzRender();
+
+/* ================== LYRIA (Google) ÎN ECHIPA MUZICALĂ ==================
+   Cheia Gemini a utilizatorului stă doar în localStorage (niciodată în cod). Cererea merge direct din browser la Google
+   (generativelanguage.googleapis.com permite CORS). Lyria nu are nivel gratuit: fiecare piesă se plătește din contul lui. */
+const LY_KEY='cadru-gemini-key';
+const NAT_PROMPT={rain:'soft rain',storm:'distant thunderstorm',ocean:'gentle ocean waves',stream:'forest stream',waterfall:'waterfall',wind:'soft wind',fire:'crackling fireplace',birds:'birdsong',crickets:'crickets',night:'night forest',chimes:'wind chimes',bells:'bells',cafe:'coffee shop',vinyl:'vinyl crackle'};
+function lyPromptFrom(tema){const t=mzNorm(tema),mood=mzMood(tema);const id=state.style!=null?state.style:mzPickStyle(tema).id;const st=STYLES[id];const c=readCfg();
+  const insts=[...new Set(['me','ch','pa','ba','ar'].map(k=>c[k].i).filter(Boolean).map(i=>INST[i].e))].slice(0,4);
+  const nat=Object.keys(c.nat).map(k=>NAT_PROMPT[k]).filter(Boolean);
+  const md={somn:'very calm, slow, soothing, for deep sleep',meditatie:'meditative, peaceful, spacious',relax:'relaxing, warm, gentle',studiu:'focused, steady, unobtrusive, for studying',energic:'energetic, uplifting, driving'}[mood];
+  const voce=/voce|vocal|versuri|lyrics|cant|song with/.test(t);
+  return `${st.en||st.n} music, ${md}. ${insts.length?'Instruments: '+insts.join(', ')+'. ':''}Around ${c.bpm} BPM, ${MODES[c.mode]?MODES[c.mode][0].split(' ')[0].toLowerCase():''} mood${c.dr.kit&&!/fara tobe/.test(t)?', soft drums':', no drums'}. ${nat.length?'Inspired by '+nat.join(' and ')+' (the ambience is added separately, keep the music clean). ':''}${voce?'':'Instrumental only, no vocals. '}Smooth, high fidelity, no sudden changes, steady volume from start to end. Theme: ${tema}`}
+$('lyKey').value='';$('lyKeyNote').textContent=localStorage.getItem(LY_KEY)?'Cheie salvată în acest browser ✓':'Nicio cheie salvată.';
+$('lySave').onclick=()=>{const k=$('lyKey').value.trim();if(k.length<20||/\s/.test(k)){toast('Cheia nu pare corectă. Copiaz-o întreagă din Google AI Studio.');return}localStorage.setItem(LY_KEY,k);$('lyKey').value='';$('lyKeyNote').textContent='Cheie salvată în acest browser ✓'};
+$('lyDel').onclick=()=>{localStorage.removeItem(LY_KEY);$('lyKeyNote').textContent='Nicio cheie salvată.'};
+$('lyPrep').onclick=()=>{const tema=$('mzTema').value.trim();if(tema.length<3){$('lyNote').textContent='Scrie întâi tema piesei, sus.';return}
+  if(state.style==null||!mz.out.prod)selectStyle(mzPickStyle(tema).id);$('lyPrompt').value=lyPromptFrom(tema);mzLog('Producător','Lyria','Am scris promptul din temă.')};
+async function lyGenerate(key,model,prompt){
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},
+    body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseModalities:['AUDIO','TEXT']}})});
+  let d=null;try{d=await r.json()}catch(e){}
+  if(!r.ok){const m=d&&d.error&&d.error.message||('HTTP '+r.status);
+    if(r.status===429)throw new Error(/free.?tier|limit: 0/i.test(m)?'Cheia e pe nivelul gratuit, iar Lyria nu are generări gratuite. Pornește facturarea în Google AI Studio (Billing) și încearcă din nou.':'Prea multe cereri sau credit epuizat la Google. Încearcă mai târziu.');
+    if(r.status===400&&/api key/i.test(m)||r.status===403)throw new Error('Google a refuzat cheia. Verifică cheia Gemini din Google AI Studio.');
+    if(r.status===404)throw new Error(`Modelul ${model} nu există pentru cheia ta. Alege alt model.`);
+    throw new Error(m)}
+  const parts=(d&&d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts)||[];
+  const a=parts.find(p=>p.inlineData&&/^audio\//.test(p.inlineData.mimeType||''));const text=parts.filter(p=>p.text).map(p=>p.text).join('\n').trim();
+  if(!a){const fr=d&&d.candidates&&d.candidates[0]&&d.candidates[0].finishReason;throw new Error('Lyria nu a trimis audio'+(fr?' ('+fr+')':'')+(text?': '+text.slice(0,200):'.'))}
+  const bin=atob(a.inlineData.data);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const ab=await new OfflineAudioContext(2,1,SR).decodeAudioData(u.buffer);
+  const L=ab.getChannelData(0).slice(),R=(ab.numberOfChannels>1?ab.getChannelData(1):ab.getChannelData(0)).slice();return {L,R,text,mime:a.inlineData.mimeType}}
+/* Controlul calității pentru o piesă gata făcută (aceleași reguli ca la fabrică: fără tăceri peste 3 s la −50 dB, fără distorsiuni) */
+function lyQc(L,R,tgt){const items=[],add=(l,t)=>items.push((l==='ok'?'✅ ':l==='warn'?'⚠️ ':'❌ ')+t);let err=0;
+  const lu=lufs(L,R);if(tgt!==undefined)add(Math.abs(lu-tgt)<=1?'ok':'warn',`Volum ${lu.toFixed(1)} LUFS pe toată piesa (ținta ${tgt}).`);
+  let pk=0,cl=0;for(let i=0;i<L.length;i++){const a=Math.max(Math.abs(L[i]),Math.abs(R[i]));if(a>pk)pk=a;if(a>.999)cl++}
+  add(cl>L.length*1e-4?'err':'ok',`Vârf ${(20*Math.log10(pk+1e-9)).toFixed(1)} dBFS${cl?', '+cl+' eșantioane tăiate':''}.`);if(cl>L.length*1e-4)err=1;
+  const bl=Math.round(SR*.1);let q=0,mx=0;for(let s=Math.round(SR*2);s+bl<=L.length-SR*4;s+=bl){let m=0;for(let i=s;i<s+bl;i++)m+=L[i]*L[i]+R[i]*R[i];const db=10*Math.log10(m/bl/2+1e-12);q=db<-50?q+.1:0;if(q>mx)mx=q}
+  add(mx>3?'err':'ok',mx>3?`Liniște de ${mx.toFixed(1)} s în mijlocul piesei.`:'Fără pauze de liniște.');if(mx>3)err=1;
+  const dur=L.length/SR;add(dur>=20?'ok':'warn',`Durata ${dur>=60?(dur/60).toFixed(1)+' min':Math.round(dur)+' s'}.`);
+  const sc=Math.max(0,100-items.filter(x=>x[0]==='❌').length*25-items.filter(x=>x.startsWith('⚠')).length*7);
+  return {text:`Scor ${sc}/100\n`+items.join('\n'),err,lu}}
+$('lyGo').onclick=async()=>{const key=localStorage.getItem(LY_KEY);const note=$('lyNote'),btn=$('lyGo');
+  if(!key){note.textContent='Pune întâi cheia Gemini și apasă „Salvează cheia”.';return}
+  const tema=$('mzTema').value.trim();if(!$('lyPrompt').value.trim()){if(tema.length<3){note.textContent='Scrie întâi tema piesei, sus.';return}$('lyPrep').onclick()}
+  const model=$('lyModel').value,N=clamp(Math.round(+$('lyN').value||1),1,8),prompt=$('lyPrompt').value.trim();
+  if(!confirm(`Lyria (${$('lyModel').selectedOptions[0].textContent}): ${N} ${N===1?'generare plătită':'generări plătite'} din contul tău Google. Continui?`))return;
+  btn.disabled=true;$('lyOut').innerHTML='';const cfg=readCfg();
+  try{const parts=[];const texts=[];
+    for(let i=0;i<N;i++){note.textContent=`Lyria compune piesa ${i+1} din ${N}…`;mzLog('Compozitor','Lyria',`Piesa ${i+1}/${N}: ${prompt.slice(0,120)}…`);
+      const g=await lyGenerate(key,model,N>1?prompt+` Part ${i+1} of ${N}: same style and mood, a new melody.`:prompt);parts.push(g);if(g.text)texts.push(g.text)}
+    note.textContent='Leg piesele, pun natura și fac masteringul…';await new Promise(r=>setTimeout(r,0));
+    /* piesele legate cu trecere lină de 6 s */
+    const X=N>1?Math.round(6*SR):0;let n=parts.reduce((a,p)=>a+p.L.length,0)-X*(N-1);const L=new Float32Array(n),R=new Float32Array(n);let o=0;
+    parts.forEach((p,i)=>{const m=p.L.length;for(let j=0;j<m;j++){let w=1;if(i>0&&j<X)w=Math.sin(Math.PI/2*j/X);if(i<N-1&&j>=m-X)w*=Math.cos(Math.PI/2*(j-(m-X))/X);L[o+j]+=p.L[j]*w;R[o+j]+=p.R[j]*w}o+=m-X});
+    let natTxt='';
+    if($('lyUnder').checked&&(Object.keys(cfg.nat).length||(cfg.hz&&cfg.hzv>0))){const [NL,NR]=renderNature(cfg,0,n);const lm=lufs(L,R),ln=lufs(NL,NR);
+      if(isFinite(lm)&&isFinite(ln)){const gN=Math.pow(10,(lm-12-ln)/20);for(let i=0;i<n;i++){L[i]+=NL[i]*gN;R[i]+=NR[i]*gN}natTxt=`Natura și frecvența sub piesă, la 12 dB sub muzică.`}}
+    const tgt=MST[cfg.mst];const gM=fixGain(cfg,lufs(L,R));const fi=Math.round(3*SR),fo=Math.round(8*SR);
+    for(let i=0;i<n;i++){let f=gM;if(i<fi)f*=Math.sin(Math.PI/2*i/fi);if(i>n-fo)f*=Math.max(0,Math.sin(Math.PI/2*(n-i)/fo));L[i]=softLim(L[i]*f);R[i]=softLim(R[i]*f)}
+    const qc=lyQc(L,R,tgt);mzLog('Controlor de calitate audio','Lyria',qc.text.split('\n')[0]);
+    const blob=new Blob([wavHeader(n),toPCM(L,R)],{type:'audio/wav'});const url=URL.createObjectURL(blob);const fname=slug((tema||'lyria').slice(0,40))+'_lyria.wav';
+    const box=$('lyOut');box.innerHTML=`<p class="note">Gata: ${N} ${N===1?'piesă':'piese legate'}, ${(n/SR/60).toFixed(1)} min. ${natTxt} Mastering ${tgt} LUFS pe toată piesa.</p><audio controls style="width:100%"></audio><pre class="note" style="white-space:pre-wrap"></pre><div class="row"><button class="btn primary" id="lyDl">⬇ Descarcă WAV</button></div>`;
+    box.querySelector('audio').src=url;box.querySelector('pre').textContent=qc.text+(texts.length?'\n\nLyria: '+texts.join('\n').slice(0,600):'')+'\n\nCredit: muzică creată cu Google Lyria (AI).';
+    $('lyDl').onclick=()=>saveBlob(blob,fname);
+    if(CADRU){const b=document.createElement('button');b.className='btn';b.textContent='＋ În video (Cadru)';b.onclick=()=>{CADRU.cadruAddAudio(blob,fname);toast('Piesa Lyria e în Cadru, ca fundal al videoului.')};box.querySelector('.row').appendChild(b)}
+    note.textContent=qc.err?'Gata, dar Controlorul a găsit probleme (vezi mai jos).':'Gata! Ascultă și descarcă.'}
+  catch(e){note.textContent='Lyria: '+(e&&e.message||e);mzLog('Lyria','Echipă','Eroare: '+(e&&e.message||e))}
+  finally{btn.disabled=false}};
 </script>
 
 </body>
