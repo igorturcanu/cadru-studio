@@ -1,6 +1,6 @@
 // Cadru Studio driver: serves index.html locally, drives it with headless Chromium,
 // mocks the external APIs (Openverse, Google sign-in, YouTube upload) and saves screenshots.
-// Usage (from repo root): node .claude/skills/run-cadru-studio/driver.cjs [smoke|create|export|publish|videos|videoai|agenti|all]
+// Usage (from repo root): node .claude/skills/run-cadru-studio/driver.cjs [smoke|create|export|publish|videos|videoai|agenti|galerie|all]
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../..');
@@ -230,6 +230,38 @@ const srv = http.createServer((q, r) => {
     await go('agenti'); await p.click('#agReset'); await p.check('#agApprove'); await p.click('#agGo');
     await p.waitForSelector('[data-agok]', { timeout: 10000 }); console.log('aprobare:', await p.locator('.pill.astept').count(), 'așteaptă'); await p.click('[data-agok]');
     await p.waitForTimeout(300); await p.click('#agStop'); await p.waitForFunction(() => !document.querySelector('#agGo').disabled, null, { timeout: 15000 }); console.log('stop:', await p.textContent('#agNote'));
+  }
+  if (flow === 'galerie' || flow === 'all') {
+    // agenții Fotograf și Clipuri: Pexels (poze + clipuri), Wikimedia, Openverse, NASA mock-uite
+    await p.route('https://api.pexels.com/**', r => { const u = r.request().url();
+      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+      if (u.includes('/videos/')) return r.fulfill({ headers: CORS, json: { videos: [
+        { id: 77, url: 'https://www.pexels.com/video/77/', duration: 20, image: 'https://img.mock/v.png', user: { name: 'Clipper' },
+          video_files: [{ file_type: 'video/mp4', width: 3840, height: 2160, link: 'https://img.mock/v77.mp4' }] },
+        { id: 78, url: 'u', duration: 3, video_files: [{ file_type: 'video/mp4', width: 3840, height: 2160, link: 'https://img.mock/scurt.mp4' }] }] } });
+      return r.fulfill({ headers: CORS, json: { photos: [
+        { id: 1, width: 6000, height: 4000, url: 'https://www.pexels.com/photo/1/', photographer: 'Ana', alt: 'turquoise lagoon', src: { original: 'https://img.mock/p1.png', medium: 'https://img.mock/p1m.png' } },
+        { id: 2, width: 1200, height: 800, url: 'https://www.pexels.com/photo/2/', photographer: 'Mic', alt: 'small', src: { original: 'https://img.mock/p2.png', medium: 'https://img.mock/p2.png' } },
+        { id: 3, width: 5000, height: 3000, url: 'https://www.pexels.com/photo/3/', photographer: 'X', alt: 'woman on the beach', src: { original: 'https://img.mock/p3.png', medium: 'https://img.mock/p3.png' } }] } }); });
+    await p.route('https://commons.wikimedia.org/**', r => r.fulfill({ headers: CORS, json: { query: { pages: {
+      '5': { pageid: 5, title: 'File:Lagoon.jpg', imageinfo: [{ url: 'https://img.mock/w5.png', width: 4500, height: 3000, thumburl: 'https://img.mock/w5.png', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Lagoon.jpg', extmetadata: { LicenseShortName: { value: 'CC BY-SA 4.0' }, Artist: { value: '<a>Ion</a>' } } }] },
+      '6': { pageid: 6, title: 'File:Rights.jpg', imageinfo: [{ url: 'u', width: 5000, height: 3000, extmetadata: { LicenseShortName: { value: 'All rights reserved' } } }] } } } } }));
+    await p.route('https://images-api.nasa.gov/**', r => r.fulfill({ headers: CORS, json: { collection: { items: [] } } }));
+    await p.route('https://pixabay.com/**', r => r.fulfill({ status: 500 }));
+    await go('galerie');
+    await p.evaluate(() => document.querySelector('#galKPexels').closest('details').open = true);
+    await p.fill('#galKPexels', 'cheie-test'); await p.dispatchEvent('#galKPexels', 'change');
+    await p.fill('#galQ', 'turquoise lagoon'); await p.click('#galCauta');
+    await p.waitForFunction(() => /rezultate bune/.test(document.querySelector('#galStare').textContent));
+    console.log('galerie stare:', await p.textContent('#galStare'));
+    console.log('galerie rezultate:', await p.$$eval('#galRez .pcard b', e => e.map(x => x.textContent.trim())));
+    await p.click('[data-galpastreaza="0"]');
+    console.log('galerie canal:', await p.textContent('#galNr'));
+    await p.click('[data-galmontaj="rez:1"]');
+    await p.waitForTimeout(800);
+    await p.screenshot({ path: path.join(OUT, 'galerie.png'), fullPage: false });
+    await p.reload(); await p.waitForSelector('#v-galerie:not([hidden])');
+    console.log('galerie după reîncărcare:', await p.textContent('#galNr'));
   }
   console.log('downloads:', downloads); console.log('page errors:', errs.length ? errs : 'none');
   await b.close(); srv.close(); process.exit(errs.length ? 1 : 0);

@@ -24,9 +24,10 @@ Node and `require('playwright')` with its bundled Chromium. Both are already pre
 node .claude/skills/run-cadru-studio/driver.cjs all
 ```
 
-Flows: `smoke`, `create`, `export`, `publish`, `videos`, `videoai`, `agenti`, `all`.
+Flows: `smoke`, `create`, `export`, `publish`, `videos`, `videoai`, `agenti`, `galerie`, `all`.
 
 - `agenti` mocks Groq (answers by the role named in each prompt) and serves ffmpeg gradient JPEGs as Openverse photos. It runs the whole „Echipa de agenți” crew (expects „Gata! Totul e pe timeline”), sends a note to Casting and checks the dependents get „Refaceți” in the team log, checks the Montaj inspector shows the colourist's look, then tests approval mode and „Oprește”. Shots: `agenti-echipa.png`, `agenti-storyboard.png`, `agenti-montaj.png`, `agenti-efect.png`.
+- `galerie` mocks Pexels (photos + 4K clips), Wikimedia, NASA and Openverse, searches „turquoise lagoon” in the Galerie tab, expects „rezultate bune” with the rejected counts, keeps one result (survives reload) and sends one to Montaj. Shot: `galerie.png`.
 - Muzică agents: `node .claude/skills/run-cadru-studio/muzica-agenti.cjs` opens `/muzica/index.html` (no mocks needed, all local), runs the music crew on three themes plus „Altă variantă” and „Tema zilei din fabrică”, prints every agent card and the quality-control report. Shots: `muzica-echipa.png`, `muzica-fabrica.png`. Takes about 3 minutes.
 
 - `videoai` mocks the fal.ai queue (`queue.fal.run` submit → status → result) and the OpenAPI schema, generates a Kling clip from a still, runs „4K cu AI” and „4K local” (expects „Gata: 3840×2160”), then exports the Montaj at „Export 4K” and checks the file is 3840x2160. It needs ffmpeg to make the 3 s test clip.

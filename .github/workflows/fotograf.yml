@@ -1,0 +1,131 @@
+# Agenții Fotograf și Clipuri: caută poze și clipuri video de calitate (1080p, 4K, 8K) în surse cu licență liberă
+# (Pexels, Unsplash, Pixabay, Wikimedia, Openverse, NASA) și le adaugă în galeria canalului (galerie.json, fila Galerie din Cadru Studio).
+# Pornești: Actions → Fotograf → Run workflow, sau un „issue” cu titlul „Caută poze: lagună tropicală”.
+name: Fotograf
+
+on:
+  workflow_dispatch:
+    inputs:
+      tema:
+        description: "Ce cauți (ex. lagună tropicală cu apă turcoaz)"
+        required: true
+      cautari:
+        description: "Căutări în engleză, despărțite prin virgulă (gol = traducerea temei)"
+        required: false
+      tip:
+        description: "poze, clipuri sau ambele"
+        required: false
+        default: "ambele"
+      calitate:
+        description: "1080p, 4k sau 8k"
+        required: false
+        default: "4k"
+  issues:
+    types: [opened]
+
+concurrency:
+  group: fotograf
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  cauta:
+    if: >-
+      github.event_name != 'issues' ||
+      (github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Caută poze'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Ce căutăm
+        id: c
+        env:
+          TITLU: ${{ github.event.issue.title }}
+          CORP: ${{ github.event.issue.body }}
+          TEMA_IN: ${{ github.event.inputs.tema }}
+          CAUT_IN: ${{ github.event.inputs.cautari }}
+          TIP_IN: ${{ github.event.inputs.tip }}
+          CAL_IN: ${{ github.event.inputs.calitate }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          titlu, corp = os.environ.get("TITLU") or "", os.environ.get("CORP") or ""
+          tema = os.environ.get("TEMA_IN") or re.sub(r"^Caută poze\s*:?\s*", "", titlu).strip()
+          caut = os.environ.get("CAUT_IN") or ""
+          m = re.search(r"Căutări:\s*(.+)", corp)
+          caut = caut or (m.group(1) if m else "")
+          tip = (os.environ.get("TIP_IN") or ("clipuri" if re.search(r"\bclipuri\b", corp, re.I) else "ambele")).strip()
+          cal = (os.environ.get("CAL_IN") or ("8k" if "8k" in corp.lower() else "1080p" if "1080" in corp else "4k")).strip()
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"tema<<X\n{tema[:200]}\nX\ncautari<<X\n{caut[:500]}\nX\ntip={tip}\ncalitate={cal}\n")
+          PY
+      - name: Unelte
+        run: python -m pip install -q google-genai pillow
+      - name: Traduce tema în căutări (Gemini, dacă nu sunt date)
+        id: t
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TEMA: ${{ steps.c.outputs.tema }}
+          CAUTARI: ${{ steps.c.outputs.cautari }}
+        run: |
+          python3 - <<'PY'
+          import os, json
+          caut = [c.strip() for c in os.environ.get("CAUTARI", "").split(",") if c.strip()]
+          if not caut:
+              try:
+                  from google import genai
+                  r = genai.Client().models.generate_content(model="gemini-flash-latest", contents=
+                      "Give 6 short English stock-photo search queries (2-4 words, no people, no text) for this theme, "
+                      "as a JSON list only: " + os.environ["TEMA"])
+                  caut = json.loads(r.text.strip().strip("`").removeprefix("json"))
+              except Exception as e:
+                  print("Gemini:", e)
+                  caut = [os.environ["TEMA"]]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("args<<X\n" + json.dumps(caut) + "\nX\n")
+          print(caut)
+          PY
+      - name: Caută și adaugă în galerie
+        env:
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          TEMA: ${{ steps.c.outputs.tema }}
+          CAUTARI: ${{ steps.t.outputs.args }}
+          TIP: ${{ steps.c.outputs.tip }}
+          CALITATE: ${{ steps.c.outputs.calitate }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+          args = [sys.executable, "tools/fotograf.py", "--tema", os.environ["TEMA"], "--tip", os.environ["TIP"],
+                  "--calitate", os.environ["CALITATE"], "--n", "40", "--galerie"]
+          for c in json.loads(os.environ["CAUTARI"]):
+              args += ["--cauta", c]
+          r = subprocess.run(args, capture_output=True, text=True)
+          print(r.stderr)
+          rez = json.loads(r.stdout or "[]")
+          rand = [f"| {x['rezolutie']} | {x['tip']} | [{x['sursa']}]({x['pagina']}) | {x['autor']} | {x['licenta']} |" for x in rez]
+          open("mesaj.md", "w").write(
+              f"📷 Am găsit {len(rez)} rezultate pentru „{os.environ['TEMA']}” și le-am pus în galerie "
+              "(Cadru Studio → Galerie).\n\n| Calitate | Tip | Sursă | Autor | Licență |\n|---|---|---|---|---|\n" + "\n".join(rand[:40]))
+          PY
+      - name: Salvează galeria
+        run: |
+          git config user.name "Fotograf"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add galerie.json
+          git diff --cached --quiet || git commit -m "Fotograf: ${{ steps.c.outputs.tema }}"
+          for i in 1 2 3; do git pull --rebase -q && git push && break || sleep 5; done
+      - name: Răspuns pe issue
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments -F body=@mesaj.md
+          gh api -X PATCH repos/${{ github.repository }}/issues/${{ github.event.issue.number }} -f state=closed
