@@ -1,6 +1,6 @@
 // Cadru Studio driver: serves index.html locally, drives it with headless Chromium,
 // mocks the external APIs (Openverse, Google sign-in, YouTube upload) and saves screenshots.
-// Usage (from repo root): node .claude/skills/run-cadru-studio/driver.cjs [smoke|create|export|publish|videos|videoai|agenti|galerie|aprobare|all]
+// Usage (from repo root): node .claude/skills/run-cadru-studio/driver.cjs [smoke|create|export|publish|videos|videoai|agenti|galerie|aprobare|montajpro|all]
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../..');
@@ -230,6 +230,30 @@ const srv = http.createServer((q, r) => {
     await go('agenti'); await p.click('#agReset'); await p.check('#agApprove'); await p.click('#agGo');
     await p.waitForSelector('[data-agok]', { timeout: 10000 }); console.log('aprobare:', await p.locator('.pill.astept').count(), 'așteaptă'); await p.click('[data-agok]');
     await p.waitForTimeout(300); await p.click('#agStop'); await p.waitForFunction(() => !document.querySelector('#agGo').disabled, null, { timeout: 15000 }); console.log('stop:', await p.textContent('#agNote'));
+  }
+  if (flow === 'montajpro' || flow === 'all') {
+    // Asistentul de montaj (tehnici ca în CapCut): film + melodie de 120 BPM, apoi comenzi scrise
+    const { execFileSync } = require('child_process'); const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'mp-'));
+    execFileSync('ffmpeg', ['-v','error','-y','-f','lavfi','-i','sine=f=1000:d=0.05,apad=pad_dur=0.45','-t','0.5', path.join(tmp,'b.wav')]);
+    execFileSync('ffmpeg', ['-v','error','-y','-stream_loop','59','-i',path.join(tmp,'b.wav'),'-t','30',path.join(tmp,'ritm120.wav')]);
+    execFileSync('ffmpeg', ['-v','error','-y','-f','lavfi','-i','testsrc2=s=640x360:r=25','-t','8','-pix_fmt','yuv420p',path.join(tmp,'film.mp4')]);
+    await go('montaj');
+    await p.setInputFiles('#file', [path.join(tmp,'film.mp4'), path.join(tmp,'ritm120.wav')]);
+    // ev: rulează o funcție scrisă ca text, cu S, dur, startOf, op, setT, renderInspector la îndemână
+    const ev = body => p.evaluate(b => { const { S, dur, startOf, op, setT, renderInspector } = window.cadruMontaj; return new Function('S','dur','startOf','op','setT','renderInspector', b)(S, dur, startOf, op, setT, renderInspector); }, body);
+    await p.waitForSelector('[data-a="add"]'); await p.click('[data-a="add"]'); await p.click('[data-a="add"]');
+    await p.waitForFunction(() => { const { S } = window.cadruMontaj; return S.clips.some(c => c.kind === 'video') && S.audio.muzica && S.media.find(m => m.kind === 'video')?.duration > 0; }, null, { timeout: 15000 });
+    const as = async t => { await p.fill('#asText', t); await p.click('#asGo'); await p.waitForFunction(() => !document.querySelector('#asGo').disabled && !/Lucrez/.test(document.querySelector('#asOut').textContent)); return p.textContent('#asOut'); };
+    console.log('montajpro viteză:', await as('viteză 2x'), '→', await ev("return S.clips.filter(c => c.kind === 'video').map(c => c.speed + '× ' + dur(c).toFixed(1) + 's')"));
+    console.log('montajpro ritm:', await as('pune pe ritm'), '→ bătaie', await ev('return S.beat?.toFixed(3)'), await ev('return S.clips.map(c => dur(c).toFixed(2))'));
+    console.log('montajpro multe:', await as('fă cârlig, apoi whoosh la treceri. text pop'));
+    console.log('montajpro clip1:', await ev('const c = S.clips[0]; return [dur(c).toFixed(1), c.move, c.sfx, c.tanim]'), await ev("return S.clips.map(c => c.sfx || '-')"));
+    await ev("const c = S.clips.find(x => x.kind === 'video'); S.sel = c.id; setT(startOf(c) + 1);");
+    console.log('montajpro îngheață:', await as('îngheață'), await ev("return S.clips.map(c => c.kind + (c.freeze ? '❄' : '') + ':' + dur(c).toFixed(1))"));
+    console.log('montajpro necunoscut:', await as('fă-l frumos'));
+    await p.click('#btnPlay'); await p.waitForTimeout(1500); await p.click('#btnPlay');
+    await ev('S.sel = S.clips[0].id; renderInspector();');
+    await p.screenshot({ path: path.join(OUT, 'montajpro.png'), fullPage: false });
   }
   if (flow === 'aprobare' || flow === 'all') {
     // pagina „De aprobat”: un clip al fabricii cu stare de_aprobat în videos.json
