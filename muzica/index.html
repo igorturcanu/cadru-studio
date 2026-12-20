@@ -174,7 +174,7 @@ dialog::backdrop{background:#000a}
           <div class="field"><span class="label">Scară / mod</span><select id="mode"></select></div>
           <div class="field"><span class="label">Energie</span><input type="range" id="energy" min="0" max="100" value="50"></div>
           <div class="field"><span class="label">Mastering</span><select id="mst"><option value="yt">YouTube (−14 LUFS)</option><option value="calm">Liniștit, pentru somn (−18 LUFS)</option><option value="off">Fără</option></select></div>
-          <div class="field"><span class="label">Buclă / durată lungă</span><select id="loopx"><option value="">Piesă normală</option><option value="loop">Buclă perfectă (se reia fără cusătură)</option><option value="3600">Buclă repetată până la 1 oră</option><option value="7200">Buclă repetată până la 2 ore</option><option value="10800">Buclă repetată până la 3 ore</option><option value="28800">Buclă repetată până la 8 ore</option><option value="36000">Buclă repetată până la 10 ore</option></select></div>
+          <div class="field"><span class="label">Buclă / durată lungă</span><select id="loopx"><option value="">Piesă normală</option><option value="loop">Buclă perfectă (se reia fără cusătură)</option><option value="m3600">Piese diferite legate: 1 oră</option><option value="m7200">Piese diferite legate: 2 ore</option><option value="m10800">Piese diferite legate: 3 ore</option><option value="3600">Buclă repetată până la 1 oră</option><option value="7200">Buclă repetată până la 2 ore</option><option value="10800">Buclă repetată până la 3 ore</option><option value="28800">Buclă repetată până la 8 ore</option><option value="36000">Buclă repetată până la 10 ore</option></select></div>
           <div class="field"><span class="label">Instrumente reale</span><label class="tog"><input type="checkbox" id="real" checked> sample-uri înregistrate ★</label></div>
           <div class="field"><span class="label">Variantă (seed)</span><div style="display:flex;gap:6px"><input type="number" id="seed" min="1" max="999999"><button class="btn" id="reseed" title="Variantă nouă" aria-label="Variantă nouă">↻</button></div></div>
         </div>
@@ -587,17 +587,19 @@ async function prepSong(song,cfg,onProg){if(song.prepared)return;
 }
 /* ================== MASTERING (loudness EBU R128 / ITU BS.1770) ================== */
 const MST={yt:-14,calm:-18};
-function lufs(L,R){const kw=x=>{const y=new Float32Array(x.length);let x1=0,x2=0,y1=0,y2=0;
+function lufs(L,R){return lufsGate(lufsBlocks(L,R))}
+function lufsBlocks(L,R){const kw=x=>{const y=new Float32Array(x.length);let x1=0,x2=0,y1=0,y2=0;
     for(let i=0;i<x.length;i++){const v=1.53512485958697*x[i]-2.69169618940638*x1+1.19839281085285*x2+1.69065929318241*y1-.73248077421585*y2;x2=x1;x1=x[i];y2=y1;y1=v;y[i]=v}
     x1=x2=y1=y2=0;for(let i=0;i<y.length;i++){const xi=y[i];const v=xi-2*x1+x2+1.99004745483398*y1-.99007225036621*y2;x2=x1;x1=xi;y2=y1;y1=v;y[i]=v}return y};
   const a=kw(L),b=kw(R);const bl=Math.round(.4*SR),hop=Math.round(.1*SR);const z=[];
   for(let s=0;s+bl<=a.length;s+=hop){let m=0;for(let i=s;i<s+bl;i++)m+=a[i]*a[i]+b[i]*b[i];z.push(m/bl)}
-  const ld=m=>-.691+10*Math.log10(m+1e-20);let g=z.filter(m=>ld(m)>-70);if(!g.length)return -Infinity;
+  return z}
+function lufsGate(z){const ld=m=>-.691+10*Math.log10(m+1e-20);let g=z.filter(m=>ld(m)>-70);if(!g.length)return -Infinity;
   const rel=ld(g.reduce((p,q)=>p+q,0)/g.length)-10;g=g.filter(m=>ld(m)>rel);return ld(g.reduce((p,q)=>p+q,0)/g.length)}
 async function measureMaster(song,cfg){song.mgain=1;const tgt=MST[cfg.mst];if(tgt===undefined)return;
-  const len=Math.min(30,song.dur);const s0=Math.max(0,Math.min(song.dur*.4,song.dur-len));
-  const [L,R]=await renderRange(song,Object.assign({},cfg,{solo:null,fin:0,fout:0}),s0,s0+len);
-  const lu=lufs(L,R);if(!isFinite(lu))return;song.lufs0=lu;song.mgain=clamp(Math.pow(10,(tgt+1-lu)/20),.2,8)} // +1 dB: limitatorul final mai ia ~1 dB
+  const D=song.dur,n=D>120?8:1,len=n>1?6:Math.min(30,D),cr=Object.assign({},cfg,{solo:null,fin:0,fout:0});let z=[];
+  for(let k=0;k<n;k++){const s0=n>1?Math.max(0,Math.min(D-len,D*(k+.5)/n-len/2)):Math.max(0,Math.min(D*.4,D-len));const [L,R]=await renderRange(song,cr,s0,s0+len);z=z.concat(lufsBlocks(L,R))}
+  const lu=lufsGate(z);if(!isFinite(lu))return;song.lufs0=lu;song.mgain=clamp(Math.pow(10,(tgt+1-lu)/20),.2,8)} // +1 dB: limitatorul final mai ia ~1 dB
 
 const CAL={"piano":0.708,"feltpiano":0.752,"rhodes":0.557,"wurli":0.671,"organ":1.529,"churchorgan":1.026,"harpsichord":2.483,"celesta":0.716,"accordion":2.228,"musicbox":0.761,"glock":0.891,"vibes":0.545,"marimba":0.87,"xylo":1.466,"kalimba":0.788,"handpan":0.415,"steeldrum":1.077,"tubular":0.607,"bowl":0.332,"crystalbowl":0.335,"guitar":1.77,"nylon":1.35,"eguitar":1.486,"harp":1.37,"koto":2.21,"ukulele":2.496,"banjo":3.338,"sitar":3.222,"tambal":2.68,"oud":2.072,"pizz":2.091,"strings":1.855,"violin":1.72,"cello":1.615,"tremstr":2.732,"flute":0.707,"panflute":0.683,"shakuhachi":0.77,"ocarina":0.595,"whistle":0.956,"clarinet":1.22,"oboe":2.552,"sax":1.762,"trumpet":2.881,"horn":2.797,"brass":3.876,"choiraah":1.02,"choirooh":0.998,"warmpad":1.846,"glasspad":0.913,"darkpad":1.26,"airpad":0.511,"lead":1.625,"pluck":7.078,"supersaw":4.675,"chip":2.908,"arpsynth":6.775,"subbass":0.302,"upright":0.597,"ebass":1.236,"synthbass":1.87,"bass808":0.274,"KIT_acoustic":0.409,"KIT_lofi":0.524,"KIT_electronic":0.478,"KIT_k808":0.35,"KIT_jazz":0.548,"KIT_hand":0.393,"KIT_epic":0.269,"KIT_ethnic":0.422,"KIT_chip":0.573};
 for(const id in INST){const P=INST[id];const def={piano:P.soft?.2:.22,fm:.25,modal:.2,ks:.5,osc:.2}[P.t];P.gain=(P.gain||def)*(CAL[id]||1)}
@@ -1134,32 +1136,61 @@ async function togglePlay(){if(player.playing){stopPlay();return}
 function stopPlay(){player.playing=false;if(player.ctx){player.ctx.close().catch(()=>{});player.ctx=null}$('play').textContent='▶ Ascultă';$('bar').style.width='0'}
 function drawViz(){const cv=$('viz'),g=cv.getContext('2d');const data=new Uint8Array(128);const step=()=>{g.clearRect(0,0,cv.width,cv.height);if(!player.playing||!player.an)return;player.an.getByteFrequencyData(data);const n=48,w=cv.width/n;for(let i=0;i<n;i++){const v=data[Math.floor(i*1.6)]/255;const h=Math.max(2,v*cv.height);g.fillStyle=i%2?'#7cc4b4':'#f2a541';g.fillRect(i*w+1,cv.height-h,w-2,h)}requestAnimationFrame(step)};step()}
 
-const effTotal=c=>c.loopx&&c.loopx!=='loop'?Math.max(c.dur,+c.loopx):c.dur;
+const effTotal=c=>c.loopx&&c.loopx!=='loop'?Math.max(c.dur,+String(c.loopx).replace('m','')):c.dur;
 const slug=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9]+/g,'_').replace(/^_|_$/g,'').toLowerCase();
 const fileBase=c=>slug(STYLES[c.style].n)+'_'+c.seed+(c.loopx==='loop'?'_bucla':c.loopx?'_'+Math.round(effTotal(c)/3600)+'h':'');
 async function writeOut(fmt,total,getChunk,onProg,br){
   let enc=null;const parts=[];if(fmt==='wav')parts.push(wavHeader(Math.round(total*SR)));else enc=await makeEncoder(fmt,br);
   for(let s=0;s<total;s+=60){const e=Math.min(total,s+60);const [L,R]=await getChunk(s,e);if(enc)await enc.push(L,R);else parts.push(toPCM(L,R));if(onProg)onProg(e/total);await new Promise(r=>setTimeout(r,0))}
   return enc?await enc.done():new Blob(parts,{type:'audio/wav'})}
-/* Piesă normală, buclă perfectă (coada se topește în început) sau buclă repetată până la 10 ore */
+/* Piesă normală, buclă perfectă (coada se topește în început), buclă repetată sau piese diferite legate (m3600…) */
+const lxSec=c=>c.loopx&&c.loopx!=='loop'?+String(c.loopx).replace('m',''):0;
+const isMulti=c=>/^m/.test(c.loopx||'');
+function multiPlan(c){const T=lxSec(c),X=8,N=Math.max(2,Math.ceil(T/600));return {T,X,N,D:(T-X)/N+X}}
+/* Masteringul pe toată piesa: randăm toată piesa o dată (în bucăți de 60 s), măsurăm LUFS pe tot, apoi corectăm volumul */
+async function renderWhole(song,cfg,D,onProg,post){const N=Math.round(D*SR);const QL=new Int16Array(N),QR=new Int16Array(N);let z=[];
+  for(let s=0;s<D;s+=60){const e=Math.min(D,s+60);let [L,R]=await renderRange(song,cfg,s,e);if(post)[L,R]=post(L,R,s);z=z.concat(lufsBlocks(L,R));const o=Math.round(s*SR);
+    for(let i=0;i<L.length&&o+i<N;i++){QL[o+i]=clamp(L[i],-1,1)*32767;QR[o+i]=clamp(R[i],-1,1)*32767}if(onProg)onProg(e/D);await new Promise(r=>setTimeout(r,0))}
+  return {QL,QR,N,lu:lufsGate(z)}}
+function fixGain(cfg,lu){const tgt=MST[cfg.mst];return tgt===undefined||!isFinite(lu)?1:clamp(Math.pow(10,(tgt-lu)/20),.25,2.5)}
+/* limitator blând după corecție: sub 0,8 nu atinge nimic, peste se apropie lin de 0,95 (≈ −0,5 dBFS) */
+const softLim=x=>{const a=Math.abs(x);return a<=.8?x:Math.sign(x)*(.8+.15*Math.tanh((a-.8)/.15))};
 async function buildOutput(cfg,fmt,onProg,opt={}){
-  const lx=cfg.loopx,D=cfg.dur;let song=opt.song;
-  if(!lx){if(!song){song=buildSong(cfg);await prepSong(song,cfg)}const cr=opt.solo?Object.assign({},cfg,{solo:opt.solo}):cfg;
-    return writeOut(fmt,D,(s,e)=>renderRange(song,cr,s,e),onProg,opt.br)}
+  const lx=cfg.loopx,D=cfg.dur;let song=opt.song;const P=f=>p=>onProg&&onProg(f(p));
+  if(isMulti(cfg)&&!opt.solo)return buildMulti(cfg,fmt,onProg,opt);
+  if(!lx){if(!song){song=buildSong(cfg);await prepSong(song,cfg)}
+    if(opt.solo){const cr=Object.assign({},cfg,{solo:opt.solo}),g=song.mfix||1;return writeOut(fmt,D,async(s,e)=>{const [L,R]=await renderRange(song,cr,s,e);for(let i=0;i<L.length;i++){L[i]*=g;R[i]*=g}return [L,R]},onProg,opt.br)}
+    const W=await renderWhole(song,cfg,D,P(p=>p*.85));const g=fixGain(cfg,W.lu);song.mfix=g;song.lufsFull=W.lu;
+    return writeOut(fmt,D,async(s,e)=>{const a0=Math.round(s*SR),n=Math.min(W.N,Math.round(e*SR))-a0;const L=new Float32Array(n),R=new Float32Array(n);
+      for(let i=0;i<n;i++){L[i]=softLim(W.QL[a0+i]/32767*g);R[i]=softLim(W.QR[a0+i]/32767*g)}return [L,R]},P(p=>.85+.15*p),opt.br)}
   const X=Math.min(8,D/4);const cl=Object.assign({},cfg,{dur:D+X,fin:0,fout:0});
   if(!song){song=buildSong(cl);await prepSong(song,cl)}
   const cr=opt.solo?Object.assign({},cl,{solo:opt.solo}):cl;
   const [TL,TR]=await renderRange(song,cr,D,D+X);const XN=TL.length;
   const xf=(L,R,s)=>{const i0=Math.round(s*SR);for(let i=0;i<L.length&&i0+i<XN;i++){const w=(i0+i)/XN,a=Math.sin(Math.PI/2*w),b=Math.cos(Math.PI/2*w);L[i]=L[i]*a+TL[i0+i]*b;R[i]=R[i]*a+TR[i0+i]*b}return [L,R]};
   const total=effTotal(cfg);
-  if(total<=D)return writeOut(fmt,D,async(s,e)=>{const [L,R]=await renderRange(song,cr,s,e);return xf(L,R,s)},onProg,opt.br);
-  const N=Math.round(D*SR);const QL=new Int16Array(N),QR=new Int16Array(N);
-  for(let s=0;s<D;s+=60){const e=Math.min(D,s+60);let [L,R]=await renderRange(song,cr,s,e);[L,R]=xf(L,R,s);const o=Math.round(s*SR);
-    for(let i=0;i<L.length&&o+i<N;i++){QL[o+i]=clamp(L[i],-1,1)*32767;QR[o+i]=clamp(R[i],-1,1)*32767}if(onProg)onProg(e/D*.55);await new Promise(r=>setTimeout(r,0))}
-  const fin=cfg.fin,fout=Math.min(cfg.fout,60);
+  const W=await renderWhole(song,cr,D,P(p=>p*(total<=D?.85:.55)),xf);
+  const g=opt.solo?(song.mfix||1):fixGain(cfg,W.lu);if(!opt.solo){song.mfix=g;song.lufsFull=W.lu}const N=W.N;
+  const fin=total<=D?0:cfg.fin,fout=total<=D?0:Math.min(cfg.fout,60);
   return writeOut(fmt,total,async(s,e)=>{const a0=Math.round(s*SR),n=Math.round(e*SR)-a0;const L=new Float32Array(n),R=new Float32Array(n);
-    for(let i=0;i<n;i++){const j=(a0+i)%N;const t=(a0+i)/SR;let g=1;if(fin>0&&t<fin)g=Math.sin(Math.PI/2*t/fin);if(fout>0&&t>total-fout)g*=Math.max(0,Math.sin(Math.PI/2*(total-t)/fout));L[i]=QL[j]/32767*g;R[i]=QR[j]/32767*g}
-    return [L,R]},p=>onProg&&onProg(.55+.45*p),opt.br||(total>7200?96000:undefined))}
+    for(let i=0;i<n;i++){const j=(a0+i)%N;const t=(a0+i)/SR;let gg=g;if(fin>0&&t<fin)gg*=Math.sin(Math.PI/2*t/fin);if(fout>0&&t>total-fout)gg*=Math.max(0,Math.sin(Math.PI/2*(total-t)/fout));L[i]=softLim(W.QL[j]/32767*gg);R[i]=softLim(W.QR[j]/32767*gg)}
+    return [L,R]},P(p=>(total<=D?.85+.15*p:.55+.45*p)),opt.br||(total>7200?96000:undefined))}
+/* 1–3 ore din piese DIFERITE: același stil, altă melodie (alt seed) la fiecare ~10 min, fiecare cu masteringul ei pe toată piesa,
+   legate cu trecere lină de 8 s. Se randează din mers, câte una (în memorie stau cel mult 2 piese). */
+function multiCfgs(cfg){const pl=multiPlan(cfg),auto=$('key').value==='auto';const out=[];
+  for(let i=0;i<pl.N;i++){const seed=i?((cfg.seed+i*7919)%99000)+1:cfg.seed;const key=auto&&i?Math.floor(mulberry32(seed+5)()*12):cfg.key;out.push(Object.assign({},cfg,{seed,key,dur:pl.D,fin:0,fout:0,loopx:''}))}
+  return out}
+async function buildMulti(cfg,fmt,onProg,opt={}){const pl=multiPlan(cfg),{T,X,N,D}=pl,step=D-X,cfgs=multiCfgs(cfg);const cache={};
+  const piece=async i=>{if(!cache[i]){for(const k in cache)if(+k<i-1)delete cache[k];const c=cfgs[i];const sg=buildSong(c);await prepSong(sg,c);
+      const W=await renderWhole(sg,c,D);cache[i]={W,g:fixGain(c,W.lu)}}return cache[i]};
+  const fin=cfg.fin,fout=Math.min(cfg.fout,60);
+  return writeOut(fmt,T,async(s,e)=>{const a0=Math.round(s*SR),n=Math.round(e*SR)-a0;const L=new Float32Array(n),R=new Float32Array(n);
+    const i1=Math.min(N-1,Math.floor(s/step)),i2=Math.min(N-1,Math.floor(e/step));for(let i=Math.max(0,i1-1);i<=i2;i++)await piece(i);
+    for(let k=0;k<n;k++){const t=(a0+k)/SR;let i=Math.min(N-1,Math.floor(t/step));let a=0,b=0;
+      const add=(j,w)=>{const p=cache[j];if(!p)return;const q=Math.round((t-j*step)*SR);if(q<0||q>=p.W.N)return;a+=p.W.QL[q]/32767*p.g*w;b+=p.W.QR[q]/32767*p.g*w};
+      const u=t-i*step;if(i>0&&u<X){const w=u/X;add(i-1,Math.cos(Math.PI/2*w));add(i,Math.sin(Math.PI/2*w))}else add(i,1);
+      let gg=1;if(fin>0&&t<fin)gg=Math.sin(Math.PI/2*t/fin);if(fout>0&&t>T-fout)gg*=Math.max(0,Math.sin(Math.PI/2*(T-t)/fout));L[k]=softLim(a*gg);R[k]=softLim(b*gg)}
+    return [L,R]},onProg,opt.br||(T>7200?96000:undefined))}
 function progFn(btn,t0,pre=''){return pr=>{$('bar').style.width=(pr*100)+'%';const el=(performance.now()-t0)/1000;const eta=pr>0?el/pr-el:0;btn.textContent=`⏳ ${pre}${Math.round(pr*100)}% · ~${eta>90?Math.ceil(eta/60)+' min':Math.ceil(eta)+' s'}`}}
 async function saveBlob(blob,fname){
   if(DL){await DL.save({filename:fname,data:blob});toast('Fișier salvat: '+fname)}
@@ -1334,7 +1365,7 @@ function mzPickStyle(tema){const tn=mzNorm(tema),faraTobe=/fara tobe|no drums|wi
     if((mood==='somn'||mood==='relax'||mood==='meditatie')&&[R,MD,PN].includes(s.cat))sc+=1.5;
     if(sc>bs){bs=sc;best=i}});return {id:best,score:bs}}
 function mzDur(tema){const t=mzNorm(tema);let m=t.match(/(\d+(?:[.,]\d+)?)\s*(ore|ora|hours?|h)\b/);if(m)return Math.round(parseFloat(m[1].replace(',','.'))*3600);m=t.match(/(\d+)\s*(minute|minut|min|minutes?)\b/);if(m)return +m[1]*60;m=t.match(/(\d+)\s*(secunde|sec|s)\b/);if(m)return +m[1];return 0}
-function mzSetDur(sec){const sel=$('dur');const opts=[...sel.options].map(o=>+o.value);if(sec>600){const lx=sec>=9000?'10800':sec>=5400?'7200':'3600';sel.value=String(opts.includes(600)?600:opts.filter(v=>v<=600).pop());$('loopx').value=lx;return}
+function mzSetDur(sec){const sel=$('dur');const opts=[...sel.options].map(o=>+o.value);if(sec>600){const lx=sec>=9000?'m10800':sec>=5400?'m7200':'m3600';sel.value=String(opts.includes(600)?600:opts.filter(v=>v<=600).pop());$('loopx').value=lx;return}
   $('loopx').value='';const near=opts.reduce((a,b)=>Math.abs(b-sec)<Math.abs(a-sec)?b:a,opts[0]);sel.value=String(near)}
 function mzMood(tema){const t=mzNorm(tema);return /somn|sleep|dorm|adorm|leagan|lullaby|noapte/.test(t)?'somn':/medit|yoga|spa|tibetan|bol/.test(t)?'meditatie':/studiu|study|focus|concentr|lucru|work/.test(t)?'studiu':/epic|energ|rapid|dans|party|joc|gaming|sport|vesel|happy|upbeat/.test(t)?'energic':'relax'}
 async function mzRun(alt){
@@ -1361,7 +1392,7 @@ async function mzRun(alt){
         return `Natură: ${act.join(', ')||'fără'}${act.length?' (sub muzică)':''}. Frecvență: ${HZ[$('hz').value]||'fără'}.`}),
       mzStep('mix',async()=>{const want=mzDur(tema);if(want)mzSetDur(want);const long=+$('dur').value>=600||!!$('loopx').value&&$('loopx').value!=='loop';
         $('mst').value=mood==='somn'||mood==='meditatie'?'calm':'yt';$('rev').value=mood==='somn'||mood==='meditatie'?75:mood==='energic'?30:55;$('fin').value=long?5:3;$('fout').value=long?20:6;
-        const lx=$('loopx').value;return `Mastering ${$('mst').value==='calm'?'liniștit (−18 LUFS)':'YouTube (−14 LUFS)'}, reverb ${$('rev').value}%, fade ${$('fin').value}/${$('fout').value} s. Durata: ${$('dur').selectedOptions[0].textContent}${lx&&lx!=='loop'?', repetată până la '+(+lx/3600)+' ore':''}.`})
+        const lx=$('loopx').value;return `Mastering ${$('mst').value==='calm'?'liniștit (−18 LUFS)':'YouTube (−14 LUFS)'}, reverb ${$('rev').value}%, fade ${$('fin').value}/${$('fout').value} s. Durata: ${$('dur').selectedOptions[0].textContent}${/^m/.test(lx)?`, ${multiPlan({loopx:lx}).N} piese diferite (alt seed fiecare) legate până la ${+lx.slice(1)/3600} ore`:lx&&lx!=='loop'?', repetată până la '+(+lx/3600)+' ore':''}. Volumul e reglat pe toată piesa la descărcare.`})
     ]);
     onChange();
     let round=0,rep;
@@ -1381,7 +1412,7 @@ async function mzQc(){let rep={};await mzStep('qc',async()=>{const cfg=readCfg()
     const D=song.dur,W=Math.min(20,D),items=[],add=(l,t)=>items.push((l==='ok'?'✅ ':l==='warn'?'⚠️ ':'❌ ')+t);
     const wins=[[0,W],[Math.max(0,D*.45),Math.min(D,D*.45+Math.min(30,D))],[Math.max(0,D-W),D]];const bufs=[];for(const [a,b] of wins)bufs.push(await renderRange(song,cfg,a,b));
     const [ML,MR]=bufs[1];const lu=lufs(ML,MR),tgt=MST[cfg.mst];
-    if(tgt!==undefined&&isFinite(lu)){const d=lu-tgt;add(Math.abs(d)<=2?'ok':Math.abs(d)<=4?'warn':'err',`Volum ${lu.toFixed(1)} LUFS (ținta ${tgt}).`);if(Math.abs(d)>4)rep.err=1}else if(isFinite(lu))add('ok',`Volum ${lu.toFixed(1)} LUFS.`);
+    if(tgt!==undefined&&isFinite(lu)){const d=lu-tgt;add(Math.abs(d)<=4?'ok':'warn',`Volum la mijloc ${lu.toFixed(1)} LUFS (ținta ${tgt}).`+(Math.abs(d)>1?' La descărcare, masteringul măsoară toată piesa și aduce volumul exact la țintă.':''))}else if(isFinite(lu))add('ok',`Volum ${lu.toFixed(1)} LUFS.`);
     let pk=0,clipN=0,n=0;for(const [L,R] of bufs)for(let i=0;i<L.length;i++){const v=Math.max(Math.abs(L[i]),Math.abs(R[i]));if(v>pk)pk=v;if(v>=.985)clipN++;n++}
     const pdb=20*Math.log10(pk+1e-9);rep.clip=clipN/n>0.0005;add(rep.clip?'warn':'ok',`Vârf ${pdb.toFixed(1)} dBFS${rep.clip?`, ${(clipN/n*100).toFixed(2)}% eșantioane la limită (distorsiune)`:''}.`);
     let sil=0;wins.forEach(([a],wi)=>{const [L,R]=bufs[wi];const bl=Math.round(SR*.1);let q=0;for(let s=0;s+bl<=L.length;s+=bl){const tAbs=a+s/SR;if(tAbs<cfg.fin+1||tAbs>D-cfg.fout-1){q=0;continue}let e=0;for(let i=s;i<s+bl;i++)e+=L[i]*L[i]+R[i]*R[i];const db=10*Math.log10(e/(2*bl)+1e-12);if(db<-50){q++;if(q===30)sil++}else q=0}});
@@ -1394,7 +1425,7 @@ async function mzQc(){let rep={};await mzStep('qc',async()=>{const cfg=readCfg()
       const bars={};for(const e of song.ev){if(e.r!=='me')continue;const b=Math.floor(e.t/song.bar);(bars[b]=bars[b]||[]).push(((e.m%12)+12)%12)}
       const sig=Object.values(bars).map(a=>a.join(','));const uniq=new Set(sig).size;const v=sig.length?uniq/sig.length:1;rep.lowVar=sig.length>8&&v<.25;
       add(rep.lowVar?'warn':'ok',sig.length?`Varietate melodică ${Math.round(v*100)}% (${uniq} fraze diferite din ${sig.length} măsuri cu melodie)${rep.lowVar?': se repetă prea mult':''}.`:'Piesa nu are melodie (doar acorduri și fundal).')}
-    const tot=effTotal(cfg),times=tot/cfg.dur;if(times>1.01)add(times>6?'warn':'ok',`Bucla de ${Math.round(cfg.dur/60)} min se repetă de ${Math.ceil(times)} ori până la ${(tot/3600).toFixed(1)} ore${times>6?'. YouTube poate vedea asta drept conținut repetitiv; pentru 3 ore, fabrica face piese diferite cu Lyria.':'.'}`);
+    const tot=effTotal(cfg),times=tot/cfg.dur;if(isMulti(cfg)){const pl=multiPlan(cfg);add('ok',`${pl.N} piese diferite de câte ${Math.round(pl.D/60)} min, legate lin, până la ${(tot/3600).toFixed(1)} ore: nu e o buclă repetată. Fiecare are masteringul ei pe toată piesa.`)}else if(times>1.01)add(times>6?'warn':'ok',`Bucla de ${Math.round(cfg.dur/60)} min se repetă de ${Math.ceil(times)} ori până la ${(tot/3600).toFixed(1)} ore${times>6?'. YouTube poate vedea asta drept conținut repetitiv; pentru 3 ore, fabrica face piese diferite cu Lyria.':'.'}`);
     const want=mzDur($('mzTema').value);if(want)add(Math.abs(tot-want)<=Math.max(30,want*.1)?'ok':'warn',`Durata ${tot>=3600?(tot/3600).toFixed(1)+' ore':Math.round(tot/60)+' min'} (cerută: ${want>=3600?(want/3600).toFixed(1)+' ore':Math.round(want/60)+' min'}).`);
     const ne=items.filter(x=>x.startsWith('❌')).length,nw=items.filter(x=>x.startsWith('⚠')).length;rep.score=Math.max(0,100-ne*20-nw*7);
     return `Scor ${rep.score}/100 · ${ne} probleme · ${nw} atenționări\n`+items.join('\n')});return rep}
