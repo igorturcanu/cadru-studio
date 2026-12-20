@@ -175,6 +175,48 @@ details.sc[open] summary{margin-bottom:8px}
 .cost{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;color:var(--rec);border:1px solid color-mix(in srgb,var(--rec) 50%,var(--line))}
 .free{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 50%,var(--line))}
 .confirm{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:color-mix(in srgb,var(--rec) 10%,var(--panel2));border:1px solid color-mix(in srgb,var(--rec) 40%,var(--line));border-radius:8px;padding:8px 10px;font-size:13px}
+/* Echipa de agenți */
+.aghero{border-color:color-mix(in srgb,#7c3aed 55%,var(--line));background:linear-gradient(160deg,color-mix(in srgb,#7c3aed 10%,var(--panel)),var(--panel) 55%)}
+.agcrew{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.agent{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:7px;align-content:start;min-width:0}
+.agent[data-st="lucreaza"]{border-color:var(--accent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)}
+.agent[data-st="astept"]{border-color:#a855f7}
+.agent[data-st="eroare"]{border-color:var(--rec)}
+.agent .hd{display:flex;gap:9px;align-items:center;min-width:0}
+.agent .av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:17px;color:#fff}
+.agent .nm{min-width:0;flex:1}
+.agent .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agent .nm span{font-size:11px;color:var(--muted)}
+.agent .out{font-size:12px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:7px;max-height:130px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+.agent[data-type="controlor"]{grid-column:1/-1}
+.agent[data-type="controlor"] .out{max-height:360px}
+.agent .acts{display:flex;gap:5px;flex-wrap:wrap}
+.agent .acts button{padding:4px 8px;font-size:12px}
+.agent .notes{font-size:11px;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.lucreaza{color:var(--accent)} .pill.gata,.pill.aprobat{color:var(--ok)} .pill.astept{color:#a855f7} .pill.eroare{color:var(--rec)} .pill.refa{color:#e0a800}
+.pill.lucreaza::before{animation:agpulse 1s infinite alternate}
+@keyframes agpulse{from{opacity:.3}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.pill.lucreaza::before{animation:none}}
+.aglog{display:grid;gap:6px;max-height:420px;overflow:auto;align-content:start}
+.aglog .m{font-size:12.5px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+.aglog .m b{font-weight:600}
+.aglog .m.tu{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
+.aglog .m small{color:var(--muted);font-family:var(--f-mono);font-size:10.5px;margin-left:6px}
+.agsb{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.agsb .sc{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px;display:grid;gap:6px;min-width:0}
+.agsb .th{aspect-ratio:16/9;border-radius:7px;background:var(--panel) center/cover no-repeat;border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);font-size:12px;overflow:hidden}
+.agsb .th video{width:100%;height:100%;object-fit:cover}
+.agsb textarea{min-height:54px;font-size:12px}
+.agfx{display:flex;flex-wrap:wrap;gap:6px}
+.agfx span{font-size:12px;padding:4px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--line)}
+.agdep{grid-column:1/-1;display:flex;gap:10px;align-items:baseline;margin-top:6px;padding-bottom:3px;border-bottom:1px solid var(--line)}
+.agdep b{font-family:var(--f-display);font-weight:500;font-size:13px}
+.agdep a{margin-left:auto}
+.agfaq{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel2)}
+.agfaq summary{cursor:pointer;font-weight:600}
+.agfaq p{margin:6px 0 0;color:var(--muted)}
 .howto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:13px}
 .howto div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px}
 .howto b{color:var(--accent);font-family:var(--f-mono);font-weight:500;margin-right:4px}
@@ -219,6 +261,7 @@ td.w{color:var(--muted);white-space:nowrap}
     <div class="logo"><i></i>Cadru <small>studio video</small></div>
     <nav class="tabs" aria-label="Secțiuni">
       <a href="#creeaza" data-view="creeaza">Creează</a>
+      <a href="#agenti" data-view="agenti">Agenți</a>
       <a href="#montaj" data-view="montaj">Montaj</a>
       <a href="#scenarii" data-view="scenarii">Scenarii</a>
       <a href="#miniaturi" data-view="miniaturi">Miniaturi</a>
@@ -602,6 +645,91 @@ td.w{color:var(--muted);white-space:nowrap}
 </main>
 
 <!-- VIDEO AI 4K -->
+<main class="view wrap" id="v-agenti" hidden>
+  <div class="aigrid">
+    <section class="panel wide aghero">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2>Echipa de agenți</h2><span class="kind" id="agAi">AI: verific…</span><span class="free">poze și muzică gratuite</span><span class="cost">clipuri AI costă (fal.ai)</span></div>
+      <p class="note" style="margin:0;font-size:13px">Îți faci o echipă de agenți specializați, fiecare cu treaba lui, și regizezi toată producția deodată. Scenariul, personajele, locurile, culorile, muzica și fiecare scenă avansează <b>în paralel</b>. Fiecare departament (scriere, regie, imagine, sunet, post-producție, miniaturi, publicare, calitate, arhivă) are agentul lui. Toți lucrează din aceeași memorie, își spun unul altuia ce s-a schimbat, iar tu aprobi ce intră în film. La final, Controlorul de calitate verifică pozele, muzica, montajul și exportul 4K și îți dă un raport.</p>
+      <div class="howto">
+        <div><b>1</b>Alegi tipul proiectului. Echipa potrivită se formează singură; poți adăuga sau scoate agenți.</div>
+        <div><b>2</b>Scrii ideea și, dacă vrei, completezi Memoria comună (personaje, locuri, reguli).</div>
+        <div><b>3</b>Apeși „Pornește echipa”. Dai note fiecărui agent, aprobi rezultatele și exporți în 4K.</div>
+      </div>
+      <label class="f">Ideea ta (câteva fraze, în orice limbă)<textarea id="agIdea" style="min-height:70px">O fetiță găsește în podul bunicii un aparat de fotografiat vechi. Fiecare poză pe care o face o duce într-un anotimp al copilăriei bunicii. La final, cele două se întâlnesc într-o fotografie de familie.</textarea></label>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
+        <label class="f">Tipul proiectului<select id="agTpl"></select></label>
+        <label class="f">Format<select id="agFmt"><option value="16:9">16:9 YouTube</option><option value="9:16">9:16 Shorts / Reels / TikTok</option><option value="1:1">1:1 pătrat</option></select></label>
+        <label class="f">Calitate export<select id="agQual"><option value="2160" selected>4K (3840×2160)</option><option value="1080">1080p</option></select></label>
+        <label class="f">Scene<select id="agN"><option>4</option><option selected>6</option><option>8</option><option>10</option><option>12</option></select></label>
+        <label class="f">Cadrele scenelor<select id="agMode"><option value="poze">Poze gratuite (Openverse)</option><option value="ai">Clipuri AI (modelul din Video AI 4K)</option></select></label>
+        <label class="f">Limba textelor<select id="agLang"><option>română</option><option>English</option><option>русский</option><option>italiano</option><option>español</option></select></label>
+      </div>
+      <div class="checks"><label><input type="checkbox" id="agApprove"> Aprob eu fiecare rezultat (agenții așteaptă „✓ Aprobă” de la tine)</label><label><input type="checkbox" id="agSubs" checked> Textul scenei ca subtitrare</label></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="create" id="agGo">▶ Pornește echipa</button>
+        <button id="agStop" disabled>■ Oprește</button>
+        <button id="agFab" title="Ia tema zilei din programul fabricii de pe canal (program-fabrica.json)">🏭 Tema zilei din fabrică</button>
+        <button id="agReset" title="Golește rezultatele, păstrează echipa și memoria">↺ Proiect nou</button>
+        <span class="note" id="agNote" role="status"></span>
+      </div>
+    </section>
+
+    <section class="panel wide">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2>Echipa ta</h2><span class="note" id="agCrewNote"></span><span class="spacer"></span><button id="agAddBtn">＋ Agent nou</button></div>
+      <div id="agAddBox" class="step" hidden>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">
+          <label class="f">Rolul<select id="agAddType"></select></label>
+          <label class="f">Numele agentului<input type="text" id="agAddName" placeholder="ex. Mara"></label>
+        </div>
+        <label class="f" id="agAddInstrBox">Ce face (pentru un agent personalizat: rolul și ce să predea)<textarea id="agAddInstr" style="min-height:56px" placeholder="ex. Ești director de imagine. Pentru fiecare scenă propune unghiul, obiectivul și lumina, ca listă scurtă."></textarea></label>
+        <div style="display:flex;gap:8px"><button class="primary" id="agAddOk">Adaugă în echipă</button><button class="ghost" id="agAddCancel">Renunță</button></div>
+      </div>
+      <div class="agcrew" id="agCrew"></div>
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;gap:8px;align-items:center"><h2>Memoria comună</h2><span class="kind">toți agenții o citesc</span></div>
+      <p class="note" style="margin:0">Aici țin agenții deciziile proiectului, ca personajul principal să arate la fel în fiecare scenă și stilul să nu se schimbe. Poți scrie tu, sau o completează Casting, Designul de producție și Coloristul.</p>
+      <label class="f">Personaje<textarea id="agMemPers" data-mem="personaje" placeholder="ex. Ana, 9 ani, păr castaniu în codițe, pulover galben…"></textarea></label>
+      <label class="f">Locuri<textarea id="agMemLoc" data-mem="locatii" placeholder="ex. podul bunicii: grinzi de lemn, praf în lumina ferestrei…"></textarea></label>
+      <label class="f">Stil vizual și culori<textarea id="agMemStil" data-mem="stil" placeholder="ex. lumină caldă de după-amiază, culori pastel, film de 35 mm"></textarea></label>
+      <label class="f">Reguli (ce trebuie și ce nu)<textarea id="agMemReg" data-mem="reguli" placeholder="ex. fără text pe ecran, fără violență, final optimist"></textarea></label>
+      <label class="f">Cuvinte pentru poze, în engleză (opțional)<input type="text" id="agMemKw" data-mem="kw" placeholder="ex. old attic, vintage camera, autumn village"></label>
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;gap:8px;align-items:center"><h2>Discuția echipei</h2><span class="spacer"></span><button class="ghost" id="agLogClear" style="font-size:12px">Golește</button></div>
+      <p class="note" style="margin:0">Agenții își spun aici ce au terminat și ce s-a schimbat. O notă dată unui agent rămâne la el; dacă schimbarea contează pentru ceilalți, ei află de aici.</p>
+      <div class="aglog" id="agLog" aria-live="polite"></div>
+    </section>
+
+    <section class="panel wide">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2>Storyboard</h2><span class="note" id="agSbNote">Scenele apar aici după ce Regizorul le scrie. Le poți edita înainte să le facă agenții de scenă.</span></div>
+      <div class="agsb" id="agSb"></div>
+    </section>
+
+    <section class="panel wide">
+      <h2>Efecte disponibile pentru echipă</h2>
+      <p class="note" style="margin:0">Coloristul și agentul de Tranziții aleg din acestea; le poți schimba și tu, pe fiecare clip, în Montaj → Proprietăți.</p>
+      <div class="agfx" id="agFx"></div>
+    </section>
+
+    <section class="panel wide">
+      <h2>Echipa, pe scurt</h2>
+      <details class="agfaq"><summary>Câți agenți pot rula deodată?</summary><p>Câți îți trebuie. Agenții care nu depind unul de altul lucrează în același timp: Casting, Designul de producție, Coloristul și Compozitorul pornesc împreună, iar agenții de scenă își împart scenele și le fac în paralel.</p></details>
+      <details class="agfaq"><summary>Trebuie să folosesc roluri fixe?</summary><p>Nu. Șablonul îți dă un punct de plecare (film, micro-dramă, reclame, video relaxant, YouTube explicativ), dar poți adăuga orice rol, inclusiv agenți personalizați cu instrucțiunile tale.</p></details>
+      <details class="agfaq"><summary>Cum rămân agenții consecvenți între ei?</summary><p>Toți citesc aceeași Memorie comună. Când un agent aprobat schimbă ceva (de exemplu personajele), scrie în Discuția echipei, iar agenții care depind de el sunt marcați „de refăcut”.</p></details>
+      <details class="agfaq"><summary>Dacă dau o notă unui agent, îi afectează pe ceilalți?</summary><p>Nota rămâne la agentul căruia i-ai dat-o. Când el reface treaba, cei care depind de rezultatul lui află și pot reface și ei, apăsând din nou „Pornește echipa”.</p></details>
+      <details class="agfaq"><summary>Lucrează agenții cât timp fac altceva?</summary><p>Da, cât timp pagina e deschisă. Poți merge în alt tab al aplicației; când te întorci, rezultatele sunt aici. Dacă reîncarci pagina, echipa și memoria rămân, dar pozele și clipurile trebuie refăcute.</p></details>
+      <details class="agfaq"><summary>Echipa lucrează singură?</summary><p>Nu decizi doar dacă vrei. Bifează „Aprob eu fiecare rezultat” și niciun agent nu predă mai departe fără „✓ Aprobă” de la tine. Montajul și exportul le pornești tot tu.</p></details>
+      <details class="agfaq"><summary>De ce au nevoie agenții ca să scrie?</summary><p>Scenaristul, Regizorul, Casting și ceilalți agenți care scriu folosesc Claude (când deschizi Cadru în claude.ai) sau cheia ta Groq gratuită (Scenarii → Cheia ta AI). Fără ele, echipa merge simplificat: împarte ideea în scene și caută poze și muzică gratuite.</p></details>
+      <details class="agfaq"><summary>Cine verifică calitatea?</summary><p>Fiecare agent de scenă își verifică singur pozele înainte să le predea (lumină, claritate, culori, ceață) și le respinge pe cele slabe. La final, Controlorul de calitate verifică tot: pozele (și dublurile, rezoluția, forma), muzica (volum, pauze de liniște, distorsiuni, de câte ori se repetă), montajul (subtitrări prea rapide, cadre identice), exportul 4K, textele și miniatura. Dă un scor și trimite fiecărui agent ce are de refăcut; tu apeși „↻ Refă ce a picat”. După export, și fișierul video e verificat (rezoluție, durată, sunet). Pragurile sunt aceleași ca în fabrica de pe canal.</p></details>
+      <details class="agfaq"><summary>Se suprapune cu fabrica?</summary><p>Nu. Fabrica face singură, noaptea, clipurile din program (3 ore și Shorturi). Aici faci tu un video, cu control pe fiecare pas. Butonul „🏭 Tema zilei din fabrică” ia tema, titlul, descrierea și etichetele din programul fabricii și te avertizează dacă fabrica a făcut deja tema, ca să nu iasă de două ori.</p></details>
+      <details class="agfaq"><summary>Iese chiar 4K?</summary><p>Exportul e la 3840×2160. Claritatea reală depinde de surse: clipurile AI le poți crește la 4K în Video AI 4K, iar Finisarea îți spune ce surse sunt sub 4K.</p></details>
+    </section>
+  </div>
+</main>
+
 <main class="view wrap" id="v-videoai" hidden>
   <div class="aigrid">
     <section class="panel wide">
@@ -625,6 +753,7 @@ td.w{color:var(--muted);white-space:nowrap}
 
     <section class="panel wide" style="border-color:#a855f7">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2>▶ Totul automat</h2><span class="note">idee → scene → clipuri → muzică → titlu → montaj → export 4K</span></div>
+      <p class="note" style="margin:0">Vrei să vezi și să aprobi fiecare pas, cu verificarea calității la final? Folosește fila <a href="#agenti">Agenți</a> și alege „Clipuri AI”: folosește același model ca aici.</p>
       <label class="f">Ce film vrei (câteva fraze, în orice limbă)<textarea id="aIdea" style="min-height:70px">Un tânăr magician găsește într-o pădure veche o poartă de piatră care se aprinde. Trece prin ea și ajunge într-un oraș plutitor deasupra norilor, cu dragoni.</textarea></label>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
         <label class="f">Model<select id="aModel"></select></label>
@@ -725,6 +854,21 @@ td.w{color:var(--muted);white-space:nowrap}
     <div style="display:grid;gap:8px">
       <h1>Cum funcționează Cadru, buton cu buton</h1>
       <p>Cadru e un studio video care merge direct în browser. Încarci filmele și pozele tale, le pui pe timeline, adaugi text, voce și muzică, apoi exporți un video gata de urcat pe YouTube. Fișierele tale nu pleacă nicăieri: totul se procesează pe calculatorul tău.</p>
+    </div>
+
+    <div>
+      <h3>Agenți: o echipă de producție care lucrează în paralel</h3>
+      <p>În fila <b>Agenți</b> îți faci o echipă: Scenarist, Regizor (storyboard), Casting, Design de producție, Colorist, Compozitor, mai mulți Agenți de scenă, Tranziții și efecte, Montajist, Finisare 4K și Publicare. Alegi tipul proiectului (film scurt, micro-dramă, reclamă, video relaxant, YouTube explicativ) și echipa se formează singură; poți adăuga agenți, inclusiv agenți personalizați cu instrucțiunile tale.</p>
+      <ul>
+        <li><b>▶ Pornește echipa</b>: fiecare agent pornește imediat ce are tot ce îi trebuie, deci mai mulți lucrează în același timp. Agenții de scenă își împart scenele.</li>
+        <li><b>Memoria comună</b>: personajele, locurile, stilul și regulile pe care le citesc toți agenții, ca filmul să fie consecvent.</li>
+        <li><b>💬 Notă</b>: o notă rămâne la agentul căruia i-o dai; el reface treaba, iar cei care depind de el sunt marcați „de refăcut” și refac și ei.</li>
+        <li><b>Aprob eu fiecare rezultat</b>: niciun agent nu predă mai departe fără „✓ Aprobă”.</li>
+        <li><b>Controlor de calitate</b>: la final verifică pozele (lumină, claritate, culori, ceață, dubluri, rezoluție, formă), muzica (volum, pauze, distorsiuni, repetiții), montajul, exportul 4K, textele și miniatura, cu aceleași praguri ca fabrica. Dă un scor și „↻ Refă ce a picat”. Și fișierul exportat din Montaj e verificat (rezoluție, durată, sunet).</li>
+        <li><b>Miniaturi</b> și <b>Arhivar</b>: miniatura se face din cea mai bună poză, iar proiectul se salvează singur în Proiecte. <b>🏭 Tema zilei din fabrică</b> ia tema din programul fabricii și te avertizează dacă e deja făcută.</li>
+        <li><b>Efecte noi</b> în Montaj → Proprietăți: efecte de culoare (Oră de aur, Albastru rece, Culori vii, Visător, Film decolorat, Noir), mișcări (zoom înăuntru/în afară, panoramări) și tranziții (fade prin negru, flash alb, tăietură).</li>
+      </ul>
+      <p>Agenții care scriu folosesc Claude (în claude.ai) sau cheia ta Groq gratuită. Pozele și muzica sunt gratuite, cu licență liberă; clipurile AI costă la fal.ai, ca în Video AI 4K.</p>
     </div>
 
     <div>
@@ -998,6 +1142,13 @@ function drawSource(src, sw, sh, W, H, scale){
 }
 const BGS = [['noapte','Albastru noapte'],['cinematic','Cinematic'],['vintage','Hârtie veche'],['luminos','Luminos'],['grila','Grilă'],['culoare','Culoarea mea']];
 const LIGHT_BG = new Set(['vintage','luminos']);
+/* Efecte de culoare (folosite de Montaj și de agentul Colorist) */
+const LOOKS = [['none','Normal','none'],['cald','Oră de aur (cald)','sepia(.22) saturate(1.3) contrast(1.06) brightness(1.04)'],['rece','Albastru rece','saturate(1.05) hue-rotate(12deg) brightness(.97) contrast(1.08)'],
+  ['vibrant','Culori vii','saturate(1.6) contrast(1.12)'],['vis','Visător (moale)','brightness(1.08) contrast(.88) saturate(1.15)'],['decolorat','Film decolorat','saturate(.6) contrast(.92) brightness(1.05)'],
+  ['noir','Noir dramatic','grayscale(1) contrast(1.5) brightness(.9)'],['bw','Alb-negru','grayscale(1)'],['sepia','Sepia','sepia(.85) contrast(1.05)'],['contrast','Contrast puternic','contrast(1.35) saturate(1.25)']];
+const lookCss = id => (LOOKS.find(l => l[0] === id) || LOOKS[0])[2];
+const MOVES = [['in','Zoom lent înăuntru'],['out','Zoom lent în afară'],['pan','Panoramare →'],['panr','Panoramare ←']];
+const TRANS = [['negru','Fade prin negru'],['alb','Flash alb'],['cut','Tăietură (fără tranziție)']];
 function rnd(seed){ let x = Math.sin(seed) * 10000; return x - Math.floor(x); }
 function drawBg(ctx, style, color, local, W, H, scale){
   scale = scale || 1; const cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2 * scale;
@@ -1040,16 +1191,17 @@ function draw(t){
   const hit = clipAt(t);
   if (!hit){ g.fillStyle = '#8a8d96'; g.font = `500 ${Math.round(W*0.03)}px "IBM Plex Sans", sans-serif`; g.textAlign = 'center'; g.fillText('Timeline-ul e gol. Adaugă un material sau un card.', W/2, H/2); g.restore(); return; }
   const {c, start} = hit; const d = dur(c); const local = Math.min(d, Math.max(0, t - start)); const p = local / d;
-  const scale = c.zoom ? 1 + 0.08 * p : 1;
-  g.filter = c.filter === 'bw' ? 'grayscale(1)' : c.filter === 'sepia' ? 'sepia(.85) contrast(1.05)' : c.filter === 'contrast' ? 'contrast(1.35) saturate(1.25)' : 'none';
+  const mv = c.move || 'in'; const scale = !c.zoom ? 1 : mv === 'out' ? 1.08 - 0.08 * p : mv === 'pan' || mv === 'panr' ? 1.1 : 1 + 0.08 * p;
+  if (c.zoom && (mv === 'pan' || mv === 'panr')) g.translate((mv === 'pan' ? 0.5 - p : p - 0.5) * 0.08 * W, 0);
+  g.filter = lookCss(c.filter);
   const m = media(c.mediaId);
   if (c.kind === 'video' && m && m.el.readyState >= 2) drawSource(m.el, m.el.videoWidth, m.el.videoHeight, W, H, scale);
   else if (c.kind === 'image' && m && m.el.complete && m.el.naturalWidth) drawSource(m.el, m.el.naturalWidth, m.el.naturalHeight, W, H, scale);
   else drawBg(g, c.bg || 'culoare', c.color, local, W, H, scale);
-  g.filter = 'none';
+  g.filter = 'none'; g.setTransform(1, 0, 0, 1, 0, 0);
   if (c.anim) drawCounter(c, local, d, W, H);
   if (c.text && c.text.trim()) drawText(c, p, W, H, local);
-  if (c.fade){ const f = 0.45; const a = local < f ? 1 - local / f : (d - local) < f ? 1 - (d - local) / f : 0; if (a > 0){ g.fillStyle = `rgba(0,0,0,${Math.min(1,a)})`; g.fillRect(0, 0, W, H); } }
+  if (c.fade && c.trans !== 'cut'){ const f = 0.45; const a = local < f ? 1 - local / f : (d - local) < f ? 1 - (d - local) / f : 0; if (a > 0){ g.fillStyle = c.trans === 'alb' ? `rgba(255,255,255,${Math.min(1,a) * 0.9})` : `rgba(0,0,0,${Math.min(1,a)})`; g.fillRect(0, 0, W, H); } }
   drawBrand(t, W, H);
   g.restore();
 }
@@ -1204,12 +1356,14 @@ function renderInspector(){
         <option value="sub">Subtitrare</option><option value="titlu">Titlu mare</option><option value="karaoke">Karaoke</option></select></label>
       <label class="f">Poziție<select id="iPos"><option value="sus">Sus</option><option value="mijloc">Mijloc</option><option value="jos">Jos</option></select></label>
     </div>
-    <label class="f">Filtru<select id="iFilter"><option value="none">Normal</option><option value="bw">Alb-negru</option><option value="sepia">Sepia</option><option value="contrast">Contrast puternic</option></select></label>
+    <label class="f">Efect de culoare<select id="iFilter">${LOOKS.map(l => `<option value="${l[0]}">${l[1]}</option>`).join('')}</select></label>
+    <div class="row2"><label class="f">Mișcare<select id="iMove">${MOVES.map(l => `<option value="${l[0]}">${l[1]}</option>`).join('')}</select></label>
+      <label class="f">Tranziție<select id="iTrans">${TRANS.map(l => `<option value="${l[0]}">${l[1]}</option>`).join('')}</select></label></div>
     <div class="checks"><label><input type="checkbox" id="iFade" ${c.fade ? 'checked' : ''}> Apariție lină</label><label><input type="checkbox" id="iZoom" ${c.zoom ? 'checked' : ''}> Zoom lent</label><label><input type="checkbox" id="iAnim" ${c.anim ? 'checked' : ''}> Grafică animată</label></div>
     ${c.kind === 'video' ? `<label class="f">Volum clip <input type="range" id="iVol" min="0" max="1.5" step="0.05" value="${c.vol}"></label>` : ''}
     <div class="acts"><button id="aL">← Mută</button><button id="aR">Mută →</button><button id="aDup">Dublează</button><button class="danger" id="aDel">Șterge</button></div>
     <button class="ghost" id="aNone" style="align-self:flex-start;font-size:12px">Deselectează</button>`;
-  $('#iStyle').value = c.style; $('#iPos').value = c.pos; $('#iFilter').value = c.filter;
+  $('#iStyle').value = c.style; $('#iPos').value = c.pos; $('#iFilter').value = c.filter; $('#iMove').value = c.move || 'in'; $('#iTrans').value = c.trans || 'negru';
   const upd = () => { renderTimeline(); };
   if (c.kind === 'video'){
     $('#iIn').oninput = e => { const v = Math.max(0, +e.target.value || 0); c.in = Math.min(v, c.out - 0.1); upd(); };
@@ -1227,6 +1381,8 @@ function renderInspector(){
   $('#iStyle').onchange = e => c.style = e.target.value;
   $('#iPos').onchange = e => c.pos = e.target.value;
   $('#iFilter').onchange = e => c.filter = e.target.value;
+  $('#iMove').onchange = e => c.move = e.target.value;
+  $('#iTrans').onchange = e => c.trans = e.target.value;
   $('#iFade').onchange = e => c.fade = e.target.checked;
   $('#iZoom').onchange = e => c.zoom = e.target.checked;
   $('#iAnim').onchange = e => c.anim = e.target.checked;
@@ -1662,7 +1818,7 @@ $('#btnExport').onclick = async () => {
         doneUI(`Gata: ${rec.part} părți salvate (cadru-video-partea-01, 02…), fiecare de până la ${PART / 60} minute.`); return;
       }
       blob = part; addVideo(part, ($('#vTitle').value.trim() || 'Video Cadru') + '.' + ext); const v = $('#mVideo'); v.src = URL.createObjectURL(blob); v.hidden = false;
-      $('#mSave').hidden = false; doneUI(`Fișier ${ext.toUpperCase()}, ${(blob.size / 1048576).toFixed(1)} MB. Verifică-l mai jos, apoi salvează-l.`);
+      $('#mSave').hidden = false; doneUI(`Fișier ${ext.toUpperCase()}, ${(blob.size / 1048576).toFixed(1)} MB. Verifică-l mai jos, apoi salvează-l.`); agQcFile(blob, total());
     };
     rec.mr = mr; setTimeout(() => { if (!rec || rec.cancel) return; mr.start(1000); play(); }, 300);
   };
@@ -2253,14 +2409,472 @@ $('#aModel').innerHTML = XM.map(m => `<option value="${m.id}">${xEsc(m.name)}</o
 aUI();
 xModelUI(); xKeyUI(); for (const j of xJobs){ if (j.done && j.remoteUrl && !j.media) j.state = 'Gata. Apasă „Adu în Materiale” (linkurile fal.ai expiră după câteva zile).'; else if (!j.done && (j.status_url || j.comfyId) && !j.err) j.state = 'Întrerupt de reîncărcarea paginii.'; } renderXJobs();
 
+/* ---- Controlul calității: aceleași praguri ca fabrica (tools/fabrica.py: claritate, controleaza_piese, controlul final) ---- */
+function qcImage(el){
+  const c = document.createElement('canvas'); c.width = 384; c.height = 216; const x = c.getContext('2d', {willReadFrequently:true}); x.drawImage(el, 0, 0, 384, 216);
+  const d = x.getImageData(0, 0, 384, 216).data, N = 384 * 216, g = new Float32Array(N), mins = new Uint8Array(N); let sat = 0, sum = 0;
+  for (let i = 0, j = 0; j < N; i += 4, j++){ const r = d[i], gg = d[i + 1], b = d[i + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b); sat += mx ? (mx - mn) * 255 / mx : 0; g[j] = 0.299 * r + 0.587 * gg + 0.114 * b; sum += g[j]; mins[j] = mn; }
+  sat /= N; let lap = 0, cnt = 0;
+  for (let y = 1; y < 215; y++) for (let q = 1; q < 383; q++){ const k = y * 384 + q; lap += Math.abs(4 * g[k] - g[k - 384] - g[k + 384] - g[k - 1] - g[k + 1]); cnt++; }
+  const pct = (arr, p) => { const s = Array.from(arr).sort((a, b) => a - b); return s[Math.floor(p / 100 * (s.length - 1))]; };
+  const detaliu = lap / cnt, lum = sum / N, varf = pct(g, 95), ceata = pct(mins, 10);
+  const motiv = lum < 60 && varf < 140 ? `prea întunecată (luminozitate ${lum.toFixed(0)})` : detaliu < 9 ? `neclară sau încețoșată (detaliu ${detaliu.toFixed(1)})` : sat < 38 ? `culori spălăcite (saturație ${sat.toFixed(0)})` : ceata > 45 ? `pâclă / ceață (nivel ${ceata.toFixed(0)})` : '';
+  const h = document.createElement('canvas'); h.width = h.height = 8; const hx = h.getContext('2d', {willReadFrequently:true}); hx.drawImage(el, 0, 0, 8, 8);
+  const hd = hx.getImageData(0, 0, 8, 8).data, v = []; for (let i = 0; i < 256; i += 4) v.push(hd[i] + hd[i + 1] + hd[i + 2]); const avg = v.reduce((a, b) => a + b, 0) / 64;
+  return { ok:!motiv, motiv, lum, varf, detaliu, sat, ceata, hash:v.map(t => t > avg ? 1 : 0) }; }
+const qcHam = (a, b) => a.reduce((n, x, i) => n + (x !== b[i]), 0);
+async function qcAudio(file){
+  if (file.size > 80e6) return { skip:'fișier prea mare pentru verificare în browser' };
+  const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext; const ac = new Ctx(1, 44100, 44100);
+  const buf = await ac.decodeAudioData(await file.arrayBuffer()); const sr = buf.sampleRate, ch = [...Array(buf.numberOfChannels)].map((_, k) => buf.getChannelData(k)), n = ch[0].length;
+  const win = Math.round(sr * 0.1); let tot = 0, clip = 0, quiet = 0, tac = 0;
+  for (let s = 0; s < n; s += win){ let e = 0; const end = Math.min(n, s + win);
+    for (let i = s; i < end; i++){ let v = 0; for (const c of ch) v += c[i]; v /= ch.length; e += v * v; if (Math.abs(v) >= 0.999) clip++; }
+    tot += e; const db = 10 * Math.log10(e / Math.max(1, end - s) + 1e-12);
+    if (db < -50){ quiet++; if (quiet === 30) tac++; } else quiet = 0; }
+  return { dur:buf.duration, vol:10 * Math.log10(tot / n + 1e-12), tac, clip:clip / n }; }
+async function agQcFile(b, expect){
+  if (!b) return; const v = document.createElement('video'); v.muted = true; v.preload = 'metadata'; const u = URL.createObjectURL(b);
+  const info = await new Promise(res => { v.onloadedmetadata = () => res({ w:v.videoWidth, h:v.videoHeight, d:v.duration }); v.onerror = () => res(null); setTimeout(() => res(null), 8000); v.src = u; });
+  URL.revokeObjectURL(u); if (!info) return;
+  const [W, H] = expDims(expScale()), out = [];
+  out.push(info.w === W && info.h === H ? `✅ ${info.w}×${info.h}` : `⚠️ ${info.w}×${info.h} în loc de ${W}×${H}`);
+  if (isFinite(info.d) && info.d > 0) out.push(Math.abs(info.d - expect) <= Math.max(2, expect * 0.02) ? `✅ durata ${fmt(info.d)}` : `⚠️ durata ${fmt(info.d)} în loc de ${fmt(expect)}`);
+  try { const q = await qcAudio(b); if (!q.skip) out.push(q.vol > -45 ? `✅ sunet ${q.vol.toFixed(0)} dB` : `❌ sunet prea încet sau lipsă (${q.vol.toFixed(0)} dB)`); } catch(e){}
+  $('#mText').textContent += ' Control calitate: ' + out.join(' · ') + '.'; }
+
+/* ---------- Echipa de agenți: o echipă de agenți specializați care lucrează în paralel, din aceeași memorie ---------- */
+const AGKEY = 'cadru-echipa';
+const AGT = {
+  scenarist:{n:'Scenarist', e:'✍️', c:'#7c3aed', d:'Scrie textul filmului din idee și din memorie.', deps:[], dep:'Scriere'},
+  regizor:{n:'Regizor (storyboard)', e:'🎬', c:'#db2777', d:'Împarte povestea în scene, cu mișcări de cameră și prompturi.', deps:['scenarist'], dep:'Regie'},
+  casting:{n:'Casting', e:'🎭', c:'#ea580c', d:'Fixează cum arată personajele, ca să fie la fel în fiecare scenă.', deps:['scenarist'], dep:'Imagine'},
+  locatii:{n:'Design de producție', e:'🏛️', c:'#0891b2', d:'Construiește locurile la care revine filmul.', deps:['scenarist'], dep:'Imagine'},
+  colorist:{n:'Colorist', e:'🎨', c:'#16a34a', d:'Alege efectul de culoare și paleta pentru tot filmul.', deps:[], dep:'Imagine'},
+  muzica:{n:'Compozitor', e:'🎵', c:'#2563eb', d:'Găsește muzica de fundal cu licență liberă.', deps:[], dep:'Sunet'},
+  scena:{n:'Agent de scenă', e:'🎥', c:'#9333ea', d:'Face cadrele scenelor primite: poze gratuite sau clipuri AI.', deps:['regizor','casting','locatii','colorist'], dep:'Imagine'},
+  efecte:{n:'Tranziții și efecte', e:'✨', c:'#c026d3', d:'Alege mișcarea camerei și tranziția fiecărei scene.', deps:['regizor'], dep:'Post-producție'},
+  montaj:{n:'Montajist', e:'✂️', c:'#b45309', d:'Pune scenele pe timeline, cu titlu, muzică, culori și tranziții.', deps:['scena','muzica','efecte','colorist'], dep:'Post-producție'},
+  finisare:{n:'Finisare 4K', e:'💎', c:'#0d9488', d:'Pune exportul pe 4K și verifică ce surse sunt sub 4K.', deps:['montaj'], dep:'Post-producție'},
+  publicare:{n:'Publicare', e:'📣', c:'#dc2626', d:'Scrie titlul, descrierea (cu creditele pozelor și muzicii) și etichetele pentru YouTube.', deps:['regizor','scena','muzica'], dep:'Publicare'},
+  miniaturi:{n:'Miniaturi', e:'🖼️', c:'#e11d48', d:'Face miniatura 1280×720 din cea mai bună poză și titlu.', deps:['publicare','scena'], dep:'Miniaturi'},
+  controlor:{n:'Controlor de calitate', e:'🔍', c:'#0f766e', d:'Verifică totul la final: pozele (lumină, claritate, culori, ceață, dubluri, rezoluție, formă), muzica (volum, liniști, distorsiuni, repetiții), montajul, exportul 4K și textele. Trimite fiecărui agent ce are de refăcut.', deps:['montaj','finisare','publicare','miniaturi'], dep:'Calitate'},
+  arhivar:{n:'Arhivar', e:'💾', c:'#475569', d:'Salvează proiectul în Proiecte, cu toate fișierele.', deps:['controlor'], dep:'Arhivă'},
+  custom:{n:'Agent personalizat', e:'🤖', c:'#64748b', d:'Face ce îi scrii tu în instrucțiuni.', deps:['scenarist'], dep:'Scriere'}
+};
+const AGTPL = {
+  film:{n:'Film scurt', crew:['scenarist','regizor','casting','locatii','colorist','muzica','scena','scena','scena','efecte','montaj','finisare','publicare'], music:'cinematic emotional orchestral', kw:'cinematic landscape', sc:6, look:'cald'},
+  drama:{n:'Micro-dramă (episod)', crew:['scenarist','regizor','casting','locatii','colorist','muzica','scena','scena','efecte','montaj','finisare','publicare'], music:'suspense drama', kw:'dramatic city night', sc:8, look:'rece', fmt:'9:16'},
+  reclama:{n:'Reclamă / produs', crew:['scenarist','regizor','casting','colorist','muzica','scena','scena','efecte','montaj','finisare','publicare'], music:'upbeat corporate', kw:'product lifestyle', sc:4, look:'vibrant', trans:'cut'},
+  relax:{n:'Video relaxant (natură)', crew:['regizor','colorist','muzica','scena','scena','efecte','montaj','finisare','publicare'], music:'calm piano ambient', kw:'nature landscape', sc:8, look:'vis', subs:false},
+  explicativ:{n:'YouTube explicativ', crew:['scenarist','regizor','colorist','muzica','scena','scena','efecte','montaj','finisare','publicare'], music:'light background', kw:'technology', sc:8, look:'none'}
+};
+const AGDEPS = [['Scriere','scenarii'],['Regie',''],['Imagine','videoai'],['Sunet','muzica'],['Post-producție','montaj'],['Miniaturi','miniaturi'],['Publicare','publica'],['Calitate',''],['Arhivă','proiecte']];
+for (const t of Object.values(AGTPL)) t.crew.push('miniaturi', 'controlor', 'arhivar');
+const AGNAMES = ['Ilinca','Radu','Mara','Tudor','Sonia','Vlad','Ioana','Matei','Dora','Andrei','Bianca','Luca','Elena','Petru','Carla','Mihai','Ana','Dan','Irina','Sorin','Lia','Paul'];
+const AGST = {liber:'Liber', lucreaza:'Lucrează', astept:'Așteaptă aprobarea ta', aprobat:'Gata ✓', eroare:'Eroare', refa:'De refăcut'};
+let AG = { idea:'', tpl:'film', fmt:'16:9', qual:'2160', n:6, mode:'poze', lang:'română', approve:false, subs:true, mem:{personaje:'', locatii:'', stil:'', reguli:'', kw:''}, script:'', scenes:[], look:'', musicId:null, musicCredit:'', title:'', crew:[], log:[] };
+let agRunning = false, agAbort = false, agWake = () => {};
+const agE = s => xEsc(s);
+function agSave(){ try { localStorage.setItem(AGKEY, JSON.stringify(AG)); } catch(e){} }
+function agFreeName(){ const used = new Set(AG.crew.map(a => a.name)); return AGNAMES.find(n => !used.has(n)) || 'Agent ' + (AG.crew.length + 1); }
+function agNew(type, name, instr){ return { id:uid(), type, name:name || agFreeName(), st:'liber', out:'', notes:[], instr:instr || '', draft:'' }; }
+function agCrewFrom(tpl){ AG.crew = []; for (const t of AGTPL[tpl].crew) AG.crew.push(agNew(t)); }
+try { const s = JSON.parse(localStorage.getItem(AGKEY) || 'null'); if (s && Array.isArray(s.crew)) AG = Object.assign(AG, s, {mem:Object.assign(AG.mem, s.mem || {})}); } catch(e){}
+if (!AG.crew.length) agCrewFrom(AG.tpl);
+/* După reîncărcare, pozele și clipurile nu mai sunt în memorie: agenții care le făcuseră trebuie să le refacă. */
+{ let lost = false; for (const sc of AG.scenes){ if (sc.st === 'lucreaza') sc.st = ''; if (sc.mediaId){ sc.mediaId = null; sc.st = ''; lost = true; } }
+  AG.musicId = null;
+  for (const a of AG.crew){ if (a.st === 'lucreaza') a.st = a.out ? 'refa' : 'liber'; if (lost && ['scena','montaj','finisare'].includes(a.type) && a.st === 'aprobat') a.st = 'refa'; if (a.type === 'muzica' && a.st === 'aprobat') a.st = 'refa'; } }
+const agTypeName = t => AGT[t]?.n || t;
+const agPresent = t => AG.crew.some(a => a.type === t);
+const agDoneT = t => AG.crew.filter(a => a.type === t).every(a => a.st === 'aprobat');
+const agReady = a => AGT[a.type].deps.filter(agPresent).every(agDoneT);
+const agWaitFor = a => AGT[a.type].deps.filter(t => agPresent(t) && !agDoneT(t)).map(agTypeName);
+function agMemTxt(){
+  const rows = [['Characters / Personaje', AG.mem.personaje], ['Locations / Locuri', AG.mem.locatii], ['Visual style / Stil', AG.mem.stil], ['Rules / Reguli', AG.mem.reguli]];
+  for (const a of AG.crew) if (a.type === 'custom' && a.st === 'aprobat' && a.out) rows.push(['Note de la ' + a.name, a.out.slice(0, 600)]);
+  return rows.filter(r => String(r[1] || '').trim()).map(r => r[0] + ': ' + String(r[1]).trim()).join('\n') || '(goală)'; }
+const agNotes = a => a.notes.length ? '\n\nNotele regizorului pentru tine (respectă-le întocmai):\n' + a.notes.map(n => '- ' + n).join('\n') : '';
+function agLog(from, to, text, tu){ AG.log.push({ from, to, text:String(text).slice(0, 400), tu:!!tu, t:Date.now() }); if (AG.log.length > 120) AG.log.splice(0, AG.log.length - 120); agRenderLog(); agSave(); }
+const agAi = () => sampleFn;
+async function agJson(p){ return await agAi().json(p, {cache:false}); }
+async function agText(p){ const r = await agAi()(p, {cache:false}); return String(r?.text ?? r ?? '').trim(); }
+const agCtx = () => `Proiect: ${AGTPL[AG.tpl].n}. Format ${AG.fmt}.\nIdeea: ${AG.idea}\n\nMemoria comună a echipei:\n${agMemTxt()}`;
+
+/* ---- ce face fiecare agent ---- */
+const AGRUN = {
+  async scenarist(a){
+    if (!agAi()){ AG.script = AG.idea; return 'Fără AI: folosesc ideea ta ca text. Pune cheia Groq (gratuită) în Scenarii ca să scriu eu scenariul.'; }
+    AG.script = await agText(`Ești scenaristul echipei. Scrie în limba ${AG.lang} textul (narațiunea) pentru acest video, în ${AG.n} paragrafe scurte, câte unul pe scenă, 1-3 propoziții fiecare. Poveste cu început, întorsătură și final. Fără titluri, fără numerotare, fără indicații de regie.\n\n${agCtx()}${agNotes(a)}`);
+    if (!AG.script) throw new Error('Nu am primit textul. Încearcă din nou.');
+    return AG.script; },
+  async regizor(a){
+    const src = AG.script || AG.idea; let list = [];
+    if (agAi()){
+      const res = await agJson(`You are the film director of an AI production crew. Split the story below into exactly ${AG.n} consecutive scenes.
+For each scene give: "title" (short, in ${AG.lang}), "text" (the narration line for this scene, in ${AG.lang}, taken from the story; max 25 words), "camera" (short Romanian name of ONE camera move), "duration" (seconds, 4-10), "prompt" (one self-contained English prompt of 50-90 words for an AI video/image model: subject and action, setting, camera move, lens, lighting, colour grade, mood; describe recurring characters and places exactly the same way every time, using the shared memory), "kw" (2-4 English words to search a free stock photo for this scene).
+No on-screen text or logos in prompts. Reply only with a JSON array.
+
+STORY:
+${src}
+
+${agCtx()}${agNotes(a)}`);
+      const arr = Array.isArray(res) ? res : (res?.scenes || []);
+      list = arr.filter(x => x && (x.prompt || x.text)).map(x => ({ title:String(x.title || ''), text:String(x.text || ''), camera:String(x.camera || ''), duration:Math.max(3, Math.min(12, parseInt(x.duration) || 5)), prompt:String(x.prompt || x.text).trim(), kw:String(x.kw || '').trim() }));
+    }
+    if (!list.length){
+      const kws = (AG.mem.kw || AGTPL[AG.tpl].kw).split(',').map(s => s.trim()).filter(Boolean);
+      list = splitLocal(src).slice(0, 20).map((s, i) => ({ title:'Scena ' + (i + 1), text:s.text, camera:'', duration:Math.max(4, Math.min(10, s.dur)), prompt:s.text, kw:kws[i % kws.length] }));
+      if (list.length < 2 && kws.length) for (let i = list.length; i < Math.min(AG.n, kws.length * 2); i++) list.push({ title:'Scena ' + (i + 1), text:'', camera:'', duration:6, prompt:kws[i % kws.length], kw:kws[i % kws.length] });
+    }
+    AG.scenes = list.map(s => Object.assign(s, { st:'', mediaId:null, credit:'', agent:null, move:'', trans:'' }));
+    agAssign(); agRenderSb();
+    for (const x of AG.crew) if (x.type === 'scena') x.redo = true;
+    return `${AG.scenes.length} scene:\n` + AG.scenes.map((s, i) => `${i + 1}. ${s.title}${s.camera ? ' · ' + s.camera : ''}`).join('\n') + (agAi() ? '' : '\n(Fără AI: am împărțit textul în fraze.)'); },
+  async casting(a){
+    if (!agAi()){ if (AG.mem.personaje.trim()) return 'Folosesc personajele scrise de tine în memorie.'; return 'Fără AI nu pot descrie personajele. Scrie-le tu în Memoria comună, dacă filmul are personaje.'; }
+    const t = await agText(`Ești directorul de casting. Pentru fiecare personaj care apare în poveste scrie, în limba ${AG.lang}, o fișă de un rând: nume, vârstă, chip, păr, haine, un detaliu ușor de recunoscut. Păstrează ce e deja în memorie la Personaje și completează doar ce lipsește. Dacă povestea nu are personaje, scrie „fără personaje”. Doar lista, fără introducere.\n\nPOVESTE:\n${AG.script || AG.idea}\n\n${agCtx()}${agNotes(a)}`);
+    if (t && !/^fără personaje/i.test(t)) AG.mem.personaje = t; agMemUI(); return t || 'fără personaje'; },
+  async locatii(a){
+    if (!agAi()){ if (AG.mem.locatii.trim()) return 'Folosesc locurile scrise de tine în memorie.'; return 'Fără AI nu pot descrie locurile. Scrie-le tu în Memoria comună.'; }
+    const t = await agText(`Ești designerul de producție. Pentru fiecare loc din poveste scrie, în limba ${AG.lang}, un rând: numele locului, momentul zilei, materiale, lumină, 2-3 obiecte care îl fac recognoscibil. Păstrează ce e deja în memorie la Locuri. Doar lista.\n\nPOVESTE:\n${AG.script || AG.idea}\n\n${agCtx()}${agNotes(a)}`);
+    if (t) AG.mem.locatii = t; agMemUI(); return t; },
+  async colorist(a){
+    let look = '', pal = '';
+    const fromNote = a.notes.length ? LOOKS.find(l => a.notes.join(' ').toLowerCase().includes(l[1].toLowerCase().split(' (')[0])) : null;
+    if (fromNote) look = fromNote[0];
+    else if (agAi()){ try { const r = await agJson(`You are the colourist. Pick ONE colour look for this film from these ids: ${LOOKS.map(l => l[0] + ' (' + l[1] + ')').join(', ')}. Also write a one-sentence colour palette description in ${AG.lang}. Reply only with JSON {"look": id, "palette": string}.\n\n${agCtx()}${agNotes(a)}`); if (LOOKS.some(l => l[0] === r?.look)) look = r.look; pal = String(r?.palette || ''); } catch(e){} }
+    if (!look){ const s = (AG.idea + ' ' + AG.mem.stil).toLowerCase(); look = /noapte|night|mister|horror|noir|crim/.test(s) ? 'noir' : /iarn|winter|zăpad|snow|ocean|mare\b/.test(s) ? 'rece' : /copil|amint|bunic|vechi|retro|nostalg/.test(s) ? 'decolorat' : AGTPL[AG.tpl].look || 'cald'; }
+    AG.look = look; if (pal && !AG.mem.stil.trim()) { AG.mem.stil = pal; agMemUI(); }
+    return `Efect de culoare: ${(LOOKS.find(l => l[0] === look) || LOOKS[0])[1]}.${pal ? '\n' + pal : ''}`; },
+  async muzica(a){
+    let q = AGTPL[AG.tpl].music;
+    if (agAi()){ try { const r = await agJson(`You are the music supervisor. Give 2-4 English words to search a free instrumental background track that fits this film. Reply only with JSON {"query": string}.\n\n${agCtx()}${agNotes(a)}`); if (r?.query) q = String(r.query).slice(0, 60); } catch(e){} }
+    else if (a.notes.length) q = a.notes[a.notes.length - 1].slice(0, 60);
+    let res; try { res = await ovSearch('audio', q, 8); } catch(e){ throw new Error('căutarea de muzică nu a mers aici (deschide Cadru de pe GitHub Pages)'); }
+    if (!res.length && q !== AGTPL[AG.tpl].music){ q = AGTPL[AG.tpl].music; try { res = await ovSearch('audio', q, 8); } catch(e){ res = []; } }
+    for (const r of res){ if (agUsedAudio.has(r.id) && res.some(x => !agUsedAudio.has(x.id))) continue; const b = await ovBlob(r, 'audio'); if (!b) continue; agUsedAudio.add(r.id);
+      const m = makeMedia(b.type ? b : new Blob([b], {type:'audio/mpeg'}), 'audio', (r.title || 'muzica') + '.mp3');
+      m.credit = `Muzică: „${r.title || 'fără titlu'}” de ${r.creator || 'autor necunoscut'}, ${licName(r)}${r.foreign_landing_url ? ' (' + r.foreign_landing_url + ')' : ''}`;
+      AG.musicId = m.id; AG.musicCredit = m.credit; renderMedia(); refreshPickers(); return `„${r.title || 'fără titlu'}” (căutare: ${q}), licență liberă.`; }
+    throw new Error(`nu am găsit o melodie descărcabilă pentru „${q}”`); },
+  async efecte(a){
+    const tpl = AGTPL[AG.tpl], n = AG.scenes.length, notes = a.notes.join(' ').toLowerCase();
+    const onlyCut = tpl.trans === 'cut' || /tăiet|cut|rapid/.test(notes), white = /alb|flash/.test(notes), noPan = /fără panoram|zoom/.test(notes);
+    const moves = noPan ? ['in','out'] : AG.tpl === 'relax' ? ['in','pan','out','panr'] : ['in','out','pan','in','panr'];
+    AG.scenes.forEach((s, i) => { const cam = (s.camera || '').toLowerCase();
+      s.move = /panor|travel|track|lateral/.test(cam) ? (i % 2 ? 'panr' : 'pan') : /retrag|out|depărt|pull/.test(cam) ? 'out' : /apropi|dolly|push|in\b/.test(cam) ? 'in' : moves[i % moves.length];
+      s.trans = onlyCut ? (i === 0 || i === n - 1 ? 'negru' : 'cut') : (white || (n > 3 && i === Math.floor(n / 2))) ? 'alb' : 'negru'; });
+    agRenderSb();
+    const cnt = k => AG.scenes.filter(s => s.trans === k).length;
+    return `${n} scene: mișcări variate (zoom înăuntru/în afară, panoramări), ${cnt('negru')} fade prin negru, ${cnt('alb')} flash alb, ${cnt('cut')} tăieturi.`; },
+  async scena(a){
+    const mine = AG.scenes.map((s, i) => [s, i]).filter(([s]) => s.agent === a.id);
+    if (!AG.scenes.length) throw new Error('nu sunt scene: adaugă un Regizor în echipă');
+    if (!mine.length) return 'Nu am primit nicio scenă (sunt mai mulți agenți de scenă decât scene).';
+    const todo = mine.filter(([s]) => a.redo || !media(s.mediaId)); a.redo = false;
+    if (!todo.length) return 'Scenele mele sunt deja făcute. Le refac doar dacă îmi dai o notă sau apeși „↻” pe o scenă.';
+    if (AG.mode === 'ai' && !xReady()) throw new Error(xModel().local ? 'încarcă workflow-ul ComfyUI în Video AI 4K sau alege „Poze gratuite”' : 'pune cheia fal.ai în Video AI 4K sau alege „Poze gratuite”');
+    let ok = 0; const bad = [];
+    for (const [s, i] of todo){
+      if (agAbort) break;
+      s.st = 'lucreaza'; s.mediaId = null; agScUpd(i);
+      try { if (AG.mode === 'ai') await agSceneAi(a, s, i); else await agScenePhoto(a, s, i); s.st = 'gata'; ok++; }
+      catch(e){ s.st = 'eroare'; s.err = e.message; bad.push(i + 1); }
+      agScUpd(i); }
+    if (!ok && bad.length) throw new Error('nu am reușit scenele ' + bad.join(', ') + (todo[0][0].err ? ': ' + todo[0][0].err : ''));
+    return `Scenele ${todo.filter(([s]) => s.st === 'gata').map(([, i]) => i + 1).join(', ')} sunt gata` + (bad.length ? `; ${bad.join(', ')} au eșuat (le refaci cu ↻)` : '') + '.'; },
+  async montaj(a){
+    const withMedia = AG.scenes.filter(s => media(s.mediaId));
+    if (!AG.scenes.length) throw new Error('nu sunt scene de montat');
+    const vids = withMedia.map(s => media(s.mediaId)).filter(m => m.kind === 'video' && !m.duration);
+    await Promise.all(vids.map(m => new Promise(r => { m.el.addEventListener('loadedmetadata', r, {once:true}); setTimeout(r, 5000); })));
+    S.format = AG.fmt; $('#format').value = AG.fmt; $('#quality').value = AG.qual; xSet(XQUAL, AG.qual);
+    const subs = AG.subs && AGTPL[AG.tpl].subs !== false;
+    S.clips = [];
+    if (AG.tpl !== 'relax' && (AG.title || AG.idea)) S.clips.push(newCard({ dur:3, text:AG.title || AG.idea.split(/[.!?]/)[0].slice(0, 60), style:'titlu', pos:'mijloc', bg:'noapte', anim:false }));
+    let miss = 0;
+    for (const s of AG.scenes){
+      const m = media(s.mediaId); const base = { id:uid(), text:subs ? s.text : '', style:'sub', pos:'jos', filter:AG.look || 'none', fade:true, zoom:true, move:s.move || 'in', trans:s.trans || 'negru', vol:1, color:'#1f3b57' };
+      if (m && m.kind === 'video') S.clips.push(Object.assign(base, { kind:'video', mediaId:m.id, in:0, out:Math.max(1, m.duration || s.duration), dur:s.duration, zoom:false }));
+      else if (m) S.clips.push(Object.assign(base, { kind:'image', mediaId:m.id, in:0, out:0, dur:Math.max(s.duration, subs && s.text ? sceneDur(s.text) : 0) }));
+      else { miss++; S.clips.push(newCard({ dur:Math.max(3, s.duration), text:s.text || s.title, style:'karaoke', bg:'cinematic' })); } }
+    if (media(AG.musicId)){ S.audio.muzica = AG.musicId; if (!S.audio.voce) S.vol.muzica = 1; }
+    const credits = [...withMedia.map(s => s.credit).filter(Boolean), AG.musicCredit].filter(Boolean);
+    if (credits.length){ $('#creditsOut').value = [...new Set(credits)].join('\n'); $('#creditsBox').hidden = false; }
+    T = 0; stop(); S.sel = null; renderMedia(); renderTimeline(); renderInspector(); refreshPickers();
+    return `${S.clips.length} clipuri pe timeline, ${fmt(total())}, ${AG.fmt}, efect „${(LOOKS.find(l => l[0] === (AG.look || 'none')) || LOOKS[0])[1]}”` + (media(AG.musicId) ? ', cu muzică' : ', fără muzică') + (miss ? `. ${miss} scene fără cadru au primit un card cu text.` : '.'); },
+  async finisare(a){
+    $('#quality').value = AG.qual; xSet(XQUAL, AG.qual);
+    const need = AG.qual === '2160' ? 2160 : 1080, low = [];
+    for (const c of S.clips){ const m = media(c.mediaId); if (!m) continue; const w = m.kind === 'video' ? m.el.videoWidth : m.el.naturalWidth, h = m.kind === 'video' ? m.el.videoHeight : m.el.naturalHeight; if (w && Math.min(w, h) < need) low.push(`${m.name.slice(0, 28)} (${w}×${h})`); }
+    const [W, H] = expDims(expScale());
+    return `Exportul e setat pe ${AG.qual === '2160' ? '4K' : '1080p'}, la ${W}×${H}.` + (low.length ? `\n${low.length} surse sunt sub ${AG.qual === '2160' ? '4K' : '1080p'} și vor fi mărite (mai puțin clare): ${[...new Set(low)].slice(0, 5).join(', ')}${low.length > 5 ? '…' : ''}.\nPentru claritate maximă, clipurile AI le poți crește cu „4K cu AI” în Video AI 4K.` : '\nToate sursele au rezoluția potrivită.') + '\nApasă „● Exportă” când ești gata.'; },
+  async publicare(a){
+    const credits = [...AG.scenes.map(s => s.credit).filter(Boolean), AG.musicCredit].filter(Boolean);
+    let meta = null;
+    if (agAi() && !AG.fabrica?.titlu) meta = await agJson(`Write YouTube metadata in ${AG.lang} for this video. Reply only with JSON {"title": max 70 characters, honest curiosity, no clickbait lies; "description": 3 short paragraphs plus 3 hashtags; "tags": array of 10-15 short tags}.\nScenes: ${AG.scenes.map(s => s.title).join('; ')}\n\n${agCtx()}${agNotes(a)}`);
+    if (AG.fabrica?.titlu) meta = { title:AG.fabrica.titlu, description:AG.fabrica.descriere, tags:String(AG.fabrica.etichete || '').split(',').map(x => x.trim()).filter(Boolean) };
+    if (!meta?.title) meta = { title:AG.idea.split(/[.!?]/)[0].slice(0, 70), description:AG.idea, tags:[] };
+    AG.title = String(meta.title).slice(0, 100);
+    const desc = [meta.description || '', credits.length ? '\nCredite:\n' + [...new Set(credits)].join('\n') : '', '\nRealizat cu echipa de agenți din Cadru Studio.'].join('\n').trim();
+    $('#vTitle').value = AG.title; $('#ytTitle').value = AG.title; $('#ytDesc').value = desc; $('#ytTags').value = (meta.tags || []).join(', ');
+    return `Titlu: ${AG.title}\nEtichete: ${(meta.tags || []).join(', ') || '(fără AI: le scrii tu)'}\nLe-am pus în Publică.`; },
+  async miniaturi(a){
+    const imgs = AG.scenes.map(s => media(s.mediaId)).filter(m => m && m.kind === 'image' && m.el.naturalWidth);
+    if (!imgs.length) throw new Error('nu am nicio poză de scenă pentru miniatură');
+    let best = imgs[0], bs = -1; for (const m of imgs){ const q = qcImage(m.el); const sc = (q.ok ? 1000 : 0) + q.detaliu * q.sat / 10; if (sc > bs){ bs = sc; best = m; } }
+    renderTBgOptions(); $('#tBg').value = 'm:' + best.id;
+    let text = '';
+    if (agAi()){ try { const r = await agJson(`Write the big text for a YouTube thumbnail in ${AG.lang}: 2-4 words, strong, honest, no emoji, no hashtags. Video title: ${AG.title || AG.idea}. Reply only with JSON {"text": string}.${agNotes(a)}`); text = String(r?.text || ''); } catch(e){} }
+    if (!text) text = (AG.title || AG.idea).replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 4).join(' ');
+    $('#tText').value = text.slice(0, 40); drawThumb();
+    const kb = Math.round(tcv.toDataURL('image/jpeg', 0.92).length * 0.75 / 1024);
+    return `Miniatura „${$('#tText').value}” pe poza „${best.name}”, ${tcv.width}×${tcv.height}, ~${kb} KB. O vezi și o descarci în Miniaturi.`; },
+  async controlor(a){
+    const items = [], add = (lvl, dep, text) => items.push({ lvl, dep, text });
+    const need = +AG.qual, [FW, FH] = FORMATS[AG.fmt], far = FW / FH, fail = new Set(), seen = [];
+    let okImg = 0, rej = 0; const low = [];
+    for (const [i, s] of AG.scenes.entries()){ delete s.qc; const m = media(s.mediaId); rej += s.respinse || 0;
+      if (!m){ add('warn', 'Imagine', `Scena ${i + 1} nu are cadru (în film apare un card cu text).`); fail.add(i); continue; }
+      if (m.kind === 'image'){ if (!m.el.naturalWidth){ try { await m.el.decode(); } catch(e){} }
+        const w = m.el.naturalWidth, h = m.el.naturalHeight; if (!w){ add('warn', 'Imagine', `Scena ${i + 1}: poza nu se poate citi.`); fail.add(i); continue; }
+        const q = qcImage(m.el); let bad = false;
+        if (!q.ok){ add('err', 'Imagine', `Scena ${i + 1}: ${q.motiv}.`); s.qc = q.motiv; fail.add(i); bad = true; }
+        const sh = Math.min(w, h); if (sh < need * 0.5) low.push(`${i + 1} (${w}×${h})`);
+        const ar = w / h, loss = 1 - Math.min(ar / far, far / ar); if (loss > 0.4) add('warn', 'Imagine', `Scena ${i + 1}: forma pozei (${w}×${h}) nu se potrivește cu ${AG.fmt}; se taie ${Math.round(loss * 100)}% din ea.`);
+        const dup = seen.find(x => x.id === m.id || qcHam(x.hash, q.hash) <= 4); if (dup){ add('warn', 'Imagine', `Scena ${i + 1} seamănă cu scena ${dup.i + 1} (aceeași poză sau aproape la fel).`); fail.add(i); bad = true; }
+        seen.push({ i, id:m.id, hash:q.hash }); if (!bad) okImg++; }
+      else { const w = m.el.videoWidth, h = m.el.videoHeight; if (w && Math.min(w, h) < need) add('warn', 'Imagine', `Scena ${i + 1}: clipul are ${w}×${h}; pentru claritate maximă crește-l cu „4K cu AI” în Video AI 4K.`); okImg++; } }
+    if (low.length) add('warn', 'Imagine', `${low.length === AG.scenes.length ? 'Toate pozele' : 'Scenele ' + low.join(', ')} au rezoluție mică pentru ${need === 2160 ? '4K' : '1080p'}${low.length === AG.scenes.length ? ' (' + low[0].split(' ')[1].slice(1, -1) + ')' : ''}: se măresc și pierd din claritate. Pentru 4K adevărat folosește clipuri AI crescute la 4K sau poze mari.`);
+    items.unshift({ lvl:fail.size ? 'warn' : 'ok', dep:'Imagine', text:`${okImg} din ${AG.scenes.length} cadre trec controlul (lumină, claritate, culori, ceață, dubluri)` + (rej ? `; agenții de scenă au respins singuri ${rej} poze slabe` : '') + '.' });
+    let musicBad = false; const mm = media(S.audio.muzica);
+    if (!mm) add('warn', 'Sunet', 'Filmul nu are muzică.');
+    else { try { const q = await qcAudio(mm.file);
+        if (q.skip) add('warn', 'Sunet', `Muzica nu a fost verificată: ${q.skip}.`);
+        else { add(q.vol > -45 ? 'ok' : 'err', 'Sunet', `Muzica „${mm.name}”: volum mediu ${q.vol.toFixed(1)} dB${q.vol > -45 ? '' : ', prea încet'}.`); if (q.vol <= -45) musicBad = true;
+          add(q.tac ? 'err' : 'ok', 'Sunet', q.tac ? `${q.tac} pauze de liniște de peste 3 s în piesă.` : 'Fără pauze de liniște în piesă.'); if (q.tac) musicBad = true;
+          if (q.clip > 0.001) add('warn', 'Sunet', `Sunet distorsionat: ${(q.clip * 100).toFixed(2)}% din eșantioane ating maximul.`);
+          const loops = total() / Math.max(1, q.dur);
+          add(loops > 3 ? 'warn' : 'ok', 'Sunet', loops > 1.05 ? `Piesa de ${fmt(q.dur)} se repetă de ${Math.ceil(loops)} ori în video` + (loops > 3 ? '. Sună repetitiv; regula canalului e piese noi la fiecare video.' : '.') : `Piesa (${fmt(q.dur)}) acoperă tot videoul fără repetare.`); } }
+      catch(e){ add('warn', 'Sunet', `Nu am putut citi muzica „${mm.name}” ca s-o verific.`); } }
+    if (!S.clips.length) add('err', 'Post-producție', 'Timeline-ul e gol.');
+    else { const fast = S.clips.filter(c => c.text && words(c.text) / dur(c) > 3.5).length, short = S.clips.filter(c => dur(c) < 2).length;
+      let same = 0; for (let k = 1; k < S.clips.length; k++) if (S.clips[k].mediaId && S.clips[k].mediaId === S.clips[k - 1].mediaId) same++;
+      if (fast) add('warn', 'Post-producție', `${fast} subtitrări sunt prea lungi pentru cât stau pe ecran (peste 3,5 cuvinte pe secundă).`);
+      if (short) add('warn', 'Post-producție', `${short} clipuri durează sub 2 secunde.`);
+      if (same) add('warn', 'Post-producție', `${same} cadre identice una după alta.`);
+      add('ok', 'Post-producție', `Montaj: ${S.clips.length} clipuri, ${fmt(total())}, efect „${(LOOKS.find(l => l[0] === (AG.look || 'none')) || LOOKS[0])[1]}”, tranziții și mișcări pe fiecare scenă.`); }
+    const [W, H] = expDims(expScale());
+    add($('#quality').value === AG.qual && S.format === AG.fmt ? 'ok' : 'warn', 'Post-producție', `Export setat la ${W}×${H} (${S.format})` + ($('#quality').value === AG.qual && S.format === AG.fmt ? '.' : `, dar proiectul cere ${AG.qual === '2160' ? '4K' : '1080p'} ${AG.fmt}.`));
+    if (agPresent('publicare')){ const t = $('#ytTitle').value.trim(), dsc = $('#ytDesc').value, cr = [...AG.scenes.map(s => s.credit), AG.musicCredit].filter(Boolean);
+      add(!t ? 'warn' : t.length > 100 ? 'err' : 'ok', 'Publicare', !t ? 'Lipsește titlul.' : `Titlu de ${t.length} caractere${t.length > 100 ? ' (YouTube primește maxim 100)' : ''}.`);
+      if (cr.length && !/Credite|Surse/i.test(dsc)) add('warn', 'Publicare', 'Descrierea nu are creditele pozelor și ale muzicii (licențele le cer).');
+      if (!$('#ytTags').value.trim()) add('warn', 'Publicare', 'Lipsesc etichetele.'); }
+    if (agPresent('miniaturi')){ const kb = tcv.toDataURL('image/jpeg', 0.92).length * 0.75 / 1024; add(tcv.width === 1280 && tcv.height === 720 && kb < 2048 ? 'ok' : 'warn', 'Miniaturi', `Miniatura ${tcv.width}×${tcv.height}, ~${Math.round(kb)} KB (YouTube: 1280×720, sub 2 MB).`); }
+    AG.qc = { fail:[...fail], music:musicBad };
+    const by = {}; for (const i of fail){ const ag = AG.crew.find(x => x.id === AG.scenes[i].agent); if (ag) (by[ag.name] = by[ag.name] || []).push(i + 1); }
+    for (const [nm, sc] of Object.entries(by)) agLog(a.name + ' · Controlor de calitate', nm, `Scenele ${sc.join(', ')} nu trec controlul. Le refaceți când apasă regizorul „Refă ce a picat”.`);
+    if (musicBad){ const ag = AG.crew.find(x => x.type === 'muzica'); if (ag) agLog(a.name + ' · Controlor de calitate', ag.name, 'Muzica nu trece controlul (volum sau pauze). Caută altă piesă.'); }
+    agRenderSb();
+    const ne = items.filter(x => x.lvl === 'err').length, nw = items.filter(x => x.lvl === 'warn').length, score = Math.max(0, 100 - ne * 15 - nw * 5);
+    return `Scor ${score}/100 · ${ne} probleme · ${nw} atenționări
+` + items.map(x => `${x.lvl === 'ok' ? '✅' : x.lvl === 'warn' ? '⚠️' : '❌'} ${x.dep}: ${x.text}`).join('\n'); },
+  async arhivar(a){
+    $('#pName').value = (AG.title || AG.idea.split(/[.!?]/)[0] || 'Proiect agenți').slice(0, 80);
+    await saveProject();
+    return `Proiectul „${$('#pName').value}” e salvat în Proiecte, cu toate pozele, clipurile și muzica.`; },
+  async custom(a){
+    if (!agAi()) throw new Error('un agent personalizat are nevoie de AI: pune cheia Groq în Scenarii sau deschide Cadru în claude.ai');
+    return await agText(`${a.instr || 'Ajută echipa cu ce lipsește.'}\n\nLucrezi într-o echipă de producție video, numele tău e ${a.name}. Răspunde în limba ${AG.lang}, concis, doar cu rezultatul.\n\nScenariu:\n${AG.script || '(încă nu)'}\nScene: ${AG.scenes.map((s, i) => (i + 1) + '. ' + s.title).join('; ') || '(încă nu)'}\n\n${agCtx()}${agNotes(a)}`); }
+};
+const agUsed = new Set(), agUsedAudio = new Set();
+async function agScenePhoto(a, s, i){
+  const q = (s.kw || (AG.mem.kw || AGTPL[AG.tpl].kw).split(',')[0] || 'landscape').trim();
+  let res = await imgSearch(q, 12);
+  if (!res.length) res = await imgSearch(AGTPL[AG.tpl].kw, 12);
+  let tries = 0, why = '';
+  for (const r of res){ if (agUsed.has(r.id)) continue; const b = await ovBlob(r, 'images'); if (!b) continue; agUsed.add(r.id);
+    /* agentul își verifică singur poza înainte s-o predea (aceleași praguri ca fabrica) */
+    if (tries < 5){ const im = new Image(), u = URL.createObjectURL(b); im.src = u; try { await im.decode(); const qq = qcImage(im); URL.revokeObjectURL(u); if (!qq.ok){ tries++; why = qq.motiv; continue; } } catch(e){ URL.revokeObjectURL(u); } }
+    const m = makeMedia(b, 'image', `Scena ${i + 1} · ${(r.title || q).slice(0, 40)}.jpg`);
+    if (tries) s.respinse = tries;
+    s.credit = m.credit = `„${r.title || 'fără titlu'}” de ${r.creator || 'autor necunoscut'}, ${licName(r)}${r.foreign_landing_url ? ' (' + r.foreign_landing_url + ')' : ''}`;
+    s.mediaId = m.id; renderMedia(); refreshPickers(); return; }
+  throw new Error(why ? `pozele găsite pentru „${q}” nu trec controlul (${why})` : `nicio poză descărcabilă pentru „${q}”`); }
+async function agSceneAi(a, s, i){
+  const mem = [AG.mem.personaje && 'Characters (keep identical): ' + AG.mem.personaje, AG.mem.locatii && 'Locations: ' + AG.mem.locatii, AG.mem.stil && 'Look: ' + AG.mem.stil].filter(Boolean).join(' ');
+  $('#xPrompt').value = (s.prompt + (mem ? ' ' + mem : '')).slice(0, 3500);
+  if ([...$('#xRatio').options].some(o => o.value === AG.fmt)) $('#xRatio').value = AG.fmt;
+  const m0 = xModel(); let body = xBody(); const ep = m0.local ? 'comfy' : m0.t2v;
+  for (const k of ['image_url','start_image_url','first_frame_url','image']) delete body[k];
+  if ('duration' in body){ const opts = [...$('#xDur').options].map(o => o.value); const near = opts.reduce((x, y) => Math.abs(parseInt(y) - s.duration) < Math.abs(parseInt(x) - s.duration) ? y : x, opts[0]); if (near) body.duration = near; }
+  const job = xNewJob(ep, body, `Scena ${i + 1} · ${a.name}`); renderXJobs(); await job.promise;
+  if (!job.media) throw new Error(job.state || 'clipul nu a ajuns în Materiale');
+  s.mediaId = job.media.id; s.credit = 'Clip generat cu ' + m0.name.split(' (')[0]; }
+function agAssign(){ const sa = AG.crew.filter(a => a.type === 'scena'); AG.scenes.forEach((s, i) => { s.agent = sa.length ? sa[i % sa.length].id : null; }); }
+
+/* ---- dirijorul: pornește în paralel fiecare agent care are tot ce îi trebuie ---- */
+async function agRunOne(a){
+  a.st = 'lucreaza'; a.err = ''; agRenderCrew(); agSave();
+  try { const out = await AGRUN[a.type](a); if (agAbort && a.st === 'lucreaza'){ a.st = 'refa'; return; }
+    a.out = String(out || '').trim(); a.st = AG.approve ? 'astept' : 'aprobat';
+    agLog(a.name + ' · ' + agTypeName(a.type), 'Echipă', a.out.split('\n')[0]);
+    if (a.st === 'aprobat') agOnApproved(a); }
+  catch(e){ a.st = 'eroare'; a.err = e.message || String(e); a.out = 'Eroare: ' + a.err; agLog(a.name + ' · ' + agTypeName(a.type), 'Tu', 'Am o problemă: ' + a.err); }
+  agRenderCrew(); agSave(); }
+function agOnApproved(a){
+  /* ce depinde de acest agent și era deja gata trebuie refăcut, ca toată echipa să lucreze din versiunea nouă */
+  const hit = AG.crew.filter(x => x !== a && AGT[x.type].deps.includes(a.type) && ['aprobat','astept'].includes(x.st));
+  if (hit.length && a.rev){ hit.forEach(x => { x.st = 'refa'; }); agLog(a.name + ' · ' + agTypeName(a.type), [...new Set(hit.map(x => x.name))].join(', '), 'Am schimbat ce ați primit de la mine. Refaceți cu versiunea nouă.'); }
+  a.rev = (a.rev || 0) + 1; }
+async function agGo(){
+  if (agRunning){ agWake(); return; }
+  agRead(); if (AG.idea.trim().length < 8 && !AG.scenes.length){ $('#agNote').textContent = 'Scrie întâi ideea, în câteva fraze.'; return; }
+  agRunning = true; agAbort = false; $('#agGo').disabled = true; $('#agStop').disabled = false; $('#agNote').textContent = 'Echipa lucrează…';
+  if (AG.scenes.length && AG.scenes.some(s => !s.agent || !AG.crew.some(a => a.id === s.agent))) agAssign();
+  const running = new Map();
+  for (;;){
+    if (agAbort) break;
+    for (const a of AG.crew) if ((a.st === 'liber' || a.st === 'refa') && !running.has(a.id) && agReady(a)) running.set(a.id, agRunOne(a).finally(() => { running.delete(a.id); agWake(); }));
+    agCrewNote(running.size);
+    if (!running.size && !AG.crew.some(a => a.st === 'astept')) break;
+    await new Promise(r => { agWake = r; });
+  }
+  agWake = () => {}; agRunning = false; $('#agGo').disabled = false; $('#agStop').disabled = true; agCrewNote(0);
+  const err = AG.crew.filter(a => a.st === 'eroare'), wait = AG.crew.filter(a => a.st === 'liber' || a.st === 'refa');
+  $('#agNote').textContent = agAbort ? 'Echipa s-a oprit. Apasă din nou „Pornește echipa” ca să continue de unde a rămas.'
+    : err.length ? `${err.map(a => a.name + ' (' + agTypeName(a.type) + ')').join(', ')} ${err.length > 1 ? 'au' : 'are'} o problemă. Citește cardul, apoi apasă „↻ Refă”.` + (wait.length ? ` ${wait.length} agenți așteaptă după ei.` : '')
+    : wait.length ? 'Unii agenți așteaptă după alții care nu sunt gata.' : 'Gata! Totul e pe timeline. Verifică în Montaj, apoi exportă.';
+  agSave(); }
+function agCrewNote(n){ const by = k => AG.crew.filter(a => a.st === k).length; $('#agCrewNote').textContent = `${AG.crew.length} agenți · ${n || by('lucreaza')} lucrează în paralel · ${by('aprobat')} gata` + (by('astept') ? ` · ${by('astept')} așteaptă aprobarea ta` : ''); }
+
+/* ---- interfața ---- */
+function agRead(){ AG.idea = $('#agIdea').value; AG.tpl = $('#agTpl').value; AG.fmt = $('#agFmt').value; AG.qual = $('#agQual').value; AG.n = +$('#agN').value; AG.mode = $('#agMode').value; AG.lang = $('#agLang').value; AG.approve = $('#agApprove').checked; AG.subs = $('#agSubs').checked; agSave(); }
+function agMemUI(){ document.querySelectorAll('#v-agenti [data-mem]').forEach(el => { if (document.activeElement !== el) el.value = AG.mem[el.dataset.mem] || ''; }); agSave(); }
+function agRenderCrew(){
+  const el = $('#agCrew'); const foc = document.activeElement?.dataset?.agnote; const caret = foc ? document.activeElement.selectionStart : 0;
+  const card = a => { const t = AGT[a.type], st = a.st, wait = (st === 'liber' || st === 'refa') && !agReady(a) ? agWaitFor(a) : [];
+    const sc = a.type === 'scena' ? AG.scenes.filter(s => s.agent === a.id) : [];
+    return `<div class="agent" data-st="${st}" data-id="${a.id}" data-type="${a.type}">
+      <div class="hd"><span class="av" style="background:${t.c}" aria-hidden="true">${t.e}</span><div class="nm"><b>${agE(a.name)}</b><span>${agE(t.n)}${sc.length ? ' · scenele ' + sc.map(s => AG.scenes.indexOf(s) + 1).join(', ') : ''}</span></div><span class="pill ${st}">${AGST[st] || st}</span></div>
+      ${a.out ? `<div class="out">${agE(a.out)}</div>` : `<span class="note">${agE(a.type === 'custom' && a.instr ? a.instr : t.d)}</span>`}
+      ${wait.length ? `<span class="note">Așteaptă după: ${agE(wait.join(', '))}</span>` : ''}
+      ${a.notes.length ? `<div class="notes">Notele tale: ${a.notes.map(n => '„' + agE(n) + '”').join(' · ')}</div>` : ''}
+      <div class="acts">${st === 'astept' ? `<button class="primary" data-agok="${a.id}">✓ Aprobă</button>` : ''}
+        ${st === 'lucreaza' ? '' : `<button data-agrun="${a.id}">${a.out || st === 'eroare' ? '↻ Refă' : '▶ Pornește'}</button>`}
+        <button data-agnotebtn="${a.id}">💬 Notă</button>
+        ${a.type === 'finisare' && st === 'aprobat' ? `<button class="rec" data-agexp="1">● Exportă</button>` : ''}
+        ${a.type === 'montaj' && st === 'aprobat' ? `<button data-agmontaj="1">Vezi în Montaj</button>` : ''}
+        ${a.type === 'controlor' && ['aprobat','astept'].includes(st) && AG.qc && (AG.qc.fail.length || AG.qc.music) ? `<button class="primary" data-agfix="1">↻ Refă ce a picat</button>` : ''}
+        <span class="spacer"></span><button class="ghost" data-agdel="${a.id}" title="Scoate din echipă" aria-label="Scoate pe ${agE(a.name)} din echipă">✕</button></div>
+      <div class="agnote" ${a.noteOpen ? '' : 'hidden'} style="display:grid;gap:6px"><textarea data-agnote="${a.id}" style="min-height:48px" placeholder="Nota ta pentru ${agE(a.name)} (rămâne doar la el/ea)">${agE(a.draft || '')}</textarea><div style="display:flex;gap:6px"><button class="primary" data-agsend="${a.id}">Trimite nota și refă</button></div></div>
+    </div>`; };
+  const deps = [...AGDEPS.map(d => d[0]), ...new Set(AG.crew.map(a => AGT[a.type].dep).filter(d => !AGDEPS.some(x => x[0] === d)))];
+  el.innerHTML = deps.map(dn => { const list = AG.crew.filter(a => (AGT[a.type].dep || 'Altele') === dn); if (!list.length) return ''; const tab = (AGDEPS.find(d => d[0] === dn) || [])[1];
+    return `<div class="agdep"><b>${agE(dn)}</b><span class="note">${list.length} ${list.length === 1 ? 'agent' : 'agenți'}</span>${tab ? `<a href="#${tab}" class="note">deschide fila ↗</a>` : ''}</div>` + list.map(card).join(''); }).join('');
+  if (foc){ const t = el.querySelector(`[data-agnote="${foc}"]`); if (t){ t.focus(); t.selectionStart = t.selectionEnd = caret; } }
+  agCrewNote(); }
+function agRenderLog(){ const el = $('#agLog'); if (!el) return;
+  el.innerHTML = AG.log.length ? AG.log.slice(-60).map(m => `<div class="m${m.tu ? ' tu' : ''}"><b>${agE(m.from)}</b> → ${agE(m.to)}<small>${new Date(m.t).toLocaleTimeString('ro-RO', {hour:'2-digit', minute:'2-digit'})}</small><br>${agE(m.text)}</div>`).join('') : '<p class="empty">Aici vor vorbi agenții între ei când pornește echipa.</p>';
+  el.scrollTop = el.scrollHeight; }
+function agThumb(s){ const m = media(s.mediaId); if (!m) return s.st === 'lucreaza' ? 'se lucrează…' : s.st === 'eroare' ? 'eroare: ' + agE(s.err || '') : 'încă nu are cadru';
+  return m.kind === 'video' ? `<video src="${m.url}" muted playsinline preload="metadata"></video>` : ''; }
+function agScUpd(i){ const s = AG.scenes[i], box = document.querySelector(`#agSb [data-sc="${i}"]`); if (!s || !box) return; const m = media(s.mediaId);
+  const th = box.querySelector('.th'); th.style.backgroundImage = m && m.kind === 'image' ? `url("${m.url}")` : ''; th.innerHTML = agThumb(s);
+  const p = box.querySelector('.pill'); p.className = 'pill ' + (s.st === 'gata' ? 'gata' : s.st || 'liber'); p.textContent = s.st === 'gata' ? 'Gata' : s.st === 'lucreaza' ? 'Lucrează' : s.st === 'eroare' ? 'Eroare' : 'În așteptare';
+  if (s.qc && m){ p.className = 'pill eroare'; p.textContent = 'Nu trece controlul'; p.title = s.qc; } else p.title = '';
+  const mv = box.querySelector('.mv'); if (mv) mv.textContent = [MOVES.find(x => x[0] === s.move)?.[1], TRANS.find(x => x[0] === s.trans)?.[1]].filter(Boolean).join(' · '); }
+function agRenderSb(){ const el = $('#agSb'); if (!el) return;
+  el.innerHTML = AG.scenes.map((s, i) => { const ag = AG.crew.find(a => a.id === s.agent);
+    return `<div class="sc" data-sc="${i}"><div class="th"></div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:0">${i + 1}. ${agE(s.title)}</b><span class="pill">…</span><button class="ghost" data-agre="${i}" title="Refă scena" aria-label="Refă scena ${i + 1}" style="padding:2px 7px">↻</button></div>
+      <span class="note">${ag ? '🎥 ' + agE(ag.name) : 'fără agent de scenă'}${s.camera ? ' · ' + agE(s.camera) : ''} · ${s.duration} s</span><span class="note mv"></span>
+      <label class="f">Text pe ecran / narațiune<textarea data-sctext="${i}">${agE(s.text)}</textarea></label>
+      <details><summary class="note" style="cursor:pointer">Prompt pentru imagine / clip AI</summary><textarea data-scprompt="${i}">${agE(s.prompt)}</textarea><label class="f">Cuvinte pentru poze (engleză)<input type="text" data-sckw="${i}" value="${agE(s.kw)}"></label></details></div>`; }).join('');
+  AG.scenes.forEach((s, i) => agScUpd(i));
+  $('#agSbNote').textContent = AG.scenes.length ? `${AG.scenes.length} scene, împărțite la ${AG.crew.filter(a => a.type === 'scena').length} agenți de scenă care lucrează în paralel. Le poți edita.` : 'Scenele apar aici după ce Regizorul le scrie. Le poți edita înainte să le facă agenții de scenă.'; }
+function agRender(){ $('#agIdea').value = AG.idea || $('#agIdea').value; $('#agTpl').value = AG.tpl; $('#agFmt').value = AG.fmt; $('#agQual').value = AG.qual; $('#agN').value = String(AG.n); $('#agMode').value = AG.mode; $('#agLang').value = AG.lang; $('#agApprove').checked = AG.approve; $('#agSubs').checked = AG.subs;
+  agMemUI(); agRenderCrew(); agRenderLog(); agRenderSb();
+  $('#agAi').textContent = !sampleFn ? 'AI: lipsește (mod simplu)' : sampleFn === groqSample ? 'AI: Groq' : 'AI: Claude'; }
+$('#agTpl').innerHTML = Object.entries(AGTPL).map(([k, v]) => `<option value="${k}">${v.n}</option>`).join('');
+$('#agAddType').innerHTML = Object.entries(AGT).map(([k, v]) => `<option value="${k}">${v.e} ${v.n}</option>`).join('');
+$('#agFx').innerHTML = [...LOOKS.map(l => '🎨 ' + l[1]), ...MOVES.map(l => '🎥 ' + l[1]), ...TRANS.map(l => '✂️ ' + l[1]), '🔤 Subtitrare, titlu mare, karaoke', '💎 Export 4K 3840×2160'].map(x => `<span>${agE(x)}</span>`).join('');
+$('#agTpl').onchange = () => { if (agRunning){ toast('Oprește întâi echipa.'); $('#agTpl').value = AG.tpl; return; } const t = $('#agTpl').value; const tp = AGTPL[t];
+  AG.tpl = t; AG.fabrica = null; agCrewFrom(t); AG.n = tp.sc; if (tp.fmt) AG.fmt = tp.fmt; else if (t !== 'drama' && AG.fmt === '9:16') AG.fmt = '16:9'; AG.subs = tp.subs !== false; agAssign(); agSave(); agRender();
+  agLog('Cadru', 'Tu', `Am format echipa pentru „${tp.n}”: ${AG.crew.length} agenți. Poți adăuga sau scoate agenți.`); };
+['agIdea','agFmt','agQual','agN','agMode','agLang','agApprove','agSubs'].forEach(id => $('#' + id).addEventListener('change', agRead));
+$('#agIdea').addEventListener('input', () => { AG.idea = $('#agIdea').value; agSave(); });
+document.querySelectorAll('#v-agenti [data-mem]').forEach(el => el.addEventListener('input', () => { AG.mem[el.dataset.mem] = el.value; agSave(); }));
+$('#agGo').onclick = () => { agRead(); for (const a of AG.crew) if (a.st === 'eroare') a.st = 'refa'; agGo(); };
+$('#agStop').onclick = () => { agAbort = true; agWake(); };
+$('#agReset').onclick = () => { if (agRunning){ toast('Oprește întâi echipa.'); return; } for (const a of AG.crew){ a.st = 'liber'; a.out = ''; a.notes = []; a.rev = 0; a.draft = ''; a.noteOpen = false; }
+  AG.scenes = []; AG.script = ''; AG.look = ''; AG.musicId = null; AG.musicCredit = ''; AG.title = ''; AG.log = []; AG.qc = null; AG.fabrica = null; agUsed.clear(); agUsedAudio.clear(); agSave(); agRender(); $('#agNote').textContent = 'Proiect nou. Echipa și memoria au rămas.'; };
+$('#agLogClear').onclick = () => { AG.log = []; agSave(); agRenderLog(); };
+$('#agAddBtn').onclick = () => { $('#agAddBox').hidden = !$('#agAddBox').hidden; $('#agAddName').value = agFreeName(); $('#agAddInstrBox').hidden = $('#agAddType').value !== 'custom'; };
+$('#agAddType').onchange = () => { $('#agAddInstrBox').hidden = $('#agAddType').value !== 'custom'; };
+$('#agAddCancel').onclick = () => { $('#agAddBox').hidden = true; };
+$('#agAddOk').onclick = () => { const type = $('#agAddType').value, instr = $('#agAddInstr').value.trim();
+  if (type === 'custom' && instr.length < 10){ toast('Scrie ce face agentul personalizat.'); return; }
+  const a = agNew(type, $('#agAddName').value.trim().slice(0, 30), instr);
+  const idx = AG.crew.map(x => x.type).lastIndexOf(type); if (idx >= 0) AG.crew.splice(idx + 1, 0, a); else AG.crew.push(a);
+  if (type === 'scena' && !agRunning){ agAssign(); for (const x of AG.crew) if (x.type === 'scena' && x.st === 'aprobat') x.st = 'refa'; agRenderSb(); }
+  $('#agAddBox').hidden = true; $('#agAddInstr').value = ''; agSave(); agRenderCrew(); agLog('Cadru', 'Echipă', `${a.name} s-a alăturat ca ${agTypeName(type)}.`);
+  if (agRunning) agWake(); };
+$('#agCrew').addEventListener('input', e => { const id = e.target.dataset.agnote; if (id){ const a = AG.crew.find(x => x.id === id); if (a) a.draft = e.target.value; } });
+$('#agCrew').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; const a = AG.crew.find(x => x.id === (d.agok || d.agrun || d.agnotebtn || d.agdel || d.agsend));
+  if (d.agexp){ location.hash = 'montaj'; setTimeout(() => $('#btnExport').click(), 700); return; }
+  if (d.agmontaj){ location.hash = 'montaj'; return; }
+  if (d.agfix){ if (agRunning){ toast('Echipa lucrează. Așteaptă să termine.'); return; } const q = AG.qc || {fail:[]}; let n = 0;
+    for (const i of q.fail){ const s = AG.scenes[i]; if (!s) continue; s.mediaId = null; s.st = ''; const ag = AG.crew.find(x => x.id === s.agent); if (ag && ag.st !== 'lucreaza'){ ag.st = 'refa'; n++; } }
+    if (q.music){ const ag = AG.crew.find(x => x.type === 'muzica'); if (ag){ ag.st = 'refa'; n++; } }
+    AG.qc = null; agLog('Tu', 'Echipă', 'Refaceți ce a picat la controlul calității.', true); agRenderSb(); agRead(); agGo(); return; }
+  if (d.agfab){ agFabrica(); return; }
+  if (!a) return;
+  if (d.agok){ a.st = 'aprobat'; agLog('Tu', a.name, 'Aprobat. Mergi mai departe.', true); agOnApproved(a); agRenderCrew(); agSave(); agWake(); }
+  else if (d.agrun){ if (!agReady(a)){ toast(`${a.name} așteaptă după: ${agWaitFor(a).join(', ')}.`); return; } if (a.type === 'scena') a.redo = true; a.st = 'refa'; agRenderCrew(); agRead(); agGo(); }
+  else if (d.agnotebtn){ a.noteOpen = !a.noteOpen; agRenderCrew(); if (a.noteOpen) document.querySelector(`[data-agnote="${a.id}"]`)?.focus(); }
+  else if (d.agsend){ const t = (a.draft || '').trim(); if (!t){ toast('Scrie nota întâi.'); return; } a.notes.push(t.slice(0, 300)); a.draft = ''; a.noteOpen = false; agLog('Tu', a.name, t, true);
+    if (a.type === 'scena') a.redo = true; if (a.st !== 'lucreaza') a.st = 'refa'; agRenderCrew(); agSave(); agRead(); agGo(); }
+  else if (d.agdel){ if (a.st === 'lucreaza'){ toast(`${a.name} lucrează acum. Oprește echipa întâi.`); return; } AG.crew.splice(AG.crew.indexOf(a), 1);
+    if (a.type === 'scena'){ agAssign(); for (const x of AG.crew) if (x.type === 'scena') x.redo = false; agRenderSb(); }
+    agSave(); agRenderCrew(); agLog('Cadru', 'Echipă', `${a.name} (${agTypeName(a.type)}) a ieșit din echipă.`); if (agRunning) agWake(); } };
+$('#agSb').addEventListener('input', e => { const d = e.target.dataset; const i = +(d.sctext ?? d.scprompt ?? d.sckw); const s = AG.scenes[i]; if (!s) return;
+  if (d.sctext != null) s.text = e.target.value; else if (d.scprompt != null) s.prompt = e.target.value; else s.kw = e.target.value; agSave(); });
+$('#agSb').onclick = e => { const b = e.target.closest('[data-agre]'); if (!b) return; const s = AG.scenes[+b.dataset.agre]; const a = AG.crew.find(x => x.id === s?.agent);
+  if (!a){ toast('Adaugă un Agent de scenă în echipă.'); return; } s.mediaId = null; s.st = ''; agScUpd(+b.dataset.agre); if (a.st !== 'lucreaza') a.st = 'refa'; agRenderCrew(); agRead(); agGo(); };
+/* Legătura cu fabrica: ia tema zilei din program și verifică în istoric să nu fie făcută de două ori */
+async function agFabrica(){
+  if (agRunning){ toast('Oprește întâi echipa.'); return; }
+  let rows = [], ist = [];
+  try { const r = await fetch('program-fabrica.json', {cache:'no-store'}); if (!r.ok) throw 0; rows = (await r.json()).rows || []; }
+  catch(e){ toast('Programul fabricii nu s-a putut încărca aici. Deschide Cadru de pe GitHub.'); return; }
+  try { const r = await fetch('fabrica/istoric.json', {cache:'no-store'}); if (r.ok) ist = await r.json(); } catch(e){}
+  const d = new Date(), zi = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const z = rows.find(x => x.zi === zi) || rows.find(x => x.zi > zi);
+  if (!z){ toast('Nu mai e nicio zi în programul fabricii.'); return; }
+  const short = /short/i.test(z.format || '');
+  if (AG.tpl !== 'relax'){ $('#agTpl').value = 'relax'; $('#agTpl').onchange(); }
+  const kw = String(z.imagini || '').split(':').slice(1).join(':').split(',')[0].trim().split(/\s+/).slice(0, 4).join(' ');
+  AG.idea = `${z.tema}. ${z.regizor || ''}`.trim(); AG.fmt = short ? '9:16' : '16:9'; AG.n = short ? 6 : 8; AG.subs = false;
+  AG.mem.kw = kw || AG.mem.kw; AG.mem.reguli = 'Fără oameni, fără text pe ecran, fără decoruri de sărbători, culori vii, poze clare.'; AG.mem.stil = z.culori ? 'Culorile temei: ' + z.culori : AG.mem.stil;
+  AG.fabrica = { zi:z.zi, titlu:z.titlu, descriere:z.descriere, etichete:z.etichete };
+  const done = (Array.isArray(ist) ? ist : []).find(x => x.program_zi === z.zi || String(x.tema || '').toLowerCase() === String(z.tema).toLowerCase());
+  agSave(); agRender();
+  $('#agNote').textContent = done ? `Atenție: fabrica a făcut deja „${z.tema}” (${String(done.data || '').slice(0, 10)}). O faci aici doar dacă vrei altă variantă.` : `Tema zilei ${z.nr} (${z.format}): „${z.tema}”. Fabrica o face automat noaptea; aici o faci tu, cu control pe fiecare pas. Titlul, descrierea și etichetele vin din program.`;
+  agLog('Fabrica', 'Echipă', `Tema zilei: ${z.tema} (${z.format}).` + (done ? ' Fabrica a făcut-o deja.' : '')); }
+$('#agFab').onclick = agFabrica;
+agRender();
+
 /* ---------- routing ---------- */
-const VIEWS = ['creeaza','montaj','scenarii','miniaturi','proiecte','videoclipuri','publica','videoai','muzica','ai','ghid'];
+const VIEWS = ['creeaza','agenti','montaj','scenarii','miniaturi','proiecte','videoclipuri','publica','videoai','muzica','ai','ghid'];
 /* puntea cu generatorul de muzică (muzica/index.html, același domeniu) */
 window.cadruAddAudio = (blob, name) => { const m = makeMedia(blob, 'audio', name); S.audio.muzica = m.id; renderMedia(); renderTimeline(); refreshPickers(); toast('Muzica „' + name + '” e în Materiale și e setată ca fundal.'); };
 window.cadruVideoDuration = () => total();
 function route(){ const v = (location.hash || '#creeaza').slice(1); const name = VIEWS.includes(v) ? v : 'creeaza';
   for (const n of VIEWS) $('#v-' + n).hidden = n !== name;
-  if (name === 'miniaturi') drawThumb(); if (name === 'proiecte') renderProjects(); if (name === 'videoclipuri') renderVideos(); if (name === 'creeaza') renderVoices(); if (name === 'muzica' && !$('#muzFrame').src) $('#muzFrame').src = 'muzica/index.html';
+  if (name === 'miniaturi') drawThumb(); if (name === 'proiecte') renderProjects(); if (name === 'videoclipuri') renderVideos(); if (name === 'creeaza') renderVoices(); if (name === 'agenti') agRender(); if (name === 'muzica' && !$('#muzFrame').src) $('#muzFrame').src = 'muzica/index.html';
   document.querySelectorAll('nav.tabs a').forEach(a => { if (a.dataset.view === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (name !== 'montaj') stop(); }
 addEventListener('hashchange', route);

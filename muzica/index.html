@@ -89,6 +89,24 @@ canvas#viz{width:180px;height:40px;flex:0 1 180px;min-width:0;max-width:100%}
 .cmp td:last-child{color:var(--accent)}
 .scroll{overflow-x:auto}
 .smps{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}.smp{display:flex;flex-direction:column;gap:4px;background:var(--panel2);border-radius:8px;padding:8px 10px;min-width:0}.smp b{font-size:13px}.smp audio{width:100%;height:36px}
+.mzteam{border-color:color-mix(in srgb,var(--accent2) 55%,var(--line))}
+.mzcrew{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.mza{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.mza[data-st="lucreaza"]{border-color:var(--accent)} .mza[data-st="eroare"]{border-color:var(--danger)}
+.mza[data-k="qc"]{grid-column:1/-1}
+.mza .hd{display:flex;gap:8px;align-items:center}
+.mza .av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:16px;background:var(--panel)}
+.mza .hd b{flex:1;min-width:0;font-size:13px}
+.mza .hd b small{display:block;color:var(--muted);font-weight:400;font-size:11px}
+.mza .out{font-size:12px;white-space:pre-wrap;word-break:break-word;color:var(--fg);max-height:240px;overflow:auto}
+.mza .acts{display:flex;gap:6px;flex-wrap:wrap}.mza .acts .btn{padding:5px 9px;font-size:12px}
+.mzp{font-size:11px;font-family:var(--mono);padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.mzp.lucreaza{color:var(--accent)} .mzp.gata{color:var(--accent2)} .mzp.eroare{color:var(--danger)}
+.mzly{margin-top:14px;padding:12px;border:1px solid var(--line,#333);border-radius:12px}
+.mzly h3{margin:0 0 4px;font-size:15px}.mzly .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.mzly textarea{width:100%;min-height:64px}.mzly input[type=password]{min-width:220px}
+.mzlog{display:flex;flex-direction:column;gap:5px;max-height:260px;overflow:auto;margin-top:6px}
+.mzlog div{font-size:12px;background:var(--panel2);border-radius:6px;padding:5px 8px}
 .toast{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(90px + env(safe-area-inset-bottom,0px));background:var(--panel2);border:1px solid var(--accent);padding:10px 14px;border-radius:8px;z-index:30;max-width:min(420px,calc(100vw - 32px))}
 @media (max-width:640px){canvas#viz{display:none}.now{flex:1 1 calc(100% - 150px)}.fmt{flex:1 1 0;min-width:0}.transport .btn{padding:9px 12px}}
 .tog{display:flex;gap:8px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 9px;cursor:pointer;font-size:13px}.tog input{accent-color:var(--accent)}
@@ -120,6 +138,45 @@ dialog::backdrop{background:#000a}
     <div class="stats" id="stats"></div>
   </header>
 
+  <section class="panel mzteam" aria-labelledby="h-echipa">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 id="h-echipa">Echipa muzicală (agenți)</h2><span class="note" id="mzState"></span></div>
+    <p class="note">Scrii tema, iar agenții fac piesa pentru ea, fiecare cu treaba lui: Producătorul alege stilul, Compozitorul face o melodie nouă, Aranjorul alege instrumentele, Sunetistul pune natura și frecvența, Inginerul de mix face mastering-ul, iar Controlorul ascultă piesa și verifică volumul, liniștile, distorsiunile, refrenele și repetițiile. Ce nu trece, agenții repară singuri, apoi tu asculți și descarci.</p>
+    <div class="row" style="grid-template-columns:minmax(0,1fr)">
+      <div class="field"><span class="label">Tema piesei (în orice limbă)</span><textarea id="mzTema" rows="2" style="font-family:var(--body);font-size:14px">Ploaie liniștită într-o pădure de pini, pian lent pentru somn, 10 minute</textarea></div>
+    </div>
+    <div class="btns">
+      <button class="btn primary" id="mzGo">▶ Pornește echipa</button>
+      <button class="btn" id="mzAlt" title="Aceeași temă, melodie nouă">↻ Altă variantă</button>
+      <button class="btn" id="mzFab" title="Ia tema zilei din programul fabricii">🏭 Tema zilei din fabrică</button>
+      <span class="note" id="mzNote" role="status" style="align-self:center"></span>
+    </div>
+    <div class="mzcrew" id="mzCrew"></div>
+    <details><summary class="note" style="cursor:pointer">Discuția echipei</summary><div class="mzlog" id="mzLog"></div></details>
+    <div class="mzly" id="mzLy">
+      <h3>🎼 Lyria (Google): piese AI reale</h3>
+      <p class="note">Agenții scriu promptul din temă, Lyria compune piesa (cu instrumente reale, nu sintetizate). Apoi Sunetistul pune sub ea natura și frecvența alese mai sus, cam 12 dB mai încet, Inginerul face masteringul pe toată piesa, iar Controlorul o verifică. Merge cu cheia ta Gemini din Google AI Studio, cu facturarea pornită (Lyria nu are nivel gratuit, fiecare piesă se plătește la Google). Cheia rămâne doar în acest browser.</p>
+      <div class="row"><input type="password" id="lyKey" placeholder="Cheia Gemini (AIza…)" autocomplete="off" aria-label="Cheia Gemini"><button class="btn" id="lySave">Salvează cheia</button><button class="btn" id="lyDel">Șterge cheia</button><span class="note" id="lyKeyNote"></span></div>
+      <div class="row"><label class="note">Model <select id="lyModel"><option value="lyria-3-pro-preview">Lyria 3 Pro (piesă întreagă, ~3 min)</option><option value="lyria-3-clip-preview">Lyria 3 Clip (30 s, mai ieftin)</option><option value="lyria-3.5">Lyria 3.5</option><option value="lyria-4">Lyria 4</option></select></label>
+        <label class="note">Câte piese <input type="number" id="lyN" min="1" max="8" value="1" style="width:60px"></label>
+        <label class="note"><input type="checkbox" id="lyUnder" checked> natura și frecvența de mai sus sub piesă</label></div>
+      <textarea id="lyPrompt" aria-label="Promptul pentru Lyria" placeholder="Promptul în engleză. Apasă „Scrie promptul din temă” sau „Pornește echipa”."></textarea>
+      <div class="row"><button class="btn" id="lyPrep">✍️ Scrie promptul din temă</button><button class="btn primary" id="lyGo">🎼 Compune cu Lyria</button><span class="note" id="lyNote" role="status"></span></div>
+      <div id="lyOut"></div>
+    </div>
+    <div class="mzly" id="mzAce">
+      <h3>🎼 ACE-Step 1.5: piese AI gratuite</h3>
+      <p class="note">Model open source, asemănător cu Lyria, gratuit. Licența MIT permite folosirea muzicii și pe YouTube monetizat. Rulează pe serverul oficial gratuit de pe Hugging Face. Fă-ți un cont gratuit pe huggingface.co, apoi Settings › Access Tokens › „Create new token” (tip Read) și lipește tokenul aici. Primești câteva minute gratuite de placă video pe zi, iar o piesă ia doar câteva secunde. Tokenul rămâne doar în acest browser. Folosește același prompt ca Lyria (de mai sus).</p>
+      <div class="row"><input type="password" id="aceKey" placeholder="Token Hugging Face (hf_…)" autocomplete="off" aria-label="Token Hugging Face"><button class="btn" id="aceSave">Salvează tokenul</button><button class="btn" id="aceDel">Șterge tokenul</button><span class="note" id="aceKeyNote"></span></div>
+      <div class="row"><label class="note">Model <select id="aceModel"><option value="acestep-v15-xl-turbo">XL Turbo (cea mai bună calitate)</option><option value="acestep-v15-turbo">Turbo (mai rapid)</option></select></label>
+        <label class="note">Lungimea unei piese <select id="aceDur"><option value="60">1 min</option><option value="120">2 min</option><option value="180" selected>3 min</option><option value="240">4 min</option></select></label>
+        <label class="note">Câte piese <input type="number" id="aceN" min="1" max="8" value="1" style="width:60px"></label>
+        <label class="note"><input type="checkbox" id="aceUnder" checked> natura și frecvența sub piesă</label></div>
+      <details><summary class="note" style="cursor:pointer">Cu voce și versuri (opțional)</summary><textarea id="aceLyr" placeholder="Lasă gol pentru muzică instrumentală. Pentru cântec scrie versurile, cu [verse], [chorus]…" aria-label="Versuri"></textarea></details>
+      <div class="row"><button class="btn primary" id="aceGo">🎼 Compune gratuit (ACE-Step)</button><span class="note" id="aceNote" role="status"></span></div>
+      <div id="aceOut"></div>
+    </div>
+  </section>
+
   <section class="panel" aria-labelledby="h-mostre">
     <h2 id="h-mostre">Ascultă mostre (1 minut fiecare)</h2>
     <div class="smps"><div class="smp"><b>Somn profund</b><audio controls preload="none" src="mostre/somn_profund.mp3"></audio></div><div class="smp"><b>Lo-fi hip hop</b><audio controls preload="none" src="mostre/lo_fi_hip_hop.mp3"></audio></div><div class="smp"><b>Doină românească</b><audio controls preload="none" src="mostre/doina_romaneasca.mp3"></audio></div><div class="smp"><b>Trailer epic</b><audio controls preload="none" src="mostre/trailer_epic.mp3"></audio></div><div class="smp"><b>Jazz lounge</b><audio controls preload="none" src="mostre/jazz_lounge.mp3"></audio></div><div class="smp"><b>Pădure magică</b><audio controls preload="none" src="mostre/padure_magica.mp3"></audio></div><div class="smp"><b>Synthwave</b><audio controls preload="none" src="mostre/synthwave.mp3"></audio></div><div class="smp"><b>Boluri tibetane</b><audio controls preload="none" src="mostre/boluri_tibetane.mp3"></audio></div><div class="smp"><b>Horă</b><audio controls preload="none" src="mostre/hora.mp3"></audio></div><div class="smp"><b>Furtună</b><audio controls preload="none" src="mostre/furtuna.mp3"></audio></div></div>
@@ -143,7 +200,7 @@ dialog::backdrop{background:#000a}
           <div class="field"><span class="label">Scară / mod</span><select id="mode"></select></div>
           <div class="field"><span class="label">Energie</span><input type="range" id="energy" min="0" max="100" value="50"></div>
           <div class="field"><span class="label">Mastering</span><select id="mst"><option value="yt">YouTube (−14 LUFS)</option><option value="calm">Liniștit, pentru somn (−18 LUFS)</option><option value="off">Fără</option></select></div>
-          <div class="field"><span class="label">Buclă / durată lungă</span><select id="loopx"><option value="">Piesă normală</option><option value="loop">Buclă perfectă (se reia fără cusătură)</option><option value="3600">Buclă repetată până la 1 oră</option><option value="7200">Buclă repetată până la 2 ore</option><option value="10800">Buclă repetată până la 3 ore</option><option value="28800">Buclă repetată până la 8 ore</option><option value="36000">Buclă repetată până la 10 ore</option></select></div>
+          <div class="field"><span class="label">Buclă / durată lungă</span><select id="loopx"><option value="">Piesă normală</option><option value="loop">Buclă perfectă (se reia fără cusătură)</option><option value="m3600">Piese diferite legate: 1 oră</option><option value="m7200">Piese diferite legate: 2 ore</option><option value="m10800">Piese diferite legate: 3 ore</option><option value="3600">Buclă repetată până la 1 oră</option><option value="7200">Buclă repetată până la 2 ore</option><option value="10800">Buclă repetată până la 3 ore</option><option value="28800">Buclă repetată până la 8 ore</option><option value="36000">Buclă repetată până la 10 ore</option></select></div>
           <div class="field"><span class="label">Instrumente reale</span><label class="tog"><input type="checkbox" id="real" checked> sample-uri înregistrate ★</label></div>
           <div class="field"><span class="label">Variantă (seed)</span><div style="display:flex;gap:6px"><input type="number" id="seed" min="1" max="999999"><button class="btn" id="reseed" title="Variantă nouă" aria-label="Variantă nouă">↻</button></div></div>
         </div>
@@ -234,7 +291,7 @@ function vnoise(t,seed){const i=Math.floor(t),f=t-i,u=f*f*(3-2*f);return h32(i,s
 
 /* ================== INSTRUMENTE ================== */
 const INST={}; const IGROUPS=[];
-function I(g,id,n,e,r){INST[id]=Object.assign({id,n,e,g},r); if(!IGROUPS.includes(g))IGROUPS.push(g);}
+function I(g,id,n,e,r){INST[id]=Object.assign({id,n,e,g},r,{grp:g}); if(!IGROUPS.includes(g))IGROUPS.push(g);}
 // Clape
 I('Clape','piano','Pian de concert','grand piano',{t:'piano',soft:0});
 I('Clape','feltpiano','Pian cu fetru (soft)','soft felt piano',{t:'piano',soft:1});
@@ -556,17 +613,19 @@ async function prepSong(song,cfg,onProg){if(song.prepared)return;
 }
 /* ================== MASTERING (loudness EBU R128 / ITU BS.1770) ================== */
 const MST={yt:-14,calm:-18};
-function lufs(L,R){const kw=x=>{const y=new Float32Array(x.length);let x1=0,x2=0,y1=0,y2=0;
+function lufs(L,R){return lufsGate(lufsBlocks(L,R))}
+function lufsBlocks(L,R){const kw=x=>{const y=new Float32Array(x.length);let x1=0,x2=0,y1=0,y2=0;
     for(let i=0;i<x.length;i++){const v=1.53512485958697*x[i]-2.69169618940638*x1+1.19839281085285*x2+1.69065929318241*y1-.73248077421585*y2;x2=x1;x1=x[i];y2=y1;y1=v;y[i]=v}
     x1=x2=y1=y2=0;for(let i=0;i<y.length;i++){const xi=y[i];const v=xi-2*x1+x2+1.99004745483398*y1-.99007225036621*y2;x2=x1;x1=xi;y2=y1;y1=v;y[i]=v}return y};
   const a=kw(L),b=kw(R);const bl=Math.round(.4*SR),hop=Math.round(.1*SR);const z=[];
   for(let s=0;s+bl<=a.length;s+=hop){let m=0;for(let i=s;i<s+bl;i++)m+=a[i]*a[i]+b[i]*b[i];z.push(m/bl)}
-  const ld=m=>-.691+10*Math.log10(m+1e-20);let g=z.filter(m=>ld(m)>-70);if(!g.length)return -Infinity;
+  return z}
+function lufsGate(z){const ld=m=>-.691+10*Math.log10(m+1e-20);let g=z.filter(m=>ld(m)>-70);if(!g.length)return -Infinity;
   const rel=ld(g.reduce((p,q)=>p+q,0)/g.length)-10;g=g.filter(m=>ld(m)>rel);return ld(g.reduce((p,q)=>p+q,0)/g.length)}
 async function measureMaster(song,cfg){song.mgain=1;const tgt=MST[cfg.mst];if(tgt===undefined)return;
-  const len=Math.min(30,song.dur);const s0=Math.max(0,Math.min(song.dur*.4,song.dur-len));
-  const [L,R]=await renderRange(song,Object.assign({},cfg,{solo:null,fin:0,fout:0}),s0,s0+len);
-  const lu=lufs(L,R);if(!isFinite(lu))return;song.lufs0=lu;song.mgain=clamp(Math.pow(10,(tgt+1-lu)/20),.2,8)} // +1 dB: limitatorul final mai ia ~1 dB
+  const D=song.dur,n=D>120?8:1,len=n>1?6:Math.min(30,D),cr=Object.assign({},cfg,{solo:null,fin:0,fout:0});let z=[];
+  for(let k=0;k<n;k++){const s0=n>1?Math.max(0,Math.min(D-len,D*(k+.5)/n-len/2)):Math.max(0,Math.min(D*.4,D-len));const [L,R]=await renderRange(song,cr,s0,s0+len);z=z.concat(lufsBlocks(L,R))}
+  const lu=lufsGate(z);if(!isFinite(lu))return;song.lufs0=lu;song.mgain=clamp(Math.pow(10,(tgt+1-lu)/20),.2,8)} // +1 dB: limitatorul final mai ia ~1 dB
 
 const CAL={"piano":0.708,"feltpiano":0.752,"rhodes":0.557,"wurli":0.671,"organ":1.529,"churchorgan":1.026,"harpsichord":2.483,"celesta":0.716,"accordion":2.228,"musicbox":0.761,"glock":0.891,"vibes":0.545,"marimba":0.87,"xylo":1.466,"kalimba":0.788,"handpan":0.415,"steeldrum":1.077,"tubular":0.607,"bowl":0.332,"crystalbowl":0.335,"guitar":1.77,"nylon":1.35,"eguitar":1.486,"harp":1.37,"koto":2.21,"ukulele":2.496,"banjo":3.338,"sitar":3.222,"tambal":2.68,"oud":2.072,"pizz":2.091,"strings":1.855,"violin":1.72,"cello":1.615,"tremstr":2.732,"flute":0.707,"panflute":0.683,"shakuhachi":0.77,"ocarina":0.595,"whistle":0.956,"clarinet":1.22,"oboe":2.552,"sax":1.762,"trumpet":2.881,"horn":2.797,"brass":3.876,"choiraah":1.02,"choirooh":0.998,"warmpad":1.846,"glasspad":0.913,"darkpad":1.26,"airpad":0.511,"lead":1.625,"pluck":7.078,"supersaw":4.675,"chip":2.908,"arpsynth":6.775,"subbass":0.302,"upright":0.597,"ebass":1.236,"synthbass":1.87,"bass808":0.274,"KIT_acoustic":0.409,"KIT_lofi":0.524,"KIT_electronic":0.478,"KIT_k808":0.35,"KIT_jazz":0.548,"KIT_hand":0.393,"KIT_epic":0.269,"KIT_ethnic":0.422,"KIT_chip":0.573};
 for(const id in INST){const P=INST[id];const def={piano:P.soft?.2:.22,fm:.25,modal:.2,ks:.5,osc:.2}[P.t];P.gain=(P.gain||def)*(CAL[id]||1)}
@@ -837,7 +896,7 @@ function buildSong(cfg){
   }
   ev.sort((a,b)=>a.t-b.t);
   let look=3;for(const k of ['ch','me','ba','pa','ar']){const p=cfg[k]&&INST[cfg[k].i];if(!p)continue;let tl=(p.rel||.3)*1.6+bar*1.3;if(p.t==='modal')tl=Math.max(tl,p.dec*1.2);if(p.t==='piano')tl=Math.max(tl,bar*1.3+1);look=Math.max(look,tl)}
-  return {ev,dur,bar,bpm,ts,look:Math.min(LOOK,look+1.5+cfg.rev*4)};
+  return {ev,dur,bar,bpm,ts,secs,look:Math.min(LOOK,look+1.5+cfg.rev*4)};
 }
 
 /* ================== NATURĂ + FRECVENȚE (JS, continuu în timp absolut) ================== */
@@ -996,7 +1055,7 @@ const state={style:0,seed:Math.floor(Math.random()*90000)+1000,cfg:null};
 let DL=null; const inArtifact=!!(window.claude&&window.claude.use);
 const DURS=[[30,'30 secunde'],[60,'1 minut'],[120,'2 minute'],[180,'3 minute'],[300,'5 minute'],[600,'10 minute'],[900,'15 minute'],[1800,'30 minute'],[3600,'1 oră'],[7200,'2 ore'],[10800,'3 ore']];
 function toast(msg,ms=4500){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms)}
-function instOptions(sel,filter){sel.innerHTML='';const off=document.createElement('option');off.value='';off.textContent='— oprit —';sel.appendChild(off);for(const g of IGROUPS){const og=document.createElement('optgroup');og.label=g;for(const id in INST){if(INST[id].g!==g)continue;if(filter&&!filter(INST[id]))continue;const o=document.createElement('option');o.value=id;o.textContent=INST[id].n+(SMAP[id]?' ★':'');og.appendChild(o)}if(og.children.length)sel.appendChild(og)}}
+function instOptions(sel,filter){sel.innerHTML='';const off=document.createElement('option');off.value='';off.textContent='— oprit —';sel.appendChild(off);for(const g of IGROUPS){const og=document.createElement('optgroup');og.label=g;for(const id in INST){if(INST[id].grp!==g)continue;if(filter&&!filter(INST[id]))continue;const o=document.createElement('option');o.value=id;o.textContent=INST[id].n+(SMAP[id]?' ★':'');og.appendChild(o)}if(og.children.length)sel.appendChild(og)}}
 function initUI(){
   const nInst=Object.keys(INST).length, nKit=Object.keys(KITS).length;
   $('stats').innerHTML='';[[STYLES.length,'stiluri'],[nInst,'instrumente'],[Object.keys(SMPM).length,'instrumente reale'],[nKit,'seturi de tobe'],[Object.keys(NATURE).length,'sunete de natură'],[Object.keys(HZ).length-1,'frecvențe']].forEach(([n,l])=>{const d=document.createElement('div');d.className='stat';const b=document.createElement('b');b.textContent=n;d.appendChild(b);d.appendChild(document.createTextNode(l));$('stats').appendChild(d)});
@@ -1103,32 +1162,61 @@ async function togglePlay(){if(player.playing){stopPlay();return}
 function stopPlay(){player.playing=false;if(player.ctx){player.ctx.close().catch(()=>{});player.ctx=null}$('play').textContent='▶ Ascultă';$('bar').style.width='0'}
 function drawViz(){const cv=$('viz'),g=cv.getContext('2d');const data=new Uint8Array(128);const step=()=>{g.clearRect(0,0,cv.width,cv.height);if(!player.playing||!player.an)return;player.an.getByteFrequencyData(data);const n=48,w=cv.width/n;for(let i=0;i<n;i++){const v=data[Math.floor(i*1.6)]/255;const h=Math.max(2,v*cv.height);g.fillStyle=i%2?'#7cc4b4':'#f2a541';g.fillRect(i*w+1,cv.height-h,w-2,h)}requestAnimationFrame(step)};step()}
 
-const effTotal=c=>c.loopx&&c.loopx!=='loop'?Math.max(c.dur,+c.loopx):c.dur;
+const effTotal=c=>c.loopx&&c.loopx!=='loop'?Math.max(c.dur,+String(c.loopx).replace('m','')):c.dur;
 const slug=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9]+/g,'_').replace(/^_|_$/g,'').toLowerCase();
 const fileBase=c=>slug(STYLES[c.style].n)+'_'+c.seed+(c.loopx==='loop'?'_bucla':c.loopx?'_'+Math.round(effTotal(c)/3600)+'h':'');
 async function writeOut(fmt,total,getChunk,onProg,br){
   let enc=null;const parts=[];if(fmt==='wav')parts.push(wavHeader(Math.round(total*SR)));else enc=await makeEncoder(fmt,br);
   for(let s=0;s<total;s+=60){const e=Math.min(total,s+60);const [L,R]=await getChunk(s,e);if(enc)await enc.push(L,R);else parts.push(toPCM(L,R));if(onProg)onProg(e/total);await new Promise(r=>setTimeout(r,0))}
   return enc?await enc.done():new Blob(parts,{type:'audio/wav'})}
-/* Piesă normală, buclă perfectă (coada se topește în început) sau buclă repetată până la 10 ore */
+/* Piesă normală, buclă perfectă (coada se topește în început), buclă repetată sau piese diferite legate (m3600…) */
+const lxSec=c=>c.loopx&&c.loopx!=='loop'?+String(c.loopx).replace('m',''):0;
+const isMulti=c=>/^m/.test(c.loopx||'');
+function multiPlan(c){const T=lxSec(c),X=8,N=Math.max(2,Math.ceil(T/600));return {T,X,N,D:(T-X)/N+X}}
+/* Masteringul pe toată piesa: randăm toată piesa o dată (în bucăți de 60 s), măsurăm LUFS pe tot, apoi corectăm volumul */
+async function renderWhole(song,cfg,D,onProg,post){const N=Math.round(D*SR);const QL=new Int16Array(N),QR=new Int16Array(N);let z=[];
+  for(let s=0;s<D;s+=60){const e=Math.min(D,s+60);let [L,R]=await renderRange(song,cfg,s,e);if(post)[L,R]=post(L,R,s);z=z.concat(lufsBlocks(L,R));const o=Math.round(s*SR);
+    for(let i=0;i<L.length&&o+i<N;i++){QL[o+i]=clamp(L[i],-1,1)*32767;QR[o+i]=clamp(R[i],-1,1)*32767}if(onProg)onProg(e/D);await new Promise(r=>setTimeout(r,0))}
+  return {QL,QR,N,lu:lufsGate(z)}}
+function fixGain(cfg,lu){const tgt=MST[cfg.mst];return tgt===undefined||!isFinite(lu)?1:clamp(Math.pow(10,(tgt-lu)/20),.25,2.5)}
+/* limitator blând după corecție: sub 0,8 nu atinge nimic, peste se apropie lin de 0,95 (≈ −0,5 dBFS) */
+const softLim=x=>{const a=Math.abs(x);return a<=.8?x:Math.sign(x)*(.8+.15*Math.tanh((a-.8)/.15))};
 async function buildOutput(cfg,fmt,onProg,opt={}){
-  const lx=cfg.loopx,D=cfg.dur;let song=opt.song;
-  if(!lx){if(!song){song=buildSong(cfg);await prepSong(song,cfg)}const cr=opt.solo?Object.assign({},cfg,{solo:opt.solo}):cfg;
-    return writeOut(fmt,D,(s,e)=>renderRange(song,cr,s,e),onProg,opt.br)}
+  const lx=cfg.loopx,D=cfg.dur;let song=opt.song;const P=f=>p=>onProg&&onProg(f(p));
+  if(isMulti(cfg)&&!opt.solo)return buildMulti(cfg,fmt,onProg,opt);
+  if(!lx){if(!song){song=buildSong(cfg);await prepSong(song,cfg)}
+    if(opt.solo){const cr=Object.assign({},cfg,{solo:opt.solo}),g=song.mfix||1;return writeOut(fmt,D,async(s,e)=>{const [L,R]=await renderRange(song,cr,s,e);for(let i=0;i<L.length;i++){L[i]*=g;R[i]*=g}return [L,R]},onProg,opt.br)}
+    const W=await renderWhole(song,cfg,D,P(p=>p*.85));const g=fixGain(cfg,W.lu);song.mfix=g;song.lufsFull=W.lu;
+    return writeOut(fmt,D,async(s,e)=>{const a0=Math.round(s*SR),n=Math.min(W.N,Math.round(e*SR))-a0;const L=new Float32Array(n),R=new Float32Array(n);
+      for(let i=0;i<n;i++){L[i]=softLim(W.QL[a0+i]/32767*g);R[i]=softLim(W.QR[a0+i]/32767*g)}return [L,R]},P(p=>.85+.15*p),opt.br)}
   const X=Math.min(8,D/4);const cl=Object.assign({},cfg,{dur:D+X,fin:0,fout:0});
   if(!song){song=buildSong(cl);await prepSong(song,cl)}
   const cr=opt.solo?Object.assign({},cl,{solo:opt.solo}):cl;
   const [TL,TR]=await renderRange(song,cr,D,D+X);const XN=TL.length;
   const xf=(L,R,s)=>{const i0=Math.round(s*SR);for(let i=0;i<L.length&&i0+i<XN;i++){const w=(i0+i)/XN,a=Math.sin(Math.PI/2*w),b=Math.cos(Math.PI/2*w);L[i]=L[i]*a+TL[i0+i]*b;R[i]=R[i]*a+TR[i0+i]*b}return [L,R]};
   const total=effTotal(cfg);
-  if(total<=D)return writeOut(fmt,D,async(s,e)=>{const [L,R]=await renderRange(song,cr,s,e);return xf(L,R,s)},onProg,opt.br);
-  const N=Math.round(D*SR);const QL=new Int16Array(N),QR=new Int16Array(N);
-  for(let s=0;s<D;s+=60){const e=Math.min(D,s+60);let [L,R]=await renderRange(song,cr,s,e);[L,R]=xf(L,R,s);const o=Math.round(s*SR);
-    for(let i=0;i<L.length&&o+i<N;i++){QL[o+i]=clamp(L[i],-1,1)*32767;QR[o+i]=clamp(R[i],-1,1)*32767}if(onProg)onProg(e/D*.55);await new Promise(r=>setTimeout(r,0))}
-  const fin=cfg.fin,fout=Math.min(cfg.fout,60);
+  const W=await renderWhole(song,cr,D,P(p=>p*(total<=D?.85:.55)),xf);
+  const g=opt.solo?(song.mfix||1):fixGain(cfg,W.lu);if(!opt.solo){song.mfix=g;song.lufsFull=W.lu}const N=W.N;
+  const fin=total<=D?0:cfg.fin,fout=total<=D?0:Math.min(cfg.fout,60);
   return writeOut(fmt,total,async(s,e)=>{const a0=Math.round(s*SR),n=Math.round(e*SR)-a0;const L=new Float32Array(n),R=new Float32Array(n);
-    for(let i=0;i<n;i++){const j=(a0+i)%N;const t=(a0+i)/SR;let g=1;if(fin>0&&t<fin)g=Math.sin(Math.PI/2*t/fin);if(fout>0&&t>total-fout)g*=Math.max(0,Math.sin(Math.PI/2*(total-t)/fout));L[i]=QL[j]/32767*g;R[i]=QR[j]/32767*g}
-    return [L,R]},p=>onProg&&onProg(.55+.45*p),opt.br||(total>7200?96000:undefined))}
+    for(let i=0;i<n;i++){const j=(a0+i)%N;const t=(a0+i)/SR;let gg=g;if(fin>0&&t<fin)gg*=Math.sin(Math.PI/2*t/fin);if(fout>0&&t>total-fout)gg*=Math.max(0,Math.sin(Math.PI/2*(total-t)/fout));L[i]=softLim(W.QL[j]/32767*gg);R[i]=softLim(W.QR[j]/32767*gg)}
+    return [L,R]},P(p=>(total<=D?.85+.15*p:.55+.45*p)),opt.br||(total>7200?96000:undefined))}
+/* 1–3 ore din piese DIFERITE: același stil, altă melodie (alt seed) la fiecare ~10 min, fiecare cu masteringul ei pe toată piesa,
+   legate cu trecere lină de 8 s. Se randează din mers, câte una (în memorie stau cel mult 2 piese). */
+function multiCfgs(cfg){const pl=multiPlan(cfg),auto=$('key').value==='auto';const out=[];
+  for(let i=0;i<pl.N;i++){const seed=i?((cfg.seed+i*7919)%99000)+1:cfg.seed;const key=auto&&i?Math.floor(mulberry32(seed+5)()*12):cfg.key;out.push(Object.assign({},cfg,{seed,key,dur:pl.D,fin:0,fout:0,loopx:''}))}
+  return out}
+async function buildMulti(cfg,fmt,onProg,opt={}){const pl=multiPlan(cfg),{T,X,N,D}=pl,step=D-X,cfgs=multiCfgs(cfg);const cache={};
+  const piece=async i=>{if(!cache[i]){for(const k in cache)if(+k<i-1)delete cache[k];const c=cfgs[i];const sg=buildSong(c);await prepSong(sg,c);
+      const W=await renderWhole(sg,c,D);cache[i]={W,g:fixGain(c,W.lu)}}return cache[i]};
+  const fin=cfg.fin,fout=Math.min(cfg.fout,60);
+  return writeOut(fmt,T,async(s,e)=>{const a0=Math.round(s*SR),n=Math.round(e*SR)-a0;const L=new Float32Array(n),R=new Float32Array(n);
+    const i1=Math.min(N-1,Math.floor(s/step)),i2=Math.min(N-1,Math.floor(e/step));for(let i=Math.max(0,i1-1);i<=i2;i++)await piece(i);
+    for(let k=0;k<n;k++){const t=(a0+k)/SR;let i=Math.min(N-1,Math.floor(t/step));let a=0,b=0;
+      const add=(j,w)=>{const p=cache[j];if(!p)return;const q=Math.round((t-j*step)*SR);if(q<0||q>=p.W.N)return;a+=p.W.QL[q]/32767*p.g*w;b+=p.W.QR[q]/32767*p.g*w};
+      const u=t-i*step;if(i>0&&u<X){const w=u/X;add(i-1,Math.cos(Math.PI/2*w));add(i,Math.sin(Math.PI/2*w))}else add(i,1);
+      let gg=1;if(fin>0&&t<fin)gg=Math.sin(Math.PI/2*t/fin);if(fout>0&&t>T-fout)gg*=Math.max(0,Math.sin(Math.PI/2*(T-t)/fout));L[k]=softLim(a*gg);R[k]=softLim(b*gg)}
+    return [L,R]},onProg,opt.br||(T>7200?96000:undefined))}
 function progFn(btn,t0,pre=''){return pr=>{$('bar').style.width=(pr*100)+'%';const el=(performance.now()-t0)/1000;const eta=pr>0?el/pr-el:0;btn.textContent=`⏳ ${pre}${Math.round(pr*100)}% · ~${eta>90?Math.ceil(eta/60)+' min':Math.ceil(eta)+' s'}`}}
 async function saveBlob(blob,fname){
   if(DL){await DL.save({filename:fname,data:blob});toast('Fișier salvat: '+fname)}
@@ -1273,6 +1361,220 @@ async function toCadru(){
 }
 if(CADRU){$('toCadru').hidden=false;$('toCadru').onclick=toCadru;
   try{const d=CADRU.cadruVideoDuration&&CADRU.cadruVideoDuration();if(d>5){const sec=Math.ceil(d);const o=document.createElement('option');o.value=sec;o.textContent='Cât videoul ('+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+')';$('dur').prepend(o);$('dur').value=sec;onChange()}}catch(e){}}
+/* ================== ECHIPA MUZICALĂ: agenți care fac piesa după temă și o verifică ================== */
+const mzNorm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const MZSYN={ploaie:'rain',ploua:'rain',picaturi:'rain',furtuna:'storm thunder',tunete:'storm thunder',ocean:'ocean waves sea',mare:'ocean sea waves',valuri:'waves ocean',parau:'stream',rau:'stream river',apa:'stream water',cascada:'waterfall',vant:'wind',foc:'fire fireplace',semineu:'fireplace fire',pasari:'birds',greieri:'crickets',noapte:'night',padure:'forest',pini:'forest',munte:'mountain',lac:'lake',zapada:'snow winter',iarna:'winter snow',craciun:'christmas',somn:'sleep',dormit:'sleep',adormi:'sleep',relaxare:'relax relaxing',relaxant:'relax relaxing',linistit:'calm',liniste:'calm',meditatie:'meditation',yoga:'yoga meditation',spa:'spa',studiu:'study focus',invatat:'study focus',concentrare:'focus',lucru:'work focus',cafenea:'cafe',cafea:'coffee cafe',pian:'piano',chitara:'guitar',vioara:'violin',violoncel:'cello',flaut:'flute',harpa:'harp',epic:'epic cinematic',film:'cinematic',trist:'sad melancholic',melancolic:'melancholic sad',vesel:'happy',copii:'kids children',leagan:'lullaby',romanesc:'romanian',romaneasca:'romanian',lofi:'lofi','lo-fi':'lofi',joc:'game gaming',jocuri:'gaming',dimineata:'morning',apus:'sunset',rasarit:'sunrise',vara:'summer',toamna:'autumn',primavara:'spring',tibetan:'tibetan bowl',boluri:'bowl tibetan'};
+const MZNAT={rain:/ploa|rain|picatur/,storm:/furtun|tunet|storm|thunder/,ocean:/ocean|mare\b|valuri|waves|sea\b/,stream:/parau|stream|rau\b|river|izvor/,waterfall:/cascad|waterfall/,wind:/vant|wind/,fire:/foc\b|semineu|fire/,birds:/pasari|birds|ciripit/,crickets:/greier|cricket/,night:/noapte in padure|night forest/};
+const MZMEL=[[/pian|piano/,'piano'],[/chitar|guitar/,'nylon'],[/vioar|violin/,'violin'],[/violoncel|cello/,'cello'],[/flaut|flute/,'flute'],[/harp/,'harp'],[/kalimba/,'kalimba'],[/nai\b|panflute/,'panflute'],[/celest/,'celesta'],[/saxofon|sax\b/,'sax']];
+const MZA=[
+  {k:'prod',n:'Producător',e:'🎯',d:'Citește tema și alege stilul potrivit din cele '+STYLES.length+'.'},
+  {k:'comp',n:'Compozitor',e:'🎼',d:'Face o melodie nouă (variantă nouă la fiecare piesă), alege tempo, gamă și energie.'},
+  {k:'aranj',n:'Aranjor',e:'🎻',d:'Alege instrumentele pe piste, cu sample-uri reale.'},
+  {k:'sunet',n:'Sunetist (natură și frecvențe)',e:'🌧️',d:'Pune sunetele de natură sub muzică (~12 dB mai încet) și frecvența cerută.'},
+  {k:'mix',n:'Inginer de mix și master',e:'🎚️',d:'Reverb, fade, buclă pentru durate lungi, volum −14 sau −18 LUFS.'},
+  {k:'qc',n:'Controlor de calitate audio',e:'🔍',d:'Ascultă începutul, mijlocul și finalul: volum, vârfuri, liniști, stereo, natură prea tare, forma piesei, refrene și repetiții. Ce pică, trimite înapoi la agentul care repară.'},
+  {k:'pub',n:'Publicare',e:'📣',d:'Scrie titlul, descrierea și etichetele pentru YouTube.'}
+];
+const mz={st:{},out:{},log:[],busy:false};
+function mzLog(from,to,t){mz.log.push({from,to,t,at:new Date()});const el=$('mzLog');if(el)el.innerHTML=mz.log.slice(-60).map(m=>`<div><b>${m.from}</b> → ${m.to}: ${m.t.replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}</div>`).join('')}
+function mzRender(){const esc=x=>String(x||'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+  $('mzCrew').innerHTML=MZA.map(a=>{const st=mz.st[a.k]||'liber';return `<div class="mza" data-k="${a.k}" data-st="${st}"><div class="hd"><span class="av" aria-hidden="true">${a.e}</span><b>${a.n}<small>${esc(a.d)}</small></b><span class="mzp ${st}">${{liber:'liber',lucreaza:'lucrează',gata:'gata ✓',eroare:'eroare'}[st]}</span></div>${mz.out[a.k]?`<div class="out">${esc(mz.out[a.k])}</div>`:''}
+    ${a.k==='qc'&&mz.out.qc?`<div class="acts"><button class="btn primary" data-mz="play">▶ Ascultă</button><button class="btn" data-mz="dl">⬇ Descarcă</button>${typeof CADRU!=='undefined'&&CADRU?'<button class="btn" data-mz="cadru">＋ În video (Cadru)</button>':''}</div>`:''}</div>`}).join('')}
+async function mzStep(k,fn){mz.st[k]='lucreaza';mzRender();await new Promise(r=>setTimeout(r,30));try{mz.out[k]=await fn();mz.st[k]='gata';mzLog(MZA.find(a=>a.k===k).n,'Echipă',mz.out[k].split('\n')[0])}catch(e){mz.st[k]='eroare';mz.out[k]='Eroare: '+(e&&e.message||e);throw e}finally{mzRender()}}
+function mzTokens(t){const n=mzNorm(t).replace(/[^a-z0-9 -]/g,' ').split(/\s+/).filter(w=>w.length>2);const out=new Set(n);n.forEach(w=>{if(MZSYN[w])MZSYN[w].split(' ').forEach(x=>out.add(x))});return [...out]}
+function mzPickStyle(tema){const tn=mzNorm(tema),faraTobe=/fara tobe|no drums|without drums/.test(tn),mood=mzMood(tema);
+  const tk=mzTokens(tema.replace(/f[aă]r[aă]\s+\S+/gi,' '));let best=0,bs=-1;
+  /* dacă tema cere muzică (pian, chitară, melodie…), nu alegem un stil „doar natură” */
+  const vreaMuzica=!/doar natur|fara muzic|only nature/.test(tn)&&(MZMEL.some(([re])=>re.test(tn))||/muzic|melod|music|pian|piano/.test(tn));
+  STYLES.forEach((s,i)=>{if(vreaMuzica&&s.cat===NA)return;if(faraTobe&&s.dr)return;const hay=mzNorm([s.n,s.desc,s.cat,s.en,...Object.keys(s.nat||{}),...Object.keys(s.nat||{}).map(k=>NATURE[k])].join(' ')).split(/[^a-z0-9]+/).filter(Boolean);
+    let sc=0;for(const t of tk){if(hay.includes(t))sc+=2;else if(t.length>=4&&hay.some(h=>h.startsWith(t)||t.startsWith(h)&&h.length>=4))sc+=1}
+    if((mood==='somn'||mood==='relax'||mood==='meditatie')&&[R,MD,PN].includes(s.cat))sc+=1.5;
+    if(sc>bs){bs=sc;best=i}});return {id:best,score:bs}}
+function mzDur(tema){const t=mzNorm(tema);let m=t.match(/(\d+(?:[.,]\d+)?)\s*(ore|ora|hours?|h)\b/);if(m)return Math.round(parseFloat(m[1].replace(',','.'))*3600);m=t.match(/(\d+)\s*(minute|minut|min|minutes?)\b/);if(m)return +m[1]*60;m=t.match(/(\d+)\s*(secunde|sec|s)\b/);if(m)return +m[1];return 0}
+function mzSetDur(sec){const sel=$('dur');const opts=[...sel.options].map(o=>+o.value);if(sec>600){const lx=sec>=9000?'m10800':sec>=5400?'m7200':'m3600';sel.value=String(opts.includes(600)?600:opts.filter(v=>v<=600).pop());$('loopx').value=lx;return}
+  $('loopx').value='';const near=opts.reduce((a,b)=>Math.abs(b-sec)<Math.abs(a-sec)?b:a,opts[0]);sel.value=String(near)}
+function mzMood(tema){const t=mzNorm(tema);return /somn|sleep|dorm|adorm|leagan|lullaby|noapte/.test(t)?'somn':/medit|yoga|spa|tibetan|bol/.test(t)?'meditatie':/studiu|study|focus|concentr|lucru|work/.test(t)?'studiu':/epic|energ|rapid|dans|party|joc|gaming|sport|vesel|happy|upbeat/.test(t)?'energic':'relax'}
+async function mzRun(alt){
+  if(mz.busy)return;const tema=$('mzTema').value.trim();if(tema.length<3){$('mzNote').textContent='Scrie întâi tema piesei.';return}
+  mz.busy=true;$('mzGo').disabled=$('mzAlt').disabled=true;if(player.playing)stopPlay();mz.st={};mz.out={};mzRender();$('mzNote').textContent='Echipa lucrează…';
+  try{const mood=mzMood(tema),t=mzNorm(tema);
+    if(!alt)await mzStep('prod',async()=>{setTimeout(()=>{$('lyPrompt').value=lyPromptFrom(tema)},0);const p=mzPickStyle(tema);selectStyle(p.id);const s=STYLES[p.id];return `Stil: „${s.n}” (${s.cat}). ${s.desc}.`+(p.score<2?'\nTema nu se potrivește clar cu un stil; am ales cel mai apropiat. Poți alege altul în stânga.':'')+`\nAtmosferă: ${mood}.`});
+    else {mz.st.prod='gata';mz.out.prod=`Stil păstrat: „${STYLES[state.style].n}”.`}
+    /* Compozitorul, Aranjorul, Sunetistul și Inginerul lucrează în paralel: fiecare pe pistele lui */
+    await Promise.all([
+      mzStep('comp',async()=>{const s=STYLES[state.style];const seed=Math.floor(Math.random()*90000)+1000;$('seed').value=seed;state.seed=seed;
+        const lo=s.bpm[0],hi=s.bpm[1];const bpm=Math.round(mood==='somn'||mood==='meditatie'?lo:mood==='energic'?hi:(lo+hi)/2);$('bpm').value=bpm;$('bpmv').textContent=bpm+' BPM';
+        if(/trist|sad|melanc|ploaie|rain/.test(t)&&s.mode==='major'&&!/vesel|happy/.test(t))$('mode').value='minor';else if(/vesel|happy|luminos|soare|sunny/.test(t))$('mode').value='major';
+        $('energy').value={somn:15,meditatie:20,relax:32,studiu:45,energic:75}[mood];
+        return `Melodie nouă: varianta ${seed}. ${bpm} BPM, gama ${MODES[$('mode').value][0]}, energie ${$('energy').value}%.`}),
+      mzStep('aranj',async()=>{const ch=[];for(const [re,id] of MZMEL){if(!re.test(t)||!INST[id])continue;const r=['me','ch'].find(k=>[...$('i_'+k).options].some(o=>o.value===id));if(r){$('i_'+r).value=id;ch.push((r==='me'?'melodia':'acordurile')+' la '+INST[id].n.toLowerCase());break}}
+        if($('i_dr').value&&(/fara tobe|no drums|without drums/.test(t)||(mood==='somn'||mood==='meditatie'||mood==='relax')&&!/tobe|drum|beat|lofi/.test(t))){$('i_dr').value='';ch.push('fără tobe (piesă liniștită)')}
+        $('real').checked=true;const used=['ch','me','ba','pa','ar'].map(k=>$('i_'+k).value).filter(Boolean).map(i=>INST[i].n);
+        return `Instrumente: ${used.join(', ')||'doar natură'}${$('i_dr').value?', tobe '+KITS[$('i_dr').value].n.toLowerCase():''}. Sample-uri reale pornite.`+(ch.length?'\nSchimbat după temă: '+ch.join('; ')+'.':'')}),
+      mzStep('sunet',async()=>{const on=[];for(const k in MZNAT){if(MZNAT[k].test(t)&&$('n_'+k)){$('n_'+k).checked=true;$('nc_'+k).classList.add('on');on.push(k)}}
+        for(const k in NATURE){if($('n_'+k).checked){$('nv_'+k).value=Math.min(+$('nv_'+k).value||50,on.includes(k)||!on.length?30:20)}}
+        const hz=t.match(/(174|285|396|417|432|528|639|741|852|963)\s*hz/);if(hz&&HZ['s'+hz[1]])$('hz').value='s'+hz[1];else if(/binaural/.test(t))$('hz').value=mood==='somn'?'b2':mood==='meditatie'?'b6':'b10';
+        const act=Object.keys(NATURE).filter(k=>$('n_'+k).checked).map(k=>NATURE[k].toLowerCase());
+        return `Natură: ${act.join(', ')||'fără'}${act.length?' (sub muzică)':''}. Frecvență: ${HZ[$('hz').value]||'fără'}.`}),
+      mzStep('mix',async()=>{const want=mzDur(tema);if(want)mzSetDur(want);const long=+$('dur').value>=600||!!$('loopx').value&&$('loopx').value!=='loop';
+        $('mst').value=mood==='somn'||mood==='meditatie'?'calm':'yt';$('rev').value=mood==='somn'||mood==='meditatie'?75:mood==='energic'?30:55;$('fin').value=long?5:3;$('fout').value=long?20:6;
+        const lx=$('loopx').value;return `Mastering ${$('mst').value==='calm'?'liniștit (−18 LUFS)':'YouTube (−14 LUFS)'}, reverb ${$('rev').value}%, fade ${$('fin').value}/${$('fout').value} s. Durata: ${$('dur').selectedOptions[0].textContent}${/^m/.test(lx)?`, ${multiPlan({loopx:lx}).N} piese diferite (alt seed fiecare) legate până la ${+lx.slice(1)/3600} ore`:lx&&lx!=='loop'?', repetată până la '+(+lx/3600)+' ore':''}. Volumul e reglat pe toată piesa la descărcare.`})
+    ]);
+    onChange();
+    let round=0,rep;
+    for(;;){rep=await mzQc();const fixes=mzFixes(rep);if(!fixes.length||round>=2)break;round++;
+      for(const f of fixes){mzLog('Controlor',f.to,f.msg);f.do()}onChange();mzLog('Echipă','Controlor','Am reparat. Verifică din nou.')}
+    await mzStep('pub',async()=>{$('ytl').value='en';renderYT();return `Titlu: ${$('ytTitle').value}\nDescrierea și etichetele sunt mai jos, la „Pachet YouTube”.`});
+    $('mzNote').textContent=rep.err?'Gata, dar mai sunt probleme: vezi Controlorul.':'Gata! Ascultă piesa și descarc-o.';
+  }catch(e){$('mzNote').textContent='Ceva nu a mers: '+(e&&e.message||e)}
+  finally{mz.busy=false;$('mzGo').disabled=$('mzAlt').disabled=false;mzRender()}}
+function mzFixes(r){const f=[];
+  if(r.natLoud)f.push({to:'Sunetist',msg:`Natura e prea tare (doar ${r.natGap.toFixed(0)} dB sub muzică). Coboar-o.`,do:()=>{for(const k in NATURE)if($('n_'+k).checked)$('nv_'+k).value=Math.max(3,Math.round(+$('nv_'+k).value*Math.pow(10,(r.natGap-12)/20)))}});
+  if(r.natQuiet)f.push({to:'Sunetist',msg:`Natura abia se aude (${r.natGap.toFixed(0)} dB sub muzică). Urc-o puțin.`,do:()=>{for(const k in NATURE)if($('n_'+k).checked)$('nv_'+k).value=Math.min(100,Math.round(+$('nv_'+k).value*Math.pow(10,(r.natGap-12)/20)))}});
+  if(r.clip)f.push({to:'Compozitor',msg:'Vârfuri prea mari. Scade energia și melodia.',do:()=>{$('energy').value=Math.max(5,+$('energy').value-15);$('v_me').value=Math.max(30,+$('v_me').value-15)}});
+  if(r.silence||r.lowVar)f.push({to:'Compozitor',msg:r.silence?'Are pauze de liniște. Fă altă variantă.':'Melodia se repetă prea mult. Fă altă variantă.',do:()=>{const s=Math.floor(Math.random()*90000)+1000;$('seed').value=s;state.seed=s}});
+  return f}
+async function mzQc(){let rep={};await mzStep('qc',async()=>{const cfg=readCfg();const song=buildSong(cfg);await prepSong(song,cfg);
+    const D=song.dur,W=Math.min(20,D),items=[],add=(l,t)=>items.push((l==='ok'?'✅ ':l==='warn'?'⚠️ ':'❌ ')+t);
+    const wins=[[0,W],[Math.max(0,D*.45),Math.min(D,D*.45+Math.min(30,D))],[Math.max(0,D-W),D]];const bufs=[];for(const [a,b] of wins)bufs.push(await renderRange(song,cfg,a,b));
+    const [ML,MR]=bufs[1];const lu=lufs(ML,MR),tgt=MST[cfg.mst];
+    if(tgt!==undefined&&isFinite(lu)){const d=lu-tgt;add(Math.abs(d)<=4?'ok':'warn',`Volum la mijloc ${lu.toFixed(1)} LUFS (ținta ${tgt}).`+(Math.abs(d)>1?' La descărcare, masteringul măsoară toată piesa și aduce volumul exact la țintă.':''))}else if(isFinite(lu))add('ok',`Volum ${lu.toFixed(1)} LUFS.`);
+    let pk=0,clipN=0,n=0;for(const [L,R] of bufs)for(let i=0;i<L.length;i++){const v=Math.max(Math.abs(L[i]),Math.abs(R[i]));if(v>pk)pk=v;if(v>=.985)clipN++;n++}
+    const pdb=20*Math.log10(pk+1e-9);rep.clip=clipN/n>0.0005;add(rep.clip?'warn':'ok',`Vârf ${pdb.toFixed(1)} dBFS${rep.clip?`, ${(clipN/n*100).toFixed(2)}% eșantioane la limită (distorsiune)`:''}.`);
+    let sil=0;wins.forEach(([a],wi)=>{const [L,R]=bufs[wi];const bl=Math.round(SR*.1);let q=0;for(let s=0;s+bl<=L.length;s+=bl){const tAbs=a+s/SR;if(tAbs<cfg.fin+1||tAbs>D-cfg.fout-1){q=0;continue}let e=0;for(let i=s;i<s+bl;i++)e+=L[i]*L[i]+R[i]*R[i];const db=10*Math.log10(e/(2*bl)+1e-12);if(db<-50){q++;if(q===30)sil++}else q=0}});
+    rep.silence=sil>0;add(sil?'err':'ok',sil?`${sil} pauze de liniște de peste 3 s.`:'Fără pauze de liniște.');if(sil)rep.err=1;
+    let eL=0,eR=0;for(let i=0;i<ML.length;i++){eL+=ML[i]*ML[i];eR+=MR[i]*MR[i]}const bal=10*Math.log10((eL+1e-12)/(eR+1e-12));add(Math.abs(bal)>3?'warn':'ok',`Stereo echilibrat (${bal>=0?'+':''}${bal.toFixed(1)} dB stânga/dreapta).`);
+    if(cfg.musicOn&&Object.keys(cfg.nat).length){const a=wins[1][0],b=wins[1][1];const [NL,NR]=await renderRange(song,Object.assign({},cfg,{solo:'nat'}),a,b);const nl=lufs(NL,NR);
+      if(isFinite(nl)&&isFinite(lu)){rep.natGap=lu-nl;rep.natLoud=rep.natGap<6;rep.natQuiet=rep.natGap>24;add(rep.natLoud?'warn':rep.natGap>24?'warn':'ok',`Natura e cu ${rep.natGap.toFixed(0)} dB sub mix${rep.natLoud?': prea tare, acoperă muzica':rep.natGap>24?': abia se aude':' (regula canalului: cam 12 dB)'}.`)}}
+    if(cfg.musicOn&&song.secs){const form=song.secs.map(s=>s.type).join(' ');const ret=song.secs.filter(s=>s.type==='A').length;
+      add('ok',`Forma: ${form.length>90?form.slice(0,90)+'…':form}. Tema principală (refrenul A) revine de ${ret} ori, cu părți B și C între ele.`);
+      const bars={};for(const e of song.ev){if(e.r!=='me')continue;const b=Math.floor(e.t/song.bar);(bars[b]=bars[b]||[]).push(((e.m%12)+12)%12)}
+      const sig=Object.values(bars).map(a=>a.join(','));const uniq=new Set(sig).size;const v=sig.length?uniq/sig.length:1;rep.lowVar=sig.length>8&&v<.25;
+      add(rep.lowVar?'warn':'ok',sig.length?`Varietate melodică ${Math.round(v*100)}% (${uniq} fraze diferite din ${sig.length} măsuri cu melodie)${rep.lowVar?': se repetă prea mult':''}.`:'Piesa nu are melodie (doar acorduri și fundal).')}
+    const tot=effTotal(cfg),times=tot/cfg.dur;if(isMulti(cfg)){const pl=multiPlan(cfg);add('ok',`${pl.N} piese diferite de câte ${Math.round(pl.D/60)} min, legate lin, până la ${(tot/3600).toFixed(1)} ore: nu e o buclă repetată. Fiecare are masteringul ei pe toată piesa.`)}else if(times>1.01)add(times>6?'warn':'ok',`Bucla de ${Math.round(cfg.dur/60)} min se repetă de ${Math.ceil(times)} ori până la ${(tot/3600).toFixed(1)} ore${times>6?'. YouTube poate vedea asta drept conținut repetitiv; pentru 3 ore, fabrica face piese diferite cu Lyria.':'.'}`);
+    const want=mzDur($('mzTema').value);if(want)add(Math.abs(tot-want)<=Math.max(30,want*.1)?'ok':'warn',`Durata ${tot>=3600?(tot/3600).toFixed(1)+' ore':Math.round(tot/60)+' min'} (cerută: ${want>=3600?(want/3600).toFixed(1)+' ore':Math.round(want/60)+' min'}).`);
+    const ne=items.filter(x=>x.startsWith('❌')).length,nw=items.filter(x=>x.startsWith('⚠')).length;rep.score=Math.max(0,100-ne*20-nw*7);
+    return `Scor ${rep.score}/100 · ${ne} probleme · ${nw} atenționări\n`+items.join('\n')});return rep}
+$('mzGo').onclick=()=>mzRun(false);$('mzAlt').onclick=()=>mzRun(true);
+$('mzCrew').addEventListener('click',e=>{const b=e.target.closest('[data-mz]');if(!b)return;const a=b.dataset.mz;if(a==='play')$('play').click();else if(a==='dl')$('dl').click();else if(a==='cadru')$('toCadru').click()});
+$('mzFab').onclick=async()=>{try{const r=await fetch('../program-fabrica.json',{cache:'no-store'});const rows=(await r.json()).rows||[];const d=new Date(),zi=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const z=rows.find(x=>x.zi===zi)||rows.find(x=>x.zi>zi);if(!z){toast('Nu e nicio zi în programul fabricii.');return}
+  const short=/short/i.test(z.format||'');$('mzTema').value=`${z.tema}. ${(z.muzica||'Pian lent, fără tobe').replace(/\.\s*$/,'')}. ${/or[eă]/i.test(z.format||'')?'3 ore':short?'1 minut':'10 minute'}`;$('mzNote').textContent=`Tema zilei ${z.nr}: „${z.tema}” (${z.format}). Apasă „Pornește echipa”.`}
+  catch(e){toast('Programul fabricii nu s-a putut încărca. Deschide Cadru Muzică de pe GitHub.')}};
+$('mzState').textContent=MZA.length+' agenți';mzRender();
+
+/* ================== LYRIA (Google) ÎN ECHIPA MUZICALĂ ==================
+   Cheia Gemini a utilizatorului stă doar în localStorage (niciodată în cod). Cererea merge direct din browser la Google
+   (generativelanguage.googleapis.com permite CORS). Lyria nu are nivel gratuit: fiecare piesă se plătește din contul lui. */
+const LY_KEY='cadru-gemini-key';
+const NAT_PROMPT={rain:'soft rain',storm:'distant thunderstorm',ocean:'gentle ocean waves',stream:'forest stream',waterfall:'waterfall',wind:'soft wind',fire:'crackling fireplace',birds:'birdsong',crickets:'crickets',night:'night forest',chimes:'wind chimes',bells:'bells',cafe:'coffee shop',vinyl:'vinyl crackle'};
+function lyPromptFrom(tema){const t=mzNorm(tema),mood=mzMood(tema);const id=state.style!=null?state.style:mzPickStyle(tema).id;const st=STYLES[id];const c=readCfg();
+  const insts=[...new Set(['me','ch','pa','ba','ar'].map(k=>c[k].i).filter(Boolean).map(i=>INST[i].e))].slice(0,4);
+  const nat=Object.keys(c.nat).map(k=>NAT_PROMPT[k]).filter(Boolean);
+  const md={somn:'very calm, slow, soothing, for deep sleep',meditatie:'meditative, peaceful, spacious',relax:'relaxing, warm, gentle',studiu:'focused, steady, unobtrusive, for studying',energic:'energetic, uplifting, driving'}[mood];
+  const voce=/voce|vocal|versuri|lyrics|cant|song with/.test(t);
+  return `${st.en||st.n} music, ${md}. ${insts.length?'Instruments: '+insts.join(', ')+'. ':''}Around ${c.bpm} BPM, ${MODES[c.mode]?MODES[c.mode][0].split(' ')[0].toLowerCase():''} mood${c.dr.kit&&!/fara tobe/.test(t)?', soft drums':', no drums'}. ${nat.length?'Inspired by '+nat.join(' and ')+' (the ambience is added separately, keep the music clean). ':''}${voce?'':'Instrumental only, no vocals. '}Smooth, high fidelity, no sudden changes, steady volume from start to end. Theme: ${tema}`}
+$('lyKey').value='';$('lyKeyNote').textContent=localStorage.getItem(LY_KEY)?'Cheie salvată în acest browser ✓':'Nicio cheie salvată.';
+$('lySave').onclick=()=>{const k=$('lyKey').value.trim();if(k.length<20||/\s/.test(k)){toast('Cheia nu pare corectă. Copiaz-o întreagă din Google AI Studio.');return}localStorage.setItem(LY_KEY,k);$('lyKey').value='';$('lyKeyNote').textContent='Cheie salvată în acest browser ✓'};
+$('lyDel').onclick=()=>{localStorage.removeItem(LY_KEY);$('lyKeyNote').textContent='Nicio cheie salvată.'};
+$('lyPrep').onclick=()=>{const tema=$('mzTema').value.trim();if(tema.length<3){$('lyNote').textContent='Scrie întâi tema piesei, sus.';return}
+  if(state.style==null||!mz.out.prod)selectStyle(mzPickStyle(tema).id);$('lyPrompt').value=lyPromptFrom(tema);mzLog('Producător','Lyria','Am scris promptul din temă.')};
+async function lyGenerate(key,model,prompt){
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},
+    body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseModalities:['AUDIO','TEXT']}})});
+  let d=null;try{d=await r.json()}catch(e){}
+  if(!r.ok){const m=d&&d.error&&d.error.message||('HTTP '+r.status);
+    if(r.status===429)throw new Error(/free.?tier|limit: 0/i.test(m)?'Cheia e pe nivelul gratuit, iar Lyria nu are generări gratuite. Pornește facturarea în Google AI Studio (Billing) și încearcă din nou.':'Prea multe cereri sau credit epuizat la Google. Încearcă mai târziu.');
+    if(r.status===400&&/api key/i.test(m)||r.status===403)throw new Error('Google a refuzat cheia. Verifică cheia Gemini din Google AI Studio.');
+    if(r.status===404)throw new Error(`Modelul ${model} nu există pentru cheia ta. Alege alt model.`);
+    throw new Error(m)}
+  const parts=(d&&d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts)||[];
+  const a=parts.find(p=>p.inlineData&&/^audio\//.test(p.inlineData.mimeType||''));const text=parts.filter(p=>p.text).map(p=>p.text).join('\n').trim();
+  if(!a){const fr=d&&d.candidates&&d.candidates[0]&&d.candidates[0].finishReason;throw new Error('Lyria nu a trimis audio'+(fr?' ('+fr+')':'')+(text?': '+text.slice(0,200):'.'))}
+  const bin=atob(a.inlineData.data);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const ab=await new OfflineAudioContext(2,1,SR).decodeAudioData(u.buffer);
+  const L=ab.getChannelData(0).slice(),R=(ab.numberOfChannels>1?ab.getChannelData(1):ab.getChannelData(0)).slice();return {L,R,text,mime:a.inlineData.mimeType}}
+/* Controlul calității pentru o piesă gata făcută (aceleași reguli ca la fabrică: fără tăceri peste 3 s la −50 dB, fără distorsiuni) */
+function lyQc(L,R,tgt){const items=[],add=(l,t)=>items.push((l==='ok'?'✅ ':l==='warn'?'⚠️ ':'❌ ')+t);let err=0;
+  const lu=lufs(L,R);if(tgt!==undefined)add(Math.abs(lu-tgt)<=1?'ok':'warn',`Volum ${lu.toFixed(1)} LUFS pe toată piesa (ținta ${tgt}).`);
+  let pk=0,cl=0;for(let i=0;i<L.length;i++){const a=Math.max(Math.abs(L[i]),Math.abs(R[i]));if(a>pk)pk=a;if(a>.999)cl++}
+  add(cl>L.length*1e-4?'err':'ok',`Vârf ${(20*Math.log10(pk+1e-9)).toFixed(1)} dBFS${cl?', '+cl+' eșantioane tăiate':''}.`);if(cl>L.length*1e-4)err=1;
+  const bl=Math.round(SR*.1);let q=0,mx=0;for(let s=Math.round(SR*2);s+bl<=L.length-SR*4;s+=bl){let m=0;for(let i=s;i<s+bl;i++)m+=L[i]*L[i]+R[i]*R[i];const db=10*Math.log10(m/bl/2+1e-12);q=db<-50?q+.1:0;if(q>mx)mx=q}
+  add(mx>3?'err':'ok',mx>3?`Liniște de ${mx.toFixed(1)} s în mijlocul piesei.`:'Fără pauze de liniște.');if(mx>3)err=1;
+  const dur=L.length/SR;add(dur>=20?'ok':'warn',`Durata ${dur>=60?(dur/60).toFixed(1)+' min':Math.round(dur)+' s'}.`);
+  const sc=Math.max(0,100-items.filter(x=>x[0]==='❌').length*25-items.filter(x=>x.startsWith('⚠')).length*7);
+  return {text:`Scor ${sc}/100\n`+items.join('\n'),err,lu}}
+/* După ce un model AI (Lyria sau ACE-Step) a dat piesele: le leagă lin, pune natura și frecvența sub ele (12 dB mai încet),
+   face masteringul pe toată piesa, le verifică și arată player, descărcare și „În video”. */
+async function aiFinish({parts,texts,tema,out,note,tag,credit}){const cfg=readCfg();const N=parts.length;
+  note.textContent='Leg piesele, pun natura și fac masteringul…';await new Promise(r=>setTimeout(r,0));
+  const X=N>1?Math.round(6*SR):0;let n=parts.reduce((a,p)=>a+p.L.length,0)-X*(N-1);const L=new Float32Array(n),R=new Float32Array(n);let o=0;
+  parts.forEach((p,i)=>{const m=p.L.length;for(let j=0;j<m;j++){let w=1;if(i>0&&j<X)w=Math.sin(Math.PI/2*j/X);if(i<N-1&&j>=m-X)w*=Math.cos(Math.PI/2*(j-(m-X))/X);L[o+j]+=p.L[j]*w;R[o+j]+=p.R[j]*w}o+=m-X});
+  let natTxt='';
+  if(out.under&&(Object.keys(cfg.nat).length||(cfg.hz&&cfg.hzv>0))){const [NL,NR]=renderNature(cfg,0,n);const lm=lufs(L,R),ln=lufs(NL,NR);
+    if(isFinite(lm)&&isFinite(ln)){const gN=Math.pow(10,(lm-12-ln)/20);for(let i=0;i<n;i++){L[i]+=NL[i]*gN;R[i]+=NR[i]*gN}natTxt='Natura și frecvența sub piesă, la 12 dB sub muzică.'}}
+  const tgt=MST[cfg.mst];const gM=fixGain(cfg,lufs(L,R));const fi=Math.round(3*SR),fo=Math.round(8*SR);
+  for(let i=0;i<n;i++){let f=gM;if(i<fi)f*=Math.sin(Math.PI/2*i/fi);if(i>n-fo)f*=Math.max(0,Math.sin(Math.PI/2*(n-i)/fo));L[i]=softLim(L[i]*f);R[i]=softLim(R[i]*f)}
+  const qc=lyQc(L,R,tgt);mzLog('Controlor de calitate audio',tag,qc.text.split('\n')[0]);
+  const blob=new Blob([wavHeader(n),toPCM(L,R)],{type:'audio/wav'});const url=URL.createObjectURL(blob);const fname=slug((tema||tag).slice(0,40))+'_'+slug(tag).toLowerCase()+'.wav';
+  const box=out.el;box.innerHTML=`<p class="note">Gata: ${N} ${N===1?'piesă':'piese legate'}, ${(n/SR/60).toFixed(1)} min. ${natTxt} Mastering ${tgt} LUFS pe toată piesa.</p><audio controls style="width:100%"></audio><pre class="note" style="white-space:pre-wrap"></pre><div class="row"><button class="btn primary">⬇ Descarcă WAV</button></div>`;
+  box.querySelector('audio').src=url;box.querySelector('pre').textContent=qc.text+(texts.length?'\n\n'+tag+': '+texts.join('\n').slice(0,600):'')+'\n\nCredit: '+credit;
+  box.querySelector('.row .btn').onclick=()=>saveBlob(blob,fname);
+  if(CADRU){const b=document.createElement('button');b.className='btn';b.textContent='＋ În video (Cadru)';b.onclick=()=>{CADRU.cadruAddAudio(blob,fname);toast('Piesa e în Cadru, ca fundal al videoului.')};box.querySelector('.row').appendChild(b)}
+  note.textContent=qc.err?'Gata, dar Controlorul a găsit probleme (vezi mai jos).':'Gata! Ascultă și descarcă.'}
+$('lyGo').onclick=async()=>{const key=localStorage.getItem(LY_KEY);const note=$('lyNote'),btn=$('lyGo');
+  if(!key){note.textContent='Pune întâi cheia Gemini și apasă „Salvează cheia”.';return}
+  const tema=$('mzTema').value.trim();if(!$('lyPrompt').value.trim()){if(tema.length<3){note.textContent='Scrie întâi tema piesei, sus.';return}$('lyPrep').onclick()}
+  const model=$('lyModel').value,N=clamp(Math.round(+$('lyN').value||1),1,8),prompt=$('lyPrompt').value.trim();
+  if(!confirm(`Lyria (${$('lyModel').selectedOptions[0].textContent}): ${N} ${N===1?'generare plătită':'generări plătite'} din contul tău Google. Continui?`))return;
+  btn.disabled=true;$('lyOut').innerHTML='';
+  try{const parts=[];const texts=[];
+    for(let i=0;i<N;i++){note.textContent=`Lyria compune piesa ${i+1} din ${N}…`;mzLog('Compozitor','Lyria',`Piesa ${i+1}/${N}: ${prompt.slice(0,120)}…`);
+      const g=await lyGenerate(key,model,N>1?prompt+` Part ${i+1} of ${N}: same style and mood, a new melody.`:prompt);parts.push(g);if(g.text)texts.push(g.text)}
+    await aiFinish({parts,texts,tema,out:{el:$('lyOut'),under:$('lyUnder').checked},note,tag:'Lyria',credit:'muzică creată cu Google Lyria (AI).'})}
+  catch(e){note.textContent='Lyria: '+(e&&e.message||e);mzLog('Lyria','Echipă','Eroare: '+(e&&e.message||e))}
+  finally{btn.disabled=false}};
+
+/* ================== ACE-STEP 1.5 (GRATUIT) ==================
+   Model open source (licență MIT: muzica se poate folosi comercial, și pe YouTube monetizat), pe serverul oficial gratuit
+   de pe Hugging Face (ZeroGPU). Cererea merge direct din browser (serverul permite CORS). Cu tokenul gratuit Hugging Face
+   al utilizatorului (doar în localStorage), primește minutele lui zilnice gratuite de placă video. */
+const ACE_URL='https://ace-music-ace-step-v1-5.hf.space',HF_KEY='cadru-hf-token';
+/* ordinea celor 49 de parametri ai /generation_wrapper (citită din /gradio_api/info a serverului) */
+function aceArgs({model,prompt,lyrics,bpm,dur,seed,instr}){return [model,'custom',null,'unknown',prompt,lyrics,bpm||0,'','',instr?'unknown':'en',8,7.0,seed<0,String(seed),null,dur,1,null,null,0.0,-1,
+  'Fill the audio semantic mask based on the given conditions:',1.0,'text2music',false,0.0,1.0,3.0,'ode','','mp3',0.85,true,2.0,0,0.9,'NO USER INPUT',true,true,true,false,true,false,false,0.5,8,null,[],false]}
+async function aceInfoArgs(){/* dacă serverul și-a schimbat parametrii, luăm valorile implicite de la el și le punem peste ale noastre */
+  try{const r=await fetch(ACE_URL+'/gradio_api/info');const d=await r.json();const ps=d.named_endpoints['/generation_wrapper'].parameters;return ps}catch(e){return null}}
+async function aceGenerate(token,opts){const ps=await aceInfoArgs();let data=aceArgs(opts);
+  if(ps&&ps.length!==data.length){const byLabel={'Prompt':opts.prompt,'Lyrics':opts.lyrics,'BPM (optional)':opts.bpm||0,'Audio Duration (seconds)':opts.dur,'batch size':1,'Random Seed':opts.seed<0,'Seed':String(opts.seed),'models':opts.model,'Audio Format':'mp3'};
+    data=ps.map((p,i)=>p.label in byLabel?byLabel[p.label]:(i===1?'custom':p.parameter_default))}
+  const H={'content-type':'application/json'};if(token)H['x-hf-authorization']='Bearer '+token;
+  const r=await fetch(ACE_URL+'/gradio_api/call/generation_wrapper',{method:'POST',headers:H,body:JSON.stringify({data})});
+  if(!r.ok)throw new Error(r.status===404?'Serverul ACE-Step s-a schimbat sau doarme. Încearcă peste câteva minute.':'Serverul ACE-Step a răspuns '+r.status+'.');
+  const {event_id}=await r.json();const sr=await fetch(ACE_URL+'/gradio_api/call/generation_wrapper/'+event_id,{headers:token?{'x-hf-authorization':'Bearer '+token}:{}});
+  const txt=await sr.text();/* răspuns SSE: „event: complete / data: [...]” sau „event: error / data: …” */
+  const evs=[...txt.matchAll(/event:\s*(\w+)\s*\ndata:\s*(.*)/g)].map(m=>[m[1],m[2]]);const done=evs.find(e=>e[0]==='complete');
+  if(!done){const er=evs.find(e=>e[0]==='error');let msg=er&&er[1]&&er[1]!=='null'?er[1]:'';try{msg=JSON.parse(msg)}catch(e){}
+    if(/ZeroGPU|quota|limit/i.test(msg)||!msg)throw new Error(token?'S-au terminat minutele gratuite de azi pe Hugging Face. Mâine se reînnoiesc (sau încearcă din nou peste o oră).':'Fără token, Hugging Face dă foarte puține generări. Fă-ți un cont gratuit pe huggingface.co, creează un token „Read” și salvează-l aici.');
+    throw new Error(String(msg).slice(0,300))}
+  const out=JSON.parse(done[1]);const f=out.find(x=>x&&(x.url||x.path));if(!f)throw new Error('ACE-Step nu a trimis audio. '+(out[10]||''));
+  const url=f.url||(ACE_URL+'/gradio_api/file='+f.path);const ar=await fetch(url,{headers:token?{'x-hf-authorization':'Bearer '+token}:{}});if(!ar.ok)throw new Error('Nu am putut descărca piesa ('+ar.status+').');
+  const ab=await new OfflineAudioContext(2,1,SR).decodeAudioData(await ar.arrayBuffer());
+  return {L:ab.getChannelData(0).slice(),R:(ab.numberOfChannels>1?ab.getChannelData(1):ab.getChannelData(0)).slice(),text:(out[9]||'').toString().replace(/[#*`]/g,'').slice(0,300)}}
+$('aceKeyNote').textContent=localStorage.getItem(HF_KEY)?'Token salvat în acest browser ✓':'Niciun token salvat.';
+$('aceSave').onclick=()=>{const k=$('aceKey').value.trim();if(!/^hf_\S{20,}$/.test(k)){toast('Tokenul Hugging Face începe cu hf_. Copiază-l întreg din huggingface.co › Settings › Access Tokens.');return}localStorage.setItem(HF_KEY,k);$('aceKey').value='';$('aceKeyNote').textContent='Token salvat în acest browser ✓'};
+$('aceDel').onclick=()=>{localStorage.removeItem(HF_KEY);$('aceKeyNote').textContent='Niciun token salvat.'};
+$('aceGo').onclick=async()=>{const token=localStorage.getItem(HF_KEY);const note=$('aceNote'),btn=$('aceGo');
+  const tema=$('mzTema').value.trim();if(!$('lyPrompt').value.trim()){if(tema.length<3){note.textContent='Scrie întâi tema piesei, sus.';return}$('lyPrep').onclick()}
+  const prompt=$('lyPrompt').value.trim(),N=clamp(Math.round(+$('aceN').value||1),1,8),dur=clamp(Math.round(+$('aceDur').value||180),30,240);
+  const instr=!$('aceLyr').value.trim();const lyrics=instr?'[Instrumental]':$('aceLyr').value.trim();const cfg=readCfg();
+  btn.disabled=true;$('aceOut').innerHTML='';
+  try{const parts=[],texts=[];
+    for(let i=0;i<N;i++){note.textContent=`ACE-Step compune piesa ${i+1} din ${N} (${Math.round(dur/60*10)/10} min)…`;mzLog('Compozitor','ACE-Step',`Piesa ${i+1}/${N}: ${prompt.slice(0,120)}…`);
+      const g=await aceGenerate(token,{model:$('aceModel').value,prompt:prompt.replace(/Theme:.*$/s,'').trim(),lyrics,bpm:cfg.bpm,dur,seed:-1,instr});parts.push(g)}
+    await aiFinish({parts,texts,tema,out:{el:$('aceOut'),under:$('aceUnder').checked},note,tag:'ACE-Step',credit:'muzică creată cu ACE-Step 1.5 (open source, licență MIT).'})}
+  catch(e){note.textContent='ACE-Step: '+(e&&e.message||e);mzLog('ACE-Step','Echipă','Eroare: '+(e&&e.message||e))}
+  finally{btn.disabled=false}};
 </script>
 
 </body>

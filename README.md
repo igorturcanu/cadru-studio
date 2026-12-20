@@ -8,6 +8,8 @@ Studio video în română care merge direct în browser. Faci video-uri pentru c
 
 - **Creează:** scenariu → voce → fundal → opțiuni, apoi „Generează video” construiește montajul scenă cu scenă.
 - **Montaj:** încarci, lipești sau imporți din link filme, poze și audio. Le pui pe timeline, le tai și adaugi text (subtitrare, titlu, karaoke), filtre, zoom, voce și muzică. Exporți video WebM sau MP4.
+- **Agenți:** o echipă de agenți AI (Scenarist, Regizor, Casting, Design de producție, Colorist, Compozitor, agenți de scenă, Tranziții, Montajist, Finisare 4K, Publicare, plus agenți personalizați) care lucrează în paralel din aceeași memorie, își spun ce s-a schimbat și pun filmul pe timeline. Tu dai note fiecăruia și aprobi rezultatele.
+- **Efecte:** efecte de culoare (Oră de aur, Albastru rece, Culori vii, Visător, Film decolorat, Noir, alb-negru, sepia), mișcări (zoom înăuntru/în afară, panoramări) și tranziții (fade prin negru, flash alb, tăietură).
 - **Video AI 4K:** clipuri generate cu Gemini Omni Flash, Kling 3.0, Seedance 2.5, Veo 3.1 sau Grok Imagine 1.5, crescute la 4K.
 - **Export 4K:** Montajul exportă la 720p, 1080p sau 4K (3840×2160).
 - **Miniaturi:** editor de thumbnail 1280×720, salvat ca PNG.
@@ -25,6 +27,18 @@ Totul rulează local, în browser. Fișierele nu pleacă de pe dispozitiv.
 În tabul **Scenarii → 🔑 Cheia ta AI (Groq)** pui cheia ta Groq (`gsk_…`) și alegi modelul. Apoi „Scrie scenariul”, „5 idei de titlu” și „Împarte cu AI” merg direct pe GitHub Pages, fără claude.ai. Cheia se păstrează doar în browserul tău (localStorage) și se trimite doar la `api.groq.com`. Nu o pune niciodată în cod sau în repo.
 
 În claude.ai, aceleași butoane folosesc Claude. Bifa „Folosește Groq și în claude.ai” forțează Groq și acolo.
+
+## Agenți (echipa de producție)
+
+Fila **Agenți** pornește o echipă de agenți, fiecare cu o singură treabă. Un dirijor simplu pornește în paralel fiecare agent ale cărui dependențe sunt gata (de ex. Casting, Design de producție, Colorist și Compozitor pornesc împreună după Scenarist; agenții de scenă își împart scenele). Toți citesc **Memoria comună** (personaje, locuri, stil, reguli). Când un agent refăcut e aprobat, cei care depind de el sunt marcați „de refăcut” și apare un mesaj în **Discuția echipei**. Cu „Aprob eu fiecare rezultat”, nimic nu merge mai departe fără „✓ Aprobă”.
+
+- Agenții care scriu folosesc Claude (în claude.ai) sau cheia Groq din Scenarii; fără AI, echipa împarte ideea în fraze și caută poze/muzică.
+- Cadrele scenelor: poze gratuite din Openverse (cu credite) sau clipuri AI prin modelul ales în Video AI 4K (costă la fal.ai; o scenă deja făcută nu se regenerează decât la cerere).
+- Montajistul pune totul pe timeline cu titlu, subtitrări, efectul de culoare, mișcări și tranziții; Finisarea pune exportul pe 4K și spune ce surse sunt sub 4K.
+- Fiecare departament are agentul lui: Scriere, Regie, Imagine, Sunet, Post-producție, Miniaturi (miniatura din cea mai bună poză), Publicare, Calitate și Arhivă (salvează proiectul în Proiecte).
+- **Controlul calității** folosește aceleași praguri ca `tools/fabrica.py` (`claritate`, `controleaza_piese`): agenții de scenă resping singuri pozele întunecate, neclare, spălăcite sau cu ceață; **Controlorul de calitate** verifică la final pozele (și dublurile, rezoluția, forma), muzica (volum, pauze de peste 3 s, distorsiuni, repetări), montajul, exportul, textele și miniatura, dă un scor și „↻ Refă ce a picat”. După export, Montajul verifică și fișierul (rezoluție, durată, sunet).
+- **🏭 Tema zilei din fabrică** ia tema, titlul, descrierea și etichetele din `program-fabrica.json` și avertizează dacă `fabrica/istoric.json` arată că fabrica a făcut-o deja.
+- Echipa, memoria și discuția se păstrează în browser (`localStorage`, cheia `cadru-echipa`); pozele și clipurile nu, se refac după reîncărcare.
 
 ## Video AI 4K (Gemini Omni Flash, Kling 3.0, Seedance 2.5, Veo 3.1, Grok Imagine)
 
@@ -53,12 +67,18 @@ Fila **Video AI 4K** generează clipuri AI și le pune direct în Materiale. Toa
 
 Fila **Muzică** (și separat la `/muzica/`, instalabilă pe telefon ca aplicație) compune muzică direct în browser, fără cont:
 
-- 119 stiluri și 62 de instrumente pe 6 piste, plus 9 seturi de tobe; tempo, tonalitate, 15 scări, energie, volum pe pistă, reverb, fade.
+- 119 stiluri și 62 de instrumente pe 6 piste (acum și chitările, harpa, clavecinul, koto, sitar, țambal, care lipseau din liste), plus 9 seturi de tobe; tempo, tonalitate, 15 scări, energie, volum pe pistă, reverb, fade.
 - **8 instrumente reale înregistrate** (★): pian de concert, chitară, harpă, vioară, violoncel, contrabas, flaut, corn. Sample-urile sunt în `muzica/samples/` (CC BY 3.0, vezi `CREDITE.md`).
 - 17 sunete de natură și frecvențe 174–963 Hz plus binaurale.
 - **Mastering automat** la −14 LUFS (standardul YouTube) sau −18 LUFS pentru somn.
 - **Buclă perfectă** (se reia fără cusătură) și buclă repetată până la **10 ore**.
 - **Piste separate (stems)**, **certificat de licență** cu ID și **pachet YouTube** (titlu, descriere, etichete, în engleză sau română).
+- **Echipa muzicală (agenți)**: scrii tema (ex. „ploaie într-o pădure de pini, pian lent pentru somn, 10 minute”) și apeși „Pornește echipa”. Producătorul alege stilul, Compozitorul tempo-ul, gama și melodia, Aranjorul instrumentele (și scoate tobele la piesele liniștite), Sunetistul natura și frecvențele, Inginerul masteringul și durata. Controlorul de calitate ascultă începutul, mijlocul și finalul: volum (LUFS), vârfuri, pauze, stereo, natura față de muzică (~12 dB sub), forma piesei (de câte ori revine refrenul), varietatea melodiei, buclele și durata. Ce pică trimite înapoi la agentul care repară (de 2 ori, automat). „↻ Altă variantă” păstrează stilul și face altă melodie; „🏭 Tema zilei din fabrică” ia tema din `program-fabrica.json`.
+- **Mastering pe toată piesa:** la descărcare, piesa e randată întreagă, măsurată (LUFS) pe toată lungimea și adusă exact la țintă (−14 sau −18), cu un limitator blând.
+- **Piese diferite legate (1–3 ore):** în „Buclă / durată lungă”, opțiunea „Piese diferite legate” face 1–3 ore din piese de ~10 minute, fiecare cu altă melodie (alt seed, altă tonalitate dacă e „auto”), fiecare cu masteringul ei, legate lin în 8 s. Nu e o buclă repetată. Echipa de agenți o alege singură pentru teme de peste 10 minute.
+- **🎼 Lyria (Google):** în Echipa muzicală, agenții scriu promptul din temă, Lyria compune piesa (Lyria 3 Pro, Clip, 3.5 sau 4), apoi natura și frecvența aleasă se pun sub ea la 12 dB, masteringul se face pe toată piesa, iar Controlorul verifică volumul, vârfurile și pauzele. Mai multe piese se leagă lin. Merge cu cheia Gemini a utilizatorului, salvată doar în browser (localStorage `cadru-gemini-key`), cu facturarea pornită în Google AI Studio (Lyria nu are nivel gratuit). Test fără cost: `LYRIA_MOCK_MP3=piesa.mp3 node .claude/skills/run-cadru-studio/muzica-lyria.cjs mock`.
+- **🎼 ACE-Step 1.5 (gratuit):** model open source asemănător cu Lyria (licență MIT, muzica se poate folosi comercial). Rulează pe serverul oficial gratuit `ACE-Music/Ace-Step-v1.5` de pe Hugging Face (ZeroGPU), apelat direct din browser. Utilizatorul pune tokenul lui gratuit Hugging Face (doar în localStorage `cadru-hf-token`). Folosește promptul scris de agenți, apoi aceleași etape ca la Lyria: legare, natură + frecvență, mastering pe toată piesa, control. Instrumental sau cu versuri. Test: `ACE_MOCK_MP3=piesa.mp3 node .claude/skills/run-cadru-studio/muzica-acestep.cjs mock` (`real` încearcă serverul adevărat).
+- **Fabrica de muzică gratuită pe Google Colab:** `tools/ace_step_colab.ipynb` rulează ACE-Step 1.5 pe placa gratuită T4: scrii temele, câte piese (până la 10 min fiecare), apoi leagă piesele bune într-o piesă lungă (ex. 3 ore) la −14 LUFS, în Google Drive › Fabrica-muzica. Controlul pieselor e ca la fabrică (fără tăceri peste 3 s, volum peste −45 dB).
 - „＋ În video (Cadru)” pune melodia în Materiale; „Descarcă” dă WAV, MP4 (AAC) sau WebM (Opus).
 - **Studio AI cu abonament**: generări cu voce și versuri, pe credite (Gratuit, Creator 5 €, Pro 12 €, pachet 3 €). Serverul e în `muzica/server/` și pornește după pașii din [muzica/server/README.md](muzica/server/README.md).
 
