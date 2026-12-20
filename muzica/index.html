@@ -158,8 +158,9 @@ dialog::backdrop{background:#000a}
       <div class="row"><input type="password" id="lyKey" placeholder="Cheia Gemini (AIza…)" autocomplete="off" aria-label="Cheia Gemini"><button class="btn" id="lySave">Salvează cheia</button><button class="btn" id="lyDel">Șterge cheia</button><span class="note" id="lyKeyNote"></span></div>
       <div class="row"><label class="note">Model <select id="lyModel"><option value="lyria-3-pro-preview">Lyria 3 Pro (piesă întreagă, ~3 min)</option><option value="lyria-3-clip-preview">Lyria 3 Clip (30 s, mai ieftin)</option><option value="lyria-3.5">Lyria 3.5</option><option value="lyria-4">Lyria 4</option></select></label>
         <label class="note">Câte piese <input type="number" id="lyN" min="1" max="8" value="1" style="width:60px"></label>
-        <label class="note"><input type="checkbox" id="lyUnder" checked> natura și frecvența de mai sus sub piesă</label></div>
+        <label class="note"><input type="checkbox" id="lyPol" checked> 🎚️ agentul de sunet (EQ, compresie, sală)</label> <label class="note"><input type="checkbox" id="lyUnder" checked> natura și frecvența de mai sus sub piesă</label></div>
       <textarea id="lyPrompt" aria-label="Promptul pentru Lyria" placeholder="Promptul în engleză. Apasă „Scrie promptul din temă” sau „Pornește echipa”."></textarea>
+      <details id="mzRetBox"><summary class="note" style="cursor:pointer">📒 Caietul de rețete (<span id="mzRetN">0</span>): piesele care ți-au plăcut</summary><p class="note">Când îți place o piesă AI, apasă „👍 Îmi place” sub ea. Maestrul de prompturi ține minte rețeta (promptul, modelul, scorul) și o folosește la teme asemănătoare (aceeași atmosferă). Așa agenții învață ce sună bine pentru canalul tău.</p><div id="mzRet"></div></details>
       <div class="row"><button class="btn" id="lyPrep">✍️ Scrie promptul din temă</button><button class="btn primary" id="lyGo">🎼 Compune cu Lyria</button><span class="note" id="lyNote" role="status"></span></div>
       <div id="lyOut"></div>
     </div>
@@ -170,7 +171,7 @@ dialog::backdrop{background:#000a}
       <div class="row"><label class="note">Model <select id="aceModel"><option value="acestep-v15-xl-turbo">XL Turbo (cea mai bună calitate)</option><option value="acestep-v15-turbo">Turbo (mai rapid)</option></select></label>
         <label class="note">Lungimea unei piese <select id="aceDur"><option value="60">1 min</option><option value="120">2 min</option><option value="180" selected>3 min</option><option value="240">4 min</option></select></label>
         <label class="note">Câte piese <input type="number" id="aceN" min="1" max="8" value="1" style="width:60px"></label>
-        <label class="note"><input type="checkbox" id="aceUnder" checked> natura și frecvența sub piesă</label></div>
+        <label class="note"><input type="checkbox" id="acePol" checked> 🎚️ agentul de sunet (EQ, compresie, sală)</label> <label class="note"><input type="checkbox" id="aceUnder" checked> natura și frecvența sub piesă</label></div>
       <details><summary class="note" style="cursor:pointer">Cu voce și versuri (opțional)</summary><textarea id="aceLyr" placeholder="Lasă gol pentru muzică instrumentală. Pentru cântec scrie versurile, cu [verse], [chorus]…" aria-label="Versuri"></textarea></details>
       <div class="row"><button class="btn primary" id="aceGo">🎼 Compune gratuit (ACE-Step)</button><span class="note" id="aceNote" role="status"></span></div>
       <div id="aceOut"></div>
@@ -1468,12 +1469,34 @@ $('mzState').textContent=MZA.length+' agenți';mzRender();
    (generativelanguage.googleapis.com permite CORS). Lyria nu are nivel gratuit: fiecare piesă se plătește din contul lui. */
 const LY_KEY='cadru-gemini-key';
 const NAT_PROMPT={rain:'soft rain',storm:'distant thunderstorm',ocean:'gentle ocean waves',stream:'forest stream',waterfall:'waterfall',wind:'soft wind',fire:'crackling fireplace',birds:'birdsong',crickets:'crickets',night:'night forest',chimes:'wind chimes',bells:'bells',cafe:'coffee shop',vinyl:'vinyl crackle'};
+/* Maestrul de prompturi: scrie un prompt detaliat (stil, instrumente, interpretare, structură, dinamică, sunetul înregistrării)
+   și învață din caietul de rețete: dacă ți-a plăcut o piesă cu aceeași atmosferă, pornește de la rețeta ei. */
+const MZ_RET='cadru-retete';
+const retGet=()=>{try{return JSON.parse(localStorage.getItem(MZ_RET)||'[]')}catch(e){return []}};
+const retSet=a=>{localStorage.setItem(MZ_RET,JSON.stringify(a.slice(-60)));retRender()};
+const PROD={
+  somn:{feel:'very calm, slow, soothing, for deep sleep',play:'sparse gentle notes, long sustain pedal, soft hammers, dynamics from pianissimo to piano, no sudden accents',space:'warm intimate room with a long soft hall reverb, slow evolving pad underneath',form:'soft intro, gentle main theme, quiet variation, return of the theme, long slow fade-out'},
+  meditatie:{feel:'meditative, peaceful, spacious, timeless',play:'slow swells, sustained drones, singing-bowl-like overtones, very few notes',space:'wide cathedral-like reverb with long tails',form:'drone intro, slowly blooming texture, gentle peak, long dissolve'},
+  relax:{feel:'relaxing, warm, gentle, hopeful',play:'lyrical singing melody, expressive rubato, soft velocity changes',space:'natural room sound, warm low-mids, airy top',form:'intro, main theme, variation with a little more movement, return of the theme, calm outro'},
+  studiu:{feel:'focused, steady, unobtrusive, for studying',play:'steady relaxed groove, mellow chords, simple memorable motif',space:'warm tape saturation, slightly lo-fi texture, close and cozy',form:'loopable intro, A section, B section, A section, soft ending'},
+  energic:{feel:'energetic, uplifting, driving',play:'punchy rhythm, confident melody, dynamic build-ups and drops',space:'bright, wide, modern studio mix',form:'intro, build, chorus-like peak, breakdown, final peak, outro'}};
 function lyPromptFrom(tema){const t=mzNorm(tema),mood=mzMood(tema);const id=state.style!=null?state.style:mzPickStyle(tema).id;const st=STYLES[id];const c=readCfg();
   const insts=[...new Set(['me','ch','pa','ba','ar'].map(k=>c[k].i).filter(Boolean).map(i=>INST[i].e))].slice(0,4);
-  const nat=Object.keys(c.nat).map(k=>NAT_PROMPT[k]).filter(Boolean);
-  const md={somn:'very calm, slow, soothing, for deep sleep',meditatie:'meditative, peaceful, spacious',relax:'relaxing, warm, gentle',studiu:'focused, steady, unobtrusive, for studying',energic:'energetic, uplifting, driving'}[mood];
+  const nat=Object.keys(c.nat).map(k=>NAT_PROMPT[k]).filter(Boolean);const P=PROD[mood];
   const voce=/voce|vocal|versuri|lyrics|cant|song with/.test(t);
-  return `${st.en||st.n} music, ${md}. ${insts.length?'Instruments: '+insts.join(', ')+'. ':''}Around ${c.bpm} BPM, ${MODES[c.mode]?MODES[c.mode][0].split(' ')[0].toLowerCase():''} mood${c.dr.kit&&!/fara tobe/.test(t)?', soft drums':', no drums'}. ${nat.length?'Inspired by '+nat.join(' and ')+' (the ambience is added separately, keep the music clean). ':''}${voce?'':'Instrumental only, no vocals. '}Smooth, high fidelity, no sudden changes, steady volume from start to end. Theme: ${tema}`}
+  const mode=MODES[c.mode]?MODES[c.mode][0].split(' ')[0].toLowerCase():'';
+  /* rețeta care ți-a plăcut cel mai recent, cu aceeași atmosferă: îi păstrăm descrierea sunetului */
+  const r=retGet().filter(x=>x.mood===mood).sort((a,b)=>(b.likes||1)-(a.likes||1)||b.date-a.date)[0];
+  if(r){mzLog('Maestru de prompturi','Echipă',`Pornesc de la rețeta care ți-a plăcut („${r.tema.slice(0,50)}”, scor ${r.score}).`);
+    return `${r.core.replace(/Around \d+ BPM/,'Around '+c.bpm+' BPM')} Theme: ${tema}`}
+  return `${st.en||st.n} music, ${P.feel}. ${insts.length?'Instruments: '+insts.join(', ')+'. ':''}Performance: ${P.play}, expressive human feel, natural timing, not quantized. `+
+    `Around ${c.bpm} BPM, ${mode} key${c.dr.kit&&!/fara tobe/.test(t)?', soft drums':', no drums'}. Structure: ${P.form}. Sound: ${P.space}, high fidelity studio recording, clean mix, no distortion, steady overall loudness. `+
+    `${nat.length?'Inspired by '+nat.join(' and ')+' (the ambience is added separately, keep the music clean). ':''}${voce?'':'Instrumental only, no vocals. '}Theme: ${tema}`}
+function retRender(){const a=retGet();$('mzRetN').textContent=a.length;const box=$('mzRet');box.innerHTML='';
+  a.slice().reverse().forEach(r=>{const d=document.createElement('div');d.className='note';d.style.cssText='display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0';
+    const tx=document.createElement('span');tx.textContent=`👍${r.likes>1?'×'+r.likes:''} ${r.engine} · ${r.mood} · scor ${r.score} · „${r.tema.slice(0,60)}”`;d.appendChild(tx);
+    const u=document.createElement('button');u.className='btn';u.textContent='Folosește';u.onclick=()=>{$('lyPrompt').value=r.core+' Theme: '+($('mzTema').value.trim()||r.tema);toast('Rețeta e în prompt. Apasă Compune.')};d.appendChild(u);
+    const x=document.createElement('button');x.className='btn';x.textContent='Șterge';x.onclick=()=>retSet(retGet().filter(y=>y.id!==r.id));d.appendChild(x);box.appendChild(d)})}
 $('lyKey').value='';$('lyKeyNote').textContent=localStorage.getItem(LY_KEY)?'Cheie salvată în acest browser ✓':'Nicio cheie salvată.';
 $('lySave').onclick=()=>{const k=$('lyKey').value.trim();if(k.length<20||/\s/.test(k)){toast('Cheia nu pare corectă. Copiaz-o întreagă din Google AI Studio.');return}localStorage.setItem(LY_KEY,k);$('lyKey').value='';$('lyKeyNote').textContent='Cheie salvată în acest browser ✓'};
 $('lyDel').onclick=()=>{localStorage.removeItem(LY_KEY);$('lyKeyNote').textContent='Nicio cheie salvată.'};
@@ -1506,21 +1529,44 @@ function lyQc(L,R,tgt){const items=[],add=(l,t)=>items.push((l==='ok'?'✅ ':l==
   return {text:`Scor ${sc}/100\n`+items.join('\n'),err,lu}}
 /* După ce un model AI (Lyria sau ACE-Step) a dat piesele: le leagă lin, pune natura și frecvența sub ele (12 dB mai încet),
    face masteringul pe toată piesa, le verifică și arată player, descărcare și „În video”. */
-async function aiFinish({parts,texts,tema,out,note,tag,credit}){const cfg=readCfg();const N=parts.length;
+/* Agentul de sunet: ce face un inginer de studio după înregistrare. Taie bubuiturile sub 30 Hz, îndulcește asprimea din jur de 3 kHz,
+   adaugă puțin „aer” sus, compresie blândă (2:1) ca piesa să sune unitar, o sală generată (reverb) după atmosferă și puțin mai multă lățime stereo. */
+const POL={somn:{rv:3.2,wet:.14,harsh:-2,w:1.12},meditatie:{rv:4.2,wet:.18,harsh:-1.5,w:1.15},relax:{rv:2.2,wet:.1,harsh:-1,w:1.1},studiu:{rv:1.2,wet:.05,harsh:-.5,w:1.05},energic:{rv:1,wet:.04,harsh:0,w:1.05}};
+function hallIR(c,sec){const n=Math.round(sec*SR),b=c.createBuffer(2,n,SR);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);let lp=0;
+  for(let i=0;i<n;i++){const x=Math.random()*2-1;lp=lp*.6+x*.4;d[i]=lp*Math.pow(1-i/n,2.2)*Math.exp(-3*i/n)*(i<SR*.012?i/(SR*.012):1)}}return b}
+async function polish(L,R,mood){const P=POL[mood]||POL.relax;const n=L.length;const c=new OfflineAudioContext(2,n+Math.round(P.rv*SR),SR);
+  const buf=c.createBuffer(2,n,SR);buf.copyToChannel(L,0);buf.copyToChannel(R,1);const src=c.createBufferSource();src.buffer=buf;
+  const hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=30;hp.Q.value=.7;
+  const pk=c.createBiquadFilter();pk.type='peaking';pk.frequency.value=3200;pk.Q.value=1;pk.gain.value=P.harsh;
+  const air=c.createBiquadFilter();air.type='highshelf';air.frequency.value=11000;air.gain.value=1.5;
+  const cp=c.createDynamicsCompressor();cp.threshold.value=-20;cp.ratio.value=2;cp.knee.value=10;cp.attack.value=.025;cp.release.value=.3;
+  const dry=c.createGain();dry.gain.value=1-P.wet*.5;const wet=c.createGain();wet.gain.value=P.wet;const cv=c.createConvolver();cv.buffer=hallIR(c,P.rv);
+  src.connect(hp);hp.connect(pk);pk.connect(air);air.connect(cp);cp.connect(dry);cp.connect(cv);cv.connect(wet);dry.connect(c.destination);wet.connect(c.destination);src.start();
+  const o=await c.startRendering();const a=o.getChannelData(0).slice(0,n),b=o.getChannelData(1).slice(0,n);
+  for(let i=0;i<n;i++){const m=(a[i]+b[i])/2,sd=(a[i]-b[i])/2*P.w;a[i]=m+sd;b[i]=m-sd}return [a,b]}
+async function aiFinish({parts,texts,tema,out,note,tag,credit,meta}){const cfg=readCfg();const N=parts.length;
   note.textContent='Leg piesele, pun natura și fac masteringul…';await new Promise(r=>setTimeout(r,0));
   const X=N>1?Math.round(6*SR):0;let n=parts.reduce((a,p)=>a+p.L.length,0)-X*(N-1);const L=new Float32Array(n),R=new Float32Array(n);let o=0;
   parts.forEach((p,i)=>{const m=p.L.length;for(let j=0;j<m;j++){let w=1;if(i>0&&j<X)w=Math.sin(Math.PI/2*j/X);if(i<N-1&&j>=m-X)w*=Math.cos(Math.PI/2*(j-(m-X))/X);L[o+j]+=p.L[j]*w;R[o+j]+=p.R[j]*w}o+=m-X});
-  let natTxt='';
+  let natTxt='',polTxt='';const mood=mzMood(tema||'');
+  if(out.polish){note.textContent='Agentul de sunet lucrează (EQ, compresie, sală)…';await new Promise(r=>setTimeout(r,0));const [PL,PR]=await polish(L,R,mood);L.set(PL);R.set(PR);
+    polTxt=`Agentul de sunet: EQ, compresie 2:1, sală de ${POL[mood].rv} s.`;mzLog('Agent de sunet',tag,polTxt)}
   if(out.under&&(Object.keys(cfg.nat).length||(cfg.hz&&cfg.hzv>0))){const [NL,NR]=renderNature(cfg,0,n);const lm=lufs(L,R),ln=lufs(NL,NR);
     if(isFinite(lm)&&isFinite(ln)){const gN=Math.pow(10,(lm-12-ln)/20);for(let i=0;i<n;i++){L[i]+=NL[i]*gN;R[i]+=NR[i]*gN}natTxt='Natura și frecvența sub piesă, la 12 dB sub muzică.'}}
   const tgt=MST[cfg.mst];const gM=fixGain(cfg,lufs(L,R));const fi=Math.round(3*SR),fo=Math.round(8*SR);
   for(let i=0;i<n;i++){let f=gM;if(i<fi)f*=Math.sin(Math.PI/2*i/fi);if(i>n-fo)f*=Math.max(0,Math.sin(Math.PI/2*(n-i)/fo));L[i]=softLim(L[i]*f);R[i]=softLim(R[i]*f)}
   const qc=lyQc(L,R,tgt);mzLog('Controlor de calitate audio',tag,qc.text.split('\n')[0]);
   const blob=new Blob([wavHeader(n),toPCM(L,R)],{type:'audio/wav'});const url=URL.createObjectURL(blob);const fname=slug((tema||tag).slice(0,40))+'_'+slug(tag).toLowerCase()+'.wav';
-  const box=out.el;box.innerHTML=`<p class="note">Gata: ${N} ${N===1?'piesă':'piese legate'}, ${(n/SR/60).toFixed(1)} min. ${natTxt} Mastering ${tgt} LUFS pe toată piesa.</p><audio controls style="width:100%"></audio><pre class="note" style="white-space:pre-wrap"></pre><div class="row"><button class="btn primary">⬇ Descarcă WAV</button></div>`;
+  const box=out.el;box.innerHTML=`<p class="note">Gata: ${N} ${N===1?'piesă':'piese legate'}, ${(n/SR/60).toFixed(1)} min. ${natTxt} ${polTxt} Mastering ${tgt} LUFS pe toată piesa.</p><audio controls style="width:100%"></audio><pre class="note" style="white-space:pre-wrap"></pre><div class="row"><button class="btn primary">⬇ Descarcă WAV</button></div>`;
   box.querySelector('audio').src=url;box.querySelector('pre').textContent=qc.text+(texts.length?'\n\n'+tag+': '+texts.join('\n').slice(0,600):'')+'\n\nCredit: '+credit;
   box.querySelector('.row .btn').onclick=()=>saveBlob(blob,fname);
   if(CADRU){const b=document.createElement('button');b.className='btn';b.textContent='＋ În video (Cadru)';b.onclick=()=>{CADRU.cadruAddAudio(blob,fname);toast('Piesa e în Cadru, ca fundal al videoului.')};box.querySelector('.row').appendChild(b)}
+  if(meta&&meta.prompt){const lk=document.createElement('button');lk.className='btn';lk.textContent='👍 Îmi place, păstrează rețeta';
+    lk.onclick=()=>{const core=meta.prompt.replace(/\s*Theme:[\s\S]*$/,'').replace(/\s*Part \d+ of \d+:.*$/,'').trim();const a=retGet();const same=a.find(x=>x.core===core);
+      if(same){same.likes=(same.likes||1)+1;same.date=Date.now();same.score=Math.max(same.score,+qc.text.match(/Scor (\d+)/)[1])}
+      else a.push({id:Date.now(),date:Date.now(),tema:tema||'',mood,engine:tag,model:meta.model||'',core,score:+qc.text.match(/Scor (\d+)/)[1],likes:1});
+      retSet(a);lk.disabled=true;lk.textContent='👍 Păstrată în caietul de rețete';mzLog('Maestru de prompturi','Echipă','Am învățat o rețetă nouă pentru atmosfera „'+mood+'”.')};
+    box.querySelector('.row').appendChild(lk)}
   note.textContent=qc.err?'Gata, dar Controlorul a găsit probleme (vezi mai jos).':'Gata! Ascultă și descarcă.'}
 $('lyGo').onclick=async()=>{const key=localStorage.getItem(LY_KEY);const note=$('lyNote'),btn=$('lyGo');
   if(!key){note.textContent='Pune întâi cheia Gemini și apasă „Salvează cheia”.';return}
@@ -1531,7 +1577,7 @@ $('lyGo').onclick=async()=>{const key=localStorage.getItem(LY_KEY);const note=$(
   try{const parts=[];const texts=[];
     for(let i=0;i<N;i++){note.textContent=`Lyria compune piesa ${i+1} din ${N}…`;mzLog('Compozitor','Lyria',`Piesa ${i+1}/${N}: ${prompt.slice(0,120)}…`);
       const g=await lyGenerate(key,model,N>1?prompt+` Part ${i+1} of ${N}: same style and mood, a new melody.`:prompt);parts.push(g);if(g.text)texts.push(g.text)}
-    await aiFinish({parts,texts,tema,out:{el:$('lyOut'),under:$('lyUnder').checked},note,tag:'Lyria',credit:'muzică creată cu Google Lyria (AI).'})}
+    await aiFinish({parts,texts,tema,out:{el:$('lyOut'),under:$('lyUnder').checked,polish:$('lyPol').checked},meta:{prompt,model},note,tag:'Lyria',credit:'muzică creată cu Google Lyria (AI).'})}
   catch(e){note.textContent='Lyria: '+(e&&e.message||e);mzLog('Lyria','Echipă','Eroare: '+(e&&e.message||e))}
   finally{btn.disabled=false}};
 
@@ -1561,6 +1607,7 @@ async function aceGenerate(token,opts){const ps=await aceInfoArgs();let data=ace
   const url=f.url||(ACE_URL+'/gradio_api/file='+f.path);const ar=await fetch(url,{headers:token?{'x-hf-authorization':'Bearer '+token}:{}});if(!ar.ok)throw new Error('Nu am putut descărca piesa ('+ar.status+').');
   const ab=await new OfflineAudioContext(2,1,SR).decodeAudioData(await ar.arrayBuffer());
   return {L:ab.getChannelData(0).slice(),R:(ab.numberOfChannels>1?ab.getChannelData(1):ab.getChannelData(0)).slice(),text:(out[9]||'').toString().replace(/[#*`]/g,'').slice(0,300)}}
+retRender();
 $('aceKeyNote').textContent=localStorage.getItem(HF_KEY)?'Token salvat în acest browser ✓':'Niciun token salvat.';
 $('aceSave').onclick=()=>{const k=$('aceKey').value.trim();if(!/^hf_\S{20,}$/.test(k)){toast('Tokenul Hugging Face începe cu hf_. Copiază-l întreg din huggingface.co › Settings › Access Tokens.');return}localStorage.setItem(HF_KEY,k);$('aceKey').value='';$('aceKeyNote').textContent='Token salvat în acest browser ✓'};
 $('aceDel').onclick=()=>{localStorage.removeItem(HF_KEY);$('aceKeyNote').textContent='Niciun token salvat.'};
@@ -1572,7 +1619,7 @@ $('aceGo').onclick=async()=>{const token=localStorage.getItem(HF_KEY);const note
   try{const parts=[],texts=[];
     for(let i=0;i<N;i++){note.textContent=`ACE-Step compune piesa ${i+1} din ${N} (${Math.round(dur/60*10)/10} min)…`;mzLog('Compozitor','ACE-Step',`Piesa ${i+1}/${N}: ${prompt.slice(0,120)}…`);
       const g=await aceGenerate(token,{model:$('aceModel').value,prompt:prompt.replace(/Theme:.*$/s,'').trim(),lyrics,bpm:cfg.bpm,dur,seed:-1,instr});parts.push(g)}
-    await aiFinish({parts,texts,tema,out:{el:$('aceOut'),under:$('aceUnder').checked},note,tag:'ACE-Step',credit:'muzică creată cu ACE-Step 1.5 (open source, licență MIT).'})}
+    await aiFinish({parts,texts,tema,out:{el:$('aceOut'),under:$('aceUnder').checked,polish:$('acePol').checked},meta:{prompt,model:$('aceModel').value},note,tag:'ACE-Step',credit:'muzică creată cu ACE-Step 1.5 (open source, licență MIT).'})}
   catch(e){note.textContent='ACE-Step: '+(e&&e.message||e);mzLog('ACE-Step','Echipă','Eroare: '+(e&&e.message||e))}
   finally{btn.disabled=false}};
 </script>

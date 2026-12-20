@@ -18,4 +18,8 @@ console.log('token:',await p.textContent('#aceKeyNote'));
 await p.click('#aceGo');await p.waitForFunction(()=>/Gata|ACE-Step:/.test(document.querySelector('#aceNote').textContent),null,{timeout:200000});
 console.log('note:',await p.textContent('#aceNote'));
 if(MOCK){console.log(await p.textContent('#aceOut pre'));console.log(seen.join('\n'));const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#aceOut .row .btn')]);await dl.saveAs(path.join(__dirname,'shots','ace.wav'));await p.locator('#mzAce').screenshot({path:path.join(__dirname,'shots','muzica-acestep.png')})}
+if(MOCK){console.log('pre-prompt:',(await p.inputValue('#lyPrompt')).slice(0,400));
+ await p.click('#aceOut button:has-text("Îmi place")');console.log('retete:',await p.textContent('#mzRetN'),'|',await p.textContent('#aceOut button:has-text("Păstrată")'));
+ await p.fill('#mzTema','Noapte liniștită cu pian lent pentru somn, 3 minute');await p.click('#lyPrep');console.log('prompt din rețetă:',(await p.inputValue('#lyPrompt')).slice(0,160),'...',(await p.inputValue('#lyPrompt')).slice(-70));
+ await p.click('#mzRetBox summary');await p.locator('#mzLy').screenshot({path:path.join(__dirname,'shots','muzica-retete.png')})}
 console.log('errors:',errs.length?errs:'none');await b.close();srv.close()})();
