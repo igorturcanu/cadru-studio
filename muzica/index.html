@@ -163,6 +163,18 @@ dialog::backdrop{background:#000a}
       <div class="row"><button class="btn" id="lyPrep">✍️ Scrie promptul din temă</button><button class="btn primary" id="lyGo">🎼 Compune cu Lyria</button><span class="note" id="lyNote" role="status"></span></div>
       <div id="lyOut"></div>
     </div>
+    <div class="mzly" id="mzAce">
+      <h3>🎼 ACE-Step 1.5: piese AI gratuite</h3>
+      <p class="note">Model open source, asemănător cu Lyria, gratuit. Licența MIT permite folosirea muzicii și pe YouTube monetizat. Rulează pe serverul oficial gratuit de pe Hugging Face. Fă-ți un cont gratuit pe huggingface.co, apoi Settings › Access Tokens › „Create new token” (tip Read) și lipește tokenul aici. Primești câteva minute gratuite de placă video pe zi, iar o piesă ia doar câteva secunde. Tokenul rămâne doar în acest browser. Folosește același prompt ca Lyria (de mai sus).</p>
+      <div class="row"><input type="password" id="aceKey" placeholder="Token Hugging Face (hf_…)" autocomplete="off" aria-label="Token Hugging Face"><button class="btn" id="aceSave">Salvează tokenul</button><button class="btn" id="aceDel">Șterge tokenul</button><span class="note" id="aceKeyNote"></span></div>
+      <div class="row"><label class="note">Model <select id="aceModel"><option value="acestep-v15-xl-turbo">XL Turbo (cea mai bună calitate)</option><option value="acestep-v15-turbo">Turbo (mai rapid)</option></select></label>
+        <label class="note">Lungimea unei piese <select id="aceDur"><option value="60">1 min</option><option value="120">2 min</option><option value="180" selected>3 min</option><option value="240">4 min</option></select></label>
+        <label class="note">Câte piese <input type="number" id="aceN" min="1" max="8" value="1" style="width:60px"></label>
+        <label class="note"><input type="checkbox" id="aceUnder" checked> natura și frecvența sub piesă</label></div>
+      <details><summary class="note" style="cursor:pointer">Cu voce și versuri (opțional)</summary><textarea id="aceLyr" placeholder="Lasă gol pentru muzică instrumentală. Pentru cântec scrie versurile, cu [verse], [chorus]…" aria-label="Versuri"></textarea></details>
+      <div class="row"><button class="btn primary" id="aceGo">🎼 Compune gratuit (ACE-Step)</button><span class="note" id="aceNote" role="status"></span></div>
+      <div id="aceOut"></div>
+    </div>
   </section>
 
   <section class="panel" aria-labelledby="h-mostre">
@@ -1492,32 +1504,76 @@ function lyQc(L,R,tgt){const items=[],add=(l,t)=>items.push((l==='ok'?'✅ ':l==
   const dur=L.length/SR;add(dur>=20?'ok':'warn',`Durata ${dur>=60?(dur/60).toFixed(1)+' min':Math.round(dur)+' s'}.`);
   const sc=Math.max(0,100-items.filter(x=>x[0]==='❌').length*25-items.filter(x=>x.startsWith('⚠')).length*7);
   return {text:`Scor ${sc}/100\n`+items.join('\n'),err,lu}}
+/* După ce un model AI (Lyria sau ACE-Step) a dat piesele: le leagă lin, pune natura și frecvența sub ele (12 dB mai încet),
+   face masteringul pe toată piesa, le verifică și arată player, descărcare și „În video”. */
+async function aiFinish({parts,texts,tema,out,note,tag,credit}){const cfg=readCfg();const N=parts.length;
+  note.textContent='Leg piesele, pun natura și fac masteringul…';await new Promise(r=>setTimeout(r,0));
+  const X=N>1?Math.round(6*SR):0;let n=parts.reduce((a,p)=>a+p.L.length,0)-X*(N-1);const L=new Float32Array(n),R=new Float32Array(n);let o=0;
+  parts.forEach((p,i)=>{const m=p.L.length;for(let j=0;j<m;j++){let w=1;if(i>0&&j<X)w=Math.sin(Math.PI/2*j/X);if(i<N-1&&j>=m-X)w*=Math.cos(Math.PI/2*(j-(m-X))/X);L[o+j]+=p.L[j]*w;R[o+j]+=p.R[j]*w}o+=m-X});
+  let natTxt='';
+  if(out.under&&(Object.keys(cfg.nat).length||(cfg.hz&&cfg.hzv>0))){const [NL,NR]=renderNature(cfg,0,n);const lm=lufs(L,R),ln=lufs(NL,NR);
+    if(isFinite(lm)&&isFinite(ln)){const gN=Math.pow(10,(lm-12-ln)/20);for(let i=0;i<n;i++){L[i]+=NL[i]*gN;R[i]+=NR[i]*gN}natTxt='Natura și frecvența sub piesă, la 12 dB sub muzică.'}}
+  const tgt=MST[cfg.mst];const gM=fixGain(cfg,lufs(L,R));const fi=Math.round(3*SR),fo=Math.round(8*SR);
+  for(let i=0;i<n;i++){let f=gM;if(i<fi)f*=Math.sin(Math.PI/2*i/fi);if(i>n-fo)f*=Math.max(0,Math.sin(Math.PI/2*(n-i)/fo));L[i]=softLim(L[i]*f);R[i]=softLim(R[i]*f)}
+  const qc=lyQc(L,R,tgt);mzLog('Controlor de calitate audio',tag,qc.text.split('\n')[0]);
+  const blob=new Blob([wavHeader(n),toPCM(L,R)],{type:'audio/wav'});const url=URL.createObjectURL(blob);const fname=slug((tema||tag).slice(0,40))+'_'+slug(tag).toLowerCase()+'.wav';
+  const box=out.el;box.innerHTML=`<p class="note">Gata: ${N} ${N===1?'piesă':'piese legate'}, ${(n/SR/60).toFixed(1)} min. ${natTxt} Mastering ${tgt} LUFS pe toată piesa.</p><audio controls style="width:100%"></audio><pre class="note" style="white-space:pre-wrap"></pre><div class="row"><button class="btn primary">⬇ Descarcă WAV</button></div>`;
+  box.querySelector('audio').src=url;box.querySelector('pre').textContent=qc.text+(texts.length?'\n\n'+tag+': '+texts.join('\n').slice(0,600):'')+'\n\nCredit: '+credit;
+  box.querySelector('.row .btn').onclick=()=>saveBlob(blob,fname);
+  if(CADRU){const b=document.createElement('button');b.className='btn';b.textContent='＋ În video (Cadru)';b.onclick=()=>{CADRU.cadruAddAudio(blob,fname);toast('Piesa e în Cadru, ca fundal al videoului.')};box.querySelector('.row').appendChild(b)}
+  note.textContent=qc.err?'Gata, dar Controlorul a găsit probleme (vezi mai jos).':'Gata! Ascultă și descarcă.'}
 $('lyGo').onclick=async()=>{const key=localStorage.getItem(LY_KEY);const note=$('lyNote'),btn=$('lyGo');
   if(!key){note.textContent='Pune întâi cheia Gemini și apasă „Salvează cheia”.';return}
   const tema=$('mzTema').value.trim();if(!$('lyPrompt').value.trim()){if(tema.length<3){note.textContent='Scrie întâi tema piesei, sus.';return}$('lyPrep').onclick()}
   const model=$('lyModel').value,N=clamp(Math.round(+$('lyN').value||1),1,8),prompt=$('lyPrompt').value.trim();
   if(!confirm(`Lyria (${$('lyModel').selectedOptions[0].textContent}): ${N} ${N===1?'generare plătită':'generări plătite'} din contul tău Google. Continui?`))return;
-  btn.disabled=true;$('lyOut').innerHTML='';const cfg=readCfg();
+  btn.disabled=true;$('lyOut').innerHTML='';
   try{const parts=[];const texts=[];
     for(let i=0;i<N;i++){note.textContent=`Lyria compune piesa ${i+1} din ${N}…`;mzLog('Compozitor','Lyria',`Piesa ${i+1}/${N}: ${prompt.slice(0,120)}…`);
       const g=await lyGenerate(key,model,N>1?prompt+` Part ${i+1} of ${N}: same style and mood, a new melody.`:prompt);parts.push(g);if(g.text)texts.push(g.text)}
-    note.textContent='Leg piesele, pun natura și fac masteringul…';await new Promise(r=>setTimeout(r,0));
-    /* piesele legate cu trecere lină de 6 s */
-    const X=N>1?Math.round(6*SR):0;let n=parts.reduce((a,p)=>a+p.L.length,0)-X*(N-1);const L=new Float32Array(n),R=new Float32Array(n);let o=0;
-    parts.forEach((p,i)=>{const m=p.L.length;for(let j=0;j<m;j++){let w=1;if(i>0&&j<X)w=Math.sin(Math.PI/2*j/X);if(i<N-1&&j>=m-X)w*=Math.cos(Math.PI/2*(j-(m-X))/X);L[o+j]+=p.L[j]*w;R[o+j]+=p.R[j]*w}o+=m-X});
-    let natTxt='';
-    if($('lyUnder').checked&&(Object.keys(cfg.nat).length||(cfg.hz&&cfg.hzv>0))){const [NL,NR]=renderNature(cfg,0,n);const lm=lufs(L,R),ln=lufs(NL,NR);
-      if(isFinite(lm)&&isFinite(ln)){const gN=Math.pow(10,(lm-12-ln)/20);for(let i=0;i<n;i++){L[i]+=NL[i]*gN;R[i]+=NR[i]*gN}natTxt=`Natura și frecvența sub piesă, la 12 dB sub muzică.`}}
-    const tgt=MST[cfg.mst];const gM=fixGain(cfg,lufs(L,R));const fi=Math.round(3*SR),fo=Math.round(8*SR);
-    for(let i=0;i<n;i++){let f=gM;if(i<fi)f*=Math.sin(Math.PI/2*i/fi);if(i>n-fo)f*=Math.max(0,Math.sin(Math.PI/2*(n-i)/fo));L[i]=softLim(L[i]*f);R[i]=softLim(R[i]*f)}
-    const qc=lyQc(L,R,tgt);mzLog('Controlor de calitate audio','Lyria',qc.text.split('\n')[0]);
-    const blob=new Blob([wavHeader(n),toPCM(L,R)],{type:'audio/wav'});const url=URL.createObjectURL(blob);const fname=slug((tema||'lyria').slice(0,40))+'_lyria.wav';
-    const box=$('lyOut');box.innerHTML=`<p class="note">Gata: ${N} ${N===1?'piesă':'piese legate'}, ${(n/SR/60).toFixed(1)} min. ${natTxt} Mastering ${tgt} LUFS pe toată piesa.</p><audio controls style="width:100%"></audio><pre class="note" style="white-space:pre-wrap"></pre><div class="row"><button class="btn primary" id="lyDl">⬇ Descarcă WAV</button></div>`;
-    box.querySelector('audio').src=url;box.querySelector('pre').textContent=qc.text+(texts.length?'\n\nLyria: '+texts.join('\n').slice(0,600):'')+'\n\nCredit: muzică creată cu Google Lyria (AI).';
-    $('lyDl').onclick=()=>saveBlob(blob,fname);
-    if(CADRU){const b=document.createElement('button');b.className='btn';b.textContent='＋ În video (Cadru)';b.onclick=()=>{CADRU.cadruAddAudio(blob,fname);toast('Piesa Lyria e în Cadru, ca fundal al videoului.')};box.querySelector('.row').appendChild(b)}
-    note.textContent=qc.err?'Gata, dar Controlorul a găsit probleme (vezi mai jos).':'Gata! Ascultă și descarcă.'}
+    await aiFinish({parts,texts,tema,out:{el:$('lyOut'),under:$('lyUnder').checked},note,tag:'Lyria',credit:'muzică creată cu Google Lyria (AI).'})}
   catch(e){note.textContent='Lyria: '+(e&&e.message||e);mzLog('Lyria','Echipă','Eroare: '+(e&&e.message||e))}
+  finally{btn.disabled=false}};
+
+/* ================== ACE-STEP 1.5 (GRATUIT) ==================
+   Model open source (licență MIT: muzica se poate folosi comercial, și pe YouTube monetizat), pe serverul oficial gratuit
+   de pe Hugging Face (ZeroGPU). Cererea merge direct din browser (serverul permite CORS). Cu tokenul gratuit Hugging Face
+   al utilizatorului (doar în localStorage), primește minutele lui zilnice gratuite de placă video. */
+const ACE_URL='https://ace-music-ace-step-v1-5.hf.space',HF_KEY='cadru-hf-token';
+/* ordinea celor 49 de parametri ai /generation_wrapper (citită din /gradio_api/info a serverului) */
+function aceArgs({model,prompt,lyrics,bpm,dur,seed,instr}){return [model,'custom',null,'unknown',prompt,lyrics,bpm||0,'','',instr?'unknown':'en',8,7.0,seed<0,String(seed),null,dur,1,null,null,0.0,-1,
+  'Fill the audio semantic mask based on the given conditions:',1.0,'text2music',false,0.0,1.0,3.0,'ode','','mp3',0.85,true,2.0,0,0.9,'NO USER INPUT',true,true,true,false,true,false,false,0.5,8,null,[],false]}
+async function aceInfoArgs(){/* dacă serverul și-a schimbat parametrii, luăm valorile implicite de la el și le punem peste ale noastre */
+  try{const r=await fetch(ACE_URL+'/gradio_api/info');const d=await r.json();const ps=d.named_endpoints['/generation_wrapper'].parameters;return ps}catch(e){return null}}
+async function aceGenerate(token,opts){const ps=await aceInfoArgs();let data=aceArgs(opts);
+  if(ps&&ps.length!==data.length){const byLabel={'Prompt':opts.prompt,'Lyrics':opts.lyrics,'BPM (optional)':opts.bpm||0,'Audio Duration (seconds)':opts.dur,'batch size':1,'Random Seed':opts.seed<0,'Seed':String(opts.seed),'models':opts.model,'Audio Format':'mp3'};
+    data=ps.map((p,i)=>p.label in byLabel?byLabel[p.label]:(i===1?'custom':p.parameter_default))}
+  const H={'content-type':'application/json'};if(token)H['x-hf-authorization']='Bearer '+token;
+  const r=await fetch(ACE_URL+'/gradio_api/call/generation_wrapper',{method:'POST',headers:H,body:JSON.stringify({data})});
+  if(!r.ok)throw new Error(r.status===404?'Serverul ACE-Step s-a schimbat sau doarme. Încearcă peste câteva minute.':'Serverul ACE-Step a răspuns '+r.status+'.');
+  const {event_id}=await r.json();const sr=await fetch(ACE_URL+'/gradio_api/call/generation_wrapper/'+event_id,{headers:token?{'x-hf-authorization':'Bearer '+token}:{}});
+  const txt=await sr.text();/* răspuns SSE: „event: complete / data: [...]” sau „event: error / data: …” */
+  const evs=[...txt.matchAll(/event:\s*(\w+)\s*\ndata:\s*(.*)/g)].map(m=>[m[1],m[2]]);const done=evs.find(e=>e[0]==='complete');
+  if(!done){const er=evs.find(e=>e[0]==='error');let msg=er&&er[1]&&er[1]!=='null'?er[1]:'';try{msg=JSON.parse(msg)}catch(e){}
+    if(/ZeroGPU|quota|limit/i.test(msg)||!msg)throw new Error(token?'S-au terminat minutele gratuite de azi pe Hugging Face. Mâine se reînnoiesc (sau încearcă din nou peste o oră).':'Fără token, Hugging Face dă foarte puține generări. Fă-ți un cont gratuit pe huggingface.co, creează un token „Read” și salvează-l aici.');
+    throw new Error(String(msg).slice(0,300))}
+  const out=JSON.parse(done[1]);const f=out.find(x=>x&&(x.url||x.path));if(!f)throw new Error('ACE-Step nu a trimis audio. '+(out[10]||''));
+  const url=f.url||(ACE_URL+'/gradio_api/file='+f.path);const ar=await fetch(url,{headers:token?{'x-hf-authorization':'Bearer '+token}:{}});if(!ar.ok)throw new Error('Nu am putut descărca piesa ('+ar.status+').');
+  const ab=await new OfflineAudioContext(2,1,SR).decodeAudioData(await ar.arrayBuffer());
+  return {L:ab.getChannelData(0).slice(),R:(ab.numberOfChannels>1?ab.getChannelData(1):ab.getChannelData(0)).slice(),text:(out[9]||'').toString().replace(/[#*`]/g,'').slice(0,300)}}
+$('aceKeyNote').textContent=localStorage.getItem(HF_KEY)?'Token salvat în acest browser ✓':'Niciun token salvat.';
+$('aceSave').onclick=()=>{const k=$('aceKey').value.trim();if(!/^hf_\S{20,}$/.test(k)){toast('Tokenul Hugging Face începe cu hf_. Copiază-l întreg din huggingface.co › Settings › Access Tokens.');return}localStorage.setItem(HF_KEY,k);$('aceKey').value='';$('aceKeyNote').textContent='Token salvat în acest browser ✓'};
+$('aceDel').onclick=()=>{localStorage.removeItem(HF_KEY);$('aceKeyNote').textContent='Niciun token salvat.'};
+$('aceGo').onclick=async()=>{const token=localStorage.getItem(HF_KEY);const note=$('aceNote'),btn=$('aceGo');
+  const tema=$('mzTema').value.trim();if(!$('lyPrompt').value.trim()){if(tema.length<3){note.textContent='Scrie întâi tema piesei, sus.';return}$('lyPrep').onclick()}
+  const prompt=$('lyPrompt').value.trim(),N=clamp(Math.round(+$('aceN').value||1),1,8),dur=clamp(Math.round(+$('aceDur').value||180),30,240);
+  const instr=!$('aceLyr').value.trim();const lyrics=instr?'[Instrumental]':$('aceLyr').value.trim();const cfg=readCfg();
+  btn.disabled=true;$('aceOut').innerHTML='';
+  try{const parts=[],texts=[];
+    for(let i=0;i<N;i++){note.textContent=`ACE-Step compune piesa ${i+1} din ${N} (${Math.round(dur/60*10)/10} min)…`;mzLog('Compozitor','ACE-Step',`Piesa ${i+1}/${N}: ${prompt.slice(0,120)}…`);
+      const g=await aceGenerate(token,{model:$('aceModel').value,prompt:prompt.replace(/Theme:.*$/s,'').trim(),lyrics,bpm:cfg.bpm,dur,seed:-1,instr});parts.push(g)}
+    await aiFinish({parts,texts,tema,out:{el:$('aceOut'),under:$('aceUnder').checked},note,tag:'ACE-Step',credit:'muzică creată cu ACE-Step 1.5 (open source, licență MIT).'})}
+  catch(e){note.textContent='ACE-Step: '+(e&&e.message||e);mzLog('ACE-Step','Echipă','Eroare: '+(e&&e.message||e))}
   finally{btn.disabled=false}};
 </script>
 
