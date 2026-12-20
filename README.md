@@ -111,6 +111,10 @@ Atenție: dacă ștergi datele site-ului din Chrome, se șterg și filmările.
 
 Un singur fișier: `index.html`, fără build.
 
+## Aspect: Crom, Neon sau Simplu
+
+Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc, rame metalice, butoane aurii, titluri cromate), **💠 Neon** (cyan, violet, roz) sau **Simplu** (aspectul vechi). Alegerea rămâne în browser (`cadru-skin`). Crom și Neon sunt întunecate; tema luminoasă (◐) le oprește.
+
 ## Galerie + agenții Fotograf și Clipuri
 
 - Tab-ul **Galerie** caută poze și clipuri video 1080p / 4K / 8K doar în surse care dau voie la folosire pe YouTube: Pexels (poze + clipuri), Unsplash, Pixabay, Wikimedia Commons (CC0, CC BY, CC BY-SA), Openverse (fără NC) și NASA. Respinge ce e prea mic, clipurile sub 8 s, oamenii/textul/sărbătorile și ce s-a folosit deja. „☆ Păstrează” pune în galeria ta (în browser), „＋ Montaj” aduce fișierul în Materiale și pune creditul la descriere.

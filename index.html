@@ -10,6 +10,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>document.documentElement.dataset.skin = localStorage.getItem('cadru-skin') || 'crom';</script>
 <style>
 /* Layout: editor de montaj, dark-first: materiale | previzualizare | proprietăți, cu timeline pe toată lățimea dedesubt */
 :root{
@@ -254,6 +255,57 @@ td.w{color:var(--muted);white-space:nowrap}
 @media (max-width:1480px){.logo small{display:none}nav.tabs a{padding:6px 8px}}
 @media (max-width:720px){.editor,.scen{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}.logo small{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---------- Aspect „Crom” și „Neon” (alegi din bara de sus; „Simplu” = aspectul vechi) ---------- */
+:root[data-skin="crom"]:not([data-theme="light"]),:root[data-skin="neon"]:not([data-theme="light"]){
+  --bg:#07080b; --panel:#101219; --panel2:#171a23; --line:#2c3140; --fg:#f1efe9; --muted:#a3a7b4;
+  --accent:#e8b54a; --accent-ink:#1a1204; --rec:#ff4d5e; --ok:#43d39a; color-scheme:dark;
+  --metal:linear-gradient(180deg,#fdfdfd 0%,#c9ccd3 28%,#7d828e 52%,#e9ebef 70%,#9aa0ab 100%);
+  --aur:linear-gradient(180deg,#fff3c4 0%,#f2c85b 30%,#b7801f 55%,#ffe08a 75%,#c48a22 100%);
+  --rama:linear-gradient(145deg,#6b7180,#20232c 40%,#8a90a0 60%,#1b1e26);
+  --stralucire:#e8b54a;
+}
+:root[data-skin="neon"]:not([data-theme="light"]){
+  --accent:#36e0ff; --accent-ink:#031218; --stralucire:#b44dff;
+  --aur:linear-gradient(90deg,#36e0ff,#7a5cff 50%,#ff4fd8);
+  --rama:linear-gradient(145deg,#36e0ff,#1a1c2e 35%,#b44dff 65%,#ff4fd8);
+}
+:root[data-skin]:not([data-skin="simplu"]):not([data-theme="light"]) body{
+  background:
+    radial-gradient(900px 500px at 85% -10%,color-mix(in srgb,var(--stralucire) 16%,transparent),transparent 70%),
+    radial-gradient(700px 500px at -10% 110%,color-mix(in srgb,#3a6bff 14%,transparent),transparent 70%),
+    var(--bg) fixed}
+:root[data-skin]:not([data-skin="simplu"]):not([data-theme="light"]){
+  & header.top{background:linear-gradient(180deg,#171a22,#0b0c10);border-bottom:1px solid transparent;
+    border-image:linear-gradient(90deg,transparent,#9aa0ab 20%,var(--stralucire) 50%,#9aa0ab 80%,transparent) 1;
+    box-shadow:0 6px 24px rgba(0,0,0,.55)}
+  & .logo{font-size:20px;background:var(--metal);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 1px 0 rgba(0,0,0,.8)) drop-shadow(0 0 10px color-mix(in srgb,var(--stralucire) 35%,transparent))}
+  & .logo i{background:radial-gradient(circle at 35% 30%,#fff,var(--rec) 45%,#5a0a12);box-shadow:0 0 12px var(--rec)}
+  & .logo small{-webkit-text-fill-color:var(--muted)}
+  & nav.tabs{background:linear-gradient(180deg,#0d0f14,#1a1d26);border-color:#3a3f4d;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 -2px 6px rgba(0,0,0,.5)}
+  & nav.tabs a:hover{color:var(--fg)}
+  & nav.tabs a[aria-current="page"]{background:var(--aur);color:var(--accent-ink);font-weight:600;
+    box-shadow:0 0 14px color-mix(in srgb,var(--stralucire) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.6)}
+  & h1,& h2{background:var(--metal);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 1px 0 rgba(0,0,0,.7))}
+  & .panel,& .pcard,& .card{
+    background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 92%,#fff 8%),var(--panel)) padding-box,var(--rama) border-box;
+    border:1px solid transparent;box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.05)}
+  & .pcard:hover{box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 18px color-mix(in srgb,var(--stralucire) 30%,transparent)}
+  & button,& .btn{background:linear-gradient(180deg,#2b2f3a,#181b22);border-color:#454b5a;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 6px rgba(0,0,0,.4)}
+  & button:hover,& .btn:hover{border-color:#8a90a0;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 12px color-mix(in srgb,var(--stralucire) 30%,transparent)}
+  & button.primary{background:var(--aur);color:var(--accent-ink);border-color:color-mix(in srgb,var(--accent) 70%,#000);font-weight:600;
+    text-shadow:0 1px 0 rgba(255,255,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 16px color-mix(in srgb,var(--stralucire) 40%,transparent)}
+  & button[aria-pressed="true"]:not(.tile){background:var(--aur);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+  & .tile[aria-pressed="true"]{box-shadow:0 0 0 1px var(--accent),0 0 16px color-mix(in srgb,var(--stralucire) 45%,transparent)}
+  & button.rec{background:linear-gradient(180deg,#ff7a86,#e5293b 50%,#9c0f1f);border-color:#ff4d5e;color:#fff;box-shadow:0 0 16px rgba(255,77,94,.45)}
+  & button.create{box-shadow:0 0 18px rgba(219,39,119,.5),inset 0 1px 0 rgba(255,255,255,.35)}
+  & select,& input[type=number],& input[type=text],& input[type=password],& input[type=search],& input:not([type]),& textarea{
+    background:#0b0d12;border-color:#363b49;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)}
+  & .screen{border:1px solid transparent;background:#000 padding-box,var(--rama) border-box;box-shadow:0 0 30px rgba(0,0,0,.7)}
+}
 </style>
 
 <header class="top">
@@ -286,6 +338,11 @@ td.w{color:var(--muted);white-space:nowrap}
       <option value="720">Export 720p</option>
       <option value="1080">Export 1080p</option>
       <option value="2160">Export 4K</option>
+    </select>
+    <select id="skin" style="width:auto" title="Aspectul aplicației" aria-label="Aspect">
+      <option value="crom">✨ Crom</option>
+      <option value="neon">💠 Neon</option>
+      <option value="simplu">Simplu</option>
     </select>
     <button id="btnTheme" title="Schimbă tema: automată, luminoasă sau întunecată" style="min-width:44px">◐</button>
     <button id="btnSave" title="Salvează proiectul în acest browser">Salvează</button>
@@ -2103,6 +2160,10 @@ function applyTheme(t){ if (t) document.documentElement.dataset.theme = t; else 
 applyTheme((() => { try { return localStorage.getItem('cadru-theme') || ''; } catch(e){ return ''; } })());
 $('#btnTheme').onclick = () => { const cur = document.documentElement.dataset.theme || ''; const t = THEMES[(THEMES.indexOf(cur) + 1) % 3];
   applyTheme(t); try { t ? localStorage.setItem('cadru-theme', t) : localStorage.removeItem('cadru-theme'); } catch(e){} toast('Tema: ' + THEME_LBL[t].slice(2)); };
+$('#skin').value = document.documentElement.dataset.skin;
+$('#skin').onchange = e => { const v = e.target.value; document.documentElement.dataset.skin = v;
+  try { localStorage.setItem('cadru-skin', v); } catch(err){}
+  if (v !== 'simplu' && document.documentElement.dataset.theme === 'light') toast('Aspectul Crom/Neon e întunecat: apasă ◐ pentru tema întunecată'); };
 
 /* ---------- Video AI 4K: modele video prin fal.ai (cheia utilizatorului) ---------- */
 const XKEY = 'cadru-fal-key', XJOBS = 'cadru-fal-jobs', XQUAL = 'cadru-quality';
