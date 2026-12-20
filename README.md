@@ -67,12 +67,13 @@ Fila **Video AI 4K** generează clipuri AI și le pune direct în Materiale. Toa
 
 Fila **Muzică** (și separat la `/muzica/`, instalabilă pe telefon ca aplicație) compune muzică direct în browser, fără cont:
 
-- 119 stiluri și 62 de instrumente pe 6 piste, plus 9 seturi de tobe; tempo, tonalitate, 15 scări, energie, volum pe pistă, reverb, fade.
+- 119 stiluri și 62 de instrumente pe 6 piste (acum și chitările, harpa, clavecinul, koto, sitar, țambal, care lipseau din liste), plus 9 seturi de tobe; tempo, tonalitate, 15 scări, energie, volum pe pistă, reverb, fade.
 - **8 instrumente reale înregistrate** (★): pian de concert, chitară, harpă, vioară, violoncel, contrabas, flaut, corn. Sample-urile sunt în `muzica/samples/` (CC BY 3.0, vezi `CREDITE.md`).
 - 17 sunete de natură și frecvențe 174–963 Hz plus binaurale.
 - **Mastering automat** la −14 LUFS (standardul YouTube) sau −18 LUFS pentru somn.
 - **Buclă perfectă** (se reia fără cusătură) și buclă repetată până la **10 ore**.
 - **Piste separate (stems)**, **certificat de licență** cu ID și **pachet YouTube** (titlu, descriere, etichete, în engleză sau română).
+- **Echipa muzicală (agenți)**: scrii tema (ex. „ploaie într-o pădure de pini, pian lent pentru somn, 10 minute”) și apeși „Pornește echipa”. Producătorul alege stilul, Compozitorul tempo-ul, gama și melodia, Aranjorul instrumentele (și scoate tobele la piesele liniștite), Sunetistul natura și frecvențele, Inginerul masteringul și durata. Controlorul de calitate ascultă începutul, mijlocul și finalul: volum (LUFS), vârfuri, pauze, stereo, natura față de muzică (~12 dB sub), forma piesei (de câte ori revine refrenul), varietatea melodiei, buclele și durata. Ce pică trimite înapoi la agentul care repară (de 2 ori, automat). „↻ Altă variantă” păstrează stilul și face altă melodie; „🏭 Tema zilei din fabrică” ia tema din `program-fabrica.json`.
 - „＋ În video (Cadru)” pune melodia în Materiale; „Descarcă” dă WAV, MP4 (AAC) sau WebM (Opus).
 - **Studio AI cu abonament**: generări cu voce și versuri, pe credite (Gratuit, Creator 5 €, Pro 12 €, pachet 3 €). Serverul e în `muzica/server/` și pornește după pașii din [muzica/server/README.md](muzica/server/README.md).
 

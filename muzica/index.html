@@ -89,6 +89,21 @@ canvas#viz{width:180px;height:40px;flex:0 1 180px;min-width:0;max-width:100%}
 .cmp td:last-child{color:var(--accent)}
 .scroll{overflow-x:auto}
 .smps{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}.smp{display:flex;flex-direction:column;gap:4px;background:var(--panel2);border-radius:8px;padding:8px 10px;min-width:0}.smp b{font-size:13px}.smp audio{width:100%;height:36px}
+.mzteam{border-color:color-mix(in srgb,var(--accent2) 55%,var(--line))}
+.mzcrew{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.mza{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.mza[data-st="lucreaza"]{border-color:var(--accent)} .mza[data-st="eroare"]{border-color:var(--danger)}
+.mza[data-k="qc"]{grid-column:1/-1}
+.mza .hd{display:flex;gap:8px;align-items:center}
+.mza .av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:16px;background:var(--panel)}
+.mza .hd b{flex:1;min-width:0;font-size:13px}
+.mza .hd b small{display:block;color:var(--muted);font-weight:400;font-size:11px}
+.mza .out{font-size:12px;white-space:pre-wrap;word-break:break-word;color:var(--fg);max-height:240px;overflow:auto}
+.mza .acts{display:flex;gap:6px;flex-wrap:wrap}.mza .acts .btn{padding:5px 9px;font-size:12px}
+.mzp{font-size:11px;font-family:var(--mono);padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.mzp.lucreaza{color:var(--accent)} .mzp.gata{color:var(--accent2)} .mzp.eroare{color:var(--danger)}
+.mzlog{display:flex;flex-direction:column;gap:5px;max-height:260px;overflow:auto;margin-top:6px}
+.mzlog div{font-size:12px;background:var(--panel2);border-radius:6px;padding:5px 8px}
 .toast{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(90px + env(safe-area-inset-bottom,0px));background:var(--panel2);border:1px solid var(--accent);padding:10px 14px;border-radius:8px;z-index:30;max-width:min(420px,calc(100vw - 32px))}
 @media (max-width:640px){canvas#viz{display:none}.now{flex:1 1 calc(100% - 150px)}.fmt{flex:1 1 0;min-width:0}.transport .btn{padding:9px 12px}}
 .tog{display:flex;gap:8px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 9px;cursor:pointer;font-size:13px}.tog input{accent-color:var(--accent)}
@@ -119,6 +134,22 @@ dialog::backdrop{background:#000a}
     </div>
     <div class="stats" id="stats"></div>
   </header>
+
+  <section class="panel mzteam" aria-labelledby="h-echipa">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 id="h-echipa">Echipa muzicală (agenți)</h2><span class="note" id="mzState"></span></div>
+    <p class="note">Scrii tema, iar agenții fac piesa pentru ea, fiecare cu treaba lui: Producătorul alege stilul, Compozitorul face o melodie nouă, Aranjorul alege instrumentele, Sunetistul pune natura și frecvența, Inginerul de mix face mastering-ul, iar Controlorul ascultă piesa și verifică volumul, liniștile, distorsiunile, refrenele și repetițiile. Ce nu trece, agenții repară singuri, apoi tu asculți și descarci.</p>
+    <div class="row" style="grid-template-columns:minmax(0,1fr)">
+      <div class="field"><span class="label">Tema piesei (în orice limbă)</span><textarea id="mzTema" rows="2" style="font-family:var(--body);font-size:14px">Ploaie liniștită într-o pădure de pini, pian lent pentru somn, 10 minute</textarea></div>
+    </div>
+    <div class="btns">
+      <button class="btn primary" id="mzGo">▶ Pornește echipa</button>
+      <button class="btn" id="mzAlt" title="Aceeași temă, melodie nouă">↻ Altă variantă</button>
+      <button class="btn" id="mzFab" title="Ia tema zilei din programul fabricii">🏭 Tema zilei din fabrică</button>
+      <span class="note" id="mzNote" role="status" style="align-self:center"></span>
+    </div>
+    <div class="mzcrew" id="mzCrew"></div>
+    <details><summary class="note" style="cursor:pointer">Discuția echipei</summary><div class="mzlog" id="mzLog"></div></details>
+  </section>
 
   <section class="panel" aria-labelledby="h-mostre">
     <h2 id="h-mostre">Ascultă mostre (1 minut fiecare)</h2>
@@ -234,7 +265,7 @@ function vnoise(t,seed){const i=Math.floor(t),f=t-i,u=f*f*(3-2*f);return h32(i,s
 
 /* ================== INSTRUMENTE ================== */
 const INST={}; const IGROUPS=[];
-function I(g,id,n,e,r){INST[id]=Object.assign({id,n,e,g},r); if(!IGROUPS.includes(g))IGROUPS.push(g);}
+function I(g,id,n,e,r){INST[id]=Object.assign({id,n,e,g},r,{grp:g}); if(!IGROUPS.includes(g))IGROUPS.push(g);}
 // Clape
 I('Clape','piano','Pian de concert','grand piano',{t:'piano',soft:0});
 I('Clape','feltpiano','Pian cu fetru (soft)','soft felt piano',{t:'piano',soft:1});
@@ -837,7 +868,7 @@ function buildSong(cfg){
   }
   ev.sort((a,b)=>a.t-b.t);
   let look=3;for(const k of ['ch','me','ba','pa','ar']){const p=cfg[k]&&INST[cfg[k].i];if(!p)continue;let tl=(p.rel||.3)*1.6+bar*1.3;if(p.t==='modal')tl=Math.max(tl,p.dec*1.2);if(p.t==='piano')tl=Math.max(tl,bar*1.3+1);look=Math.max(look,tl)}
-  return {ev,dur,bar,bpm,ts,look:Math.min(LOOK,look+1.5+cfg.rev*4)};
+  return {ev,dur,bar,bpm,ts,secs,look:Math.min(LOOK,look+1.5+cfg.rev*4)};
 }
 
 /* ================== NATURĂ + FRECVENȚE (JS, continuu în timp absolut) ================== */
@@ -996,7 +1027,7 @@ const state={style:0,seed:Math.floor(Math.random()*90000)+1000,cfg:null};
 let DL=null; const inArtifact=!!(window.claude&&window.claude.use);
 const DURS=[[30,'30 secunde'],[60,'1 minut'],[120,'2 minute'],[180,'3 minute'],[300,'5 minute'],[600,'10 minute'],[900,'15 minute'],[1800,'30 minute'],[3600,'1 oră'],[7200,'2 ore'],[10800,'3 ore']];
 function toast(msg,ms=4500){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms)}
-function instOptions(sel,filter){sel.innerHTML='';const off=document.createElement('option');off.value='';off.textContent='— oprit —';sel.appendChild(off);for(const g of IGROUPS){const og=document.createElement('optgroup');og.label=g;for(const id in INST){if(INST[id].g!==g)continue;if(filter&&!filter(INST[id]))continue;const o=document.createElement('option');o.value=id;o.textContent=INST[id].n+(SMAP[id]?' ★':'');og.appendChild(o)}if(og.children.length)sel.appendChild(og)}}
+function instOptions(sel,filter){sel.innerHTML='';const off=document.createElement('option');off.value='';off.textContent='— oprit —';sel.appendChild(off);for(const g of IGROUPS){const og=document.createElement('optgroup');og.label=g;for(const id in INST){if(INST[id].grp!==g)continue;if(filter&&!filter(INST[id]))continue;const o=document.createElement('option');o.value=id;o.textContent=INST[id].n+(SMAP[id]?' ★':'');og.appendChild(o)}if(og.children.length)sel.appendChild(og)}}
 function initUI(){
   const nInst=Object.keys(INST).length, nKit=Object.keys(KITS).length;
   $('stats').innerHTML='';[[STYLES.length,'stiluri'],[nInst,'instrumente'],[Object.keys(SMPM).length,'instrumente reale'],[nKit,'seturi de tobe'],[Object.keys(NATURE).length,'sunete de natură'],[Object.keys(HZ).length-1,'frecvențe']].forEach(([n,l])=>{const d=document.createElement('div');d.className='stat';const b=document.createElement('b');b.textContent=n;d.appendChild(b);d.appendChild(document.createTextNode(l));$('stats').appendChild(d)});
@@ -1273,6 +1304,107 @@ async function toCadru(){
 }
 if(CADRU){$('toCadru').hidden=false;$('toCadru').onclick=toCadru;
   try{const d=CADRU.cadruVideoDuration&&CADRU.cadruVideoDuration();if(d>5){const sec=Math.ceil(d);const o=document.createElement('option');o.value=sec;o.textContent='Cât videoul ('+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+')';$('dur').prepend(o);$('dur').value=sec;onChange()}}catch(e){}}
+/* ================== ECHIPA MUZICALĂ: agenți care fac piesa după temă și o verifică ================== */
+const mzNorm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const MZSYN={ploaie:'rain',ploua:'rain',picaturi:'rain',furtuna:'storm thunder',tunete:'storm thunder',ocean:'ocean waves sea',mare:'ocean sea waves',valuri:'waves ocean',parau:'stream',rau:'stream river',apa:'stream water',cascada:'waterfall',vant:'wind',foc:'fire fireplace',semineu:'fireplace fire',pasari:'birds',greieri:'crickets',noapte:'night',padure:'forest',pini:'forest',munte:'mountain',lac:'lake',zapada:'snow winter',iarna:'winter snow',craciun:'christmas',somn:'sleep',dormit:'sleep',adormi:'sleep',relaxare:'relax relaxing',relaxant:'relax relaxing',linistit:'calm',liniste:'calm',meditatie:'meditation',yoga:'yoga meditation',spa:'spa',studiu:'study focus',invatat:'study focus',concentrare:'focus',lucru:'work focus',cafenea:'cafe',cafea:'coffee cafe',pian:'piano',chitara:'guitar',vioara:'violin',violoncel:'cello',flaut:'flute',harpa:'harp',epic:'epic cinematic',film:'cinematic',trist:'sad melancholic',melancolic:'melancholic sad',vesel:'happy',copii:'kids children',leagan:'lullaby',romanesc:'romanian',romaneasca:'romanian',lofi:'lofi','lo-fi':'lofi',joc:'game gaming',jocuri:'gaming',dimineata:'morning',apus:'sunset',rasarit:'sunrise',vara:'summer',toamna:'autumn',primavara:'spring',tibetan:'tibetan bowl',boluri:'bowl tibetan'};
+const MZNAT={rain:/ploa|rain|picatur/,storm:/furtun|tunet|storm|thunder/,ocean:/ocean|mare\b|valuri|waves|sea\b/,stream:/parau|stream|rau\b|river|izvor/,waterfall:/cascad|waterfall/,wind:/vant|wind/,fire:/foc\b|semineu|fire/,birds:/pasari|birds|ciripit/,crickets:/greier|cricket/,night:/noapte in padure|night forest/};
+const MZMEL=[[/pian|piano/,'piano'],[/chitar|guitar/,'nylon'],[/vioar|violin/,'violin'],[/violoncel|cello/,'cello'],[/flaut|flute/,'flute'],[/harp/,'harp'],[/kalimba/,'kalimba'],[/nai\b|panflute/,'panflute'],[/celest/,'celesta'],[/saxofon|sax\b/,'sax']];
+const MZA=[
+  {k:'prod',n:'Producător',e:'🎯',d:'Citește tema și alege stilul potrivit din cele '+STYLES.length+'.'},
+  {k:'comp',n:'Compozitor',e:'🎼',d:'Face o melodie nouă (variantă nouă la fiecare piesă), alege tempo, gamă și energie.'},
+  {k:'aranj',n:'Aranjor',e:'🎻',d:'Alege instrumentele pe piste, cu sample-uri reale.'},
+  {k:'sunet',n:'Sunetist (natură și frecvențe)',e:'🌧️',d:'Pune sunetele de natură sub muzică (~12 dB mai încet) și frecvența cerută.'},
+  {k:'mix',n:'Inginer de mix și master',e:'🎚️',d:'Reverb, fade, buclă pentru durate lungi, volum −14 sau −18 LUFS.'},
+  {k:'qc',n:'Controlor de calitate audio',e:'🔍',d:'Ascultă începutul, mijlocul și finalul: volum, vârfuri, liniști, stereo, natură prea tare, forma piesei, refrene și repetiții. Ce pică, trimite înapoi la agentul care repară.'},
+  {k:'pub',n:'Publicare',e:'📣',d:'Scrie titlul, descrierea și etichetele pentru YouTube.'}
+];
+const mz={st:{},out:{},log:[],busy:false};
+function mzLog(from,to,t){mz.log.push({from,to,t,at:new Date()});const el=$('mzLog');if(el)el.innerHTML=mz.log.slice(-60).map(m=>`<div><b>${m.from}</b> → ${m.to}: ${m.t.replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}</div>`).join('')}
+function mzRender(){const esc=x=>String(x||'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+  $('mzCrew').innerHTML=MZA.map(a=>{const st=mz.st[a.k]||'liber';return `<div class="mza" data-k="${a.k}" data-st="${st}"><div class="hd"><span class="av" aria-hidden="true">${a.e}</span><b>${a.n}<small>${esc(a.d)}</small></b><span class="mzp ${st}">${{liber:'liber',lucreaza:'lucrează',gata:'gata ✓',eroare:'eroare'}[st]}</span></div>${mz.out[a.k]?`<div class="out">${esc(mz.out[a.k])}</div>`:''}
+    ${a.k==='qc'&&mz.out.qc?`<div class="acts"><button class="btn primary" data-mz="play">▶ Ascultă</button><button class="btn" data-mz="dl">⬇ Descarcă</button>${typeof CADRU!=='undefined'&&CADRU?'<button class="btn" data-mz="cadru">＋ În video (Cadru)</button>':''}</div>`:''}</div>`}).join('')}
+async function mzStep(k,fn){mz.st[k]='lucreaza';mzRender();await new Promise(r=>setTimeout(r,30));try{mz.out[k]=await fn();mz.st[k]='gata';mzLog(MZA.find(a=>a.k===k).n,'Echipă',mz.out[k].split('\n')[0])}catch(e){mz.st[k]='eroare';mz.out[k]='Eroare: '+(e&&e.message||e);throw e}finally{mzRender()}}
+function mzTokens(t){const n=mzNorm(t).replace(/[^a-z0-9 -]/g,' ').split(/\s+/).filter(w=>w.length>2);const out=new Set(n);n.forEach(w=>{if(MZSYN[w])MZSYN[w].split(' ').forEach(x=>out.add(x))});return [...out]}
+function mzPickStyle(tema){const tn=mzNorm(tema),faraTobe=/fara tobe|no drums|without drums/.test(tn),mood=mzMood(tema);
+  const tk=mzTokens(tema.replace(/f[aă]r[aă]\s+\S+/gi,' '));let best=0,bs=-1;
+  /* dacă tema cere muzică (pian, chitară, melodie…), nu alegem un stil „doar natură” */
+  const vreaMuzica=!/doar natur|fara muzic|only nature/.test(tn)&&(MZMEL.some(([re])=>re.test(tn))||/muzic|melod|music|pian|piano/.test(tn));
+  STYLES.forEach((s,i)=>{if(vreaMuzica&&s.cat===NA)return;if(faraTobe&&s.dr)return;const hay=mzNorm([s.n,s.desc,s.cat,s.en,...Object.keys(s.nat||{}),...Object.keys(s.nat||{}).map(k=>NATURE[k])].join(' ')).split(/[^a-z0-9]+/).filter(Boolean);
+    let sc=0;for(const t of tk){if(hay.includes(t))sc+=2;else if(t.length>=4&&hay.some(h=>h.startsWith(t)||t.startsWith(h)&&h.length>=4))sc+=1}
+    if((mood==='somn'||mood==='relax'||mood==='meditatie')&&[R,MD,PN].includes(s.cat))sc+=1.5;
+    if(sc>bs){bs=sc;best=i}});return {id:best,score:bs}}
+function mzDur(tema){const t=mzNorm(tema);let m=t.match(/(\d+(?:[.,]\d+)?)\s*(ore|ora|hours?|h)\b/);if(m)return Math.round(parseFloat(m[1].replace(',','.'))*3600);m=t.match(/(\d+)\s*(minute|minut|min|minutes?)\b/);if(m)return +m[1]*60;m=t.match(/(\d+)\s*(secunde|sec|s)\b/);if(m)return +m[1];return 0}
+function mzSetDur(sec){const sel=$('dur');const opts=[...sel.options].map(o=>+o.value);if(sec>600){const lx=sec>=9000?'10800':sec>=5400?'7200':'3600';sel.value=String(opts.includes(600)?600:opts.filter(v=>v<=600).pop());$('loopx').value=lx;return}
+  $('loopx').value='';const near=opts.reduce((a,b)=>Math.abs(b-sec)<Math.abs(a-sec)?b:a,opts[0]);sel.value=String(near)}
+function mzMood(tema){const t=mzNorm(tema);return /somn|sleep|dorm|adorm|leagan|lullaby|noapte/.test(t)?'somn':/medit|yoga|spa|tibetan|bol/.test(t)?'meditatie':/studiu|study|focus|concentr|lucru|work/.test(t)?'studiu':/epic|energ|rapid|dans|party|joc|gaming|sport|vesel|happy|upbeat/.test(t)?'energic':'relax'}
+async function mzRun(alt){
+  if(mz.busy)return;const tema=$('mzTema').value.trim();if(tema.length<3){$('mzNote').textContent='Scrie întâi tema piesei.';return}
+  mz.busy=true;$('mzGo').disabled=$('mzAlt').disabled=true;if(player.playing)stopPlay();mz.st={};mz.out={};mzRender();$('mzNote').textContent='Echipa lucrează…';
+  try{const mood=mzMood(tema),t=mzNorm(tema);
+    if(!alt)await mzStep('prod',async()=>{const p=mzPickStyle(tema);selectStyle(p.id);const s=STYLES[p.id];return `Stil: „${s.n}” (${s.cat}). ${s.desc}.`+(p.score<2?'\nTema nu se potrivește clar cu un stil; am ales cel mai apropiat. Poți alege altul în stânga.':'')+`\nAtmosferă: ${mood}.`});
+    else {mz.st.prod='gata';mz.out.prod=`Stil păstrat: „${STYLES[state.style].n}”.`}
+    /* Compozitorul, Aranjorul, Sunetistul și Inginerul lucrează în paralel: fiecare pe pistele lui */
+    await Promise.all([
+      mzStep('comp',async()=>{const s=STYLES[state.style];const seed=Math.floor(Math.random()*90000)+1000;$('seed').value=seed;state.seed=seed;
+        const lo=s.bpm[0],hi=s.bpm[1];const bpm=Math.round(mood==='somn'||mood==='meditatie'?lo:mood==='energic'?hi:(lo+hi)/2);$('bpm').value=bpm;$('bpmv').textContent=bpm+' BPM';
+        if(/trist|sad|melanc|ploaie|rain/.test(t)&&s.mode==='major'&&!/vesel|happy/.test(t))$('mode').value='minor';else if(/vesel|happy|luminos|soare|sunny/.test(t))$('mode').value='major';
+        $('energy').value={somn:15,meditatie:20,relax:32,studiu:45,energic:75}[mood];
+        return `Melodie nouă: varianta ${seed}. ${bpm} BPM, gama ${MODES[$('mode').value][0]}, energie ${$('energy').value}%.`}),
+      mzStep('aranj',async()=>{const ch=[];for(const [re,id] of MZMEL){if(!re.test(t)||!INST[id])continue;const r=['me','ch'].find(k=>[...$('i_'+k).options].some(o=>o.value===id));if(r){$('i_'+r).value=id;ch.push((r==='me'?'melodia':'acordurile')+' la '+INST[id].n.toLowerCase());break}}
+        if($('i_dr').value&&(/fara tobe|no drums|without drums/.test(t)||(mood==='somn'||mood==='meditatie'||mood==='relax')&&!/tobe|drum|beat|lofi/.test(t))){$('i_dr').value='';ch.push('fără tobe (piesă liniștită)')}
+        $('real').checked=true;const used=['ch','me','ba','pa','ar'].map(k=>$('i_'+k).value).filter(Boolean).map(i=>INST[i].n);
+        return `Instrumente: ${used.join(', ')||'doar natură'}${$('i_dr').value?', tobe '+KITS[$('i_dr').value].n.toLowerCase():''}. Sample-uri reale pornite.`+(ch.length?'\nSchimbat după temă: '+ch.join('; ')+'.':'')}),
+      mzStep('sunet',async()=>{const on=[];for(const k in MZNAT){if(MZNAT[k].test(t)&&$('n_'+k)){$('n_'+k).checked=true;$('nc_'+k).classList.add('on');on.push(k)}}
+        for(const k in NATURE){if($('n_'+k).checked){$('nv_'+k).value=Math.min(+$('nv_'+k).value||50,on.includes(k)||!on.length?30:20)}}
+        const hz=t.match(/(174|285|396|417|432|528|639|741|852|963)\s*hz/);if(hz&&HZ['s'+hz[1]])$('hz').value='s'+hz[1];else if(/binaural/.test(t))$('hz').value=mood==='somn'?'b2':mood==='meditatie'?'b6':'b10';
+        const act=Object.keys(NATURE).filter(k=>$('n_'+k).checked).map(k=>NATURE[k].toLowerCase());
+        return `Natură: ${act.join(', ')||'fără'}${act.length?' (sub muzică)':''}. Frecvență: ${HZ[$('hz').value]||'fără'}.`}),
+      mzStep('mix',async()=>{const want=mzDur(tema);if(want)mzSetDur(want);const long=+$('dur').value>=600||!!$('loopx').value&&$('loopx').value!=='loop';
+        $('mst').value=mood==='somn'||mood==='meditatie'?'calm':'yt';$('rev').value=mood==='somn'||mood==='meditatie'?75:mood==='energic'?30:55;$('fin').value=long?5:3;$('fout').value=long?20:6;
+        const lx=$('loopx').value;return `Mastering ${$('mst').value==='calm'?'liniștit (−18 LUFS)':'YouTube (−14 LUFS)'}, reverb ${$('rev').value}%, fade ${$('fin').value}/${$('fout').value} s. Durata: ${$('dur').selectedOptions[0].textContent}${lx&&lx!=='loop'?', repetată până la '+(+lx/3600)+' ore':''}.`})
+    ]);
+    onChange();
+    let round=0,rep;
+    for(;;){rep=await mzQc();const fixes=mzFixes(rep);if(!fixes.length||round>=2)break;round++;
+      for(const f of fixes){mzLog('Controlor',f.to,f.msg);f.do()}onChange();mzLog('Echipă','Controlor','Am reparat. Verifică din nou.')}
+    await mzStep('pub',async()=>{$('ytl').value='en';renderYT();return `Titlu: ${$('ytTitle').value}\nDescrierea și etichetele sunt mai jos, la „Pachet YouTube”.`});
+    $('mzNote').textContent=rep.err?'Gata, dar mai sunt probleme: vezi Controlorul.':'Gata! Ascultă piesa și descarc-o.';
+  }catch(e){$('mzNote').textContent='Ceva nu a mers: '+(e&&e.message||e)}
+  finally{mz.busy=false;$('mzGo').disabled=$('mzAlt').disabled=false;mzRender()}}
+function mzFixes(r){const f=[];
+  if(r.natLoud)f.push({to:'Sunetist',msg:`Natura e prea tare (doar ${r.natGap.toFixed(0)} dB sub muzică). Coboar-o.`,do:()=>{for(const k in NATURE)if($('n_'+k).checked)$('nv_'+k).value=Math.max(3,Math.round(+$('nv_'+k).value*Math.pow(10,(r.natGap-12)/20)))}});
+  if(r.natQuiet)f.push({to:'Sunetist',msg:`Natura abia se aude (${r.natGap.toFixed(0)} dB sub muzică). Urc-o puțin.`,do:()=>{for(const k in NATURE)if($('n_'+k).checked)$('nv_'+k).value=Math.min(100,Math.round(+$('nv_'+k).value*Math.pow(10,(r.natGap-12)/20)))}});
+  if(r.clip)f.push({to:'Compozitor',msg:'Vârfuri prea mari. Scade energia și melodia.',do:()=>{$('energy').value=Math.max(5,+$('energy').value-15);$('v_me').value=Math.max(30,+$('v_me').value-15)}});
+  if(r.silence||r.lowVar)f.push({to:'Compozitor',msg:r.silence?'Are pauze de liniște. Fă altă variantă.':'Melodia se repetă prea mult. Fă altă variantă.',do:()=>{const s=Math.floor(Math.random()*90000)+1000;$('seed').value=s;state.seed=s}});
+  return f}
+async function mzQc(){let rep={};await mzStep('qc',async()=>{const cfg=readCfg();const song=buildSong(cfg);await prepSong(song,cfg);
+    const D=song.dur,W=Math.min(20,D),items=[],add=(l,t)=>items.push((l==='ok'?'✅ ':l==='warn'?'⚠️ ':'❌ ')+t);
+    const wins=[[0,W],[Math.max(0,D*.45),Math.min(D,D*.45+Math.min(30,D))],[Math.max(0,D-W),D]];const bufs=[];for(const [a,b] of wins)bufs.push(await renderRange(song,cfg,a,b));
+    const [ML,MR]=bufs[1];const lu=lufs(ML,MR),tgt=MST[cfg.mst];
+    if(tgt!==undefined&&isFinite(lu)){const d=lu-tgt;add(Math.abs(d)<=2?'ok':Math.abs(d)<=4?'warn':'err',`Volum ${lu.toFixed(1)} LUFS (ținta ${tgt}).`);if(Math.abs(d)>4)rep.err=1}else if(isFinite(lu))add('ok',`Volum ${lu.toFixed(1)} LUFS.`);
+    let pk=0,clipN=0,n=0;for(const [L,R] of bufs)for(let i=0;i<L.length;i++){const v=Math.max(Math.abs(L[i]),Math.abs(R[i]));if(v>pk)pk=v;if(v>=.985)clipN++;n++}
+    const pdb=20*Math.log10(pk+1e-9);rep.clip=clipN/n>0.0005;add(rep.clip?'warn':'ok',`Vârf ${pdb.toFixed(1)} dBFS${rep.clip?`, ${(clipN/n*100).toFixed(2)}% eșantioane la limită (distorsiune)`:''}.`);
+    let sil=0;wins.forEach(([a],wi)=>{const [L,R]=bufs[wi];const bl=Math.round(SR*.1);let q=0;for(let s=0;s+bl<=L.length;s+=bl){const tAbs=a+s/SR;if(tAbs<cfg.fin+1||tAbs>D-cfg.fout-1){q=0;continue}let e=0;for(let i=s;i<s+bl;i++)e+=L[i]*L[i]+R[i]*R[i];const db=10*Math.log10(e/(2*bl)+1e-12);if(db<-50){q++;if(q===30)sil++}else q=0}});
+    rep.silence=sil>0;add(sil?'err':'ok',sil?`${sil} pauze de liniște de peste 3 s.`:'Fără pauze de liniște.');if(sil)rep.err=1;
+    let eL=0,eR=0;for(let i=0;i<ML.length;i++){eL+=ML[i]*ML[i];eR+=MR[i]*MR[i]}const bal=10*Math.log10((eL+1e-12)/(eR+1e-12));add(Math.abs(bal)>3?'warn':'ok',`Stereo echilibrat (${bal>=0?'+':''}${bal.toFixed(1)} dB stânga/dreapta).`);
+    if(cfg.musicOn&&Object.keys(cfg.nat).length){const a=wins[1][0],b=wins[1][1];const [NL,NR]=await renderRange(song,Object.assign({},cfg,{solo:'nat'}),a,b);const nl=lufs(NL,NR);
+      if(isFinite(nl)&&isFinite(lu)){rep.natGap=lu-nl;rep.natLoud=rep.natGap<6;rep.natQuiet=rep.natGap>24;add(rep.natLoud?'warn':rep.natGap>24?'warn':'ok',`Natura e cu ${rep.natGap.toFixed(0)} dB sub mix${rep.natLoud?': prea tare, acoperă muzica':rep.natGap>24?': abia se aude':' (regula canalului: cam 12 dB)'}.`)}}
+    if(cfg.musicOn&&song.secs){const form=song.secs.map(s=>s.type).join(' ');const ret=song.secs.filter(s=>s.type==='A').length;
+      add('ok',`Forma: ${form.length>90?form.slice(0,90)+'…':form}. Tema principală (refrenul A) revine de ${ret} ori, cu părți B și C între ele.`);
+      const bars={};for(const e of song.ev){if(e.r!=='me')continue;const b=Math.floor(e.t/song.bar);(bars[b]=bars[b]||[]).push(((e.m%12)+12)%12)}
+      const sig=Object.values(bars).map(a=>a.join(','));const uniq=new Set(sig).size;const v=sig.length?uniq/sig.length:1;rep.lowVar=sig.length>8&&v<.25;
+      add(rep.lowVar?'warn':'ok',sig.length?`Varietate melodică ${Math.round(v*100)}% (${uniq} fraze diferite din ${sig.length} măsuri cu melodie)${rep.lowVar?': se repetă prea mult':''}.`:'Piesa nu are melodie (doar acorduri și fundal).')}
+    const tot=effTotal(cfg),times=tot/cfg.dur;if(times>1.01)add(times>6?'warn':'ok',`Bucla de ${Math.round(cfg.dur/60)} min se repetă de ${Math.ceil(times)} ori până la ${(tot/3600).toFixed(1)} ore${times>6?'. YouTube poate vedea asta drept conținut repetitiv; pentru 3 ore, fabrica face piese diferite cu Lyria.':'.'}`);
+    const want=mzDur($('mzTema').value);if(want)add(Math.abs(tot-want)<=Math.max(30,want*.1)?'ok':'warn',`Durata ${tot>=3600?(tot/3600).toFixed(1)+' ore':Math.round(tot/60)+' min'} (cerută: ${want>=3600?(want/3600).toFixed(1)+' ore':Math.round(want/60)+' min'}).`);
+    const ne=items.filter(x=>x.startsWith('❌')).length,nw=items.filter(x=>x.startsWith('⚠')).length;rep.score=Math.max(0,100-ne*20-nw*7);
+    return `Scor ${rep.score}/100 · ${ne} probleme · ${nw} atenționări\n`+items.join('\n')});return rep}
+$('mzGo').onclick=()=>mzRun(false);$('mzAlt').onclick=()=>mzRun(true);
+$('mzCrew').addEventListener('click',e=>{const b=e.target.closest('[data-mz]');if(!b)return;const a=b.dataset.mz;if(a==='play')$('play').click();else if(a==='dl')$('dl').click();else if(a==='cadru')$('toCadru').click()});
+$('mzFab').onclick=async()=>{try{const r=await fetch('../program-fabrica.json',{cache:'no-store'});const rows=(await r.json()).rows||[];const d=new Date(),zi=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const z=rows.find(x=>x.zi===zi)||rows.find(x=>x.zi>zi);if(!z){toast('Nu e nicio zi în programul fabricii.');return}
+  const short=/short/i.test(z.format||'');$('mzTema').value=`${z.tema}. ${(z.muzica||'Pian lent, fără tobe').replace(/\.\s*$/,'')}. ${/or[eă]/i.test(z.format||'')?'3 ore':short?'1 minut':'10 minute'}`;$('mzNote').textContent=`Tema zilei ${z.nr}: „${z.tema}” (${z.format}). Apasă „Pornește echipa”.`}
+  catch(e){toast('Programul fabricii nu s-a putut încărca. Deschide Cadru Muzică de pe GitHub.')}};
+$('mzState').textContent=MZA.length+' agenți';mzRender();
 </script>
 
 </body>
