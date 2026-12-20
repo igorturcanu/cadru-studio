@@ -586,6 +586,11 @@ td.w{color:var(--muted);white-space:nowrap}
     <button class="primary" id="vidAdd">＋ Adaugă video</button>
     <input type="file" id="vidFile" accept="video/*" multiple hidden>
   </div>
+  <section id="aprobBox" hidden style="margin-top:16px">
+    <h3 style="margin:0 0 4px">✅ De aprobat <span class="pill" id="aprobNr"></span></h3>
+    <p class="note" style="margin:0 0 8px">Clipurile făcute de fabrică noaptea. Te uiți la previzualizare și la raport, apoi apeși „Aprob” (primești pașii pentru YouTube) sau „Refă” (scrii ce să schimbe și fabrica îl face din nou).</p>
+    <div class="pgrid" id="aprobGrid"></div>
+  </section>
   <h3 style="margin:16px 0 8px">Create de tine</h3>
   <div class="pgrid" id="vidGrid"></div>
   <h3 style="margin:22px 0 8px">Create de Claude pentru tine</h3>
@@ -1960,11 +1965,45 @@ async function renderVideos(){
 let studioList = null;
 async function renderStudio(){
   if (!studioList){ try { const r = await fetch('videos.json', {cache:'no-store'}); studioList = r.ok ? await r.json() : []; } catch(e){ studioList = []; } }
+  renderAprob();
   $('#vidStudio').innerHTML = studioList.length ? studioList.map((v, i) => `<div class="pcard"><div class="th">${v.thumb ? `<img src="${esc(v.thumb)}" alt="">` : '🎬'}</div><div class="bd"><b title="${esc(v.title)}">${esc(v.title)}</b>
     <span class="src">${esc(v.date || '')}${v.duration ? ' · ' + fmtLong(v.duration) : ''}${v.size ? ' · ' + esc(v.size) : ''}</span>${v.note ? `<span class="note">${esc(v.note)}</span>` : ''}
     <div style="display:flex;gap:6px;flex-wrap:wrap">${v.preview ? `<button class="primary" data-splay="${i}" style="padding:4px 10px;font-size:12px">▶ Previzualizare</button>` : ''}${v.download ? `<a class="btn" href="${esc(v.download)}" target="_blank" rel="noopener" style="padding:4px 10px;font-size:12px">Descarcă ↗</a>` : '<span class="note">Linkul de descărcare vine în curând.</span>'}${v.short ? `<a href="${esc(v.short)}" target="_blank" rel="noopener" style="font-size:12px">Short ↗</a>` : ''}${v.youtube ? `<a href="${esc(v.youtube)}" target="_blank" rel="noopener" style="font-size:12px">Pe YouTube ↗</a>` : ''}</div></div></div>`).join('')
     : '<p class="note">Aici apar video-urile făcute de Claude (de exemplu cele de 3 ore). Momentan lista nu e disponibilă în această versiune.</p>';
 }
+/* ---------- De aprobat (clipurile fabricii care așteaptă OK-ul lui Igor) ---------- */
+const GH_ISSUE = 'https://github.com/igorturcanu/cadru-studio/issues/new?';
+let aprobRefa = null;
+function renderAprob(){
+  const lista = (studioList || []).map((v, i) => [v, i]).filter(([v]) => v.stare === 'de_aprobat');
+  $('#aprobBox').hidden = !lista.length; $('#aprobNr').textContent = lista.length;
+  const tab = document.querySelector('nav.tabs a[data-view="videoclipuri"]');
+  if (tab) tab.textContent = 'Videoclipuri' + (lista.length ? ' (' + lista.length + ')' : '');
+  $('#aprobGrid').innerHTML = lista.map(([v, i]) => { const f = v.fabrica || {};
+    const lk = (u, t) => u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener" style="padding:4px 10px;font-size:12px">${t}</a>` : '';
+    return `<div class="pcard"><div class="th">${v.thumb ? `<img src="${esc(v.thumb)}" alt="">` : '🎬'}</div><div class="bd">
+    <b title="${esc(v.title)}">${esc(v.title)}</b>
+    <span class="src">${esc(v.date || '')}${v.duration ? ' · ' + fmtLong(v.duration) : ''}${v.size ? ' · ' + esc(v.size) : ''}${v.resolution ? ' · ' + esc(String(v.resolution).toUpperCase()) : ''}</span>
+    <span class="note">${f.ok === false ? '⚠️ Unele verificări n-au trecut: citește raportul.' : '✔ Toate verificările fabricii au trecut.'}</span>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${v.preview ? `<button data-splay="${i}" style="padding:4px 10px;font-size:12px">▶ Previzualizare</button>` : ''}${lk(f.poze, '🖼️ Poze')}${lk(f.raport, '📋 Raport')}${lk(f.texte, '📝 Texte')}</div>
+    ${aprobRefa === i ? `<label class="f">Ce să schimbe fabrica?<textarea id="aprobCe" rows="3" placeholder="ex. poze mai luminoase, fără ceață, muzică mai lentă"></textarea></label>
+      <div style="display:flex;gap:6px"><button class="primary" data-refatrimite="${i}" style="padding:4px 10px;font-size:12px">Trimite la fabrică</button><button data-refanu style="padding:4px 10px;font-size:12px">Renunță</button></div>`
+    : `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="primary" data-aprob="${i}" style="padding:4px 10px;font-size:12px">✅ Aprob</button><button data-refa="${i}" style="padding:4px 10px;font-size:12px">↻ Refă</button></div>`}
+    </div></div>`; }).join('');
+}
+$('#aprobGrid').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  const v = studioList[+(b.dataset.aprob ?? b.dataset.refa ?? b.dataset.refatrimite ?? b.dataset.splay ?? -1)];
+  if (b.dataset.splay){ openPlayer(v.title, v.preview); return; }
+  if (b.dataset.aprob){ const tag = (v.fabrica || {}).tag || v.id;
+    open(GH_ISSUE + new URLSearchParams({ title: 'Aprob: ' + tag, body: 'Am văzut previzualizarea și raportul. E bun de urcat.' }), '_blank', 'noopener');
+    toast('Apasă „Create” pe GitHub: primești în issue pașii pentru YouTube.'); return; }
+  if (b.dataset.refa){ aprobRefa = +b.dataset.refa; renderAprob(); $('#aprobCe')?.focus(); return; }
+  if (b.hasAttribute('data-refanu')){ aprobRefa = null; renderAprob(); return; }
+  if (b.dataset.refatrimite){ const ce = ($('#aprobCe').value || '').trim(); if (!ce){ toast('Scrie pe scurt ce să schimbe.'); return; }
+    const tema = (v.fabrica || {}).tema || v.title;
+    open(GH_ISSUE + new URLSearchParams({ title: 'Refă: ' + tema, body: 'Tema: ' + tema + '\nCe să schimbe: ' + ce }), '_blank', 'noopener');
+    aprobRefa = null; renderAprob(); toast('Apasă „Create” pe GitHub: fabrica începe din nou (2–4 ore).'); } });
+setTimeout(() => renderStudio().catch(() => {}), 1200);  // numărul de clipuri de aprobat apare pe tab de la început
 function openPlayer(title, src){ $('#vpTitle').textContent = title; const v = $('#vpVideo'); v.src = src; $('#vidPlayer').hidden = false; v.play().catch(() => {}); }
 $('#vpClose').onclick = () => { const v = $('#vpVideo'); v.pause(); if (v.src.startsWith('blob:')) URL.revokeObjectURL(v.src); v.removeAttribute('src'); $('#vidPlayer').hidden = true; };
 $('#vidAdd').onclick = () => $('#vidFile').click();

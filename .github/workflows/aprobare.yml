@@ -1,0 +1,42 @@
+# Pagina „De aprobat” din Cadru Studio: butonul „✅ Aprob” deschide un issue „Aprob: TAG”.
+# Clipul trece în videos.json din „de_aprobat” în „aprobat”, iar issue-ul primește pașii pentru YouTube.
+name: Aprobare
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: videos-json
+  cancel-in-progress: false
+
+jobs:
+  aproba:
+    if: github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Aprob')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Marchează clipul ca aprobat
+        env:
+          TITLU: ${{ github.event.issue.title }}
+        run: python3 tools/aprobare.py "$TITLU" --out aprobare.md
+      - name: Salvează videos.json
+        run: |
+          git config user.name "fabrica-bot"
+          git config user.email "fabrica-bot@users.noreply.github.com"
+          git add videos.json
+          git commit -m "Aprobat: ${{ github.event.issue.number }}" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+      - name: Răspunde în issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f aprobare.md ] || echo "Aprobarea a eșuat; vezi Actions." > aprobare.md
+          gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments -F body=@aprobare.md
+          gh api -X PATCH repos/${{ github.repository }}/issues/${{ github.event.issue.number }} -f state=closed

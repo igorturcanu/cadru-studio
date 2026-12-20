@@ -1,6 +1,6 @@
 // Cadru Studio driver: serves index.html locally, drives it with headless Chromium,
 // mocks the external APIs (Openverse, Google sign-in, YouTube upload) and saves screenshots.
-// Usage (from repo root): node .claude/skills/run-cadru-studio/driver.cjs [smoke|create|export|publish|videos|videoai|agenti|galerie|all]
+// Usage (from repo root): node .claude/skills/run-cadru-studio/driver.cjs [smoke|create|export|publish|videos|videoai|agenti|galerie|aprobare|all]
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../..');
@@ -230,6 +230,22 @@ const srv = http.createServer((q, r) => {
     await go('agenti'); await p.click('#agReset'); await p.check('#agApprove'); await p.click('#agGo');
     await p.waitForSelector('[data-agok]', { timeout: 10000 }); console.log('aprobare:', await p.locator('.pill.astept').count(), 'așteaptă'); await p.click('[data-agok]');
     await p.waitForTimeout(300); await p.click('#agStop'); await p.waitForFunction(() => !document.querySelector('#agGo').disabled, null, { timeout: 15000 }); console.log('stop:', await p.textContent('#agNote'));
+  }
+  if (flow === 'aprobare' || flow === 'all') {
+    // pagina „De aprobat”: un clip al fabricii cu stare de_aprobat în videos.json
+    await p.route('**/videos.json', r => r.fulfill({ json: [{ id: 'f1', title: 'Misty Lake 🌫 Sleep Music • 3 Hours 4K', date: '2026-12-21', duration: 10800, size: '7.9 GB',
+      thumb: null, preview: null, download: 'https://gofile.io/d/test', resolution: '4k', stare: 'de_aprobat',
+      fabrica: { tag: 'fabrica-2026-12-21-0217', ok: true, tema: 'misty lake at dawn', raport: 'https://x/raport.md', texte: 'https://x/texte.txt', poze: 'https://x/poze.jpg' } },
+      { id: 'vechi', title: 'Vechi', stare: 'aprobat', fabrica: { tag: 't0' } }] }));
+    const deschise = []; await p.exposeFunction('__deschide', u => deschise.push(u));
+    await p.addInitScript(() => { window.open = u => { window.__deschide(String(u)); return null; }; });
+    await p.goto(URL0 + '#videoclipuri'); await p.waitForSelector('#aprobBox:not([hidden])');
+    console.log('aprobare tab:', await p.textContent('nav.tabs a[data-view="videoclipuri"]'), '| carduri:', await p.$$eval('#aprobGrid .pcard', e => e.length));
+    await p.click('[data-aprob="0"]');
+    await p.click('[data-refa="0"]'); await p.fill('#aprobCe', 'poze mai luminoase'); await p.click('[data-refatrimite="0"]');
+    await p.waitForTimeout(300);
+    console.log('aprobare linkuri:', deschise.map(decodeURIComponent));
+    await p.click('[data-refa="0"]'); await p.screenshot({ path: path.join(OUT, 'aprobare.png'), fullPage: false });
   }
   if (flow === 'galerie' || flow === 'all') {
     // agenții Fotograf și Clipuri: Pexels (poze + clipuri), Wikimedia, Openverse, NASA mock-uite

@@ -139,4 +139,5 @@ Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc
 - **Test fără chei:** `python3 tools/fabrica.py --test --hours 0.1 --poze 10 --secunde-piesa 70 --out /tmp/t`
 - **Calitate:** implicit 4K (3840×2160, maxrate 8M; Short 2160×3840). Cu `--rezolutie 1080p` iese 1920×1080 la 5M și titlul nu mai spune „4K”. Controlul final verifică rezoluția și bitrate-ul.
 - **Livrare:** clipul 4K de 3 ore are 5–11 GB, deci nu încape în Releases (max 2 GB): se urcă pe gofile.io și linkul ajunge în `videos.json`; dacă gofile nu merge, clipul e tăiat în părți redabile sub 2 GB. Pozele folosite se notează în `fabrica/media-folosite.json`, ca să nu se repete.
+- **De aprobat:** fiecare clip nou al fabricii intră în `videos.json` cu `"stare": "de_aprobat"` și apare în Cadru Studio › Videoclipuri › De aprobat (cu numărul pe tab). „✅ Aprob” deschide issue-ul „Aprob: TAG”; `.github/workflows/aprobare.yml` + `tools/aprobare.py` îl trec în „aprobat” și răspund cu pașii pentru YouTube. „↻ Refă” cere ce să schimbe și deschide „Refă: …” pentru fabrică.
 - YouTube nu permite urcarea automată ca public fără auditul Google, deci urcarea o faci tu.

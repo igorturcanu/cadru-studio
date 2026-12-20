@@ -182,6 +182,7 @@ def main():
         "credits": {"photos": r.get("credite", []),
                     "music": "Muzică: pian original generat cu Google Lyria (AI) pentru canalul Sounds and Dreamscapes."},
         "note": "Făcut de Fabrica automată. Raport: " + url("raport.md") + " · Texte: " + url("texte.txt"),
+        "stare": "de_aprobat",   # pagina „De aprobat” din Cadru Studio: Aprob / Refă
         "fabrica": {"tag": tag, "ok": bool(r.get("ok")), "raport": url("raport.md"), "texte": url("texte.txt"),
                     "poze": url("poze.jpg"), "tema": r["tema"], "program_zi": r.get("program_zi")},
     }
@@ -191,7 +192,10 @@ def main():
 
     refa = f"https://github.com/{repo}/issues/new?" + urllib.parse.urlencode({
         "title": f"Refă: {r['tema']}", "body": f"Tema: {r['tema']}\nCe să schimbe: "})
+    aprob = f"https://github.com/{repo}/issues/new?" + urllib.parse.urlencode({
+        "title": f"Aprob: {tag}", "body": "Am văzut previzualizarea și raportul. E bun de urcat."})
     mesaj = (f"🎬 **Gata: {r['titlu']}**\n\n{verif}\n\n"
+             f"👉 Îl aprobi din Cadru Studio › Videoclipuri › De aprobat, sau de aici: [✅ Aprob]({aprob}) · [↻ Refă]({refa})\n\n"
              f"- ▶ Previzualizare (2 min): {url('previzualizare.mp4')}\n"
              f"- 🖼️ Toate pozele: {url('poze.jpg')}\n"
              f"- 📋 Raport (muzică, treceri, verificări): {url('raport.md')}\n"
