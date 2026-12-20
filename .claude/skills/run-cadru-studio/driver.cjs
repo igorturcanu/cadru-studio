@@ -236,7 +236,7 @@ const srv = http.createServer((q, r) => {
     const { execFileSync } = require('child_process'); const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'mp-'));
     execFileSync('ffmpeg', ['-v','error','-y','-f','lavfi','-i','sine=f=1000:d=0.05,apad=pad_dur=0.45','-t','0.5', path.join(tmp,'b.wav')]);
     execFileSync('ffmpeg', ['-v','error','-y','-stream_loop','59','-i',path.join(tmp,'b.wav'),'-t','30',path.join(tmp,'ritm120.wav')]);
-    execFileSync('ffmpeg', ['-v','error','-y','-f','lavfi','-i','testsrc2=s=640x360:r=25','-t','8','-pix_fmt','yuv420p',path.join(tmp,'film.mp4')]);
+    execFileSync('ffmpeg', ['-v','error','-y','-f','lavfi','-i','testsrc2=s=640x360:r=25','-f','lavfi','-i','sine=f=300','-t','8','-pix_fmt','yuv420p','-shortest',path.join(tmp,'film.mp4')]);
     await go('montaj');
     await p.setInputFiles('#file', [path.join(tmp,'film.mp4'), path.join(tmp,'ritm120.wav')]);
     // ev: rulează o funcție scrisă ca text, cu S, dur, startOf, op, setT, renderInspector la îndemână
@@ -251,6 +251,17 @@ const srv = http.createServer((q, r) => {
     await ev("const c = S.clips.find(x => x.kind === 'video'); S.sel = c.id; setT(startOf(c) + 1);");
     console.log('montajpro îngheață:', await as('îngheață'), await ev("return S.clips.map(c => c.kind + (c.freeze ? '❄' : '') + ':' + dur(c).toFixed(1))"));
     console.log('montajpro necunoscut:', await as('fă-l frumos'));
+    // subtitrări din voce: Groq Whisper mock-uit (verbose_json cu cuvinte), pe sunetul filmului
+    let cerereGroq = null;
+    await p.route('https://api.groq.com/openai/v1/audio/transcriptions', async r => { cerereGroq = r.request().postDataBuffer()?.length || 0;
+      r.fulfill({ headers: CORS, json: { text: 'x', segments: [{ start: 0.2, end: 3.6, text: 'Bun venit pe canal, azi vedem cum se face un montaj rapid' }],
+        words: 'Bun venit pe canal, azi vedem cum se face un montaj rapid'.split(' ').map((w, i) => ({ word: w, start: 0.2 + i * 0.3, end: 0.45 + i * 0.3 })) } }); });
+    await p.evaluate(() => localStorage.setItem('cadru-groq-key', 'gsk_test'));
+    const rs = await as('subtitrări automate'); console.log('montajpro subtitrări:', rs, '| trimis la Groq:', cerereGroq, 'octeți', await ev("return S.subs.map(s => s.t0.toFixed(2) + '–' + s.t1.toFixed(2) + ' ' + s.text)"));
+    await ev("setT(S.subs[0].t0 + 0.5)"); await p.waitForTimeout(300); await (await p.$('#cv, .screen canvas')).screenshot({ path: path.join(OUT, 'subtitrari.png') });
+    const dl = p.waitForEvent('download', { timeout: 8000 }).catch(() => null);
+    console.log('montajpro pachet:', await as('pachet pentru CapCut'));
+    const z = await dl; if (z){ const f = path.join(tmp, 'pachet.zip'); await z.saveAs(f); console.log('montajpro zip:', execFileSync('unzip', ['-l', f]).toString().split('\n').filter(l => /media|txt|srt/.test(l)).map(l => l.trim().split(/\s+/).pop())); }
     await p.click('#btnPlay'); await p.waitForTimeout(1500); await p.click('#btnPlay');
     await ev('S.sel = S.clips[0].id; renderInspector();');
     await p.screenshot({ path: path.join(OUT, 'montajpro.png'), fullPage: false });

@@ -388,6 +388,8 @@ td.w{color:var(--muted);white-space:nowrap}
       <button data-as="text pop">🔤 Text animat</button>
       <button data-as="îngheață">❄ Îngheață cadrul</button>
       <button data-as="taie la 2 s">✂ Câte 2 s (Shorts)</button>
+      <button data-as="subtitrări automate">💬 Subtitrări din voce</button>
+      <button data-as="pachet pentru CapCut">📦 Pachet pentru CapCut</button>
     </div>
     <p class="note" id="asOut" style="margin:0">Scrie ce vrei să facă, cu cuvintele tale, sau apasă un buton. Fiecare clip are și singur, în dreapta: viteză, animație text, efect sonor.</p>
   </section>
@@ -1030,6 +1032,8 @@ td.w{color:var(--muted);white-space:nowrap}
           <tr><td class="b">🥁 Tăieturi pe ritm</td><td class="w">Asistentul de montaj</td><td>Găsește ritmul melodiei de pe pista Muzică (BPM) și potrivește fiecare clip pe bătăi.</td></tr>
           <tr><td class="b">Viteză · ❄ Îngheață cadrul</td><td class="w">Proprietăți clip (film)</td><td>Viteza merge de la 0,25× (încetinit) la 4× (rapid). „Îngheață” oprește imaginea 2 s la linia roșie, cu zoom rapid și clic.</td></tr>
           <tr><td class="b">Animație text · Efect sonor</td><td class="w">Proprietăți clip</td><td>Textul poate apărea pop, cuvânt cu cuvânt, ca la mașina de scris sau urcând. Efectele sonore (whoosh, pop, clic, bum, ding) sunt făcute în browser, fără fișiere, și intră și în export.</td></tr>
+          <tr><td class="b">💬 Subtitrări din voce</td><td class="w">Asistentul de montaj</td><td>Ascultă vocea (pista Voce sau sunetul filmului) cu cheia ta gratuită Groq și pune subtitrări scurte, cu cuvântul rostit în galben. „scoate subtitrările” le ascunde.</td></tr>
+          <tr><td class="b">📦 Pachet pentru CapCut</td><td class="w">Asistentul de montaj</td><td>Salvează un .zip cu fișierele, ordinea montajului, subtitrările .srt și creditele, ca să continui în CapCut.</td></tr>
           <tr><td class="b">Riglă cu secunde</td><td class="w">Timeline</td><td>Apasă oriunde pe riglă ca să muți linia roșie (punctul de redare) acolo.</td></tr>
           <tr><td class="b">Clip pe timeline</td><td class="w">Timeline</td><td>Un clic îl selectează și îi arată proprietățile în dreapta. Îl poți trage peste alt clip ca să schimbi ordinea.</td></tr>
           <tr><td class="b">− / ＋</td><td class="w">Timeline</td><td>Micșorează sau mărește timeline-ul, ca să vezi tot proiectul sau detaliile.</td></tr>
@@ -1320,6 +1324,7 @@ function draw(t){
   if (c.anim) drawCounter(c, local, d, W, H);
   if (c.text && c.text.trim()) drawText(c, p, W, H, local);
   if (c.fade && c.trans !== 'cut'){ const f = 0.45; const a = local < f ? 1 - local / f : (d - local) < f ? 1 - (d - local) / f : 0; if (a > 0){ g.fillStyle = c.trans === 'alb' ? `rgba(255,255,255,${Math.min(1,a) * 0.9})` : `rgba(0,0,0,${Math.min(1,a)})`; g.fillRect(0, 0, W, H); } }
+  drawSubs(t, W, H);
   drawBrand(t, W, H);
   g.restore();
 }
@@ -1497,8 +1502,98 @@ const montajOp = {
     return p; }
 };
 
+/* ---------- Subtitrări automate din voce (Groq Whisper), fișier .srt și „Pachet pentru CapCut” ---------- */
+function wav16k(samples){   // mono 16 kHz, 16 biți: ~32 KB pe secundă, deci 10 min ≈ 19 MB (sub limita Groq de 25 MB)
+  const b = new ArrayBuffer(44 + samples.length * 2), v = new DataView(b), w = (o, s) => [...s].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, samples[i])) * 0x7fff, true);
+  return new Blob([b], {type:'audio/wav'});
+}
+async function sunet16k(file){
+  ensureAudio(); const buf = await AC.decodeAudioData(await file.arrayBuffer()).catch(() => { throw new Error('Nu pot citi sunetul din fișier (poate filmul nu are sunet).'); });
+  const oac = new OfflineAudioContext(1, Math.ceil(buf.duration * 16000), 16000); const src = oac.createBufferSource(); src.buffer = buf; src.connect(oac.destination); src.start();
+  return (await oac.startRendering()).getChannelData(0);
+}
+async function transcrie(file, {limba = '', onProg} = {}){
+  const key = gGet(GKEY); if (!key) throw new Error('Subtitrările automate folosesc cheia ta gratuită Groq (Scenarii → Cheia ta AI).');
+  const s = await sunet16k(file), bucata = 16000 * 600, out = [];
+  for (let o = 0; o < s.length; o += bucata){
+    onProg?.(Math.round(o / s.length * 100));
+    const fd = new FormData(); fd.append('file', wav16k(s.subarray(o, o + bucata)), 'voce.wav'); fd.append('model', 'whisper-large-v3-turbo');
+    fd.append('response_format', 'verbose_json'); fd.append('timestamp_granularities[]', 'segment'); fd.append('timestamp_granularities[]', 'word'); if (limba) fd.append('language', limba);
+    const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {method:'POST', headers:{Authorization:'Bearer ' + key}, body:fd});
+    if (!r.ok) throw new Error(r.status === 401 ? 'Cheia Groq nu e bună.' : r.status === 429 ? 'Prea multe cereri la Groq. Încearcă peste un minut.' : 'Groq: ' + ((await r.json().catch(() => ({})))?.error?.message || r.status));
+    const j = await r.json(), off = o / 16000, cuv = (j.words || []).map(x => ({t0:x.start + off, t1:x.end + off, w:x.word.trim()}));
+    for (const sg of j.segments || []){ const t0 = sg.start + off, t1 = sg.end + off;
+      out.push({t0, t1, text:sg.text.trim(), words:cuv.filter(x => x.t0 >= t0 - 0.05 && x.t0 < t1)}); }
+  }
+  return out;
+}
+// segmentele lungi devin rânduri scurte (max ~7 cuvinte), mai ușor de citit pe telefon
+function rânduriScurte(seg, max = 7){ const r = [];
+  for (const s of seg){ if (!s.words?.length || s.words.length <= max){ r.push(s); continue; }
+    for (let i = 0; i < s.words.length; i += max){ const w = s.words.slice(i, i + max); r.push({t0:w[0].t0, t1:w[w.length - 1].t1, text:w.map(x => x.w).join(' '), words:w}); } }
+  return r; }
+function drawSubs(t, W, H){
+  if (!S.subsOn || !S.subs?.length) return; const s = S.subs.find(x => t >= x.t0 && t < x.t1 + 0.15); if (!s) return;
+  const base = Math.min(W, H), fs = Math.round(base * (S.format === '9:16' ? 0.06 : 0.048)); g.save();
+  g.font = `800 ${fs}px "IBM Plex Sans", "Arial Black", sans-serif`; g.textBaseline = 'middle';
+  const cuv = s.words?.length ? s.words : s.text.split(/\s+/).map(w => ({w})), lin = [[]]; let lw = 0;
+  for (const c of cuv){ const ww = g.measureText(c.w + ' ').width; if (lw + ww > W * 0.82 && lin[lin.length - 1].length){ lin.push([]); lw = 0; } lin[lin.length - 1].push(c); lw += ww; }
+  const y0 = H * (S.format === '9:16' ? 0.7 : 0.82) - (lin.length - 1) * fs * 0.6;
+  lin.forEach((l, i) => { const tw = g.measureText(l.map(c => c.w).join(' ')).width; let x = (W - tw) / 2; const y = y0 + i * fs * 1.2;
+    for (const c of l){ const activ = c.t0 != null && t >= c.t0 && t < c.t1 + 0.05;
+      g.lineWidth = fs * 0.18; g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineJoin = 'round'; g.strokeText(c.w, x, y);
+      g.fillStyle = activ ? '#ffd23f' : '#ffffff'; g.fillText(c.w, x, y); x += g.measureText(c.w + ' ').width; } });
+  g.restore();
+}
+const srtT = s => { const ms = Math.round(s * 1000), h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sec = Math.floor(ms / 1000) % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
+const srt = subs => subs.map((s, i) => `${i + 1}\n${srtT(s.t0)} --> ${srtT(s.t1)}\n${s.text}\n`).join('\n');
+async function subsDinVoce(){
+  let file, mapare = t => t, limite = [0, total()];
+  const voce = media(S.audio.voce);
+  if (voce) file = voce.file;
+  else { const c = S.clips.find(x => x.id === S.sel && x.kind === 'video' && !x.freeze) || S.clips.find(x => x.kind === 'video' && !x.freeze); const m = c && media(c.mediaId);
+    if (!m) throw new Error('Pune o voce pe pista Voce sau un film cu sunet pe timeline.');
+    file = m.file; const st = startOf(c), sf = st + dur(c); mapare = t => (t - c.in) / vit(c) + st; limite = [st, sf]; }
+  const seg = await transcrie(file, {onProg: p => $('#asOut').textContent = `Ascult vocea… ${p}%`});
+  S.subs = rânduriScurte(seg).map(s => ({...s, t0:mapare(s.t0), t1:mapare(s.t1), words:(s.words || []).map(w => ({...w, t0:mapare(w.t0), t1:mapare(w.t1)}))}))
+    .filter(s => s.t1 > limite[0] && s.t0 < limite[1]); S.subsOn = true;
+  if (!S.subs.length) throw new Error('N-am auzit vorbire în bucata folosită pe timeline.');
+  return `Subtitrări: ${S.subs.length} rânduri, cu cuvântul rostit evidențiat. Le iei și ca .srt din „Pachet pentru CapCut”.`;
+}
+// ZIP simplu (fără compresie): media, .srt și lista montajului, ca să continui în CapCut sau în alt editor
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xffffffff; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+async function zipFisiere(fis){   // fis: [{nume, date: Blob|string}]
+  const enc = new TextEncoder(), parti = [], central = []; let off = 0;
+  for (const f of fis){ const u = typeof f.date === 'string' ? enc.encode(f.date) : new Uint8Array(await f.date.arrayBuffer()); const n = enc.encode(f.nume), crc = crc32(u);
+    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x800, true); h.setUint32(14, crc, true); h.setUint32(18, u.length, true); h.setUint32(22, u.length, true); h.setUint16(26, n.length, true);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x800, true); c.setUint32(16, crc, true); c.setUint32(20, u.length, true); c.setUint32(24, u.length, true); c.setUint16(28, n.length, true); c.setUint32(42, off, true);
+    parti.push(h, n, u); central.push(c, n); off += 30 + n.length + u.length; }
+  const lc = central.reduce((a, x) => a + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, fis.length, true); e.setUint16(10, fis.length, true); e.setUint32(12, lc, true); e.setUint32(16, off, true);
+  return new Blob([...parti, ...central, e], {type:'application/zip'});
+}
+async function pachetCapCut(){
+  if (!S.clips.length) throw new Error('Timeline-ul e gol.');
+  const fis = [], folosite = new Set([...S.clips.map(c => c.mediaId), S.audio.voce, S.audio.muzica].filter(Boolean)), nume = new Map(); let k = 0;
+  for (const id of folosite){ const m = media(id); if (!m?.file) continue; const n = `media/${String(++k).padStart(2, '0')}_${m.name.replace(/[^\w.\-]+/g, '_')}`; nume.set(id, n); fis.push({nume:n, date:m.file}); }
+  let t = 0; const lista = S.clips.map((c, i) => { const d = dur(c), r = `${i + 1}. ${fmt(t)} → ${fmt(t + d)} (${d.toFixed(2)} s) · ${c.kind === 'card' ? 'card' : nume.get(c.mediaId) || c.kind}`
+    + (c.kind === 'video' ? (c.freeze ? ` · cadru înghețat la ${(+c.in).toFixed(2)} s` : ` · din film ${(+c.in).toFixed(2)}–${(+c.out).toFixed(2)} s${vit(c) !== 1 ? ` · viteză ${vit(c)}×` : ''}`) : '')
+    + (c.text?.trim() ? ` · text: „${c.text.trim().replace(/\s+/g, ' ')}”` : '') + (c.sfx ? ` · efect sonor: ${c.sfx}` : '') + (c.move ? ` · mișcare: ${c.move}` : ''); t += d; return r; });
+  fis.push({nume:'montaj.txt', date:`Montaj din Cadru Studio (${S.format}, ${fmt(total())})\n\nOrdinea clipurilor:\n${lista.join('\n')}\n\nVoce: ${nume.get(S.audio.voce) || '—'}\nMuzică: ${nume.get(S.audio.muzica) || '—'}${S.beat ? ` (ritm ${Math.round(60 / S.beat)} BPM)` : ''}\n\nÎn CapCut: Import → toate fișierele din „media”, pune-le pe timeline în ordinea de mai sus, apoi Text → Importă subtitrări → subtitrari.srt.\n`});
+  if (S.subs?.length) fis.push({nume:'subtitrari.srt', date:srt(S.subs)});
+  const cr = $('#creditsOut')?.value?.trim(); if (cr) fis.push({nume:'credite.txt', date:cr});
+  const z = await zipFisiere(fis); return await saveBlob(z, 'pachet-capcut.zip') ? `Pachet salvat: ${fis.length} fișiere${S.subs?.length ? ', cu subtitrari.srt' : ''}.` : 'Nu s-a putut salva pachetul.';
+}
+
 // Asistentul de montaj: scrii ce vrei, el face pașii pe timeline
 const ASIST_REG = [
+  [/(subtitr|subtitl|captions)/i, async (m, t) => /(scoate|fără|fara|oprește|opreste)/i.test(t) ? (S.subsOn = false, 'Subtitrările automate sunt ascunse.') : subsDinVoce()],
+  [/(capcut|pachet|srt)/i, async () => pachetCapCut()],
   [/(ritm|bătăi|batai|beat)/i, async () => { const r = await montajOp.ritm(); return `Ritm ${r.bpm} BPM: ${r.n} clipuri tăiate pe bătăi.`; }],
   [/(cârlig|carlig|început(ul)? mai bun|primele 3)/i, async () => montajOp.carlig()],
   [/(înghea|inghea|freeze)/i, async () => { const h = clipAt(T); return h && montajOp.ingheata(h.c, T - h.start) ? 'Cadru înghețat la linia roșie.' : 'Pune linia roșie pe un film.'; }],
@@ -1524,7 +1619,7 @@ async function asistent(text){
     if (j?.comenzi?.length) return asistent(j.comenzi.join('. '));
   }
   renderTimeline(); renderInspector();
-  return facut.length ? facut : ['Nu am înțeles. Încearcă: „pune pe ritm”, „fă cârlig”, „viteză 2x la clipul 2”, „whoosh la treceri”, „text pop”, „taie la 2 s”, „îngheață”.'];
+  return facut.length ? facut : ['Nu am înțeles. Încearcă: „pune pe ritm”, „fă cârlig”, „viteză 2x la clipul 2”, „whoosh la treceri”, „text pop”, „taie la 2 s”, „îngheață”, „subtitrări automate”, „pachet pentru CapCut”.'];
 }
 
 async function asRun(text){ if (!text.trim()) return; const b = $('#asGo'); b.disabled = true; $('#asOut').textContent = 'Lucrez…';
@@ -1996,7 +2091,7 @@ let curProject = null, pendingDel = null;
 function thumbData(){ const c = document.createElement('canvas'); c.width = 320; c.height = Math.round(320 * cv.height / cv.width); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); try { return c.toDataURL('image/jpeg', 0.7); } catch(e){ return ''; } }
 async function saveProject(){
   const name = $('#pName').value.trim() || 'Proiect ' + new Date().toLocaleDateString('ro-RO');
-  const rec = { id:curProject || uid(), name, saved:Date.now(), format:S.format, clips:S.clips, audio:S.audio, vol:S.vol, script:scriptEl.value, title:$('#vTitle').value, dur:total(), thumb:thumbData(),
+  const rec = { id:curProject || uid(), name, saved:Date.now(), format:S.format, clips:S.clips, audio:S.audio, vol:S.vol, subs:S.subs || null, subsOn:!!S.subsOn, beat:S.beat || null, script:scriptEl.value, title:$('#vTitle').value, dur:total(), thumb:thumbData(),
     media:S.media.map(m => ({ id:m.id, name:m.name, kind:m.kind, blob:m.file })) };
   try { await DB.run('readwrite', st => st.put(rec)); curProject = rec.id; toast(`Proiectul „${name}” e salvat.`); renderProjects(); }
   catch(e){ toast(e?.name === 'QuotaExceededError' ? 'Nu mai e loc în browser. Șterge proiecte vechi sau filme mari.' : 'Salvarea nu a mers în acest browser.'); }
@@ -2005,6 +2100,7 @@ async function openProject(id){
   let rec; try { rec = await DB.run('readonly', st => st.get(id)); } catch(e){ toast('Proiectul nu s-a putut deschide.'); return; }
   if (!rec) return; stop(); S.media.forEach(m => { try { m.el.pause && m.el.pause(); URL.revokeObjectURL(m.url); } catch(e){} }); S.media = [];
   (rec.media || []).forEach(m => { if (m.blob) makeMedia(m.blob, m.kind, m.name, m.id); });
+  S.subs = rec.subs || null; S.subsOn = !!rec.subsOn; S.beat = rec.beat || null;
   S.clips = rec.clips || []; S.audio = rec.audio || {voce:null, muzica:null}; S.vol = rec.vol || S.vol; S.format = rec.format || '16:9'; $('#format').value = S.format;
   scriptEl.value = rec.script || ''; $('#vTitle').value = rec.title || ''; scenes = []; curProject = rec.id; $('#pName').value = rec.name; T = 0; S.sel = null;
   renderMedia(); renderTimeline(); renderInspector(); renderScenes(); updStats(); refreshPickers(); location.hash = 'montaj'; toast(`Ai deschis „${rec.name}”.`);
