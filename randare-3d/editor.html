@@ -428,6 +428,12 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
         <div class="field"><label data-i18n>Model</label><input type="text" id="pfModel" value="gemini-flash-latest"></div>
       </div>
       <div class="row"><button class="btn primary" id="pfGo">✨ <span data-i18n>Construiește casa din poză</span></button><button class="btn" id="pfForget" data-i18n>Șterge cheia</button></div>
+      <div id="pfAsk" hidden style="background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:10px;margin:8px 0">
+        <b data-i18n>Întâi câteva întrebări</b>
+        <p class="hint" style="margin:4px 0 8px" data-i18n>Pe schiță nu se văd toate dimensiunile. Scrie ce știi (măsurat cu ruleta), restul rămâne ghicit.</p>
+        <div id="pfAskList"></div>
+        <div class="row"><button class="btn primary" id="pfAskSend" data-i18n>Trimite răspunsurile</button><button class="btn" id="pfAskBuild" data-i18n>Construiește oricum</button></div>
+      </div>
       <h3 style="margin:16px 0 6px;font-size:15px">2. <span data-i18n>Fără cheie, cu Claude sau Kitty</span></h3>
       <p class="hint" style="margin:0 0 8px" data-i18n>Copiezi instrucțiunea, o trimiți în Claude sau Kitty împreună cu poza planului, apoi lipești aici răspunsul primit.</p>
       <div class="row" style="margin:0 0 8px"><button class="btn" id="pfCopy">📋 <span data-i18n>Copiază instrucțiunea</span></button></div>

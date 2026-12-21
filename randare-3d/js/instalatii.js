@@ -853,6 +853,61 @@ export function checkDoors(L) {
   }
   return res;
 }
+// sectorul în care se rotește foaia ușii (ca arcul din planul 2D) și obiectele care intră în el
+const NO_SWING = /^(garaj|glisanta|granar|role_)/;
+export function swingSectors(L, steps = 10) {
+  const res = [];
+  for (const o of L.openings || []) {
+    if (o.type !== 'door' || NO_SWING.test(o.style || '')) continue;
+    const w = (L.walls || []).find((x) => x.id === o.wall); if (!w) continue;
+    const l = wlen(w); if (l < 0.01) continue;
+    const ux = (w.x2 - w.x1) / l, uy = (w.y2 - w.y1) / l, nx = -uy, ny = ux;
+    const p0 = [w.x1 + ux * (o.pos - o.w / 2), w.y1 + uy * (o.pos - o.w / 2)], p1 = [w.x1 + ux * (o.pos + o.w / 2), w.y1 + uy * (o.pos + o.w / 2)];
+    const leaves = o.style === 'dubla' ? [[p0, ux, uy, o.w / 2], [p1, -ux, -uy, o.w / 2]] : [[p0, ux, uy, o.w]];
+    for (const [[hx, hy], dx, dy, r] of leaves) {
+      // foaia pleacă din poziția perpendiculară pe perete (n) și se închide de-a lungul peretelui (d)
+      const poly = [[hx, hy]];
+      for (let i = 0; i <= steps; i++) { const a = (i / steps) * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); poly.push([hx + (nx * c + dx * s) * r, hy + (ny * c + dy * s) * r]); }
+      const hits = (L.items || []).filter((it) => blocks(it) && overlap(poly, footprint(it)));
+      res.push({ o, w, poly, hits });
+    }
+  }
+  return res;
+}
+// „Încape?”: verifică o piesă de mobilier cu mărimile ei reale (pereți, alte obiecte, uși, trecerea prin ușă)
+const segDist = (px, py, x1, y1, x2, y2) => { const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy || 1e-9, k = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2)); return dist(px, py, x1 + dx * k, y1 + dy * k); };
+export function fitCheck(L, it) {
+  const fp = footprint(it, -0.005), out = { walls: [], items: [], swing: false, doorZone: false, doors: [], passes: null, narrow: null };
+  for (const w of L.walls || []) {
+    const l = wlen(w); if (l < 0.01) continue;
+    const ux = (w.x2 - w.x1) / l, uy = (w.y2 - w.y1) / l, nx = -uy * w.t / 2, ny = ux * w.t / 2;
+    const poly = [[w.x1 + nx, w.y1 + ny], [w.x2 + nx, w.y2 + ny], [w.x2 - nx, w.y2 - ny], [w.x1 - nx, w.y1 - ny]];
+    if (!overlap(poly, fp)) continue;
+    // golul unei uși sau ferestre joase din perete nu contează ca perete
+    const inGap = (L.openings || []).some((o) => o.wall === w.id && o.type === 'door' && fp.every(([x, y]) => { const s2 = (x - w.x1) * ux + (y - w.y1) * uy; return s2 > o.pos - o.w / 2 - 0.02 && s2 < o.pos + o.w / 2 + 0.02; }));
+    if (!inGap) out.walls.push(w);
+  }
+  if (blocks(it)) {
+    for (const o of L.items || []) if (o !== it && o.id !== it.id && blocks(o) && overlap(footprint(o, -0.005), fp)) out.items.push(o);
+    out.swing = swingSectors(L).some((z) => z.hits.some((h) => h === it || h.id === it.id));
+    out.doorZone = checkDoors(L).some((z) => z.hits.some((h) => h.it === it || h.it.id === it.id));
+  }
+  // ușile camerei în care stă piesa: pe acolo trebuie să intre la livrare
+  const rm = (L.rooms || []).find((r) => r.pts && r.pts.length >= 3 && inPoly(it.x, it.y, r.pts));
+  if (rm) for (const o of L.openings || []) {
+    if (o.type !== 'door' || /^garaj/.test(o.style || '')) continue;
+    const w = (L.walls || []).find((x) => x.id === o.wall); if (!w) continue;
+    const l = wlen(w); if (l < 0.01) continue;
+    const cx = w.x1 + (w.x2 - w.x1) / l * o.pos, cy = w.y1 + (w.y2 - w.y1) / l * o.pos;
+    if (rm.pts.some((p, i) => { const q = rm.pts[(i + 1) % rm.pts.length]; return segDist(cx, cy, p[0], p[1], q[0], q[1]) < w.t / 2 + 0.08; })) out.doors.push(o);
+  }
+  if (out.doors.length) {
+    // lățimea liberă ≈ lățimea ușii minus tocul; piesa trece culcată pe cea mai mică latură
+    const free = Math.min(...out.doors.map((o) => o.w)) - 0.08, small = Math.min(it.w, it.d, it.h);
+    out.narrow = free; out.passes = small + 0.02 <= free;
+  }
+  return out;
+}
 // mută obiectele care blochează ușile, cât mai puțin, rămânând în aceeași cameră
 export function fixDoors(L) {
   const rooms = (L.rooms || []).filter((r) => r.pts && r.pts.length >= 3);

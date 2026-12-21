@@ -1209,8 +1209,21 @@ function draw2D() {
   }
   g2.lineCap = 'butt';
   // goluri (uși, ferestre)
+  // sectorul de deschidere al ușilor: colorat plin, roșu când o piesă de mobilier intră în el
+  const swings = INST.swingSectors(P), swingPath = (poly) => { g2.beginPath(); poly.forEach(([x, y], i) => { const [sx, sy] = toS(x, y); i ? g2.lineTo(sx, sy) : g2.moveTo(sx, sy); }); g2.closePath(); };
+  for (const z of swings) { swingPath(z.poly); g2.fillStyle = z.hits.length ? 'rgba(229,72,77,.28)' : 'rgba(42,125,225,.10)'; g2.fill(); }
   for (const o of P.openings) drawOpening2D(o);
   rest.sort((a, b) => (a.elev || 0) - (b.elev || 0)).forEach(drawItem2D);
+  for (const z of swings) if (z.hits.length) {
+    swingPath(z.poly); g2.fillStyle = 'rgba(229,72,77,.30)'; g2.fill(); g2.strokeStyle = 'rgba(200,40,45,.9)'; g2.lineWidth = 1.5; g2.stroke();
+    if (view.s >= 18) {
+      const [cx, cy] = toS(z.poly.reduce((a, p) => a + p[0], 0) / z.poly.length, z.poly.reduce((a, p) => a + p[1], 0) / z.poly.length);
+      const txt = '🚪 ' + t('Ușa lovește') + ': ' + z.hits.map((it) => t((BY_TYPE[it.type] || {}).name || it.type)).join(', ');
+      g2.font = '600 11px system-ui, sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+      const tw = g2.measureText(txt).width + 10; g2.fillStyle = 'rgba(200,40,45,.92)'; roundRect(cx - tw / 2, cy - 9, tw, 18, 5); g2.fill();
+      g2.fillStyle = '#fff'; g2.fillText(txt, cx, cy + 1);
+    }
+  }
   // etichete camere
   g2.textAlign = 'center'; g2.textBaseline = 'middle';
   for (const rm of P.rooms) {
@@ -3069,6 +3082,7 @@ function renderProps() {
       ${num(t('Lățime'), 'w', it.w, 0.05, 0.05)}${num(t('Adâncime'), 'd', it.d, 0.05, 0.02)}${num(t('Înălțime'), 'h', it.h, 0.05, 0.01)}
       ${num(t('De la podea'), 'elev', it.elev || 0, 0.05, 0, 5)}
       <div class="field"><label>${t('Rotire')}</label><input type="range" data-k="rot" min="0" max="359" step="1" value="${it.rot}"></div>`, false);
+    if (it.h > 0.06 && (it.elev || 0) < 1.2) h += acc('fit', `📏 ${t('Încape?')}`, fitPanel(it), /^canapea|^pat|^dulap|^masa/.test(it.type));
     if (SHOP.magazine.length) h += acc('shop', `🛒 ${t('Unde găsești ceva asemănător')}`, `<div class="gal">${SHOP.magazine.map((m) => `<a class="btn sm" target="_blank" rel="noopener" href="${esc(m.cauta ? m.cauta.replace('{q}', encodeURIComponent(c.name)) : m.url)}" title="${esc(t(m.ce || ''))}">${m.tara === 'MD' ? '🇲🇩' : '🇳🇱'} ${esc(t(m.nume))}</a>`).join('')}</div><p class="hint">${t('Prețurile le vezi pe site-ul magazinului (se schimbă des).')}</p>`, false);
     h += `<div class="obj-actions"><button class="btn" data-act="rot90">⟳ 90°</button><button class="btn" data-act="dup">${t('Dublează')}</button><button class="btn danger" data-act="del">${t('Șterge')}</button></div>`;
   } else if (sel.kind === 'wall') {
@@ -3400,7 +3414,32 @@ function bindProps(obj) {
   });
 }
 
+// „Încape?”: mărimile reale din magazin + ce lovește piesa în casă
+function fitPanel(it) {
+  const r = INST.fitCheck(P, it), nm = (o) => t((BY_TYPE[o.type] || {}).name || o.type), cm = (v) => Math.round(v * 100);
+  const ok = (m) => `<li style="color:#1f7a4a">✓ ${m}</li>`, bad = (m) => `<li style="color:#b42318">⚠ ${m}</li>`;
+  const li = [
+    r.walls.length ? bad(t('Intră în perete. Mut-o sau alege una mai mică.')) : ok(t('Nu intră în pereți.')),
+    r.items.length ? bad(t('Se suprapune cu') + ': ' + esc(r.items.map(nm).join(', '))) : ok(t('Nu se suprapune cu alte obiecte.')),
+    r.swing ? bad(t('Ușa lovește piesa când se deschide (sectorul roșu din plan).')) : ok(t('Ușile se deschid liber.')),
+    r.doorZone ? bad(t('Blochează cei 90 cm liberi din fața unei uși.')) : ok(t('Trecerea prin fața ușilor rămâne liberă.')),
+    r.passes == null ? '' : r.passes ? ok(`${t('Trece prin ușa camerei')} (${t('lățime liberă')} ~${cm(r.narrow)} cm, ${t('piesa culcată')} ${cm(Math.min(it.w, it.d, it.h))} cm)`) : bad(`${t('Nu trece prin ușa camerei')} (${t('lățime liberă')} ~${cm(r.narrow)} cm, ${t('piesa culcată')} ${cm(Math.min(it.w, it.d, it.h))} cm). ${t('Caută una demontabilă sau cu picioare detașabile.')}`),
+  ].join('');
+  return `<p class="hint" style="margin-top:0">${t('Scrie mărimile din magazin (în cm) și vezi dacă piesa încape, înainte să o comanzi.')}</p>
+    <div class="opts"><div class="field"><label>${t('Lățime')} (cm)</label><input type="number" id="fitW" min="20" max="600" value="${cm(it.w)}"></div>
+    <div class="field"><label>${t('Adâncime')} (cm)</label><input type="number" id="fitD" min="20" max="400" value="${cm(it.d)}"></div>
+    <div class="field"><label>${t('Înălțime')} (cm)</label><input type="number" id="fitH" min="10" max="300" value="${cm(it.h)}"></div></div>
+    <div class="row" style="margin:6px 0"><button class="btn primary" data-act="fit">${t('Verifică cu mărimile astea')}</button></div>
+    <ul style="margin:6px 0;padding-left:18px;font-size:13px;line-height:1.5">${li}</ul>
+    <p class="hint">📏 ${t('Planul e o estimare. Înainte de comandă măsoară cu ruleta peretele, ușile și holul pe unde intră.')}</p>`;
+}
 function act(a, obj) {
+  if (a === 'fit') {
+    const v = (id, min, max) => { const x = parseFloat($(id).value) / 100; return isFinite(x) ? Math.max(min, Math.min(max, x)) : null; };
+    const w = v('#fitW', 0.2, 6), d = v('#fitD', 0.2, 4), h = v('#fitH', 0.1, 3);
+    if (w) obj.w = w; if (d) obj.d = d; if (h) obj.h = h;
+    ACC.fit = true; changed(); return;
+  }
   if (a === 'del') deleteSel();
   else if (a === 'dup') duplicateSel();
   else if (a === 'rot90') { obj.rot = (obj.rot + 90) % 360; changed(); }
@@ -3855,14 +3894,21 @@ const PF_PROMPT = `You are reading a photo of a building floor plan (it may be h
  "imageWidthM": real-world width in meters covered by the FULL width of the image,
  "rooms": [{"name": "room name in Romanian (as written on the plan, or inferred)", "type": "living|kitchen|bedroom|bathroom|wc|hall|office|dining|storage|garage|balcony|other", "x": 0, "y": 0, "w": 0, "d": 0}],
  "doors": [{"x": 0, "y": 0, "w": 0.9, "entrance": false}],
- "windows": [{"x": 0, "y": 0, "w": 1.2}]}
+ "windows": [{"x": 0, "y": 0, "w": 1.2}],
+ "questions": ["short question for every dimension you could not read"]}
 Rules:
 - All numbers in meters. Origin = top-left corner of the image, x to the right, y downwards.
 - Each room is an axis-aligned rectangle: x,y = its top-left corner, w = width (along x), d = depth (along y), measured between wall centre lines.
 - Neighbouring rooms must share exactly the same edge coordinate (no gaps, no overlaps). Split an L-shaped room into two rectangles with the same name.
 - Get the scale from the dimension labels on the plan (convert cm or mm to meters). If there are none, assume an interior door is 0.9 m wide.
 - Door and window x,y = the middle of the opening, exactly on the wall line. Mark the main entrance door with "entrance": true.
-- Round everything to 0.05 m.`;
+- Round everything to 0.05 m.
+- If a dimension you need is missing or unreadable (a wall length, a door width, which way a door opens), do NOT silently invent it: add one short question about it to "questions" (in the language given at the end) and still give your best guess in the JSON. If everything is readable, "questions" is [].
+- When the user's answers to earlier questions are given below, use them and return "questions": [].`;
+const PF_LANG_NAME = { ro: 'Romanian', en: 'English', ru: 'Russian', fr: 'French', de: 'German' };
+const pfLangLine = () => `Language for questions: ${PF_LANG_NAME[document.documentElement.lang] || 'Romanian'}.`;
+// pentru Claude / Kitty: ca în chat, întâi întreabă ce lipsește, apoi dă JSON-ul
+const pfChatPrompt = () => PF_PROMPT + `\n- In this chat: if any dimension is missing or unreadable, FIRST ask me about it and wait for my answer; only then reply with the JSON.\n` + pfLangLine();
 var UNDER = null; // poza de sub plan: { src, x, y, w, on, img }
 function pfStatus(msg) { $('#pfStatus').textContent = msg || ''; }
 function pfLoadUnder() {
@@ -3999,7 +4045,7 @@ function pfBuild(d, photo) {
 }
 $('#btnPlanFoto').addEventListener('click', () => {
   try { $('#pfKey').value = localStorage.getItem(PF_KEY) || ''; $('#pfModel').value = localStorage.getItem(PF_MODEL) || 'gemini-flash-latest'; } catch (e) { }
-  pfStatus(''); openModal('#mPlanFoto');
+  pfStatus(''); $('#pfAsk').hidden = true; openModal('#mPlanFoto');
 });
 $('#pfPick').addEventListener('click', () => $('#pfFile').click());
 $('#pfFile').addEventListener('change', async (e) => {
@@ -4013,25 +4059,54 @@ $('#pfGo').addEventListener('click', async () => {
   const key = $('#pfKey').value.trim(), model = ($('#pfModel').value.trim() || 'gemini-flash-latest').replace(/^models\//, '');
   if (!key) { pfStatus(t('Lipește cheia Gemini sau folosește varianta cu Claude / Kitty de mai jos.')); return; }
   try { localStorage.setItem(PF_KEY, key); localStorage.setItem(PF_MODEL, model); } catch (e) { }
-  $('#pfGo').disabled = true; pfStatus(t('Gemini citește planul… (10–40 de secunde)'));
+  pfQa = [];
+  await pfGemini(key, model);
+});
+// citirea cu Gemini; answers = răspunsurile omului la întrebările de data trecută
+let pfQa = [], pfLast = null;
+async function pfGemini(key, model) {
+  $('#pfGo').disabled = true; $('#pfAskSend').disabled = true; pfStatus(t('Gemini citește planul… (10–40 de secunde)'));
   try {
+    const qa = pfQa.length ? '\nAnswers from the user:\n' + pfQa.map(([q, a]) => `- ${q} → ${a}`).join('\n') : '';
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({ contents: [{ parts: [{ text: PF_PROMPT }, { inline_data: { mime_type: 'image/jpeg', data: pfPhoto.b64 } }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }),
+      body: JSON.stringify({ contents: [{ parts: [{ text: PF_PROMPT + '\n' + pfLangLine() + qa }, { inline_data: { mime_type: 'image/jpeg', data: pfPhoto.b64 } }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
     const text = (((j.candidates || [])[0] || {}).content || {}).parts?.map((p) => p.text || '').join('') || '';
-    pfBuild(pfParse(text), pfPhoto);
+    pfCheck(pfParse(text));
   } catch (err) { pfStatus(t('Nu a reușit') + ': ' + err.message); }
-  $('#pfGo').disabled = false;
+  $('#pfGo').disabled = false; $('#pfAskSend').disabled = false;
+}
+// dacă pe schiță lipsesc dimensiuni, întâi întreabă omul; altfel construiește
+function pfCheck(d) {
+  const qs = (Array.isArray(d.questions) ? d.questions : []).map((q) => String(q).trim()).filter(Boolean).slice(0, 8);
+  pfLast = d;
+  if (!qs.length) { $('#pfAsk').hidden = true; pfBuild(d, pfPhoto); return; }
+  $('#pfAskList').innerHTML = qs.map((q, i) => `<div class="field"><label>${esc(q)}</label><input type="text" data-pfq="${i}" placeholder="${esc(t('Răspunsul tău'))}"></div>`).join('');
+  $('#pfAskList').querySelectorAll('input').forEach((el, i) => { el.dataset.q = qs[i]; });
+  $('#pfAsk').hidden = false; $('#pfAskList').querySelector('input')?.focus();
+  pfStatus(t('Pe schiță lipsesc câteva dimensiuni. Răspunde mai jos sau construiește cu dimensiunile ghicite.'));
+}
+$('#pfAskSend').addEventListener('click', async () => {
+  const ans = [...$('#pfAskList').querySelectorAll('input')].map((el) => [el.dataset.q, el.value.trim()]).filter(([, a]) => a);
+  if (!ans.length) { pfStatus(t('Scrie cel puțin un răspuns.')); return; }
+  const key = $('#pfKey').value.trim(), model = ($('#pfModel').value.trim() || 'gemini-flash-latest').replace(/^models\//, '');
+  if (!key || !pfPhoto) {
+    const txt = ans.map(([q, a]) => `${q} → ${a}`).join('\n');
+    try { await navigator.clipboard.writeText(txt); } catch (e) { }
+    pfStatus(t('Răspunsurile sunt copiate. Trimite-le în Claude sau Kitty și lipește aici noul JSON.')); return;
+  }
+  pfQa = pfQa.concat(ans); await pfGemini(key, model);
 });
+$('#pfAskBuild').addEventListener('click', () => { if (!pfLast) return; $('#pfAsk').hidden = true; pfBuild(pfLast, pfPhoto); });
 $('#pfCopy').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(PF_PROMPT); pfStatus(t('Instrucțiunea e copiată. Trimite-o în Claude sau Kitty împreună cu poza planului.')); }
-  catch (e) { $('#pfJson').value = PF_PROMPT; $('#pfJson').select(); pfStatus(t('Copiază textul din căsuță.')); }
+  try { await navigator.clipboard.writeText(pfChatPrompt()); pfStatus(t('Instrucțiunea e copiată. Trimite-o în Claude sau Kitty împreună cu poza planului.')); }
+  catch (e) { $('#pfJson').value = pfChatPrompt(); $('#pfJson').select(); pfStatus(t('Copiază textul din căsuță.')); }
 });
 $('#pfBuild').addEventListener('click', () => {
-  try { pfBuild(pfParse($('#pfJson').value), pfPhoto); } catch (err) { pfStatus(t('Nu pot construi') + ': ' + err.message); }
+  try { pfQa = []; pfCheck(pfParse($('#pfJson').value)); } catch (err) { pfStatus(t('Nu pot construi') + ': ' + err.message); }
 });
 $('#pfUnder').addEventListener('click', () => {
   if (!pfPhoto) { pfStatus(t('Alege întâi poza planului.')); return; }
@@ -4476,6 +4551,6 @@ loop();
 window.planora = {
   get project() { return P; }, costData, scene, loadTemplate, setCam, renderPhoto, renderPanorama, recordTour, tourPlan, tourSet, isoSet, isoReset, setLevel, addLevel, setWalk, get walk() { return walk; },
   setEnv(o) { Object.assign(P.env, o); rebuild3D(); applyEnv(); renderProps(); },
-  instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, setInst, separaBucataria, comanda: (text) => runVoice(text), aplica: (acts) => applyVoice(acts), select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
+  instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, sectoareUsi: () => INST.swingSectors(P.levels[P.cur]), incape: (id) => { const it = P.levels[P.cur].items.find((x) => x.id === id); return it ? INST.fitCheck(P.levels[P.cur], it) : null; }, setInst, separaBucataria, comanda: (text) => runVoice(text), aplica: (acts) => applyVoice(acts), select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
   camera, controls, presentationBoard, plan3D, frontView, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
 };
