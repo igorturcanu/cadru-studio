@@ -2336,12 +2336,15 @@ function ytFill(){ const t = $('#vTitle').value.trim(); if (!$('#ytTitle').value
   $('#ytFileNote').textContent = YT.file ? `Ales: ${YT.file.name}, ${(YT.file.size / 1048576).toFixed(0)} MB.` : 'Alege fișierul exportat (merge și cel de 3 ore).'; ytState(); }
 $('#ytFile').onchange = e => { YT.file = e.target.files[0] || null; ytFill(); };
 $('#ytConnect').onclick = async () => { try { await ytToken(true); toast('Conectat la YouTube.'); } catch(e){ ytState(e.message); } };
-$('#ytRead').onclick = () => { const ss = window.speechSynthesis; if (!ss){ toast('Browserul nu poate citi cu voce.'); return; }
-  if (ss.speaking){ ss.cancel(); $('#ytRead').textContent = '🔊 Citește pașii'; return; }
+$('#ytRead').onclick = async () => { const b = $('#ytRead');
+  // citește cu vocea Glas (Mihai) dacă e descărcată în fila Voce, altfel cu vocea browserului
+  let g; try { g = await import('./voce/spune.js'); } catch(e){ toast('Nu pot porni vocea.'); return; }
+  if (b.dataset.vorbeste){ delete b.dataset.vorbeste; g.opreste(); b.textContent = '🔊 Citește pașii'; return; }
   const steps = [...document.querySelectorAll('#v-publica ol li')].map((li, i) => `Pasul ${i + 1}. ${li.textContent.replace(/↗/g, '')}`);
-  const vs = ss.getVoices(); const v = vs.find(x => /^ro/i.test(x.lang));
-  steps.forEach((t, i) => { const u = new SpeechSynthesisUtterance(t); u.lang = 'ro-RO'; if (v) u.voice = v; u.rate = 0.95; if (i === steps.length - 1) u.onend = () => { $('#ytRead').textContent = '🔊 Citește pașii'; }; ss.speak(u); });
-  $('#ytRead').textContent = '■ Oprește citirea'; };
+  b.dataset.vorbeste = '1'; b.textContent = '■ Oprește citirea';
+  const cu = await g.spune(steps.join('\n\n'));
+  if (cu === 'fara') toast('Browserul nu poate citi cu voce.');
+  if (cu !== 'oprit'){ delete b.dataset.vorbeste; b.textContent = '🔊 Citește pașii'; } };
 $('#pubToYt').onclick = () => { $('#modal').hidden = true; };
 $('#ytStop').onclick = () => { YT.stop = true; try { YT.xhr && YT.xhr.abort(); } catch(e){} };
 function xhrSend(method, url, headers, body, onProg){ return new Promise((res, rej) => { const x = new XMLHttpRequest(); YT.xhr = x; x.open(method, url);
