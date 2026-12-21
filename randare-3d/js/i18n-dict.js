@@ -1167,6 +1167,9 @@
   'Dormitor copii': ['Kids\' bedroom', 'Детская спальня', 'Chambre d\'enfants', 'Kinderzimmer'],
   'Cămară și intrare': ['Pantry and entrance', 'Кладовая и прихожая', 'Cellier et entrée', 'Vorratsraum und Eingang'],
   'Terasă acoperită / garaj': ['Covered terrace / garage', 'Крытая терраса / гараж', 'Terrasse couverte / garage', 'Überdachte Terrasse / Garage'],
+  'Gata': ['Done', 'Готово', 'C\'est fait', 'Fertig'],
+  'Nu am înțeles ce să schimb. Spune din nou, mai simplu.': ['I did not understand what to change. Please say it again, more simply.', 'Я не понял, что изменить. Скажите ещё раз, проще.', 'Je n\'ai pas compris quoi changer. Redites-le plus simplement.', 'Ich habe nicht verstanden, was ich ändern soll. Bitte sag es noch einmal, einfacher.'],
+  '🔊 Îți răspund cu voce ce am schimbat (vocea Glas Mihai, dacă e descărcată în Glas Studio; altfel vocea browserului)': ['🔊 Tell me out loud what was changed (Glas voice Mihai if downloaded in Glas Studio, otherwise the browser voice)', '🔊 Отвечать голосом, что изменено (голос Glas Mihai, если скачан в Glas Studio; иначе голос браузера)', '🔊 Me dire à voix haute ce qui a changé (voix Glas Mihai si téléchargée dans Glas Studio, sinon la voix du navigateur)', '🔊 Laut sagen, was geändert wurde (Glas-Stimme Mihai, falls in Glas Studio geladen, sonst die Browserstimme)'],
 };
   const D = { en: {}, ru: {}, fr: {}, de: {} };
   const order = ['en', 'ru', 'fr', 'de'];

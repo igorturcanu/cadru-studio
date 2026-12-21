@@ -2950,14 +2950,25 @@ async function runVoice(text) {
   const hasKey = (() => { try { return !!localStorage.getItem(PF_KEY); } catch (e) { return false; } })();
   if (hasKey) { try { const ai = await aiVoice(text); if (ai && ai.length) { acts = ai; how = 'ai'; } } catch (e) { line(`<span class="hint">${esc(t('AI nu a răspuns, folosesc varianta simplă'))}: ${esc(e.message)}</span>`); } }
   const done = acts.length ? applyVoice(acts) : [];
-  if (done.length) { line(done.map((d) => `✅ ${esc(d)}`).join('<br>')); toast(done.join(' · '), 4000); }
-  else line(`🤔 ${esc(t('Nu am înțeles ce să schimb. Încearcă de exemplu: „pune gard din lamele spre vecini”, „bucătăria verde salvie”, „ușile pe role albe”, „acoperiș în patru ape cu țiglă”, „pardoseală linoleum în dormitor”, „seara cu lămpile aprinse”.'))}${how === 'local' && !hasKey ? '<br>' + esc(t('Pentru fraze mai libere, pune cheia Gemini la „Plan din poză”: atunci înțelege și AI-ul.')) : ''}`);
+  if (done.length) { line(done.map((d) => `✅ ${esc(d)}`).join('<br>')); toast(done.join(' · '), 4000); speakBack(t('Gata') + '. ' + done.join('. ') + '.'); }
+  else { speakBack(t('Nu am înțeles ce să schimb. Spune din nou, mai simplu.')); line(`🤔 ${esc(t('Nu am înțeles ce să schimb. Încearcă de exemplu: „pune gard din lamele spre vecini”, „bucătăria verde salvie”, „ușile pe role albe”, „acoperiș în patru ape cu țiglă”, „pardoseală linoleum în dormitor”, „seara cu lămpile aprinse”.'))}${how === 'local' && !hasKey ? '<br>' + esc(t('Pentru fraze mai libere, pune cheia Gemini la „Plan din poză”: atunci înțelege și AI-ul.')) : ''}`); }
 }
 let voiceRec = null;
+// răspunsul vorbit: vocea Glas din Cadru Studio (voce/spune.js), altfel vocea browserului
+const voiceReplyOn = () => { try { return localStorage.getItem('planora-voce-raspuns') !== '0'; } catch (e) { return true; } };
+let glasSpune = null;
+async function speakBack(text) {
+  if (!voiceReplyOn()) return;
+  const lang = document.documentElement.lang || 'ro';
+  try { glasSpune = glasSpune || await import('../../voce/spune.js'); await glasSpune.spune(text, { lang }); }
+  catch (e) { try { const u = new SpeechSynthesisUtterance(text); u.lang = lang; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e2) {} }
+}
+function stopSpeaking() { try { glasSpune && glasSpune.opreste(); speechSynthesis.cancel(); } catch (e) {} }
 function startVoice() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toast(t('Browserul nu are recunoaștere vocală. Scrie comanda în căsuță (sau folosește Chrome).'), 5000); $('#voiceText').focus(); return; }
   if (voiceRec) { voiceRec.stop(); return; }
+  stopSpeaking(); // să nu se audă pe sine
   const rec = new SR(); voiceRec = rec;
   rec.lang = { ro: 'ro-RO', en: 'en-US', ru: 'ru-RU', fr: 'fr-FR', de: 'de-DE' }[LANG] || 'ro-RO'; rec.interimResults = true; rec.maxAlternatives = 1;
   $('#voiceMic').classList.add('on'); $('#voiceMic').textContent = '⏺ ' + t('Ascult… (atinge ca să oprești)');
@@ -3013,6 +3024,8 @@ function useProduct(p, room, win) {
 $('#shopBtn').addEventListener('click', () => { renderShops(); openModal('#mShop'); });
 
 $('#voiceBtn').addEventListener('click', () => { openModal('#mVoice'); });
+$('#voiceReply').checked = voiceReplyOn();
+$('#voiceReply').addEventListener('change', (e) => { try { localStorage.setItem('planora-voce-raspuns', e.target.checked ? '1' : '0'); } catch (er) {} if (!e.target.checked) stopSpeaking(); });
 $('#voiceMic').addEventListener('click', startVoice);
 $('#voiceGo').addEventListener('click', () => runVoice($('#voiceText').value));
 $('#voiceText').addEventListener('keydown', (e) => { if (e.key === 'Enter') runVoice($('#voiceText').value); });
