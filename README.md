@@ -63,6 +63,20 @@ Fila **Video AI 4K** generează clipuri AI și le pune direct în Materiale. Toa
 - **Regizor AI (gratuit cu Groq):** scrii câteva fraze, primești 3–10 scene cu prompt complet și mișcare de cameră. Le generezi aici sau copiezi prompturile în site-uri cu credite gratuite (ex. Digen AI, care nu are API) și încarci clipurile înapoi.
 - Pe calculator: `tools/ai_video_4k.py` (`gen`, `upscale`, `join`), cu `FAL_KEY` în mediu.
 
+## Voce: Glas Studio (studio audio în română)
+
+Fila **Voce** (și separat la `/voce/`) este un studio audio original, cu instrumentele unui site ca ElevenLabs, în română, care rulează în browser:
+
+- **Text în voce:** Piper, vocea românească „Mihai” (CC0, folosire comercială liberă), plus voci CC0/domeniu public în engleză, germană, spaniolă, italiană, franceză, rusă, ucraineană și maghiară. Fără cheie; prima dată descarcă vocea (~63 MB) de pe huggingface.co și o păstrează în browser. Viteză, expresivitate, pauze, „stiluri” (ton grav/tânăr), texte lungi pe paragrafe, WAV.
+- **Schimbă vocea:** mai gravă/subțire (WSOLA, fără schimbarea vitezei), copil, uriaș, robot, extraterestru, telefon, radio, sală, peșteră, ecou; „Citit de AI” = transcriere Groq + citire Piper.
+- **Clonare voce:** doar cu acord: fraza de acord înregistrată, mostra curățată și fișa acordului. Clonarea se face în ElevenLabs (plătit) sau cu OpenVoice V2 (MIT) local; XTTS/F5 sunt necomerciale.
+- **Dublaj:** Groq Whisper → traducere Groq (`openai/gpt-oss-120b`) → Piper, pus la momentele originale, cu fundalul original opțional.
+- **Transcriere:** Groq Whisper (TXT, SRT) sau dictare live din browser.
+- **Efecte sonore** sintetizate (ploaie, vânt, valuri, foc, pârâu, tunet, whoosh, zgomot roz/maro…) și căutare Openverse cu licențe comerciale.
+- **Curăță vocea:** filtre, scoate bâzâitul de 50 Hz, poartă de zgomot, compresor, normalizare.
+- Cheia Groq e aceeași ca în Cadru (`cadru-groq-key`, doar în localStorage). Butonul **＋ În video (Cadru)** pune sunetul pe pista Voce (`window.cadruAddVoice`).
+- Biblioteci în `voce/vendor/`: onnxruntime-web 1.18 (MIT), piper-phonemize + espeak-ng (GPL-3, sursa: github.com/espeak-ng/espeak-ng). Pentru agenți: `window.glas`.
+
 ## Muzică (generator de muzică instrumentală)
 
 Fila **Muzică** (și separat la `/muzica/`, instalabilă pe telefon ca aplicație) compune muzică direct în browser, fără cont:
