@@ -467,6 +467,11 @@ td.w{color:var(--muted);white-space:nowrap}
         <div class="chips" id="voiceMode" role="group" aria-label="Voce">
           <button class="chip" data-v="none" aria-pressed="true">Fără voce</button>
           <button class="chip" data-v="mine" aria-pressed="false">Înregistrarea mea</button>
+          <button class="chip" data-v="glas" aria-pressed="false">🗣️ Voce Glas (gratuit)</button>
+        </div>
+        <div id="glasWrap" hidden>
+          <label class="f">Vocea care citește scenele<select id="glasVoce"></select></label>
+          <p class="note" style="margin:0 0 8px">Glas citește fiecare scenă în română și o pune pe pista Voce; scena durează cât vorbirea. Cu „Subtitrări” pornite primești și subtitrări karaoke. Prima dată descarcă vocea (~63 MB). Voci noi îți faci în fila <a href="#voce">Voce</a> → 💾 Salvează.</p>
         </div>
         <label class="f" id="voiceFileWrap" hidden>Fișierul cu vocea ta<select id="voiceFile"></select></label>
         <p class="note" id="voiceNote" style="margin:0">Înregistrează-te citind scenariul (pe telefon merge perfect), apoi încarcă fișierul în Montaj → Materiale.</p>
@@ -1787,7 +1792,29 @@ $('#btnSplitLocal').onclick = () => { scenes = splitLocal(scriptEl.value); rende
 function audioOptions(sel, cur, empty){ const list = S.media.filter(m => m.kind === 'audio'); sel.innerHTML = (list.length ? '' : `<option value="">${empty}</option>`) + list.map(m => `<option value="${m.id}" ${m.id === cur ? 'selected' : ''}>${esc(m.name)}</option>`).join(''); }
 function refreshPickers(){ audioOptions($('#voiceFile'), S.audio.voce, 'Încarcă întâi un fișier audio în Montaj'); audioOptions($('#musicFile'), S.audio.muzica, 'Încarcă întâi o melodie în Montaj'); renderTBgOptions(); renderSummary(); }
 $('#voiceMode').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; W8.voice = b.dataset.v;
-  $('#voiceMode').querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#voiceFileWrap').hidden = W8.voice !== 'mine'; renderSummary(); });
+  $('#voiceMode').querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#voiceFileWrap').hidden = W8.voice !== 'mine'; $('#glasWrap').hidden = W8.voice !== 'glas'; if (W8.voice === 'glas') glasVoci(); renderSummary(); });
+// vocile Glas: Mihai + „Vocile mele” salvate în fila Voce (același localStorage)
+const GLAS_IMPLICIT = { 'Mihai – narator (grav)': { voce:'ro_RO-mihai-medium', stil:'-3', viteza:0.95, pauza:0.45 }, 'Mihai – natural': { voce:'ro_RO-mihai-medium', stil:'0', viteza:1, pauza:0.35 } };
+function glasLista(){ let m = {}; try { m = JSON.parse(localStorage.getItem('glas-voci-mele')) || {}; } catch(e){} return { ...m, ...GLAS_IMPLICIT }; }
+$('#glasVoce').onchange = () => renderSummary();
+function glasVoci(){ const cur = $('#glasVoce').value; $('#glasVoce').innerHTML = Object.keys(glasLista()).map(n => `<option ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join(''); }
+// citește fiecare scenă cu Glas (voce/sunet.js); scenele se lungesc cât vorbirea; întoarce pista și subtitrările
+async function glasScene(list, offset, onProg){
+  const { genereazaVoce, wav } = await import('./voce/sunet.js');
+  const o = glasLista()[$('#glasVoce').value] || GLAS_IMPLICIT['Mihai – narator (grav)'];
+  const set = { variatie:o.variatie ?? 1, pauza:o.pauza ?? 0.35, ton:+(o.stil || 0), timbru:o.timbru || '', spatiu:o.spatiu || '', viteza:1 / (o.viteza || 1) };
+  const bucati = []; let sr = 22050;
+  for (let i = 0; i < list.length; i++){
+    onProg(i, list.length);
+    const r = await genereazaVoce(list[i].text, o.voce || 'ro_RO-mihai-medium', set, (f, t) => onProg(i + f, list.length, t));
+    sr = r.sr; bucati.push(r); list[i].dur = Math.max(2, Math.ceil((r.pcm.length / sr + 0.6) * 10) / 10);
+  }
+  const tot = offset + list.reduce((a, s) => a + s.dur, 0), pcm = new Float32Array(Math.ceil(tot * sr)), subs = []; let t = offset;
+  bucati.forEach((r, i) => { pcm.set(r.pcm.subarray(0, Math.min(r.pcm.length, pcm.length - Math.round((t + 0.2) * sr))), Math.round((t + 0.2) * sr));
+    for (const s of r.subs) subs.push({ ...s, t0:s.t0 + t + 0.2, t1:s.t1 + t + 0.2, words:s.words.map(w => ({ ...w, t0:w.t0 + t + 0.2, t1:w.t1 + t + 0.2 })) });
+    t += list[i].dur; });
+  return { blob: wav(pcm, sr), subs };
+}
 $('#voiceFile').onchange = renderSummary;
 const AVC = ['#3d6fd8','#c4407a','#2f9a6a','#c87a1e','#7a52c9','#2a8fa8'];
 function renderVoices(){
@@ -1861,7 +1888,7 @@ function renderSummary(){
   const len = sc.reduce((a, s) => a + s.dur, 0) + ($('#vTitle').value.trim() ? 3 : 0);
   const vm = media($('#voiceFile').value); const mm = media($('#musicFile').value);
   const row = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
-  $('#sumList').innerHTML = row('Fundal', esc((BGS.find(b => b[0] === W8.bg) || [, ''])[1])) + row('Voce', W8.voice === 'mine' ? (vm ? esc(vm.name) : 'lipsește fișierul') : 'Fără')
+  $('#sumList').innerHTML = row('Fundal', esc((BGS.find(b => b[0] === W8.bg) || [, ''])[1])) + row('Voce', W8.voice === 'mine' ? (vm ? esc(vm.name) : 'lipsește fișierul') : W8.voice === 'glas' ? 'Glas: ' + esc($('#glasVoce').value || 'Mihai') : 'Fără')
     + row('Subtitrări', $('#optSubs').checked ? $('#sstyle').selectedOptions[0].textContent : 'Oprite') + row('Grafică animată', $('#optAnim').checked ? 'Pornită' : 'Oprită')
     + row('Imagini', $('#optImg').checked ? 'Automate' : 'Fundalul ales') + row('Muzică', $('#optMusic').checked ? (mm ? esc(mm.name) : 'alege o melodie') : 'Fără') + row('Format', S.format) + row('Scene', sc.length) + row('Durată', fmt(len));
   $('#btnToEditor').disabled = !sc.length;
@@ -1879,13 +1906,21 @@ $('#btnToEditor').onclick = async () => {
     catch(err){ imgs = null; note.textContent = err.message === 'limita' ? 'Openverse a limitat căutările pentru moment. Am folosit fundalurile desenate; încearcă din nou peste câteva minute.' : inFrame ? 'Imaginile automate merg pe site-ul de pe GitHub (igorturcanu.github.io/cadru-studio). Aici am folosit fundalurile desenate.' : `Nu am putut ajunge la sursele de poze (${err.message}). Verifică internetul și încearcă din nou.`; toast(note.textContent); }
     btn.disabled = false;
   }
+  let glas = null;
+  if (W8.voice === 'glas'){
+    btn.disabled = true;
+    try { glas = await glasScene(scenes, title ? 3 : 0, (k, n, m) => { note.textContent = m && /Descarc/.test(m) ? m : `Glas citește scena ${Math.min(n, Math.floor(k) + 1)} din ${n}…`; }); }
+    catch(err){ glas = null; note.textContent = 'Vocea Glas nu a mers: ' + err.message + '. Am făcut video-ul fără voce.'; toast(note.textContent); }
+    btn.disabled = false;
+  }
   S.clips = [];
   if (title) S.clips.push(newCard({ dur:3, text:title, style:'titlu', pos:'mijloc', bg:W8.bg, anim }));
   scenes.forEach((s, i) => { const m = imgs && imgs[i];
-    const c = newCard({ dur:s.dur, text:subs ? s.text : '', style:st, pos:st === 'titlu' ? 'mijloc' : 'jos', bg:W8.bg, anim });
+    const c = newCard({ dur:s.dur, text:subs && !glas ? s.text : '', style:st, pos:st === 'titlu' ? 'mijloc' : 'jos', bg:W8.bg, anim });
     if (m){ c.kind = 'image'; c.mediaId = m.id; c.zoom = true; }
     S.clips.push(c); });
   S.audio.voce = W8.voice === 'mine' ? ($('#voiceFile').value || null) : null;
+  if (glas){ const m = makeMedia(glas.blob, 'audio', 'voce-glas.wav'); S.audio.voce = m.id; S.subs = subs ? rânduriScurte(glas.subs) : []; S.subsOn = subs; }
   S.audio.muzica = $('#optMusic').checked ? ($('#musicFile').value || null) : null;
   if (S.audio.voce && S.audio.voce === S.audio.muzica) S.audio.muzica = null;
   const mm = media(S.audio.muzica); if (mm && mm.credit) credits.push(mm.credit);
@@ -3379,7 +3414,9 @@ const VIEWS = ['creeaza','agenti','montaj','scenarii','miniaturi','proiecte','vi
 /* puntea cu generatorul de muzică (muzica/index.html, același domeniu) */
 window.cadruAddAudio = (blob, name) => { const m = makeMedia(blob, 'audio', name); S.audio.muzica = m.id; renderMedia(); renderTimeline(); refreshPickers(); toast('Muzica „' + name + '” e în Materiale și e setată ca fundal.'); };
 window.cadruVideoDuration = () => total();
-window.cadruAddVoice = (blob, name) => { const m = makeMedia(blob, 'audio', name); S.audio.voce = m.id; renderMedia(); renderTimeline(); refreshPickers(); toast('Vocea „' + name + '” e în Materiale și e setată ca voce a clipului.'); };
+window.cadruAddVoice = (blob, name, subs) => { const m = makeMedia(blob, 'audio', name); S.audio.voce = m.id;
+  if (subs && subs.length){ S.subs = rânduriScurte(subs); S.subsOn = true; }
+  renderMedia(); renderTimeline(); refreshPickers(); toast('Vocea „' + name + '” e în Materiale și e setată ca voce a clipului' + (subs && subs.length ? ', cu subtitrări karaoke.' : '.')); };
 // pentru agenți și teste: starea montajului și operațiile Asistentului de montaj
 window.cadruMontaj = { S, op: montajOp, asistent, dur, startOf, renderInspector, setT: v => { T = v; } };
 function route(){ const v = (location.hash || '#creeaza').slice(1); const name = VIEWS.includes(v) ? v : 'creeaza';
