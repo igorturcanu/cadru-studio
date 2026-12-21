@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101418">
+<meta name="description" content="Glas Studio: voce din text în română, schimbare de voce, dublaj, transcriere, efecte sonore și curățare audio, direct în browser.">
+<title>Glas Studio</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="#acasa"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 16h3M10 10v12M15 5v22M20 9v14M25 13v6M29 16h-1" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg><b>Glas</b> Studio</a>
+  <button class="meniu" id="btnMeniu" aria-label="Meniu">☰</button>
+</header>
+
+<nav id="nav">
+  <a href="#acasa" data-v="acasa">🏠 Acasă</a>
+  <span class="grup">Voce</span>
+  <a href="#tts" data-v="tts">🗣️ Text în voce</a>
+  <a href="#schimba" data-v="schimba">🎭 Schimbă vocea</a>
+  <a href="#clonare" data-v="clonare">🧬 Clonare voce</a>
+  <a href="#dublaj" data-v="dublaj">🌍 Dublaj și traducere</a>
+  <span class="grup">Audio</span>
+  <a href="#transcriere" data-v="transcriere">📝 Transcriere</a>
+  <a href="#efecte" data-v="efecte">💥 Efecte sonore</a>
+  <a href="#curata" data-v="curata">🧹 Curăță vocea</a>
+  <a href="../muzica/" target="_top">🎵 Muzică ↗</a>
+  <span class="grup">Al tău</span>
+  <a href="#istoric" data-v="istoric">🗂️ Istoric <span id="nrIstoric" class="pill">0</span></a>
+  <a href="#setari" data-v="setari">⚙️ Setări</a>
+  <a href="#ghid" data-v="ghid">❓ Ghid</a>
+</nav>
+
+<main>
+<!-- ACASĂ -->
+<section class="view" id="v-acasa">
+  <h1>Studio audio în limba română</h1>
+  <p class="lead">Scrii un text și îl auzi rostit, schimbi o voce, traduci un clip în altă limbă, transformi vorbirea în text și faci efecte sonore. Totul rulează în browserul tău: fișierele nu pleacă nicăieri, decât dacă folosești transcrierea cu cheia ta Groq.</p>
+  <div class="carduri">
+    <a class="card" href="#tts"><b>🗣️ Text în voce</b><span>Voce românească naturală, descărcabilă WAV. Fără cheie, gratuit.</span><em class="ok">gratuit</em></a>
+    <a class="card" href="#schimba"><b>🎭 Schimbă vocea</b><span>Mai gravă, mai subțire, robot, telefon, peșteră sau altă voce citită de AI.</span><em class="ok">gratuit</em></a>
+    <a class="card" href="#clonare"><b>🧬 Clonare voce</b><span>Doar cu acordul persoanei. Înregistrezi acordul și mostra, apoi alegi unde o clonezi.</span><em class="partial">ghidat</em></a>
+    <a class="card" href="#dublaj"><b>🌍 Dublaj</b><span>Clipul tău în română, engleză, germană, spaniolă și alte limbi.</span><em class="key">cheie Groq gratuită</em></a>
+    <a class="card" href="#transcriere"><b>📝 Transcriere</b><span>Vorbire în text și subtitrări SRT, din fișier sau de la microfon.</span><em class="key">cheie Groq / microfon gratuit</em></a>
+    <a class="card" href="#efecte"><b>💥 Efecte sonore</b><span>Ploaie, vânt, valuri, foc, tunet, whoosh… generate pe loc, plus căutare în sunete libere.</span><em class="ok">gratuit</em></a>
+    <a class="card" href="#curata"><b>🧹 Curăță vocea</b><span>Scoate bâzâitul, zgomotul de fond și egalizează volumul.</span><em class="ok">gratuit</em></a>
+    <a class="card" href="../muzica/" target="_top"><b>🎵 Muzică</b><span>Generatorul de muzică instrumentală din Cadru Studio.</span><em class="ok">gratuit</em></a>
+  </div>
+  <h2>Ce merge gratuit și ce nu (spus cinstit)</h2>
+  <table class="cinstit">
+    <tr><th>Instrument</th><th>Cum îl facem aici</th><th>Limite</th></tr>
+    <tr><td>Text în voce</td><td>Piper, voce „Mihai” (licență CC0, folosire comercială liberă), rulează în browser</td><td>O singură voce românească de bărbat; prima dată descarcă ~63 MB</td></tr>
+    <tr><td>Schimbă vocea</td><td>Efecte în browser + „altă voce”: transcriere, apoi citire cu Piper</td><td>Nu e conversie AI de timbru ca la serviciile plătite</td></tr>
+    <tr><td>Clonare voce</td><td>Acord + mostră înregistrate aici; clonarea se face în ElevenLabs (plătit) sau local cu OpenVoice (MIT)</td><td>Nu se poate gratuit direct în browser</td></tr>
+    <tr><td>Dublaj</td><td>Groq Whisper (transcriere) + Groq (traducere) + Piper (voce)</td><td>Cheie Groq gratuită, cu limită pe zi; vocea nu e a vorbitorului original</td></tr>
+    <tr><td>Transcriere</td><td>Groq Whisper sau dictare live din browser (Chrome)</td><td>Dictarea live merge doar cu microfonul</td></tr>
+    <tr><td>Efecte sonore</td><td>Sintetizate în browser + căutare Openverse (doar licențe comerciale)</td><td>Nu „scrii orice și apare”: ai o listă de efecte</td></tr>
+    <tr><td>Curăță vocea</td><td>Filtre, poartă de zgomot, compresor, normalizare</td><td>Nu separă vocea de muzică</td></tr>
+    <tr><td>Agenți vocali (telefon)</td><td>—</td><td>Nu e inclus: cere server și costuri lunare</td></tr>
+  </table>
+</section>
+
+<!-- TEXT ÎN VOCE -->
+<section class="view" id="v-tts" hidden>
+  <h1>🗣️ Text în voce</h1>
+  <p class="lead">Scrie sau lipește textul, alege vocea și apasă <b>Generează</b>. Un rând gol între paragrafe face o pauză mai lungă. Merge și pentru texte lungi (capitole, cărți audio).</p>
+  <div class="dual">
+    <div>
+      <textarea id="ttsText" rows="10" maxlength="200000" placeholder="Bună ziua! Aceasta este vocea Glas Studio. Scrie aici orice text în limba română.">Bună ziua și bine ați venit! Aceasta este o voce românească generată direct în browser, fără abonament și fără cheie.</textarea>
+      <div class="info"><span id="ttsNr">0 caractere</span> · <span id="ttsTimp">~0 s</span></div>
+    </div>
+    <div class="panou">
+      <label>Voce <select id="ttsVoce"></select></label>
+      <label>Stil de voce <span class="h">(din aceeași voce, cu ton schimbat)</span>
+        <select id="ttsStil">
+          <option value="0">Natural</option>
+          <option value="-3">Grav, de narator</option>
+          <option value="-6">Foarte grav, de film</option>
+          <option value="3">Mai tânăr</option>
+          <option value="7">Desene animate</option>
+        </select></label>
+      <label>Viteză <output id="ttsVitezaV">1.00×</output><input type="range" id="ttsViteza" min="0.7" max="1.4" step="0.05" value="1"></label>
+      <label>Expresivitate <output id="ttsVarV">normală</output><input type="range" id="ttsVar" min="0.3" max="1.5" step="0.1" value="1"></label>
+      <label>Pauză între propoziții <output id="ttsPauzaV">0.35 s</output><input type="range" id="ttsPauza" min="0.1" max="1.2" step="0.05" value="0.35"></label>
+      <div class="rand">
+        <button class="primar" id="ttsGen">▶ Generează</button>
+        <button id="ttsDispozitiv" title="Citește cu vocea telefonului sau a calculatorului (nu se poate descărca)">Ascultă rapid</button>
+      </div>
+      <div class="progres" id="ttsProg" hidden><i></i><span></span></div>
+      <p class="h" id="ttsLic"></p>
+    </div>
+  </div>
+  <div id="ttsRez" class="rezultat"></div>
+</section>
+
+<!-- SCHIMBĂ VOCEA -->
+<section class="view" id="v-schimba" hidden>
+  <h1>🎭 Schimbă vocea</h1>
+  <p class="lead">Încarcă o înregistrare (sau înregistrează acum) și alege cum să sune. Ritmul și cuvintele rămân ale tale.</p>
+  <div class="sursa" data-sursa="sc"></div>
+  <h3>Alege efectul</h3>
+  <div class="efecte" id="scEfecte"></div>
+  <label class="inline">Intensitate <input type="range" id="scInt" min="0.3" max="1.5" step="0.1" value="1"></label>
+  <div class="rand"><button class="primar" id="scGen">▶ Aplică</button></div>
+  <div class="nota">
+    <b>Altă voce, complet:</b> „🤖 Citit de AI” transcrie ce spui (cheie Groq) și citește textul cu vocea aleasă. Pierzi intonația ta, dar sună ca altă persoană. Pentru a <i>păstra</i> intonația și a schimba doar timbrul ai nevoie de un serviciu de conversie (ElevenLabs Voice Changer, plătit) sau de OpenVoice rulat local (vezi Clonare voce).
+  </div>
+  <div id="scRez" class="rezultat"></div>
+</section>
+
+<!-- CLONARE -->
+<section class="view" id="v-clonare" hidden>
+  <h1>🧬 Clonare voce</h1>
+  <div class="avertisment">
+    <b>⚠️ Clonezi doar vocea ta sau a cuiva care și-a dat acordul.</b> Folosirea vocii unei persoane fără acordul ei poate încălca legea (dreptul la imagine și la voce, GDPR, fraudă) și regulile YouTube. Nu folosi o voce clonată pentru a păcăli pe cineva, pentru apeluri sau mesaje în numele altcuiva.
+  </div>
+  <ol class="pasi">
+    <li><h3>1. Acordul</h3>
+      <label>Numele persoanei a cărei voce o clonezi <input id="clNume" placeholder="ex. Igor Țurcanu"></label>
+      <label>Pentru ce o folosești <input id="clScop" placeholder="ex. narațiune pentru canalul meu de YouTube"></label>
+      <label class="check"><input type="checkbox" id="clEu"> Eu sunt această persoană sau am acordul ei, dat de bunăvoie, pentru scopul de mai sus.</label>
+      <p class="h">Persoana citește cu voce tare propoziția de mai jos. Înregistrarea rămâne dovada acordului.</p>
+      <blockquote id="clFraza"></blockquote>
+      <div class="sursa" data-sursa="clAcord" data-doar-mic="1"></div>
+    </li>
+    <li><h3>2. Mostra de voce</h3>
+      <p class="h">1–3 minute, cameră liniștită, telefonul la o palmă de gură. Citește textul de mai jos, natural.</p>
+      <blockquote class="lung">A fost odată, într-un sat de lângă munte, un om care asculta vântul în fiecare dimineață. Spunea că vântul îi aduce vești: când vine dinspre pădure, miroase a ploaie; când vine dinspre câmp, aduce căldură. Copiii râdeau de el, dar într-o zi de vară, când cerul era senin, bătrânul a strâns fânul în grabă. Seara a venit furtuna. De atunci, toți au învățat să asculte și ei vântul. Unu, doi, trei, patru, cinci, șase, șapte, opt, nouă, zece. Întrebarea e simplă: ce auzi tu când e liniște?</blockquote>
+      <div class="sursa" data-sursa="clMostra"></div>
+    </li>
+    <li><h3>3. Pachetul de clonare</h3>
+      <button class="primar" id="clPachet">⬇ Descarcă acordul și mostra</button>
+      <p class="h">Primești: mostra curățată (WAV), înregistrarea acordului (WAV) și fișa acordului (TXT, cu data).</p>
+    </li>
+    <li><h3>4. Unde o clonezi</h3>
+      <table class="cinstit">
+        <tr><th>Variantă</th><th>Cost</th><th>Română</th><th>Folosire comercială</th></tr>
+        <tr><td><b>ElevenLabs</b> – Instant Voice Clone (încarci mostra + bifezi acordul)</td><td>abonament plătit (Starter în sus)</td><td>da, bună</td><td>da, pe planurile plătite</td></tr>
+        <tr><td><b>OpenVoice V2</b> (MIT) – „tone converter”: ia vocea generată aici cu Piper și îi pune timbrul din mostră</td><td>gratuit, pe calculator cu placă video sau Google Colab</td><td>da, prin Piper (timbrul se transferă indiferent de limbă)</td><td>da (licență MIT)</td></tr>
+        <tr><td>XTTS-v2, F5-TTS</td><td>gratuit</td><td>XTTS nu are română</td><td><b>nu</b> – licențe necomerciale, nu le folosi pe canal monetizat</td></tr>
+      </table>
+    </li>
+  </ol>
+</section>
+
+<!-- DUBLAJ -->
+<section class="view" id="v-dublaj" hidden>
+  <h1>🌍 Dublaj și traducere</h1>
+  <p class="lead">Încarcă un clip sau un fișier audio. Glas îl transcrie, îl traduce și îl citește în limba aleasă, la aceleași momente ca originalul.</p>
+  <div class="nevoie-cheie"></div>
+  <div class="sursa" data-sursa="db" data-video="1"></div>
+  <div class="rand">
+    <label>Limba originală <select id="dbDin"><option value="">detectează singur</option></select></label>
+    <label>Tradu în <select id="dbIn"></select></label>
+    <label>Fundalul original <select id="dbFundal"><option value="0">scos</option><option value="0.12" selected>încet (12%)</option><option value="0.25">mediu (25%)</option></select></label>
+  </div>
+  <div class="rand"><button class="primar" id="dbGen">▶ Fă dublajul</button></div>
+  <div class="progres" id="dbProg" hidden><i></i><span></span></div>
+  <details><summary>Textul tradus (îl poți corecta și apoi apeși „Citește din nou”)</summary>
+    <textarea id="dbText" rows="10"></textarea>
+    <button id="dbRecit">↻ Citește din nou textul corectat</button>
+  </details>
+  <div id="dbRez" class="rezultat"></div>
+  <p class="h">Fundalul original păstrează și vocea originală, mai încet. Pentru clip: pui pista nouă peste video în Cadru Studio → Montaj (pista „Voce”).</p>
+</section>
+
+<!-- TRANSCRIERE -->
+<section class="view" id="v-transcriere" hidden>
+  <h1>📝 Transcriere</h1>
+  <p class="lead">Din fișier (orice limbă, cu subtitrări SRT) sau dictare live de la microfon.</p>
+  <div class="dual">
+    <div class="panou">
+      <h3>Din fișier</h3>
+      <div class="nevoie-cheie"></div>
+      <div class="sursa" data-sursa="tr" data-video="1"></div>
+      <label>Limba <select id="trLimba"><option value="ro">română</option><option value="">detectează singur</option></select></label>
+      <button class="primar" id="trGen">▶ Transcrie</button>
+      <div class="progres" id="trProg" hidden><i></i><span></span></div>
+    </div>
+    <div class="panou">
+      <h3>Dictare live (gratuit)</h3>
+      <p class="h">Merge în Chrome și Edge. Vorbești, textul apare mai jos. Browserul trimite sunetul la serviciul lui de recunoaștere.</p>
+      <button id="trLive">🎙️ Pornește dictarea</button>
+    </div>
+  </div>
+  <textarea id="trText" rows="12" placeholder="Textul apare aici."></textarea>
+  <div class="rand">
+    <button id="trCopiaza">📋 Copiază</button>
+    <button id="trTxt">⬇ TXT</button>
+    <button id="trSrt">⬇ Subtitrări SRT</button>
+    <button id="trCiteste">🗣️ Citește textul cu Glas</button>
+  </div>
+</section>
+
+<!-- EFECTE -->
+<section class="view" id="v-efecte" hidden>
+  <h1>💥 Efecte sonore</h1>
+  <p class="lead">Apasă un efect ca să-l generezi. Fiecare apăsare dă o variantă nouă. Sunt create de la zero în browser, deci sunt ale tale, fără licență de respectat.</p>
+  <label class="inline">Durată <output id="sfxDurV">8 s</output><input type="range" id="sfxDur" min="1" max="60" step="1" value="8"></label>
+  <div class="efecte" id="sfxLista"></div>
+  <div id="sfxRez" class="rezultat"></div>
+  <h2>Caută în sunete libere</h2>
+  <p class="h">Căutare în Openverse (Freesound, Jamendo, Wikimedia), doar licențe care permit folosirea comercială. Scrie în engleză: „door creak”, „thunder”, „birds”.</p>
+  <div class="rand"><input id="sfxQ" placeholder="ex. thunder storm"><button id="sfxCauta">🔎 Caută</button></div>
+  <div id="sfxGasite" class="lista"></div>
+</section>
+
+<!-- CURĂȚĂ -->
+<section class="view" id="v-curata" hidden>
+  <h1>🧹 Curăță vocea</h1>
+  <p class="lead">Pentru înregistrări făcute cu telefonul: scoate bâzâitul și vuietul de jos, coboară zgomotul de fond din pauze și aduce vocea la un volum egal.</p>
+  <div class="sursa" data-sursa="cu" data-video="1"></div>
+  <label class="inline">Cât de tare curăț <select id="cuNivel"><option value="0.5">puțin</option><option value="1" selected>normal</option><option value="1.6">tare</option></select></label>
+  <label class="check"><input type="checkbox" id="cuHum" checked> Scoate bâzâitul de la priză (50 Hz)</label>
+  <div class="rand"><button class="primar" id="cuGen">▶ Curăță</button></div>
+  <div id="cuRez" class="rezultat"></div>
+  <p class="h">Nu separă vocea de muzică. Pentru asta, gratuit pe calculator: Ultimate Vocal Remover (UVR) sau Demucs.</p>
+</section>
+
+<!-- ISTORIC -->
+<section class="view" id="v-istoric" hidden>
+  <h1>🗂️ Istoric</h1>
+  <p class="lead">Tot ce ai generat de când ai deschis pagina. Descarcă ce vrei să păstrezi: la închiderea paginii lista se golește.</p>
+  <div id="istoric" class="rezultat"></div>
+</section>
+
+<!-- SETĂRI -->
+<section class="view" id="v-setari" hidden>
+  <h1>⚙️ Setări</h1>
+  <div class="panou">
+    <h3>Cheia Groq (pentru transcriere, dublaj și „Citit de AI”)</h3>
+    <ol class="h">
+      <li>Intră pe <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> și fă-ți cont gratuit (cu Google).</li>
+      <li>Apasă „Create API Key”, copiază cheia (începe cu <code>gsk_</code>).</li>
+      <li>Lipește-o aici și apasă Salvează.</li>
+    </ol>
+    <div class="rand"><input id="stCheie" type="password" placeholder="gsk_…" autocomplete="off"><button class="primar" id="stSalv">Salvează</button><button id="stSterge">Șterge</button></div>
+    <p class="h">Dacă ai pus deja cheia Groq în Cadru Studio, e aceeași și apare aici singură.</p>
+    <p class="h">🔒 Cheia rămâne doar în acest browser (localStorage). Nu e pusă în site și nu o vede nimeni altcineva. Pe un calculator străin, apasă Șterge la final.</p>
+    <details><summary>Modele (avansat)</summary>
+      <label>Transcriere <input id="stModT" value="whisper-large-v3-turbo"></label>
+      <label>Traducere <input id="stModL" value="openai/gpt-oss-120b"></label>
+      <p class="h">Dacă Groq retrage un model, pui aici numele nou din <a href="https://console.groq.com/docs/models" target="_blank" rel="noopener">lista lor</a>.</p>
+    </details>
+  </div>
+  <div class="panou">
+    <h3>Vocile descărcate</h3>
+    <p class="h">Vocile se păstrează în browser ca să nu le descarci a doua oară (~63 MB fiecare).</p>
+    <div id="stVoci"></div>
+    <button id="stStergeVoci">Șterge vocile descărcate</button>
+  </div>
+</section>
+
+<!-- GHID -->
+<section class="view" id="v-ghid" hidden>
+  <h1>❓ Ghid</h1>
+  <dl class="ghid">
+    <dt>▶ Generează</dt><dd>Transformă textul în voce. Prima dată descarcă vocea (~63 MB, o singură dată), apoi merge și fără internet. Rezultatul apare dedesubt: îl asculți, îl descarci sau îl trimiți în Cadru.</dd>
+    <dt>Ascultă rapid</dt><dd>Citește imediat cu vocea telefonului sau a calculatorului. E doar pentru verificat textul: sunetul ăsta nu se poate descărca.</dd>
+    <dt>Stil de voce</dt><dd>Aceeași voce, cu tonul coborât sau ridicat: „Grav, de narator” e bun pentru documentare și povești.</dd>
+    <dt>Viteză / Expresivitate / Pauză</dt><dd>Viteza mică = vorbește mai rar. Expresivitatea mare = intonație mai vie, dar uneori mai puțin curată. Pauza = liniștea dintre propoziții.</dd>
+    <dt>📁 Alege fișier / 🎙️ Înregistrează</dt><dd>Peste tot unde lucrezi cu un sunet existent: încarci un fișier audio sau video (MP3, WAV, M4A, MP4…) sau înregistrezi cu microfonul. Apasă din nou ca să oprești înregistrarea.</dd>
+    <dt>⬇ WAV</dt><dd>Descarcă sunetul în calitate maximă. WAV merge în orice program de montaj și pe YouTube.</dd>
+    <dt>＋ În video (Cadru)</dt><dd>Apare când deschizi Glas din Cadru Studio (fila Voce). Pune sunetul direct în Materiale, ca voce a clipului.</dd>
+    <dt>🧬 Clonare voce</dt><dd>Pregătește acordul și mostra. Clonarea propriu-zisă se face în alt serviciu, pentru că nu există încă o variantă gratuită, bună în română, care să ruleze în browser.</dd>
+    <dt>🌍 Dublaj</dt><dd>Ai nevoie de cheia Groq (gratuită). Pașii: transcriere → traducere → voce. Poți corecta traducerea și apăsa „Citește din nou”.</dd>
+    <dt>📝 Transcriere</dt><dd>Fișierele lungi sunt tăiate singure în bucăți de 10 minute. „Subtitrări SRT” se încarcă direct pe YouTube.</dd>
+    <dt>💥 Efecte sonore</dt><dd>Alegi durata, apeși un efect. Fiecare apăsare = altă variantă. Pentru sunete reale (ușă, păsări), folosește căutarea; la folosire, pune numele autorului în descrierea clipului.</dd>
+    <dt>🧹 Curăță vocea</dt><dd>Bun pentru voce înregistrată cu telefonul. Dacă vocea sună „înfundată”, alege „puțin”.</dd>
+  </dl>
+  <h2>Surse și licențe</h2>
+  <p class="h">Voci: Piper (OHF-Voice / rhasspy), voce „Mihai” CC0; licența fiecărei voci e afișată când o alegi. Motor: onnxruntime-web (MIT), piper-phonemize + espeak-ng (GPL-3, sursa la github.com/espeak-ng/espeak-ng). Transcriere și traducere: Groq, cu cheia ta. Sunete: Openverse. Sunetul generat de tine îl poți folosi și pe canale monetizate.</p>
+</section>
+</main>
+
+<div class="toast" id="toast" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

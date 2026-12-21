@@ -323,6 +323,7 @@ td.w{color:var(--muted);white-space:nowrap}
       <a href="#publica" data-view="publica">Publică</a>
       <a href="#videoai" data-view="videoai">Video AI 4K</a>
       <a href="#muzica" data-view="muzica">Muzică</a>
+      <a href="#voce" data-view="voce">Voce</a>
       <a href="#ai" data-view="ai">AI Personal</a>
       <a href="#ghid" data-view="ghid">Ghid</a>
     </nav>
@@ -698,6 +699,12 @@ td.w{color:var(--muted);white-space:nowrap}
 <main class="view wrap" id="v-muzica" hidden>
   <p class="note" style="margin:0 0 8px">Generator de muzică instrumentală: 119 stiluri, 62 de instrumente, natură și frecvențe. Apasă „＋ În video (Cadru)” și melodia intră în Materiale, ca muzică de fundal a proiectului. <a href="muzica/" target="_blank" rel="noopener">Deschide separat</a></p>
   <iframe id="muzFrame" title="Generator de muzică" style="width:100%;height:calc(100vh - 150px);min-height:560px;border:1px solid var(--line,#333);border-radius:10px;background:#12141c" loading="lazy"></iframe>
+</main>
+
+<!-- VOCE: Glas Studio din voce/index.html, încărcat la prima deschidere -->
+<main class="view wrap" id="v-voce" hidden>
+  <p class="note" style="margin:0 0 8px">Glas Studio: text în voce românească, schimbare de voce, dublaj, transcriere, efecte sonore și curățarea vocii. Apasă „＋ În video (Cadru)” și sunetul intră în Materiale, ca voce a clipului. <a href="voce/" target="_blank" rel="noopener">Deschide separat</a></p>
+  <iframe id="voceFrame" title="Glas Studio" allow="microphone; clipboard-write" style="width:100%;height:calc(100vh - 150px);min-height:560px;border:1px solid var(--line,#333);border-radius:10px;background:#101418" loading="lazy"></iframe>
 </main>
 
 <!-- AI PERSONAL -->
@@ -3368,15 +3375,16 @@ document.getElementById('v-galerie').addEventListener('click', e => { const t = 
 });
 
 /* ---------- routing ---------- */
-const VIEWS = ['creeaza','agenti','montaj','scenarii','miniaturi','proiecte','videoclipuri','galerie','publica','videoai','muzica','ai','ghid'];
+const VIEWS = ['creeaza','agenti','montaj','scenarii','miniaturi','proiecte','videoclipuri','galerie','publica','videoai','muzica','voce','ai','ghid'];
 /* puntea cu generatorul de muzică (muzica/index.html, același domeniu) */
 window.cadruAddAudio = (blob, name) => { const m = makeMedia(blob, 'audio', name); S.audio.muzica = m.id; renderMedia(); renderTimeline(); refreshPickers(); toast('Muzica „' + name + '” e în Materiale și e setată ca fundal.'); };
 window.cadruVideoDuration = () => total();
+window.cadruAddVoice = (blob, name) => { const m = makeMedia(blob, 'audio', name); S.audio.voce = m.id; renderMedia(); renderTimeline(); refreshPickers(); toast('Vocea „' + name + '” e în Materiale și e setată ca voce a clipului.'); };
 // pentru agenți și teste: starea montajului și operațiile Asistentului de montaj
 window.cadruMontaj = { S, op: montajOp, asistent, dur, startOf, renderInspector, setT: v => { T = v; } };
 function route(){ const v = (location.hash || '#creeaza').slice(1); const name = VIEWS.includes(v) ? v : 'creeaza';
   for (const n of VIEWS) $('#v-' + n).hidden = n !== name;
-  if (name === 'miniaturi') drawThumb(); if (name === 'proiecte') renderProjects(); if (name === 'videoclipuri') renderVideos(); if (name === 'galerie') galRender(); if (name === 'creeaza') renderVoices(); if (name === 'agenti') agRender(); if (name === 'muzica' && !$('#muzFrame').src) $('#muzFrame').src = 'muzica/index.html';
+  if (name === 'miniaturi') drawThumb(); if (name === 'proiecte') renderProjects(); if (name === 'videoclipuri') renderVideos(); if (name === 'galerie') galRender(); if (name === 'creeaza') renderVoices(); if (name === 'agenti') agRender(); if (name === 'muzica' && !$('#muzFrame').src) $('#muzFrame').src = 'muzica/index.html'; if (name === 'voce' && !$('#voceFrame').src) $('#voceFrame').src = 'voce/index.html';
   document.querySelectorAll('nav.tabs a').forEach(a => { if (a.dataset.view === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (name !== 'montaj') stop(); }
 addEventListener('hashchange', route);
