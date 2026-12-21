@@ -68,10 +68,18 @@
   <p class="lead">Scrie sau lipește textul, alege vocea și apasă <b>Generează</b>. Un rând gol între paragrafe face o pauză mai lungă. Merge și pentru texte lungi (capitole, cărți audio).</p>
   <div class="dual">
     <div>
+      <div class="rand" style="margin-top:0">
+        <label>Pornește de la un șablon <select id="ttsSablon"><option value="">— alege —</option></select></label>
+      </div>
       <textarea id="ttsText" rows="10" maxlength="200000" placeholder="Bună ziua! Aceasta este vocea Glas Studio. Scrie aici orice text în limba română.">Bună ziua și bine ați venit! Aceasta este o voce românească generată direct în browser, fără abonament și fără cheie.</textarea>
       <div class="info"><span id="ttsNr">0 caractere</span> · <span id="ttsTimp">~0 s</span></div>
     </div>
     <div class="panou">
+      <div class="rand" style="margin-top:0">
+        <label>Vocile mele <select id="ttsMele"><option value="">— nicio voce salvată —</option></select></label>
+        <button type="button" id="ttsSalveaza" title="Păstrează setările de mai jos sub un nume, ca să le folosești la un clic">💾 Salvează</button>
+        <button type="button" id="ttsStergeMea" title="Șterge vocea salvată aleasă">🗑</button>
+      </div>
       <label>Voce <select id="ttsVoce"></select></label>
       <label>Stil de voce <span class="h">(din aceeași voce, cu ton schimbat)</span>
         <select id="ttsStil">
@@ -81,6 +89,10 @@
           <option value="3">Mai tânăr</option>
           <option value="7">Desene animate</option>
         </select></label>
+      <div class="rand" style="margin:0 0 10px">
+        <label>Timbru <select id="ttsTimbru"><option value="">natural</option><option value="cald">cald (mai plin)</option><option value="clar">clar (mai luminos)</option><option value="radio">de radio</option></select></label>
+        <label>Spațiu <select id="ttsSpatiu"><option value="">studio (uscat)</option><option value="camera">cameră</option><option value="sala">sală mare</option></select></label>
+      </div>
       <label>Viteză <output id="ttsVitezaV">1.00×</output><input type="range" id="ttsViteza" min="0.7" max="1.4" step="0.05" value="1"></label>
       <label>Expresivitate <output id="ttsVarV">normală</output><input type="range" id="ttsVar" min="0.3" max="1.5" step="0.1" value="1"></label>
       <label>Pauză între propoziții <output id="ttsPauzaV">0.35 s</output><input type="range" id="ttsPauza" min="0.1" max="1.2" step="0.05" value="0.35"></label>
@@ -259,6 +271,10 @@
   <dl class="ghid">
     <dt>▶ Generează</dt><dd>Transformă textul în voce. Prima dată descarcă vocea (~63 MB, o singură dată), apoi merge și fără internet. Rezultatul apare dedesubt: îl asculți, îl descarci sau îl trimiți în Cadru.</dd>
     <dt>Ascultă rapid</dt><dd>Citește imediat cu vocea telefonului sau a calculatorului. E doar pentru verificat textul: sunetul ăsta nu se poate descărca.</dd>
+    <dt>Șablon</dt><dd>Pune un text de pornire și setările potrivite (documentar, poveste, meditație, reclamă, intro de canal). Apoi îl schimbi cum vrei.</dd>
+    <dt>Vocile mele / 💾 Salvează</dt><dd>Păstrezi vocea, stilul, timbrul, spațiul, viteza și pauzele sub un nume (ex. „Narator canal”). Data viitoare o alegi din listă și ai totul la fel.</dd>
+    <dt>Timbru / Spațiu</dt><dd>Timbrul schimbă culoarea vocii (caldă, clară, de radio). Spațiul adaugă ecoul unei camere sau al unei săli.</dd>
+    <dt>⬇ SRT</dt><dd>Lângă fiecare voce generată: subtitrările ei, cu timpi. În Cadru, „＋ În video” pune și subtitrările karaoke (cuvântul rostit se colorează).</dd>
     <dt>Stil de voce</dt><dd>Aceeași voce, cu tonul coborât sau ridicat: „Grav, de narator” e bun pentru documentare și povești.</dd>
     <dt>Viteză / Expresivitate / Pauză</dt><dd>Viteza mică = vorbește mai rar. Expresivitatea mare = intonație mai vie, dar uneori mai puțin curată. Pauza = liniștea dintre propoziții.</dd>
     <dt>📁 Alege fișier / 🎙️ Înregistrează</dt><dd>Peste tot unde lucrezi cu un sunet existent: încarci un fișier audio sau video (MP3, WAV, M4A, MP4…) sau înregistrezi cu microfonul. Apasă din nou ca să oprești înregistrarea.</dd>

@@ -1,5 +1,6 @@
 // Glas Studio: logica paginii. Totul rulează în browser; doar transcrierea/traducerea merg la Groq, cu cheia utilizatorului.
-import { VOCI, vorbeste, esteDescarcata, stergeVocile } from './piper.js';
+import { VOCI, vorbeste, esteDescarcata, stergeVocile, cuvinte } from './piper.js';
+import { wav, normalizeaza, schimbaTon, randeaza, impuls, biquad, lantuieste, genereazaVoce } from './sunet.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -8,6 +9,8 @@ function toast(msg, ms = 5000){ const t = $('#toast'); t.textContent = msg; t.hi
 const sec = s => { s = Math.round(s); const m = Math.floor(s / 60); return m ? `${m} min ${s % 60} s` : `${s} s`; };
 function prog(el, f, text){ el.hidden = false; el.querySelector('i').style.width = Math.round(Math.min(1, f) * 100) + '%'; el.querySelector('span').textContent = text; }
 async function ocupat(btn, fn){ btn.disabled = true; try { await fn(); } catch (e) { console.error(e); toast('❌ ' + (e.message || e), 9000); } finally { btn.disabled = false; } }
+
+function ts(s){ const ms = Math.round(s * 1000), h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, ss = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; }
 
 /* ---------- navigare ---------- */
 const VIEWS = $$('.view').map(v => v.id.slice(2));
@@ -40,69 +43,6 @@ async function reesantioneaza(x, srIn, srOut){
   const s = oc.createBufferSource(); s.buffer = b; s.connect(oc.destination); s.start();
   return (await oc.startRendering()).getChannelData(0);
 }
-function wav(canale, sr){
-  if (canale instanceof Float32Array) canale = [canale];
-  const nc = canale.length, n = canale[0].length, dv = new DataView(new ArrayBuffer(44 + n * nc * 2));
-  const w = (o, s) => [...s].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
-  w(0, 'RIFF'); dv.setUint32(4, 36 + n * nc * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
-  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, nc, true); dv.setUint32(24, sr, true);
-  dv.setUint32(28, sr * nc * 2, true); dv.setUint16(32, nc * 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n * nc * 2, true);
-  let p = 44;
-  for (let i = 0; i < n; i++) for (let c = 0; c < nc; c++){ const v = Math.max(-1, Math.min(1, canale[c][i])); dv.setInt16(p, v < 0 ? v * 32768 : v * 32767, true); p += 2; }
-  return new Blob([dv.buffer], { type: 'audio/wav' });
-}
-function normalizeaza(chs, varf = 0.95){
-  if (chs instanceof Float32Array) chs = [chs];
-  let m = 0; for (const c of chs) for (let i = 0; i < c.length; i++) m = Math.max(m, Math.abs(c[i]));
-  if (m > 0) { const g = varf / m; for (const c of chs) for (let i = 0; i < c.length; i++) c[i] *= g; }
-  return chs.length === 1 ? chs[0] : chs;
-}
-// Schimbă tonul fără să schimbe viteza: WSOLA (întinde în timp) + reeșantionare.
-function intinde(x, f, sr){
-  const N = sr > 30000 ? 2048 : 1024, Hs = N / 4, Ha = Hs / f, tol = N / 8;
-  const outLen = Math.ceil(x.length * f) + N, y = new Float32Array(outLen), ws = new Float32Array(outLen);
-  const win = new Float32Array(N); for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
-  let prev = 0;
-  for (let k = 0; ; k++){
-    const outPos = k * Hs, nom = Math.round(k * Ha);
-    if (nom + N + tol >= x.length || outPos + N >= outLen) break;
-    let best = 0;
-    if (k > 0){
-      const ref = prev + Hs; let bestC = -Infinity;
-      for (let d = -tol; d <= tol; d += 2){
-        const s = nom + d; if (s < 0) continue; let c = 0;
-        for (let i = 0; i < N; i += 8) c += x[s + i] * x[ref + i];
-        if (c > bestC) { bestC = c; best = d; }
-      }
-    }
-    const s = Math.max(0, nom + best); prev = s;
-    for (let i = 0; i < N; i++){ y[outPos + i] += x[s + i] * win[i]; ws[outPos + i] += win[i]; }
-  }
-  for (let i = 0; i < outLen; i++) if (ws[i] > 1e-3) y[i] /= ws[i];
-  return y;
-}
-function schimbaTon(x, sr, semitone){
-  if (!semitone) return x;
-  const r = Math.pow(2, semitone / 12), y = intinde(x, r, sr), o = new Float32Array(x.length);
-  for (let i = 0; i < o.length; i++){ const p = i * r, j = Math.floor(p), f = p - j; o[i] = (y[j] || 0) * (1 - f) + (y[j + 1] || 0) * f; }
-  return o;
-}
-// Randare cu Web Audio: lant(oc, sursa) întoarce nodul final.
-async function randeaza(x, sr, lant, coada = 0, canale = 1){
-  const oc = new OfflineAudioContext(canale, x.length + Math.round(coada * sr), sr);
-  const b = oc.createBuffer(1, x.length, sr); b.copyToChannel(x, 0);
-  const s = oc.createBufferSource(); s.buffer = b;
-  lant(oc, s).connect(oc.destination); s.start();
-  const r = await oc.startRendering();
-  return canale === 1 ? r.getChannelData(0) : [r.getChannelData(0), r.getChannelData(1)];
-}
-function impuls(oc, sec, decay = 3){
-  const n = Math.round(oc.sampleRate * sec), b = oc.createBuffer(2, n, oc.sampleRate);
-  for (let c = 0; c < 2; c++){ const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); }
-  return b;
-}
-function biquad(oc, type, frequency, Q = 0.7, gain = 0){ const f = oc.createBiquadFilter(); f.type = type; f.frequency.value = frequency; f.Q.value = Q; f.gain.value = gain; return f; }
-function lantuieste(...n){ for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n[n.length - 1]; }
 
 /* ---------- surse (fișier sau microfon) ---------- */
 const SURSE = {};
@@ -132,15 +72,18 @@ function sursa(k){ if (!SURSE[k]) throw new Error('Alege întâi un fișier sau 
 /* ---------- rezultate + istoric ---------- */
 const ISTORIC = [];
 const inCadru = () => { try { return window.parent !== window && typeof window.parent.cadruAddVoice === 'function'; } catch { return false; } };
-function rezultat(unde, blob, nume, nota = ''){
+function rezultat(unde, blob, nume, nota = '', subs = null){
   const url = URL.createObjectURL(blob), fis = nume.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().slice(0, 60).replace(/\s+/g, '-') + '.wav';
+  const srtUrl = subs && subs.length ? URL.createObjectURL(new Blob([srtDin(subs)], { type: 'text/plain' })) : '';
   const rand = () => { const d = document.createElement('div'); d.className = 'clip';
-    d.innerHTML = `<b>${esc(nume)}</b><audio controls src="${url}"></audio><a download="${esc(fis)}" href="${url}"><button type="button">⬇ WAV</button></a>${inCadru() ? '<button type="button" class="cadru">＋ În video (Cadru)</button>' : ''}${nota ? `<p class="h">${esc(nota)}</p>` : ''}`;
-    const c = d.querySelector('.cadru'); if (c) c.onclick = () => { window.parent.cadruAddVoice(blob, fis); toast('Trimis în Cadru Studio → Materiale.'); };
+    d.innerHTML = `<b>${esc(nume)}</b><audio controls src="${url}"></audio><a download="${esc(fis)}" href="${url}"><button type="button">⬇ WAV</button></a>${srtUrl ? `<a download="${esc(fis.replace(/\.wav$/, '.srt'))}" href="${srtUrl}"><button type="button">⬇ SRT</button></a>` : ''}${inCadru() ? '<button type="button" class="cadru">＋ În video (Cadru)</button>' : ''}${nota ? `<p class="h">${esc(nota)}</p>` : ''}`;
+    const c = d.querySelector('.cadru'); if (c) c.onclick = () => { window.parent.cadruAddVoice(blob, fis, subs); toast(subs ? 'Trimis în Cadru: vocea și subtitrările karaoke.' : 'Trimis în Cadru Studio → Materiale.'); };
     return d; };
   unde && $(unde).prepend(rand());
   ISTORIC.unshift(1); $('#istoric').prepend(rand()); $('#nrIstoric').textContent = ISTORIC.length;
 }
+
+const srtDin = subs => subs.map((s, i) => `${i + 1}\n${ts(s.t0)} --> ${ts(s.t1)}\n${s.text}\n`).join('\n');
 
 /* ---------- Groq ---------- */
 const CHEIE = 'cadru-groq-key'; // aceeași cheie ca în Cadru Studio (același site)
@@ -203,21 +146,42 @@ leg('ttsViteza', v => v.toFixed(2) + '×'); leg('ttsVar', v => v < 0.7 ? 'calmă
 const ttsInfo = () => { const n = $('#ttsText').value.length; $('#ttsNr').textContent = n.toLocaleString('ro') + ' caractere'; $('#ttsTimp').textContent = '~' + sec(n / 14 / +$('#ttsViteza').value) + ' de vorbire'; };
 $('#ttsText').oninput = ttsInfo; $('#ttsViteza').addEventListener('input', ttsInfo); ttsInfo();
 
-async function genereazaVoce(text, voce, { viteza = 1, variatie = 1, pauza = 0.35, ton = 0 } = {}, progres){
-  const p = progres || (() => {});
-  const { pcm, sr } = await vorbeste(text, { voce, viteza, variatie, pauza,
-    onProgres: (a, t) => p(t ? a / t * 0.5 : 0.1, `Descarc vocea (o singură dată): ${Math.round(a / 1e6)}${t ? ' din ' + Math.round(t / 1e6) : ''} MB`),
-    onBucata: (i, n) => p(0.5 + 0.5 * i / n, `Generez vocea: ${i} din ${n}`) });
-  const y = normalizeaza(schimbaTon(pcm, sr, ton), 0.9);
-  return { pcm: y, sr };
+function setariTts(){ return { variatie: +$('#ttsVar').value, pauza: +$('#ttsPauza').value, ton: +$('#ttsStil').value, timbru: $('#ttsTimbru').value, spatiu: $('#ttsSpatiu').value }; }
+const SABLOANE = {
+  documentar: ['Narațiune de documentar', { stil: '-3', viteza: 0.95, pauza: 0.5, spatiu: 'camera' }, 'Departe, în inima munților, un râu își croiește drum de mii de ani.\n\nAici, fiecare piatră are o poveste. Iar astăzi, o vom asculta împreună.'],
+  poveste: ['Poveste pentru copii', { stil: '3', viteza: 0.9, pauza: 0.55, timbru: 'cald' }, 'A fost odată un ursuleț pe nume Bobo, care nu putea să adoarmă.\n\nÎn fiecare seară, se uita la stele și le număra: una, două, trei…'],
+  meditatie: ['Meditație ghidată', { stil: '-3', viteza: 0.8, pauza: 1, timbru: 'cald', spatiu: 'camera' }, 'Închide ochii. Respiră adânc… și lasă aerul să iasă încet.\n\nSimte cum umerii se relaxează. Nu ai nimic de făcut acum. Doar respiră.'],
+  reclama: ['Reclamă de 30 de secunde', { stil: '0', viteza: 1.1, pauza: 0.25, timbru: 'clar' }, 'Te-ai săturat de diminețile grăbite? Descoperă noua noastră cafea, gata în doar un minut.\n\nComandă azi și primești livrarea gratuită!'],
+  intro: ['Intro de canal YouTube', { stil: '-3', viteza: 1, pauza: 0.35, timbru: 'radio' }, 'Bine ai venit pe canal! Aici găsești liniște, natură și muzică pentru somn.\n\nAbonează-te și apasă clopoțelul, ca să nu ratezi nimic.'],
+  stiri: ['Știre sau anunț', { stil: '0', viteza: 1.05, pauza: 0.3, timbru: 'clar' }, 'Vești bune pentru toți locuitorii orașului: de luni, parcul central se redeschide după renovare.\n\nProgramul este zilnic, între orele opt și douăzeci și două.'],
+};
+$('#ttsSablon').innerHTML += Object.entries(SABLOANE).map(([k, [n]]) => `<option value="${k}">${esc(n)}</option>`).join('');
+function aplicaSetari(o){
+  if (o.voce && VOCI[o.voce]) $('#ttsVoce').value = o.voce;
+  $('#ttsStil').value = o.stil ?? '0'; $('#ttsTimbru').value = o.timbru || ''; $('#ttsSpatiu').value = o.spatiu || '';
+  for (const [k, v] of [['ttsViteza', o.viteza ?? 1], ['ttsVar', o.variatie ?? 1], ['ttsPauza', o.pauza ?? 0.35]]){ $('#' + k).value = v; $('#' + k).dispatchEvent(new Event('input')); }
+  arataLicenta();
 }
+$('#ttsSablon').onchange = () => { const t = SABLOANE[$('#ttsSablon').value]; if (!t) return; aplicaSetari({ voce: 'ro_RO-mihai-medium', ...t[1] }); $('#ttsText').value = t[2]; ttsInfo(); toast('Am pus textul și setările pentru „' + t[0] + '”. Schimbă textul cu al tău.'); };
+const MELE = 'glas-voci-mele';
+const vociMele = () => { try { return JSON.parse(localStorage.getItem(MELE)) || {}; } catch { return {}; } };
+function umpleMele(ales = ''){ const m = vociMele(), k = Object.keys(m);
+  $('#ttsMele').innerHTML = k.length ? '<option value="">— alege —</option>' + k.map(n => `<option ${n === ales ? 'selected' : ''}>${esc(n)}</option>`).join('') : '<option value="">— nicio voce salvată —</option>'; }
+umpleMele();
+$('#ttsMele').onchange = () => { const o = vociMele()[$('#ttsMele').value]; if (o){ aplicaSetari(o); toast('Am pus vocea „' + $('#ttsMele').value + '”.'); } };
+$('#ttsSalveaza').onclick = () => {
+  const nume = (prompt('Numele vocii (ex. Narator canal):', $('#ttsMele').value || '') || '').trim(); if (!nume) return;
+  const m = vociMele(); m[nume] = { voce: $('#ttsVoce').value, stil: $('#ttsStil').value, timbru: $('#ttsTimbru').value, spatiu: $('#ttsSpatiu').value, viteza: +$('#ttsViteza').value, variatie: +$('#ttsVar').value, pauza: +$('#ttsPauza').value };
+  localStorage.setItem(MELE, JSON.stringify(m)); umpleMele(nume); toast('Vocea „' + nume + '” e salvată în acest browser.'); };
+$('#ttsStergeMea').onclick = () => { const n = $('#ttsMele').value; if (!n) return toast('Alege întâi o voce salvată.'); const m = vociMele(); delete m[n]; localStorage.setItem(MELE, JSON.stringify(m)); umpleMele(); toast('Am șters „' + n + '”.'); };
+
 $('#ttsGen').onclick = e => ocupat(e.target, async () => {
   const text = $('#ttsText').value.trim(); if (!text) throw new Error('Scrie un text.');
   const P = $('#ttsProg'), voce = $('#ttsVoce').value, t0 = performance.now(), stil = $('#ttsStil').selectedOptions[0].text;
   // sliderul spune „cât de repede”; modelul primește inversul (length_scale)
-  const { pcm, sr } = await genereazaVoce(text, voce, { viteza: 1 / +$('#ttsViteza').value, variatie: +$('#ttsVar').value, pauza: +$('#ttsPauza').value, ton: +$('#ttsStil').value }, (f, t) => prog(P, f, t));
+  const { pcm, sr, subs } = await genereazaVoce(text, voce, { ...setariTts(), viteza: 1 / +$('#ttsViteza').value }, (f, t) => prog(P, f, t));
   prog(P, 1, `Gata: ${sec(pcm.length / sr)} de voce, în ${sec((performance.now() - t0) / 1000)}`);
-  rezultat('#ttsRez', wav(pcm, sr), `${VOCI[voce].nume.split(' (')[0]}${stil === 'Natural' ? '' : ' (' + stil.toLowerCase() + ')'} – ${text.slice(0, 40)}${text.length > 40 ? '…' : ''}`, VOCI[voce].licenta.startsWith('CC BY') ? 'Licență CC BY: menționează vocea în descrierea clipului.' : '');
+  rezultat('#ttsRez', wav(pcm, sr), `${VOCI[voce].nume.split(' (')[0]}${stil === 'Natural' ? '' : ' (' + stil.toLowerCase() + ')'} – ${text.slice(0, 40)}${text.length > 40 ? '…' : ''}`, VOCI[voce].licenta.startsWith('CC BY') ? 'Licență CC BY: menționează vocea în descrierea clipului.' : '', subs);
   arataLicenta();
 });
 $('#ttsDispozitiv').onclick = () => {
@@ -369,7 +333,6 @@ $('#trLive').onclick = () => {
   rec.onerror = e => toast('Dictare: ' + e.error);
   rec.start(); $('#trLive').textContent = '⏹ Oprește dictarea'; $('#trLive').classList.add('rec');
 };
-const ts = s => { const ms = Math.round(s * 1000), h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, ss = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
 $('#trCopiaza').onclick = async () => { await navigator.clipboard.writeText($('#trText').value); toast('Copiat.'); };
 $('#trTxt').onclick = () => descarca(new Blob([$('#trText').value], { type: 'text/plain' }), 'transcriere.txt');
 $('#trSrt').onclick = () => {
@@ -443,4 +406,4 @@ $('#stStergeVoci').onclick = async () => { await stergeVocile(); afiseazaVoci();
 
 arataNevoieCheie(); ruta();
 // pentru teste și pentru Cadru
-window.glas = { vorbeste, curata, schimbaTon, aplicaEfect, wav, SFX, transcrie, traduce };
+window.glas = { genereazaVoce, setariTts, vociMele, cuvinte, vorbeste, curata, schimbaTon, aplicaEfect, wav, SFX, transcrie, traduce };

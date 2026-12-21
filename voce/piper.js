@@ -101,7 +101,7 @@ export async function vorbeste(text, { voce = 'ro_RO-mihai-medium', viteza = 1, 
   const sr = cfg.audio.sample_rate, inf = cfg.inference || {};
   const paragrafe = text.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
   const lucru = []; paragrafe.forEach((p, i) => imparte(p).forEach((b, j, a) => lucru.push({ b, pauzaDupa: j === a.length - 1 && i < paragrafe.length - 1 })));
-  const parti = []; let n = 0;
+  const parti = [], fraze = []; let n = 0, pos = 0;
   for (const { b, pauzaDupa } of lucru){
     const rez = await foneme(b, cfg.espeak.voice);
     const ids = iduri(rez, cfg);
@@ -112,11 +112,28 @@ export async function vorbeste(text, { voce = 'ro_RO-mihai-medium', viteza = 1, 
     };
     if (cfg.num_speakers > 1) feeds.sid = new ort.Tensor('int64', BigInt64Array.from([0n]), [1]);
     const { output } = await sesiune.run(feeds);
-    parti.push(output.data);
-    parti.push(new Float32Array(Math.round(sr * (pauzaDupa ? pauza * 2.5 : pauza * 0.4))));
+    // marginile vorbirii (fără liniștea de la capete), pentru subtitrări
+    const d = output.data, prag = 0.02; let a0 = 0, a1 = d.length;
+    while (a0 < d.length && Math.abs(d[a0]) < prag) a0++; while (a1 > a0 && Math.abs(d[a1 - 1]) < prag) a1--;
+    fraze.push({ text: b, t0: (pos + a0) / sr, t1: (pos + a1) / sr });
+    const liniste = new Float32Array(Math.round(sr * (pauzaDupa ? pauza * 2.5 : pauza * 0.4)));
+    parti.push(d, liniste); pos += d.length + liniste.length;
     onBucata && onBucata(++n, lucru.length);
   }
   const len = parti.reduce((s, p) => s + p.length, 0), pcm = new Float32Array(len);
   let o = 0; for (const p of parti){ pcm.set(p, o); o += p.length; }
-  return { pcm, sr };
+  return { pcm, sr, fraze };
+}
+
+// Timp aproximativ pe fiecare cuvânt: fraza se împarte după lungimea cuvintelor.
+// Merge pentru subtitrări karaoke (vocea e a noastră, deci textul e exact).
+export function cuvinte(fraze, scara = 1, decalaj = 0){
+  const out = [];
+  for (const f of fraze){
+    const w = f.text.split(/\s+/).filter(Boolean), greu = w.map(x => x.replace(/[^\p{L}\p{N}]/gu, '').length + 1.5), tot = greu.reduce((a, b) => a + b, 0) || 1;
+    let t = f.t0; const L = f.t1 - f.t0;
+    const ww = w.map((x, i) => { const t0 = t; t += L * greu[i] / tot; return { w: x, t0: t0 * scara + decalaj, t1: t * scara + decalaj }; });
+    out.push({ t0: f.t0 * scara + decalaj, t1: f.t1 * scara + decalaj, text: f.text, words: ww });
+  }
+  return out;
 }

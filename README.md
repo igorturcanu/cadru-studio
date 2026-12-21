@@ -68,6 +68,8 @@ Fila **Video AI 4K** generează clipuri AI și le pune direct în Materiale. Toa
 Fila **Voce** (și separat la `/voce/`) este un studio audio original, cu instrumentele unui site ca ElevenLabs, în română, care rulează în browser:
 
 - **Text în voce:** Piper, vocea românească „Mihai” (CC0, folosire comercială liberă), plus voci CC0/domeniu public în engleză, germană, spaniolă, italiană, franceză, rusă, ucraineană și maghiară. Fără cheie; prima dată descarcă vocea (~63 MB) de pe huggingface.co și o păstrează în browser. Viteză, expresivitate, pauze, „stiluri” (ton grav/tânăr), texte lungi pe paragrafe, WAV.
+- **Șabloane și vocile mele:** 6 șabloane de text cu setări (documentar, poveste, meditație, reclamă, intro de canal, știre); timbru (cald/clar/radio) și spațiu (cameră/sală); setările se salvează sub un nume (`glas-voci-mele` în localStorage). Fiecare voce are și **⬇ SRT** (timp pe fiecare frază, cuvintele împărțite după lungime).
+- **În Cadru → Creează → Voce → „🗣️ Voce Glas”:** fiecare scenă e citită cu vocea aleasă (Mihai sau o voce salvată), scena durează cât vorbirea, iar cu Subtitrări pornite pista primește subtitrări karaoke (`S.subs`), fără Groq. Codul comun e în `voce/sunet.js`.
 - **Schimbă vocea:** mai gravă/subțire (WSOLA, fără schimbarea vitezei), copil, uriaș, robot, extraterestru, telefon, radio, sală, peșteră, ecou; „Citit de AI” = transcriere Groq + citire Piper.
 - **Clonare voce:** doar cu acord: fraza de acord înregistrată, mostra curățată și fișa acordului. Clonarea se face în ElevenLabs (plătit) sau cu OpenVoice V2 (MIT) local; XTTS/F5 sunt necomerciale.
 - **Dublaj:** Groq Whisper → traducere Groq (`openai/gpt-oss-120b`) → Piper, pus la momentele originale, cu fundalul original opțional.
