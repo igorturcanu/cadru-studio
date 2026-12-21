@@ -3715,12 +3715,37 @@ function tourSet(T, pl) {
   const { pos, tgt } = tourPose(T, pl);
   camera.position.copy(pos); controls.target.copy(tgt); camera.lookAt(tgt); updateCeiling();
 }
-async function recordTour(seconds, onProgress, W = 1280, H = 720) {
+// ---------- „Anatomie” izometrică ----------
+// Casa se rotește încet o dată (360°), văzută de sus ca într-un desen izometric (unghi 35°, obiectiv îngust),
+// iar la mijlocul clipului etajele și acoperișul se ridică unul de altul, ca să se vadă ce e înăuntru, apoi se strâng la loc.
+const ISO_GAP = 2.4, ISO_FOV = 22, ISO_ELEV = Math.atan(1 / Math.SQRT2); // 35,26°
+const isoLift = (T) => T < 0.3 ? 0 : T < 0.45 ? ss((T - 0.3) / 0.15) : T < 0.75 ? 1 : T < 0.9 ? 1 - ss((T - 0.75) / 0.15) : 0;
+function isoSet(T, pl) {
+  const k = isoLift(T), n = root.children.length;
+  root.children.forEach((w) => {
+    if (w.userData.isoY === undefined) w.userData.isoY = w.position.y;
+    const i = w.userData.level || 0; w.position.y = w.userData.isoY + i * ISO_GAP * k;
+    if (i === P.levels.length - 1) w.children.forEach((c) => { if (c.userData.roof) { if (c.userData.isoY === undefined) c.userData.isoY = c.position.y; c.position.y = c.userData.isoY + ISO_GAP * 1.15 * k; } });
+  });
+  const lift = (n - 1) * ISO_GAP * k + ISO_GAP * 1.15 * k;
+  const ext = Math.hypot(pl.R, pl.H + lift) * 0.62 + 1.5, dist = ext / Math.tan(ISO_FOV * DEG / 2);
+  const a = pl.aEnd + Math.PI / 4 - T * Math.PI * 2, tgt = new THREE.Vector3(pl.cx, (pl.H + lift) * 0.45, pl.cz);
+  camera.position.set(pl.cx + Math.cos(a) * Math.cos(ISO_ELEV) * dist, tgt.y + Math.sin(ISO_ELEV) * dist, pl.cz + Math.sin(a) * Math.cos(ISO_ELEV) * dist);
+  controls.target.copy(tgt); camera.lookAt(tgt); updateCeiling();
+}
+function isoReset() {
+  root.children.forEach((w) => {
+    if (w.userData.isoY !== undefined) { w.position.y = w.userData.isoY; delete w.userData.isoY; }
+    w.children.forEach((c) => { if (c.userData.isoY !== undefined) { c.position.y = c.userData.isoY; delete c.userData.isoY; } });
+  });
+}
+async function recordTour(seconds, onProgress, W = 1280, H = 720, mode = 'tur') {
+  const iso = mode === 'iso';
   if (!window.MediaRecorder || !renderer.domElement.captureStream) throw new Error(t('Browserul nu poate înregistra video.'));
   const pl = tourPlan(), saved = { pos: camera.position.clone(), tgt: controls.target.clone(), fov: camera.fov, walk };
   if (P.levels.length > 1 && !P.env.allLevels) { P.env.allLevels = true; syncLevelUI(); rebuild3D(); }
   if (P.cur !== 0) setLevel(0);
-  walkAnim = null; camera.fov = 62;
+  walkAnim = null; camera.fov = iso ? ISO_FOV : 62;
   // clipul are mărime fixă (720p sau 1080p), indiferent cât de mare e panoul 3D pe ecran
   const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix();
   const mime = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find((m2) => MediaRecorder.isTypeSupported(m2)) || '';
@@ -3736,13 +3761,15 @@ async function recordTour(seconds, onProgress, W = 1280, H = 720) {
       const f = () => {
         const T = (performance.now() - t0) / (seconds * 1000);
         if (T >= 1 || tourRun.stop) { res(); return; }
-        tourSet(T, pl); renderer.render(scene, camera); onProgress && onProgress(T);
+        if (iso) isoSet(T, pl); else tourSet(T, pl);
+        renderer.render(scene, camera); onProgress && onProgress(T);
         requestAnimationFrame(f);
       };
       f();
     });
   } finally {
     rec.stop(); await stopped; stream.getTracks().forEach((tr) => tr.stop());
+    if (iso) isoReset();
     rendering = false; tourRun = null;
     renderer.setPixelRatio(pr); camera.position.copy(saved.pos); controls.target.copy(saved.tgt); camera.fov = saved.fov; resize3D(); controls.update(); updateCeiling(true); invalidate();
   }
@@ -3793,9 +3820,10 @@ $('#vGo').addEventListener('click', async () => {
   $('#vGo').disabled = true; $('#vRow').hidden = true; $('#mVid').classList.remove('open');
   const bar = $('#vBar'); bar.hidden = false;
   try {
-    const { blob, ext } = await recordTour(sec, (k) => { bar.firstElementChild.style.width = (k * 100).toFixed(1) + '%'; }, vw, vh);
+    const mode = $('#vMode').value;
+    const { blob, ext } = await recordTour(sec, (k) => { bar.firstElementChild.style.width = (k * 100).toFixed(1) + '%'; }, vw, vh, mode);
     const url = URL.createObjectURL(blob);
-    $('#vPlay').src = url; $('#vDl').href = url; $('#vDl').download = fileName('video-tur', ext);
+    $('#vPlay').src = url; $('#vDl').href = url; $('#vDl').download = fileName(mode === 'iso' ? 'anatomie-izometrica' : 'video-tur', ext);
     $('#vRow').hidden = false; $('#vStatus').textContent = `${t('Gata.')} ${(blob.size / 1048576).toFixed(1)} MB`;
   } catch (e) { console.error(e); $('#vStatus').textContent = t('Nu a reușit') + ': ' + e.message; }
   bar.hidden = true; $('#vGo').disabled = false; openModal('#mVid');
@@ -4446,7 +4474,7 @@ loop();
 
 // Interfață pentru automatizare și teste (capturi pentru galerie)
 window.planora = {
-  get project() { return P; }, costData, scene, loadTemplate, setCam, renderPhoto, renderPanorama, recordTour, tourPlan, tourSet, setLevel, addLevel, setWalk, get walk() { return walk; },
+  get project() { return P; }, costData, scene, loadTemplate, setCam, renderPhoto, renderPanorama, recordTour, tourPlan, tourSet, isoSet, isoReset, setLevel, addLevel, setWalk, get walk() { return walk; },
   setEnv(o) { Object.assign(P.env, o); rebuild3D(); applyEnv(); renderProps(); },
   instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, setInst, separaBucataria, comanda: (text) => runVoice(text), aplica: (acts) => applyVoice(acts), select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
   camera, controls, presentationBoard, plan3D, frontView, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },

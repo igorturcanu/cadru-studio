@@ -227,6 +227,9 @@ Clipuri deja făcute (nu repeta titlurile): {deja}
 
 Reguli: doar natură, culori vii, liniștit; poze CLARE și luminoase, cu aer limpede: FĂRĂ ceață, abur, pâclă, cer gri înnorat sau culori spălăcite (nu folosi cuvintele fog, mist, misty, haze în căutări); fără oameni, fără animale mari în prim-plan, fără text; scene cu ADÂNCIME (prim-plan, plan mijlociu, fundal), ca omul să simtă că e în mijlocul peisajului; în fiecare scenă ține mici viețuitoare naturale, vii și clare (albine pe flori, fluturi, păsări în depărtare, pești sau valuri pe apă, libelule) unde se potrivește; dacă tema e despre ceață sau burniță, poza rămâne totuși CLARĂ și LUMINOASĂ (ceața doar ca nori joși, văzuți de departe, nu peste prim-plan); FĂRĂ sărbători
 (Crăciun, Anul Nou, Halloween, Paște etc.); fără promisiuni medicale (nu „vindecă”, „tratează”); nimic inventat.
+Titlul și descrierea folosesc psihologie de marketing ETICĂ: întâi expresia căutată și beneficiul real pentru om (somn, lectură, concentrare),
+apoi un detaliu concret și adevărat (locul, sunetul, durata); curiozitate doar ce se vede și se aude în clip. INTERZIS: urgență sau raritate falsă
+(„doar azi”, „ultima șansă”), cifre sau recenzii inventate, frică, „nimeni nu știe”, clickbait pe care clipul nu-l respectă.
 
 Răspunde DOAR cu JSON:
 {{

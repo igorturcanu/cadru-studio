@@ -1273,7 +1273,7 @@ function wrap(text, maxW){ const words = text.split(/\s+/).filter(Boolean); cons
 function drawSource(src, sw, sh, W, H, scale){
   const r = Math.max(W / sw, H / sh) * scale; const w = sw * r, h = sh * r; g.drawImage(src, (W - w) / 2, (H - h) / 2, w, h);
 }
-const BGS = [['noapte','Albastru noapte'],['cinematic','Cinematic'],['vintage','Hârtie veche'],['luminos','Luminos'],['grila','Grilă'],['culoare','Culoarea mea']];
+const BGS = [['noapte','Albastru noapte'],['cinematic','Cinematic'],['vintage','Hârtie veche'],['luminos','Luminos'],['grila','Grilă'],['izometric','Anatomie 3D (izometric)'],['culoare','Culoarea mea']];
 const LIGHT_BG = new Set(['vintage','luminos']);
 /* Efecte de culoare (folosite de Montaj și de agentul Colorist) */
 const LOOKS = [['none','Normal','none'],['cald','Oră de aur (cald)','sepia(.22) saturate(1.3) contrast(1.06) brightness(1.04)'],['rece','Albastru rece','saturate(1.05) hue-rotate(12deg) brightness(.97) contrast(1.08)'],
@@ -1283,7 +1283,7 @@ const lookCss = id => (LOOKS.find(l => l[0] === id) || LOOKS[0])[2];
 const MOVES = [['in','Zoom lent înăuntru'],['out','Zoom lent în afară'],['pan','Panoramare →'],['panr','Panoramare ←'],['punch','Zoom rapid (punch-in)'],['puls','Puls pe ritm']];
 const TRANS = [['negru','Fade prin negru'],['alb','Flash alb'],['cut','Tăietură (fără tranziție)']];
 function rnd(seed){ let x = Math.sin(seed) * 10000; return x - Math.floor(x); }
-function drawBg(ctx, style, color, local, W, H, scale){
+function drawBg(ctx, style, color, local, W, H, scale, txt, pos){
   scale = scale || 1; const cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2 * scale;
   const rad = (a, b) => { const gr = ctx.createRadialGradient(cx, cy * 0.9, 0, cx, cy, R); gr.addColorStop(0, a); gr.addColorStop(1, b); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); };
   if (style === 'noapte'){ rad('#203457', '#060a14');
@@ -1296,12 +1296,98 @@ function drawBg(ctx, style, color, local, W, H, scale){
     ctx.globalAlpha = 0.06; ctx.strokeStyle = '#5a4630'; for (let i = 0; i < 18; i++){ ctx.beginPath(); ctx.arc(rnd(i) * W, rnd(i + 5) * H, 20 + rnd(i + 9) * W * 0.12, 0, Math.PI * 2); ctx.stroke(); } ctx.globalAlpha = 1; }
   else if (style === 'luminos'){ rad('#ffffff', '#cfcfcf');
     const v = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.42, cx, cy, R); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.85)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H); }
+  else if (style === 'izometric') drawIso(ctx, local, W, H, txt, pos);
   else if (style === 'grila'){ ctx.fillStyle = '#050505'; ctx.fillRect(0, 0, W, H); const step = Math.round(Math.min(W, H) / 9); const off = (local * 10) % step;
     ctx.strokeStyle = 'rgba(255,255,255,.13)'; ctx.lineWidth = 1; for (let x = -step + off; x < W; x += step){ ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); } for (let y = -step + off; y < H; y += step){ ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
     const v = ctx.createRadialGradient(cx, cy, 0, cx, cy, R); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.7)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H); }
   else { const col = color || '#1f3b57'; const gr = ctx.createLinearGradient(0, 0, W * scale, H); gr.addColorStop(0, col); gr.addColorStop(1, shade(col, 0.35)); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 0.08; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; const step = Math.round(W / 16); const off = (local * 6) % step;
     for (let x = -step + off; x < W; x += step){ ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); } ctx.globalAlpha = 1; }
+}
+/* ---------- Anatomie 3D (izometric) ----------
+   Un obiect 3D desenat ca o schemă tehnică izometrică, care se rotește încet pe o masă cu grilă.
+   Obiectul se alege după cuvintele din textul scenei (satelit, router, placă video, casă, server, telefon, televizor),
+   altfel apare un mecanism cu roți dințate. Fețele se sortează după adâncime și primesc patru tonuri de umbră. */
+const ISO_OBJ = [
+  [/satelit|starlink|orbit|spati|gps|galileo|nasa|esa|rachet/, 'satelit'],
+  [/wi-?fi|router|mesh|extender|retea|internet|semnal|bluetooth|antena/, 'router'],
+  [/placa video|gpu|procesor|cip|chip|cuda|nvidia|calculator|nucle/, 'placa'],
+  [/casa|arduino|senzor|releu|smart home|locuint/, 'casa'],
+  [/cloud|server|date|dashboard|stocare|baza de date/, 'server'],
+  [/telefon|nfc|plat|card|mobil/, 'telefon'],
+  [/televizor|tv|oled|qled|led|ecran|pixel/, 'tv']];
+const isoKind = text => { const t = (text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return (ISO_OBJ.find(([re]) => re.test(t)) || [, 'mecanism'])[1]; };
+function isoParts(kind, tm){
+  const P = []; const blink = (k, on, off) => (Math.floor(tm * 2 + k) % 3) ? on : off;
+  const box = (x, y, z, w, h, d, c) => { const X = x + w, Y = y + h, Z = z + d, v = [[x,y,z],[X,y,z],[X,y,Z],[x,y,Z],[x,Y,z],[X,Y,z],[X,Y,Z],[x,Y,Z]];
+    P.push({c, ctr:[x + w / 2, y + h / 2, z + d / 2], f:[[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[1,2,6,5],[0,3,7,4]].map(ix => ix.map(i => v[i]))}); };
+  const cyl = (x, y, z, r, h, c, n = 18, teeth = 0) => { const ring = yy => Array.from({length:n}, (_, i) => { const a = i / n * Math.PI * 2, rr = teeth && i % 2 ? r * 1.12 : r; return [x + Math.cos(a) * rr, yy, z + Math.sin(a) * rr]; });
+    const lo = ring(y), hi = ring(y + h); const f = [lo.slice().reverse(), hi]; for (let i = 0; i < n; i++){ const j = (i + 1) % n; f.push([lo[i], lo[j], hi[j], hi[i]]); } P.push({c, ctr:[x, y + h / 2, z], f}); };
+  // piesele mici lipite pe o față iau centrul piesei mari (în afară de axa feței), ca să fie desenate odată cu fața lor
+  const glue = (from, ax, pc) => { for (let i = from; i < P.length; i++) P[i].ctr = P[i].ctr.map((v, k) => k === ax ? v : pc[k]); };
+  let m;
+  if (kind === 'satelit'){ box(-.35, .5, -.35, .7, .7, .7, '#c9a227'); const B = [0, .85, 0];
+    m = P.length; box(-.3, 1.2, -.3, .6, .08, .6, '#8f8f8f'); cyl(0, 1.28, 0, .05, .25, '#9aa3ad', 8); cyl(0, 1.53, 0, .3, .06, '#e8e8e8', 20); glue(m, 1, B);
+    for (const s of [-1, 1]){ m = P.length; box(s > 0 ? .35 : -.5, .8, -.04, .15, .08, .08, '#9aa3ad'); box(s > 0 ? .5 : -1.55, .82, -.32, 1.05, .04, .64, '#1f4f9a');
+      for (let i = 1; i < 4; i++) box((s > 0 ? .5 : -1.55) + i * .26, .86, -.32, .02, .01, .64, '#7fb0ff'); glue(m, 0, B); }
+    m = P.length; box(-.04, .6, .35, .08, .08, .03, blink(0, '#ff4d4d', '#5a1111')); glue(m, 2, B); }
+  else if (kind === 'router'){ box(-.9, 0, -.55, 1.8, .28, 1.1, '#505864'); const B = [0, .14, 0];
+    m = P.length; box(-.85, .28, -.5, 1.7, .02, 1, '#626b78'); glue(m, 1, B);
+    for (const x of [-.7, 0, .7]){ m = P.length; box(x - .07, .3, -.47, .14, .12, .12, '#626b78'); box(x - .05, .42, -.45, .1, .98, .08, '#454c57'); glue(m, 1, [x, .14, -.41]); }
+    m = P.length; for (let i = 0; i < 5; i++) box(-.6 + i * .3, .1, .55, .08, .06, .01, blink(i, '#38e07b', '#124a29')); glue(m, 2, B); }
+  else if (kind === 'placa'){ box(-1.1, 0, -.6, 2.2, .06, 1.2, '#1c6b3a'); box(-1.1, .06, -.6, 2.2, .45, 1.2, '#4c535e'); const B = [0, .28, 0];
+    m = P.length; for (const x of [-.5, .5]){ cyl(x, .51, 0, .42, .04, '#30353d', 24); cyl(x, .55, 0, .12, .05, '#c8ccd2', 12); } glue(m, 1, B);
+    m = P.length; box(-1.1, .06, .6, 2.2, .45, .03, '#656d79'); box(.85, .3, .63, .15, .06, .02, blink(1, '#5ad1ff', '#14394a')); glue(m, 2, B);
+    m = P.length; for (let i = 0; i < 8; i++) box(-.9 + i * .24, 0, -.68, .14, .02, .08, '#d4a72c'); glue(m, 2, B); }
+  else if (kind === 'casa'){ box(-.8, 0, -.6, 1.6, .9, 1.2, '#d9cdb8'); const B = [0, .45, 0];
+    m = P.length; box(-.85, .9, -.65, 1.7, .08, 1.3, '#8c3b2a');
+    P.push({c:'#a8432f', ctr:[0, 1.25, 0], f:[[[-.85,.98,-.65],[.85,.98,-.65],[.85,1.5,0],[-.85,1.5,0]], [[-.85,.98,.65],[.85,.98,.65],[.85,1.5,0],[-.85,1.5,0]], [[-.85,.98,-.65],[-.85,.98,.65],[-.85,1.5,0]], [[.85,.98,-.65],[.85,.98,.65],[.85,1.5,0]]]});
+    glue(m, 1, B); box(.45, 1.1, -.35, .18, .55, .18, '#7a7a7a');
+    m = P.length; box(-.15, 0, .6, .3, .55, .02, '#5b3a22'); for (const x of [-.6, .3]) box(x, .4, .6, .3, .25, .02, blink(x > 0 ? 1 : 0, '#ffd66b', '#43505e')); glue(m, 2, B);
+    m = P.length; box(.8, .3, -.3, .02, .3, .25, blink(2, '#ffd66b', '#43505e')); glue(m, 0, B);
+    box(-.75, 0, .75, .25, .12, .18, '#4c535e'); m = P.length; box(-.7, .04, .93, .06, .04, .01, blink(2, '#38e07b', '#124a29')); glue(m, 2, [-.625, .06, .84]); }
+  else if (kind === 'server'){ box(-.55, 0, -.45, 1.1, 1.8, .9, '#48505c'); const B = [0, .9, 0];
+    m = P.length; for (let i = 0; i < 6; i++){ box(-.5, .1 + i * .28, .45, 1, .22, .02, '#5e6774'); for (let k = 0; k < 3; k++) box(.15 + k * .1, .18 + i * .28, .47, .05, .04, .01, blink(i + k, '#38e07b', '#124a29')); } glue(m, 2, B);
+    m = P.length; cyl(0, 1.8, 0, .2, .04, '#5ad1ff', 16); glue(m, 1, B); }
+  else if (kind === 'telefon'){ box(-.45, 0, -.06, .9, 1.8, .12, '#3f4651'); const B = [0, .9, 0];
+    m = P.length; box(-.4, .1, .06, .8, 1.6, .01, blink(0, '#2b6fd6', '#1d4f9c')); box(-.12, 1.62, .07, .24, .04, .01, '#2a2e35'); box(-.25, .7, .07, .5, .3, .01, '#f2f5fa'); glue(m, 2, B);
+    m = P.length; box(.15, 1.5, -.08, .16, .16, .02, '#2a2e35'); glue(m, 2, B); }
+  else if (kind === 'tv'){ box(-1.2, .35, -.05, 2.4, 1.35, .1, '#3b414b'); const B = [0, 1.03, 0];
+    m = P.length; box(-1.12, .43, .05, 2.24, 1.19, .01, '#1d4f9c');
+    for (let i = 0; i < 6; i++) box(-1.05 + (i % 3) * .72, .52 + Math.floor(i / 3) * .52, .06, .62, .44, .01, ['#e8504a','#f5b53a','#38e07b','#5ad1ff','#a46bff','#ff7ac6'][(i + Math.floor(tm)) % 6]);
+    glue(m, 2, B); box(-.06, .1, -.05, .12, .25, .08, '#4c535e'); box(-.5, 0, -.25, 1, .1, .4, '#4c535e'); }
+  else { box(-1, 0, -.7, 2, .2, 1.4, '#626b78'); const B = [0, .1, 0]; for (const [x, z] of [[-.9,-.6],[.9,-.6],[-.9,.6],[.9,.6]]) cyl(x, -.08, z, .07, .08, '#3f4651', 8);
+    m = P.length; cyl(-.4, .2, 0, .45, .14, '#c9a227', 20, 1); cyl(-.4, .34, 0, .08, .4, '#4c535e', 10); glue(m, 1, B);
+    m = P.length; cyl(.35, .2, -.1, .3, .14, '#9aa3ad', 16, 1); cyl(.35, .34, -.1, .06, .3, '#4c535e', 10); glue(m, 1, [.35, .1, -.1]);
+    box(.5, .2, .3, .4, .5, .3, '#505864'); m = P.length; cyl(.7, .5, .45, .12, .02, '#f2f5fa', 16); box(.85, .3, .6, .04, .04, .01, blink(0, '#ff4d4d', '#5a1111')); glue(m, 1, [.7, .45, .45]); }
+  return P;
+}
+function drawIso(ctx, local, W, H, text, pos){
+  const gr = ctx.createRadialGradient(W / 2, H * .45, 0, W / 2, H / 2, Math.hypot(W, H) / 2); gr.addColorStop(0, '#16324f'); gr.addColorStop(1, '#050b14'); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  const U = Math.min(W, H) * (W < H ? .3 : .27), cx = W / 2, cy = H * (pos === 'sus' ? .62 : .4);
+  const yaw = local * .35 + .6, el = .52, cs = Math.cos(yaw), sn = Math.sin(yaw), ce = Math.cos(el), se = Math.sin(el), bob = Math.sin(local * 1.3) * .03;
+  const tr = ([x, y, z]) => { const X = x * cs - z * sn, Z = x * sn + z * cs; return [X, y + bob, Z]; };
+  const pr = ([X, Y, Z]) => [cx + X * U, cy - (Y * ce - Z * se) * U + U * .5];
+  // masa cu grilă (planul y = 0)
+  ctx.save(); ctx.strokeStyle = 'rgba(120,180,255,.16)'; ctx.lineWidth = Math.max(1, U * .008);
+  for (let i = -6; i <= 6; i++){ for (const [a, b] of [[[i * .3, 0, -1.8], [i * .3, 0, 1.8]], [[-1.8, 0, i * .3], [1.8, 0, i * .3]]]){ const p = pr(tr(a).map((v, k) => k === 1 ? v - bob : v)), q = pr(tr(b).map((v, k) => k === 1 ? v - bob : v)); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); } }
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(cx, cy + U * .5, U * 1.25, U * 1.25 * se, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  // ordinea pictorului pe piese (piesa din spate întâi), apoi pe fețele fiecărei piese
+  const L = [-.45, .75, .5], ln = Math.hypot(...L), faces = [], depth = p => p[1] * se + p[2] * ce;
+  const parts = isoParts(isoKind(text), local).map(pt => ({...pt, d: depth(tr(pt.ctr))})).sort((a, b) => a.d - b.d);
+  parts.forEach((part, pi) => { const c0 = tr(part.ctr);
+    for (const f of part.f){ const q = f.map(tr); const a = q[0], b = q[1], c = q[2];
+      let n = [(b[1]-a[1])*(c[2]-a[2]) - (b[2]-a[2])*(c[1]-a[1]), (b[2]-a[2])*(c[0]-a[0]) - (b[0]-a[0])*(c[2]-a[2]), (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0])];
+      const fc = [0, 1, 2].map(k => q.reduce((s, p) => s + p[k], 0) / q.length);
+      if (n[0] * (fc[0] - c0[0]) + n[1] * (fc[1] - c0[1]) + n[2] * (fc[2] - c0[2]) < 0) n = n.map(v => -v);
+      if (n[1] * se + n[2] * ce <= 1e-6) continue; // fața nu se vede
+      const nl = Math.hypot(...n) || 1, lit = Math.max(0, (n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) / nl / ln);
+      faces.push({q, pi, d: depth(fc), c: part.c, k: [.62, .78, .92, 1.08][Math.min(3, Math.floor(lit * 4))]}); } });
+  faces.sort((a, b) => a.pi - b.pi || a.d - b.d);
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1, U * .01); ctx.strokeStyle = 'rgba(8,14,24,.55)';
+  for (const f of faces){ ctx.beginPath(); f.q.forEach((p, i) => { const [x, y] = pr(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath(); ctx.fillStyle = shade(f.c, f.k); ctx.fill(); ctx.stroke(); }
+  ctx.restore();
+  const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .4, W / 2, H / 2, Math.hypot(W, H) / 2); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 }
 function drawCounter(c, local, d, W, H){
   const m = (c.text || '').match(/\d[\d.\s]*\d|\d/); if (!m) return;
@@ -1331,7 +1417,7 @@ function draw(t){
   const m = media(c.mediaId);
   if (c.kind === 'video' && m && m.el.readyState >= 2) drawSource(m.el, m.el.videoWidth, m.el.videoHeight, W, H, scale);
   else if (c.kind === 'image' && m && m.el.complete && m.el.naturalWidth) drawSource(m.el, m.el.naturalWidth, m.el.naturalHeight, W, H, scale);
-  else drawBg(g, c.bg || 'culoare', c.color, local, W, H, scale);
+  else drawBg(g, c.bg || 'culoare', c.color, local, W, H, scale, c.text, c.pos);
   g.filter = 'none'; g.setTransform(1, 0, 0, 1, 0, 0);
   if (c.anim) drawCounter(c, local, d, W, H);
   if (c.text && c.text.trim()) drawText(c, p, W, H, local);
@@ -2029,6 +2115,8 @@ $('#btnSplitAI').onclick = async () => {
 
 /* ---------- scenarii ---------- */
 $('#wMin').oninput = e => $('#wMinLbl').textContent = e.target.value + (e.target.value === '1' ? ' minut' : ' minute');
+/* Psihologie de marketing ETICĂ pentru titluri, descrieri, cârlige și miniaturi: doar ce e adevărat despre video, fără presiune */
+const PSIH_ETIC = `Psihologie de marketing etică (folosește doar ce e adevărat despre video): curiozitate reală (o întrebare la care video-ul chiar răspunde); concret (cifre și durate reale, nu „multe”); beneficiul pentru om (ce câștigă: somn, înțelegere, timp), nu lista de funcții; ce contează în primele 40 de caractere; familiar + nou (expresia pe care o caută oamenii plus un detaliu nou); contrast doar când compari ceva real (înainte/după, X sau Y); efort mic („în 3 pași”, „pe înțelesul tuturor”); dă valoare din primele secunde. INTERZIS: urgență sau raritate falsă („doar azi”, „ultima șansă”), cifre sau recenzii inventate, frică exagerată, promisiuni medicale, „nimeni nu-ți spune”, clickbait pe care video-ul nu-l respectă.`;
 /* Idei de clipuri explicative în stil infografic: subiectul și faptele verificate (decembrie 2026) pe care scenariul trebuie să le respecte */
 const INFO_STIL = 'Explicație tehnologie (infografic)';
 const INFO_IDEI = [
@@ -2055,6 +2143,7 @@ let infoFapte = null;
     const [, subiect, fapte] = INFO_IDEI[+b.dataset.i];
     $('#wTopic').value = subiect; $('#wStyle').value = INFO_STIL; $('#wMin').value = 1; $('#wMin').dispatchEvent(new Event('input'));
     infoFapte = {subiect, fapte};
+    W8.bg = 'izometric'; $('#bgTiles')?.querySelectorAll('.tile').forEach(x => x.setAttribute('aria-pressed', x.dataset.bg === 'izometric')); renderSummary();
     box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
     toast('Subiect ales: ' + subiect);
   };
@@ -2065,7 +2154,7 @@ $('#wGo').onclick = async () => {
   const info = $('#wStyle').value === INFO_STIL;
   const reguliInfo = info ? `\nStructura, ca un infografic citit cu voce tare: un cârlig; ce este, într-o propoziție; cum funcționează, în 3 pași (întâi, apoi, la final); 2–3 avantaje; 2 sfaturi practice; o concluzie scurtă. Fiecare idee într-o propoziție scurtă, ca să devină o scenă. Fără prețuri exacte (diferă pe țări) și fără reclamă la firme.` +
     (infoFapte && infoFapte.subiect === topic ? `\nFapte verificate pe care trebuie să le respecți: ${infoFapte.fapte}` : '') : '';
-  const prompt = `Scrie scenariul de narațiune pentru un video YouTube fără prezentator.\nSubiect: ${topic}\nStil: ${$('#wStyle').value}\nLimba: ${$('#wLang').value}\nLungime: aproximativ ${min * 150} de cuvinte (${min} minute citite cu voce tare).\n${$('#wVoice').value.trim() ? 'Cum vorbește canalul: ' + $('#wVoice').value.trim() + '\n' : ''}Reguli: începe cu un cârlig puternic în prima propoziție; propoziții clare, ușor de citit cu voce tare; fără titluri de secțiuni, fără indicații de regie, fără emoji; doar textul care va fi citit. Folosește fapte reale și nu inventa cifre sau date de care nu ești sigur.${reguliInfo}`;
+  const prompt = `Scrie scenariul de narațiune pentru un video YouTube fără prezentator.\nSubiect: ${topic}\nStil: ${$('#wStyle').value}\nLimba: ${$('#wLang').value}\nLungime: aproximativ ${min * 150} de cuvinte (${min} minute citite cu voce tare).\n${$('#wVoice').value.trim() ? 'Cum vorbește canalul: ' + $('#wVoice').value.trim() + '\n' : ''}Reguli: începe cu un cârlig puternic în prima propoziție; propoziții clare, ușor de citit cu voce tare; fără titluri de secțiuni, fără indicații de regie, fără emoji; doar textul care va fi citit. Folosește fapte reale și nu inventa cifre sau date de care nu ești sigur. Pentru cârlig și final: ${PSIH_ETIC}${reguliInfo}`;
   try { const r = await sampleFn(prompt, { onText: ({text}) => { $('#wOut').value = text; }, cache:false }); $('#wOut').value = r.text; $('#wUse').disabled = !r.text.trim();
     $('#wNote').textContent = r.truncated ? 'Scenariul a fost tăiat la limită. Cere o lungime mai mică.' : `Gata: ${words(r.text)} cuvinte, cam ${fmt(words(r.text) / 150 * 60)} citit.`; }
   catch(e){ $('#wNote').textContent = aiErr(e, 'Scrierea nu a mers. Încearcă din nou.'); }
@@ -2074,7 +2163,7 @@ $('#wGo').onclick = async () => {
 $('#wTitles').onclick = async () => {
   const topic = $('#wTopic').value.trim(); if (!topic){ toast('Scrie despre ce e video-ul.'); return; }
   const b = $('#wTitles'); b.disabled = true; $('#wTitleRes').innerHTML = '<p class="note">Se caută titluri…</p>';
-  try { const res = await sampleFn.json(`Propune 5 titluri de video YouTube în ${$('#wLang').value} pentru subiectul: ${topic}. Stil: ${$('#wStyle').value}. Maxim 60 de caractere fiecare, curiozitate reală, fără clickbait mincinos, fără emoji. Răspunde doar cu JSON: array de 5 stringuri.`, {modelTier:'quick', cache:false});
+  try { const res = await sampleFn.json(`Propune 5 titluri de video YouTube în ${$('#wLang').value} pentru subiectul: ${topic}. Stil: ${$('#wStyle').value}. Maxim 60 de caractere fiecare, fără emoji. ${PSIH_ETIC} Răspunde doar cu JSON: array de 5 stringuri.`, {modelTier:'quick', cache:false});
     const arr = (Array.isArray(res) ? res : []).map(String).slice(0, 5);
     $('#wTitleRes').innerHTML = arr.map(t => `<div class="ritem" style="grid-template-columns:1fr auto;align-items:center"><span>${esc(t)}</span><button data-t="${esc(t)}" style="padding:3px 9px;font-size:12px">Folosește</button></div>`).join('') || '<p class="note">Niciun titlu primit.</p>';
   } catch(e){ $('#wTitleRes').innerHTML = `<p class="note">${esc(aiErr(e, 'Titlurile nu au mers. Încearcă din nou.'))}</p>`; }
@@ -3041,7 +3130,7 @@ ${agCtx()}${agNotes(a)}`);
   async publicare(a){
     const credits = [...AG.scenes.map(s => s.credit).filter(Boolean), AG.musicCredit].filter(Boolean);
     let meta = null;
-    if (agAi() && !AG.fabrica?.titlu) meta = await agJson(`Write YouTube metadata in ${AG.lang} for this video. Reply only with JSON {"title": max 70 characters, honest curiosity, no clickbait lies; "description": 3 short paragraphs plus 3 hashtags; "tags": array of 10-15 short tags}.\nScenes: ${AG.scenes.map(s => s.title).join('; ')}\n\n${agCtx()}${agNotes(a)}`);
+    if (agAi() && !AG.fabrica?.titlu) meta = await agJson(`Write YouTube metadata in ${AG.lang} for this video. Ethical marketing psychology: real curiosity the video answers, concrete real numbers, the viewer's benefit first, key words in the first 40 characters; never fake urgency or scarcity, invented numbers or reviews, fear, medical promises. Reply only with JSON {"title": max 70 characters, honest curiosity, no clickbait lies; "description": 3 short paragraphs plus 3 hashtags, the first line says what the viewer gets; "tags": array of 10-15 short tags}.\nScenes: ${AG.scenes.map(s => s.title).join('; ')}\n\n${agCtx()}${agNotes(a)}`);
     if (AG.fabrica?.titlu) meta = { title:AG.fabrica.titlu, description:AG.fabrica.descriere, tags:String(AG.fabrica.etichete || '').split(',').map(x => x.trim()).filter(Boolean) };
     if (!meta?.title) meta = { title:AG.idea.split(/[.!?]/)[0].slice(0, 70), description:AG.idea, tags:[] };
     AG.title = String(meta.title).slice(0, 100);

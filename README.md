@@ -7,6 +7,8 @@ Studio video în română care merge direct în browser. Faci video-uri pentru c
 ## Ce face
 
 - **Creează:** scenariu → voce → fundal → opțiuni, apoi „Generează video” construiește montajul scenă cu scenă.
+- **Anatomie 3D (izometric):** stil de fundal în Creează și în Montaj. Un obiect 3D desenat ca o schemă tehnică se rotește încet pe o masă cu grilă; obiectul se alege după textul scenei (satelit, router/Wi-Fi, placă video, casă, server/cloud, telefon/NFC, televizor), altfel un mecanism cu roți dințate. Se alege singur când apeși o idee de clip explicativ.
+- **Psihologie de marketing etică:** titlurile, scenariile (cârlig și final) și textele de publicare urmează aceleași reguli (`PSIH_ETIC`): curiozitate reală, cifre adevărate, beneficiul omului întâi; fără urgență falsă, cifre inventate sau clickbait. Fabrica (`tools/fabrica.py`) are aceleași reguli pentru titlu și descriere.
 - **Montaj:** încarci, lipești sau imporți din link filme, poze și audio. Le pui pe timeline, le tai și adaugi text (subtitrare, titlu, karaoke), filtre, zoom, voce și muzică. Exporți video WebM sau MP4.
 - **Agenți:** o echipă de agenți AI (Scenarist, Regizor, Casting, Design de producție, Colorist, Compozitor, agenți de scenă, Tranziții, Montajist, Finisare 4K, Publicare, plus agenți personalizați) care lucrează în paralel din aceeași memorie, își spun ce s-a schimbat și pun filmul pe timeline. Tu dai note fiecăruia și aprobi rezultatele.
 - **Efecte:** efecte de culoare (Oră de aur, Albastru rece, Culori vii, Visător, Film decolorat, Noir, alb-negru, sepia), mișcări (zoom înăuntru/în afară, panoramări) și tranziții (fade prin negru, flash alb, tăietură).
