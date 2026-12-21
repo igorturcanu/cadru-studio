@@ -89,6 +89,40 @@ for (const tpl of TEMPLATES) {
   console.log(`${r.bad.length || r.mici.length || r.fara.length ? '✗' : '✓'} modele noi: ${r.n} modele în ${r.fams} familii (fiecare cu ≥5), toate se construiesc`);
   await page.close();
 }
+// ideile din Short: sectorul ușii, „Încape?” și întrebările de la „Plan din poză”
+{
+  const page = await browser.newPage({ viewport: { width: 1400, height: 850 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/editor.html?lang=ro&sablon=apartament`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  const r = await page.evaluate(() => {
+    const pl = window.planora, L = pl.project.levels[pl.project.cur];
+    const z = pl.sectoareUsi().find((s) => s.o.type === 'door' && !s.hits.length); if (!z) return { err: 'nicio ușă cu sector liber' };
+    const cx = z.poly.reduce((a, p) => a + p[0], 0) / z.poly.length, cy = z.poly.reduce((a, p) => a + p[1], 0) / z.poly.length;
+    const it = { id: 'test_canapea', type: 'canapea', x: cx, y: cy, w: 0.5, d: 0.5, h: 0.85, rot: 0, color: '#7d8b99' };
+    L.items.push(it);
+    const lovita = pl.sectoareUsi().some((s) => s.hits.includes(it)), f = pl.incape(it.id);
+    it.w = 3.2; it.d = 1.2; it.h = 1.1; const mare = pl.incape(it.id);
+    L.items.pop();
+    return { lovita, swing: f.swing, ramane: pl.sectoareUsi().some((s) => s.hits.includes(it)), treceMare: mare.passes };
+  });
+  await page.evaluate(() => { document.querySelector('#btnPlanFoto').click(); });
+  await page.fill('#pfJson', JSON.stringify({ name: 'Test', rooms: [{ name: 'Living', type: 'living', x: 0, y: 0, w: 4, d: 3.5 }], doors: [{ x: 2, y: 3.5, w: 0.9 }], windows: [], questions: ['Cât e lățimea camerei?'] }));
+  await page.click('#pfBuild');
+  const ask = await page.evaluate(() => !document.querySelector('#pfAsk').hidden && document.querySelectorAll('#pfAskList input').length);
+  await page.click('#pfAskBuild');
+  const built = await page.evaluate(() => window.planora.project.levels[0].rooms.length);
+  if (errors.length) fail('Short', `erori JavaScript: ${errors.slice(0, 3).join(' | ')}`);
+  if (r.err) fail('Short', r.err);
+  else {
+    if (!r.lovita || !r.swing) fail('Short', 'canapeaua din sectorul ușii nu e semnalată');
+    if (r.ramane) fail('Short', 'sectorul rămâne roșu după ce piesa a plecat');
+    if (r.treceMare !== false && r.treceMare !== null) fail('Short', 'o canapea de 110 cm culcată n-ar trebui să treacă prin ușă');
+  }
+  if (ask !== 1) fail('Short', '„Plan din poză” nu arată întrebarea despre dimensiunea care lipsește');
+  if (built !== 1) fail('Short', '„Construiește oricum” nu a construit planul');
+  console.log(`${errors.length || r.err || !r.lovita || ask !== 1 ? '✗' : '✓'} Short: sectorul ușii se face roșu, „Încape?” verifică ușa camerei, „Plan din poză” întreabă ce lipsește`);
+  await page.close();
+}
 await browser.close(); server.close();
 console.log(failed ? `\n${failed} probleme găsite.` : '\nToate testele au trecut.');
 process.exit(failed ? 1 : 0);
