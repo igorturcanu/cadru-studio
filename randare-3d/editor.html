@@ -483,9 +483,10 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
     <header><h2 id="mVidT" data-i18n>Video tur</h2><button class="x" data-close>×</button></header>
     <div class="body">
       <p class="hint" style="margin-top:0" data-i18n>Camera zboară în jurul casei, se apropie de ușa de la intrare, intră și se uită de jur împrejur în cea mai mare cameră. Clipul se înregistrează din vederea 3D, la calitatea aleasă.</p>
+      <div class="row" style="margin:0 0 8px"><label><span data-i18n>Tip clip</span> <select id="vMode"><option value="tur" selected data-i18n>Tur: zbor în jur și intrare în casă</option><option value="iso" data-i18n>Anatomie izometrică: casa se rotește, etajele se desfac</option></select></label></div>
       <div class="row" style="margin:0 0 12px"><label><span data-i18n>Durata</span> <select id="vLen"><option value="20">20 s</option><option value="30" selected>30 s</option><option value="45">45 s</option><option value="60">60 s</option></select></label>
         <label><span data-i18n>Calitate</span> <select id="vRes"><option value="1280x720" selected>720p</option><option value="1920x1080">1080p</option><option value="1080x1920">9:16 (Reels)</option></select></label>
-        <button class="btn primary" id="vGo" data-i18n>Înregistrează video tur</button><span class="hint" id="vStatus"></span></div>
+        <button class="btn primary" id="vGo" data-i18n>Înregistrează video</button><span class="hint" id="vStatus"></span></div>
       <div id="vRow" hidden><video id="vPlay" controls playsinline style="width:100%;max-height:52vh;border-radius:10px;background:#000"></video>
         <div class="row" style="margin-top:10px"><a class="btn primary" id="vDl" download>⬇ <span data-i18n>Descarcă video</span></a><span class="hint" data-i18n>Pe unele telefoane clipul se salvează ca .webm; îl deschide orice browser sau VLC.</span></div></div>
     </div>
