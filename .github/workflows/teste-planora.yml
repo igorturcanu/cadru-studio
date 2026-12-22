@@ -1,6 +1,10 @@
-# Testele Planora 3D: rulează la fiecare pull request care schimbă editorul.
+# Testele Planora 3D: rulează la fiecare pull request care schimbă editorul și după fiecare unificare în main.
+# Dacă pică pe main, versiunea publicată e stricată: vezi randare-3d/REVENIRE.md.
 name: Teste Planora 3D
 on:
+  push:
+    branches: [main]
+    paths: ['randare-3d/**', '.github/workflows/teste-planora.yml']
   pull_request:
     paths: ['randare-3d/**', '.github/workflows/teste-planora.yml']
   workflow_dispatch:
