@@ -52,7 +52,8 @@ for (const tpl of TEMPLATES) {
       return { levels: P.levels.length, walls, rooms, items, prize: n.priza || 0, lumini: n.lumina || 0, tablou: n.tablou || 0, cabluLumina: Math.round(m.lumina || 0), cabluPrize: Math.round(m.priza || 0), robinete: (n.baterie || 0) + (n.baterie_perete || 0) + (n.racord_wc || 0) + (n.racord_masina || 0), apartamente: inst.total.apartamente || 0, plite: n.plita || 0, gaz: Math.round(m.gaz || 0), calorifere: n.calorifer || 0, pardoseala: Math.round(m.pardoseala || 0), panouri: n.panou_solar || 0, kwp: inst.total.solar ? inst.total.solar.kwp : 0, voce, usiBlocate: before, ramase: left };
     });
     await page.waitForTimeout(1200);
-    await page.screenshot({ path: join(OUT, `${tpl}.png`) });
+    // pe mașinile GitHub (randare software) blocul cu 4 niveluri și instalațiile depășește 30 s la o captură
+    await page.screenshot({ path: join(OUT, `${tpl}.png`), timeout: 120000 });
     if (errors.length) fail(tpl, `erori JavaScript: ${errors.slice(0, 3).join(' | ')}`);
     if (!r.walls || !r.rooms) fail(tpl, 'modelul nu are pereți sau camere');
     if (!r.tablou) fail(tpl, 'lipsește tabloul electric');
