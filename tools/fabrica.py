@@ -204,6 +204,57 @@ def alege_tema(istoric):
     return (libere or teme)[0] if libere else random.choice(teme)
 
 
+# ----------------------------------------------------------------------------
+# Agenții (agenti/*.md): rolurile scrise în română, cu regulile lor.
+# Fabrica ia secțiunea „Reguli pentru fabrică” din fiecare; Igor le poate edita fără cod.
+# ----------------------------------------------------------------------------
+AGENTI = REPO / "agenti"
+
+
+def rol(nume):
+    """Titlul rolului și regulile lui pentru fabrică (gol dacă fișierul lipsește)."""
+    try:
+        text = (AGENTI / f"{nume}.md").read_text()
+    except OSError:
+        return ""
+    titlu = re.search(r"^# (.+)$", text, re.M)
+    reguli = re.search(r"^## Reguli pentru fabrică\s*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if not reguli:
+        return ""
+    return f"{titlu.group(1).strip() if titlu else nume}:\n{reguli.group(1).strip()}"
+
+
+def reguli_agenti(short=False):
+    roluri = ["muzica-relaxanta", "optimizare-youtube", "prompturi-imagini"] + (["editor-shorts"] if short else [])
+    bucati = [r for r in (rol(n) for n in roluri) if r]
+    return ("Echipa ta are aceste roluri; respectă regulile fiecăruia:\n\n" + "\n\n".join(bucati)) if bucati else ""
+
+
+def parerea_controlorului(client, texte, durata_ore=None, rezolutie=None):
+    """A doua părere (agenti/controlor.md) despre titlu, descriere și etichete. Nu oprește fabrica."""
+    reguli = rol("controlor")
+    if not client or not reguli:
+        return ["## Controlorul (a doua părere)", "", "Nu s-a cerut (test sau fără agenti/controlor.md).", ""]
+    fapte = []
+    if durata_ore is not None:
+        fapte.append(f"durata reală: {durata_ore:.2f} ore")
+    if rezolutie:
+        fapte.append(f"rezoluția reală: {rezolutie}")
+    prompt = (f"Ești {reguli}\n\nFapte măsurate de fabrică: {', '.join(fapte) or '-'}.\n\n"
+              f"Textele de verificat:\n{texte[:6000]}\n\n"
+              'Răspunde DOAR cu JSON: {"verdict": "GATA" sau "MAI E DE LUCRU", '
+              '"probleme": ["în română: ce, unde, cum se repară"], "bune": ["1-3 lucruri bune"]}')
+    try:
+        p = cere_json(client, prompt, incercari=2)
+    except Exception as e:
+        return ["## Controlorul (a doua părere)", "", f"Nu a răspuns ({str(e)[:200]}).", ""]
+    verdict = "GATA" if str(p.get("verdict", "")).strip().upper() == "GATA" else "MAI E DE LUCRU"
+    r = ["## Controlorul (a doua părere)", "", f"**Verdict:** {verdict}", ""]
+    r += [f"- ⚠️ {x}" for x in p.get("probleme", []) if str(x).strip()]
+    r += [f"- 👍 {x}" for x in p.get("bune", []) if str(x).strip()]
+    return r + ["", "_E doar o a doua părere, după agenti/controlor.md; nu oprește fabrica._", ""]
+
+
 def fa_planul(client, tema, schimbari, deja, program=None, short=False):
     din_program = ""
     if program:
@@ -224,6 +275,8 @@ Tema clipului (în română): {tema}
 {din_program}
 {('Schimbări cerute de Igor față de varianta trecută: ' + schimbari) if schimbari else ''}
 Clipuri deja făcute (nu repeta titlurile): {deja}
+
+{reguli_agenti(short)}
 
 Reguli: doar natură, culori vii, liniștit; poze CLARE și luminoase, cu aer limpede: FĂRĂ ceață, abur, pâclă, cer gri înnorat sau culori spălăcite (nu folosi cuvintele fog, mist, misty, haze în căutări); fără oameni, fără animale mari în prim-plan, fără text; scene cu ADÂNCIME (prim-plan, plan mijlociu, fundal), ca omul să simtă că e în mijlocul peisajului; în fiecare scenă ține mici viețuitoare naturale, vii și clare (albine pe flori, fluturi, păsări în depărtare, pești sau valuri pe apă, libelule) unde se potrivește; dacă tema e despre ceață sau burniță, poza rămâne totuși CLARĂ și LUMINOASĂ (ceața doar ca nori joși, văzuți de departe, nu peste prim-plan); FĂRĂ sărbători
 (Crăciun, Anul Nou, Halloween, Paște etc.); fără promisiuni medicale (nu „vindecă”, „tratează”); nimic inventat.
@@ -649,6 +702,7 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
          + (" Ultima poză: poza ta de final (media/short-final.jpg)." if final.exists() else ""), ""]
     if respinse:
         r += ["Respinse la control:", ""] + [f"- {Path(p['fisier']).name}: {p.get('motiv', '')}" for p in respinse] + [""]
+    r += parerea_controlorului(client, texte, rezolutie="x".join(wh[:2]))
     (out / "raport.md").write_text("\n".join(r) + "\n")
     raport["ok"] = all(v["ok"] for v in raport["verificari"])
     raport.update({"titlu": titlu, "slug": plan.get("slug", "short"), "durata": round(d), "marime": mar,
@@ -911,7 +965,8 @@ def main():
     if respinse:
         r += ["Respinse la control:", ""] + [f"- {Path(p['fisier']).name}: {p.get('motiv', '')}" for p in respinse] + [""]
     if credite:
-        r += ["Fotografi:", ""] + [f"- {c}" for c in credite]
+        r += ["Fotografi:", ""] + [f"- {c}" for c in credite] + [""]
+    r += parerea_controlorului(client, texte, durata_ore=d / 3600, rezolutie="x".join(wh[:2]))
     (out / "raport.md").write_text("\n".join(r) + "\n")
 
     raport["ok"] = all(v["ok"] for v in raport["verificari"])
