@@ -58,6 +58,7 @@ function levelElev(i) { let e = 0; for (let k = 0; k < i; k++) e += levelTop(P.l
 function eachLevel(fn) { const k = P.cur; try { P.levels.forEach((L, i) => { P.cur = i; fn(L, i); }); } finally { P.cur = k; } }
 function allRooms() { return P.levels.flatMap((L) => L.rooms); }
 let P = emptyProject();
+const dash = { on: false, sel: null, group: null, inst: null, tags: null }; // „Panou 3D”, vezi mai jos
 
 const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
 const wallLen = (w) => dist(w.x1, w.y1, w.x2, w.y2);
@@ -1882,6 +1883,7 @@ function rebuild3D() { invalidate();
   updateNature();
   applyEnv();
   highlight3D();
+  if (dash.on) dashRebuild();
 }
 // golurile din planșeu deasupra scărilor unui nivel
 function stairHoles(li) {
@@ -2525,10 +2527,123 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   if (instGroups.length) { const ih = ray.intersectObjects(instGroups, true).find((h) => h.object.userData.instLabel); if (ih) { toast(t(ih.object.userData.instLabel), 6000); return; } }
+  if (dash.on) { const h0 = ray.intersectObjects(root.children, true)[0]; const pk = h0 && dashPick(h0.point); dashSelect(pk ? pk.li : 0, pk ? pk.id : null); return; }
   const hit = ray.intersectObjects(world.children, true).find((h) => h.object.userData.ref);
   sel = hit ? hit.object.userData.ref : null;
   renderProps(); draw2D(); highlight3D();
 });
+
+// ================= Panou 3D (date pe casă) =================
+// Casa devine un panou de date în 3D: deasupra fiecărei camere stă o etichetă cu suprafața,
+// iar podeaua e colorată după mărime. Atingi o cameră (sau eticheta ei) și vezi datele ei:
+// suprafață, perimetru, volum, uși, ferestre, lumină naturală, mobilă, prize, lumini, căldură, cost.
+const dashLayer = document.createElement('div'); dashLayer.id = 'dashLayer'; dashLayer.hidden = true;
+const dashCard = document.createElement('div'); dashCard.id = 'dashCard'; dashCard.hidden = true;
+host3.appendChild(dashLayer); host3.appendChild(dashCard);
+const DASH_COL = [0x2f80ed, 0x27ae60, 0xf2c94c, 0xf2994a, 0xeb5757];
+function segDist(px, py, [x1, y1], [x2, y2]) { const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l)); return Math.hypot(px - x1 - u * dx, py - y1 - u * dy); }
+function dashLevels() { const last = P.levels.length - 1; return (P.env.allLevels || P.env.explode) && !P.env.cutaway ? [...Array(last + 1).keys()] : [...Array(P.cur + 1).keys()]; }
+// toate datele unei camere
+function dashRoomData(li, rm) {
+  const L = P.levels[li], H = levelTop(L), area = polyArea(rm.pts);
+  let per = 0; rm.pts.forEach((p, i) => { const q = rm.pts[(i + 1) % rm.pts.length]; per += Math.hypot(q[0] - p[0], q[1] - p[1]); });
+  const onEdge = (x, y) => rm.pts.some((p, i) => segDist(x, y, p, rm.pts[(i + 1) % rm.pts.length]) < 0.35);
+  let doors = 0, wins = 0, glass = 0;
+  for (const o of L.openings) {
+    const w = L.walls.find((ww) => ww.id === o.wall); if (!w) continue;
+    const l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1) || 1, x = w.x1 + (w.x2 - w.x1) * o.pos / l, y = w.y1 + (w.y2 - w.y1) * o.pos / l;
+    if (!onEdge(x, y)) continue;
+    if (o.type === 'window') { wins++; glass += o.w * o.h; } else doors++;
+  }
+  const items = L.items.filter((it) => inPoly(it.x, it.y, rm.pts)).length;
+  const ip = dash.inst && dash.inst.levels[li] ? dash.inst.levels[li].pts.filter((q) => inPoly(q.x, q.y, rm.pts)) : [];
+  const cnt = (re) => ip.filter((q) => re.test(q.kind)).length;
+  const bath = INST.roomKind(rm, L.items) === 'baie';
+  return { name: rm.name, level: L.name, area, per, H, vol: area * H, doors, wins, glass, light: area ? glass / area : 0, items,
+    lights: cnt(/^lumina/), sockets: cnt(/^(priza|putere)/), heat: Math.round(area * (bath ? 120 : 100)) };
+}
+function dashTotals() {
+  let area = 0, rooms = 0; for (const li of dashLevels()) for (const r of P.levels[li].rooms) { area += polyArea(r.pts); rooms++; }
+  let cost = null; try { const c = costData(); cost = { v: c.tot.mid * (1 + c.lab), R: c.R }; } catch (e) { /* fără prețuri */ }
+  return { area, rooms, cost };
+}
+function dashRebuild() {
+  if (dash.group) { scene.remove(dash.group); disposeGroup(dash.group); dash.group = null; }
+  dashLayer.innerHTML = '';
+  // acoperișul se ascunde, ca să se vadă podelele colorate
+  root.traverse((o) => { if (o.userData.roof) o.visible = !dash.on; });
+  if (!dash.on) { invalidate(); return; }
+  dash.inst = INST.planHouse(P.levels, instOpts());
+  dash.group = new THREE.Group(); scene.add(dash.group);
+  const lv = dashLevels(), all = lv.flatMap((li) => P.levels[li].rooms.map((rm) => polyArea(rm.pts)));
+  const amax = Math.max(1, ...all), amin = Math.min(amax, ...all);
+  const GAP = P.env.explode ? 2.4 : 0;
+  dash.tags = [];
+  for (const li of lv) {
+    const L = P.levels[li], el = levelElev(li) + li * GAP;
+    for (const rm of L.rooms) {
+      const a = polyArea(rm.pts), k = Math.min(4, Math.floor(((a - amin) / Math.max(0.01, amax - amin)) * 4.999));
+      const on = dash.sel && dash.sel.id === rm.id;
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(rm.pts.map(([x, y]) => new THREE.Vector2(x, -y)))),
+        new THREE.MeshBasicMaterial({ color: DASH_COL[k], transparent: true, opacity: on ? 0.75 : 0.42, depthWrite: false, side: THREE.DoubleSide }));
+      m.rotation.x = -Math.PI / 2; m.position.y = el + 0.03; m.renderOrder = 5; dash.group.add(m);
+      const [cx, cy] = polyCenter(rm.pts), d = dashRoomData(li, rm);
+      const tag = document.createElement('button'); tag.className = 'dashTag' + (on ? ' on' : '');
+      tag.style.setProperty('--c', '#' + DASH_COL[k].toString(16).padStart(6, '0'));
+      tag.innerHTML = `<b>${esc(rm.name)}</b><span>${fmt(a)} m²</span><small>💡${d.lights} 🔌${d.sockets} 🪟${d.wins}</small>`;
+      tag.addEventListener('click', () => dashSelect(li, rm.id));
+      dashLayer.appendChild(tag); dash.tags.push({ el: tag, p: new THREE.Vector3(cx, el + Math.min(1.6, levelTop(L) * 0.6), cy) });
+    }
+  }
+  const T = dashTotals(), head = document.createElement('div'); head.className = 'dashHead';
+  head.innerHTML = `<b>📊 ${esc(P.name || '')}</b><span>${fmt(T.area)} m² · ${T.rooms} ${t('camere')}</span>${T.cost ? `<span>${t('Cost estimat')}: ${money(Math.round(T.cost.v), T.cost.R)}</span>` : ''}<small>${t('Culoarea podelei: de la camera cea mai mică (albastru) la cea mai mare (roșu). Atinge o cameră.')}</small>`;
+  dashLayer.appendChild(head);
+  dashCardRender(); dashPlace(); invalidate();
+}
+function dashSelect(li, id) {
+  dash.sel = id ? { li, id } : null; dashRebuild();
+}
+function dashCardRender() {
+  const s = dash.sel, L = s && P.levels[s.li], rm = L && L.rooms.find((r) => r.id === s.id);
+  if (!dash.on || !rm) { dashCard.hidden = true; return; }
+  const d = dashRoomData(s.li, rm), T = dashTotals();
+  const row = (k, v) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`;
+  const ok = d.light >= 0.125 ? '✓' : '!';
+  dashCard.innerHTML = `<header><b>${esc(d.name)}</b><small>${esc(d.level)}</small><button class="x" aria-label="${t('Închide')}">×</button></header><table>`
+    + row(t('Suprafață'), `${fmt(d.area)} m²`) + row(t('Perimetru'), `${fmt(d.per)} m`) + row(t('Înălțime'), `${fmt(d.H, 2)} m`) + row(t('Volum'), `${fmt(d.vol)} m³`)
+    + row(t('Uși / ferestre'), `${d.doors} / ${d.wins}`) + row(t('Lumină naturală (geam / podea)'), `${Math.round(d.light * 100)}% ${ok}`)
+    + row(t('Obiecte în cameră'), d.items) + row(t('Puncte de lumină'), d.lights) + row(t('Prize'), d.sockets) + row(t('Necesar de căldură'), `≈ ${d.heat.toLocaleString(LANG)} W`)
+    + (T.cost && T.area ? row(t('Partea din costul casei (după suprafață)'), `≈ ${money(Math.round(T.cost.v * d.area / T.area), T.cost.R)}`) : '')
+    + `</table><p class="hint">${t('Estimări pentru prezentare; lumina naturală e bună de la 12% în sus.')}</p>`;
+  dashCard.querySelector('.x').addEventListener('click', () => dashSelect(0, null));
+  dashCard.hidden = false;
+}
+// etichetele urmăresc camerele când se mișcă camera
+const _dv = new THREE.Vector3();
+function dashPlace() {
+  if (!dash.on || !dash.tags) return;
+  const r = host3.getBoundingClientRect();
+  for (const g of dash.tags) {
+    _dv.copy(g.p).project(camera);
+    const vis = _dv.z < 1 && Math.abs(_dv.x) < 1.1 && Math.abs(_dv.y) < 1.1;
+    g.el.style.display = vis ? '' : 'none';
+    if (vis) g.el.style.transform = `translate(${((_dv.x + 1) / 2 * r.width).toFixed(1)}px, ${((1 - _dv.y) / 2 * r.height).toFixed(1)}px) translate(-50%, -100%)`;
+  }
+}
+function setDash(on, roomId) {
+  dash.on = on == null ? !dash.on : !!on;
+  dashLayer.hidden = !dash.on; $('#dashBtn').classList.toggle('on', dash.on);
+  if (roomId !== undefined) { const li = P.levels.findIndex((L) => L.rooms.some((r) => r.id === roomId)); dash.sel = li >= 0 ? { li, id: roomId } : null; }
+  if (!dash.on) dash.sel = null;
+  dashRebuild();
+}
+function dashPick(pt) {
+  for (const li of dashLevels().reverse()) {
+    const el = levelElev(li); if (pt.y < el - 0.2) continue;
+    const rm = P.levels[li].rooms.find((r) => inPoly(pt.x, pt.z, r.pts)); if (rm) return { li, id: rm.id };
+  }
+  return null;
+}
 
 function cameraInside(cam = camera) {
   const show = P.env.allLevels && !P.env.cutaway ? P.levels.length - 1 : P.cur, { x, y, z } = cam.position;
@@ -2606,6 +2721,7 @@ function loop() {
   if (selBox) selBox.update();
   if (wantAO) { liveComposer().render(); aoDone = true; } else renderer.render(scene, camera);
   dirty = false; lastDraw = now; window.__frames++;
+  dashPlace();
 }
 controls.addEventListener('change', invalidate);
 for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'input', 'change', 'click']) window.addEventListener(ev, () => { dirty = true; }, { passive: true, capture: true });
@@ -2773,6 +2889,7 @@ function setCam(kind) {
 }
 $$('#camBtns .chip').forEach((b) => b.addEventListener('click', () => setCam(b.dataset.cam)));
 $('#hqBtn').addEventListener('click', () => { P.env.hq = !P.env.hq; $('#hqBtn').classList.toggle('on', P.env.hq); commit(); });
+$('#dashBtn').addEventListener('click', () => setDash());
 $('#explodeBtn').addEventListener('click', () => { P.env.explode = !P.env.explode; if (P.env.explode) { P.env.cutaway = false; $('#cutBtn').classList.remove('on'); } $('#explodeBtn').classList.toggle('on', !!P.env.explode); rebuild3D(); commit(); });
 
 // ---------- comenzi pe voce: „schimbă gardul spre vecini”, „bucătăria albă”, „pune acoperiș în patru ape” ----------
@@ -4477,5 +4594,5 @@ window.planora = {
   get project() { return P; }, costData, scene, loadTemplate, setCam, renderPhoto, renderPanorama, recordTour, tourPlan, tourSet, isoSet, isoReset, setLevel, addLevel, setWalk, get walk() { return walk; },
   setEnv(o) { Object.assign(P.env, o); rebuild3D(); applyEnv(); renderProps(); },
   instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, setInst, separaBucataria, comanda: (text) => runVoice(text), aplica: (acts) => applyVoice(acts), select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
-  camera, controls, presentationBoard, plan3D, frontView, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
+  camera, controls, presentationBoard, plan3D, frontView, panou3d: setDash, panouDate: () => dashLevels().flatMap((li) => P.levels[li].rooms.map((r) => dashRoomData(li, r))), select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
 };

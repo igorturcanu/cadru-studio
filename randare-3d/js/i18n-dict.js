@@ -1174,6 +1174,20 @@
   'Gata': ['Done', 'Готово', 'C\'est fait', 'Fertig'],
   'Nu am înțeles ce să schimb. Spune din nou, mai simplu.': ['I did not understand what to change. Please say it again, more simply.', 'Я не понял, что изменить. Скажите ещё раз, проще.', 'Je n\'ai pas compris quoi changer. Redites-le plus simplement.', 'Ich habe nicht verstanden, was ich ändern soll. Bitte sag es noch einmal, einfacher.'],
   '🔊 Îți răspund cu voce ce am schimbat (vocea Glas Mihai, dacă e descărcată în Glas Studio; altfel vocea browserului)': ['🔊 Tell me out loud what was changed (Glas voice Mihai if downloaded in Glas Studio, otherwise the browser voice)', '🔊 Отвечать голосом, что изменено (голос Glas Mihai, если скачан в Glas Studio; иначе голос браузера)', '🔊 Me dire à voix haute ce qui a changé (voix Glas Mihai si téléchargée dans Glas Studio, sinon la voix du navigateur)', '🔊 Laut sagen, was geändert wurde (Glas-Stimme Mihai, falls in Glas Studio geladen, sonst die Browserstimme)'],
+    'Panou 3D': ['3D dashboard', '3D-панель', 'Tableau de bord 3D', '3D-Dashboard'],
+    'camere': ['rooms', 'комнат', 'pièces', 'Räume'],
+    'Cost estimat': ['Estimated cost', 'Ориентировочная стоимость', 'Coût estimé', 'Geschätzte Kosten'],
+    'Culoarea podelei: de la camera cea mai mică (albastru) la cea mai mare (roșu). Atinge o cameră.': ['Floor colour: from the smallest room (blue) to the largest (red). Tap a room.', 'Цвет пола: от самой маленькой комнаты (синий) до самой большой (красный). Нажмите на комнату.', 'Couleur du sol : de la plus petite pièce (bleu) à la plus grande (rouge). Touchez une pièce.', 'Bodenfarbe: vom kleinsten Raum (blau) bis zum größten (rot). Tippen Sie auf einen Raum.'],
+    'Perimetru': ['Perimeter', 'Периметр', 'Périmètre', 'Umfang'],
+    'Volum': ['Volume', 'Объём', 'Volume', 'Volumen'],
+    'Lumină naturală (geam / podea)': ['Daylight (glass / floor)', 'Естественный свет (стекло / пол)', 'Lumière naturelle (vitrage / sol)', 'Tageslicht (Glas / Boden)'],
+    'Obiecte în cameră': ['Objects in the room', 'Предметы в комнате', 'Objets dans la pièce', 'Objekte im Raum'],
+    'Puncte de lumină': ['Light points', 'Точки освещения', 'Points lumineux', 'Lichtauslässe'],
+    'Prize': ['Sockets', 'Розетки', 'Prises', 'Steckdosen'],
+    'Necesar de căldură': ['Heating need', 'Потребность в тепле', 'Besoin de chauffage', 'Heizbedarf'],
+    'Partea din costul casei (după suprafață)': ['Share of the house cost (by area)', 'Доля стоимости дома (по площади)', 'Part du coût de la maison (selon la surface)', 'Anteil an den Hauskosten (nach Fläche)'],
+    'Estimări pentru prezentare; lumina naturală e bună de la 12% în sus.': ['Estimates for presentation; daylight is good from 12% up.', 'Оценки для презентации; естественного света достаточно от 12%.', 'Estimations pour la présentation ; la lumière naturelle est bonne à partir de 12 %.', 'Schätzungen für die Präsentation; Tageslicht ist ab 12 % gut.'],
+    'Închide': ['Close', 'Закрыть', 'Fermer', 'Schließen'],
 };
   const D = { en: {}, ru: {}, fr: {}, de: {} };
   const order = ['en', 'ru', 'fr', 'de'];
