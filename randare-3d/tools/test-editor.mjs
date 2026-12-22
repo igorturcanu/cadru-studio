@@ -54,6 +54,8 @@ for (const tpl of TEMPLATES) {
     await page.waitForTimeout(1200);
     // pe mașinile GitHub (randare software) blocul cu 4 niveluri și instalațiile depășește 30 s la o captură
     await page.screenshot({ path: join(OUT, `${tpl}.png`), timeout: 120000 });
+    const ver = await page.evaluate(() => (document.getElementById('versiune') || {}).textContent || '');
+    if (!/^v\d+\.\d+\.\d+$/.test(ver.trim())) fail(tpl, `lipsește numărul de versiune (#versiune), găsit: "${ver}"`);
     if (errors.length) fail(tpl, `erori JavaScript: ${errors.slice(0, 3).join(' | ')}`);
     if (!r.walls || !r.rooms) fail(tpl, 'modelul nu are pereți sau camere');
     if (!r.tablou) fail(tpl, 'lipsește tabloul electric');
