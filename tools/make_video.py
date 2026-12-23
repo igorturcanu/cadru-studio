@@ -259,7 +259,9 @@ def build_audio_cycle(xfade):
 
 def build_video_cycle(args):
     src = Path(args.images_dir) if args.images_dir else IMG_DIR
-    imgs = sorted(src.glob("*.png")) + sorted(src.glob("*.jpg"))
+    # poze și clipuri video reale (de ex. de la agentul Fotograf), în ordinea numelor
+    imgs = sorted([f for f in src.iterdir() if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".mp4", ".mov", ".webm")],
+                  key=lambda f: f.name)
     if len(imgs) < 2:
         sys.exit("Ai nevoie de cel puțin 2 imagini în work/images/")
     w, h = [int(x) for x in args.size.lower().split("x")]
@@ -287,12 +289,23 @@ def build_video_cycle(args):
     clips = []
     for i, p in enumerate(seq):
         c = clip_dir / f"clip_{i:02d}_{p.parent.name}_{p.stem}_{w}x{h}_{s}s_z{args.zoom}{'_fx' if args.effects else ''}{'_v' if args.vivid else ''}.mp4"
+        if not c.exists() and p.suffix.lower() in (".mp4", ".mov", ".webm"):
+            # clip video: ocupă locul unei poze; dacă e mai scurt, îl încetinim lin (cel mult de 2 ori), apoi îl reluăm
+            print(f"[clip {i + 1}/{len(seq)}] {p.name} (video)")
+            lung = probe_duration(p) or s
+            lent = min(2.0, max(1.0, s / max(lung, 0.1)))
+            run(["ffmpeg", "-y", "-v", "error", "-stream_loop", "-1", "-i", p, "-t", s, "-an",
+                 "-vf", f"setpts={lent:.3f}*PTS,fps={fps},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
+                        f"setsar=1,format=yuv420p" + LOOK[0],
+                 "-c:v", "libx264", "-preset", "veryfast" if PRESET[0] != "medium" else "medium",
+                 "-crf", "14" if PRESET[0] != "medium" else "16", "-pix_fmt", "yuv420p", c])
         if not c.exists():
             print(f"[clip {i + 1}/{len(seq)}] {p.name}")
             run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-framerate", fps, "-t", s, "-i", p,
                  "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
                         f"setsar=1,format=yuv420p" + persp_for(i) + LOOK[0],
-                 "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-pix_fmt", "yuv420p", c])
+                 "-c:v", "libx264", "-preset", "veryfast" if PRESET[0] != "medium" else "medium",
+                 "-crf", "14" if PRESET[0] != "medium" else "16", "-pix_fmt", "yuv420p", c])
         clips.append(c)
     out = WORK / "video_cycle.mp4"
     if os.environ.get("REUSE_CYCLE") and out.exists():
@@ -304,26 +317,25 @@ def build_video_cycle(args):
         shutil.rmtree(pdir, ignore_errors=True)
         pdir.mkdir(parents=True)
         pieces = []
-        venc = ["-r", fps, "-c:v", "libx264", "-preset", "medium", "-crf", CRF[0],
-                "-maxrate", MAXRATE[0], "-bufsize", MAXRATE[1], "-pix_fmt", "yuv420p"]
+        venc = ["-r", fps, *enc()]
+        # logo-ul canalului în colțul stânga-jos, pus direct în fiecare bucată (o singură encodare)
+        logo_in = ["-i", args.logo] if args.logo else []
+        def cu_logo(intrare, idx):
+            return (f"{intrare};[{idx}:v]scale=-1:{h // 9}[lg];[pre][lg]overlay=x=30:y=H-h-30"
+                    if args.logo else intrare.replace("[pre]", ""))
         for k in range(n):
             solo = pdir / f"p{k:02d}a.mp4"
-            run(["ffmpeg", "-y", "-v", "error", "-ss", t, "-t", s - 2 * t, "-i", clips[k], *venc, solo])
+            run(["ffmpeg", "-y", "-v", "error", "-ss", t, "-t", s - 2 * t, "-i", clips[k], *logo_in,
+                 "-filter_complex", cu_logo("[0:v]null[pre]", 1), *venc, solo])
             tr = pdir / f"p{k:02d}b.mp4"
             trans = TRANSITIONS[(k + 1) % n] if args.effects else "fade"
-            run(["ffmpeg", "-y", "-v", "error", "-ss", s - t, "-t", t, "-i", clips[k], "-t", t, "-i", clips[k + 1],
-                 "-filter_complex", f"[0:v]setpts=PTS-STARTPTS[a];[1:v]setpts=PTS-STARTPTS[b];"
-                 f"[a][b]xfade=transition={trans}:duration={t}:offset=0", *venc, tr])
+            run(["ffmpeg", "-y", "-v", "error", "-ss", s - t, "-t", t, "-i", clips[k], "-t", t, "-i", clips[k + 1], *logo_in,
+                 "-filter_complex", cu_logo(f"[0:v]setpts=PTS-STARTPTS[a];[1:v]setpts=PTS-STARTPTS[b];"
+                 f"[a][b]xfade=transition={trans}:duration={t}:offset=0[pre]", 2), *venc, tr])
             pieces += [solo, tr]
         lst = pdir / "list.txt"
         lst.write_text("".join(f"file '{p.resolve()}'\n" for p in pieces))
-        if args.logo:                    # logo-ul canalului în colțul stânga-jos, într-o singură trecere
-            fara = pdir / "cycle_fara_logo.mp4"
-            run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", fara])
-            run(["ffmpeg", "-y", "-v", "error", "-i", fara, "-i", args.logo, "-filter_complex",
-                 f"[1:v]scale=-1:{h // 9}[lg];[0:v][lg]overlay=x=30:y=H-h-30", *venc, out])
-        else:
-            run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out])
+        run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out])
         period = n * (s - t)
         print(f"Ciclu video: {period / 60:.1f} min")
         return out
@@ -411,16 +423,71 @@ CRF = ["24"]
 TRANSITIONS_BASE = ["fade", "smoothleft", "circleopen", "fade", "smoothright", "fadeblack"]
 TRANSITIONS = TRANSITIONS_BASE * 20
 MAXRATE = ["3M", "6M"]      # schimbat de --maxrate
+PRESET = ["medium"]         # viteza encoderului; fabrica pune "faster" la 4K ca să încapă în timpul de pe GitHub
+# un cadru-cheie cel puțin la 10 s: butoanele și cadrul de final se pun re-encodând doar bucata lor
+KEYS = ["-force_key_frames", "expr:gte(t,n_forced*10)"]
 
 
 def enc():
-    return ["-c:v", "libx264", "-preset", "medium", "-crf", CRF[0], "-maxrate", MAXRATE[0],
-            "-bufsize", MAXRATE[1], "-pix_fmt", "yuv420p"]
+    return ["-c:v", "libx264", "-preset", PRESET[0], "-crf", CRF[0], "-maxrate", MAXRATE[0],
+            "-bufsize", MAXRATE[1], "-pix_fmt", "yuv420p", *KEYS]
+
+
+def cadre_cheie(video):
+    """Momentele (în secunde) în care fișierul are cadre-cheie: acolo se poate tăia fără re-encodare."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-skip_frame", "nokey",
+                        "-show_entries", "frame=pts_time", "-of", "csv=p=0", str(video)],
+                       capture_output=True, text=True)
+    t = set()
+    for linie in r.stdout.splitlines():
+        x = linie.split(",")[0].strip()  # unele versiuni ffprobe pun o virgulă la final
+        try:
+            t.add(round(float(x), 3))
+        except ValueError:
+            pass
+    return sorted(t)
 
 
 def _overlay_variant(video, out, fps, length, cta=None, cta_windows=(), endcard=None, end_secs=25):
+    """Pune butoanele (și cadrul de final) pe ciclu. Re-encodează doar bucata dintre cadrele-cheie care le cuprind;
+    restul se copiază. Așa un ciclu 4K de 12 minute nu se mai re-encodează întreg de 3 ori."""
+    out = Path(out)
+    if os.environ.get("REUSE_CYCLE") and out.exists():
+        return
+    ferestre = list(cta_windows) + ([(length - end_secs, length)] if endcard else [])
+    if ferestre:
+        lo, hi = min(a for a, _ in ferestre) - 1, max(b for _, b in ferestre) + 1
+        kf = [k for k in cadre_cheie(video) if k < length - 0.5]
+        k1 = max([k for k in kf if k <= max(0, lo)], default=0)
+        k2 = min([k for k in kf if k >= hi], default=length)
+        if (k2 - k1) < 0.6 * length and (k1 > 0 or k2 < length):
+            bucati = out.with_name(out.stem + "_bucati")
+            shutil.rmtree(bucati, ignore_errors=True)
+            bucati.mkdir()
+            parti = []
+            if k1 > 0:
+                parti.append(bucati / "a.mp4")
+                run(["ffmpeg", "-y", "-v", "error", "-i", video, "-t", k1, "-c", "copy", parti[-1]])
+            mijloc = bucati / "b.mp4"
+            _overlay_variant_intreg(video, mijloc, fps, k2 - k1, cta, [(a - k1, b - k1) for a, b in cta_windows],
+                                    endcard, end_secs if endcard and k2 >= length else 0, start=k1)
+            parti.append(mijloc)
+            if k2 < length:
+                parti.append(bucati / "c.mp4")
+                run(["ffmpeg", "-y", "-v", "error", "-ss", k2, "-i", video, "-t", length - k2, "-c", "copy", parti[-1]])
+            lst = bucati / "list.txt"
+            lst.write_text("".join(f"file '{p.resolve()}'\n" for p in parti))
+            tmp = out.with_name(out.stem + ".tmp.mp4")
+            run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", tmp])
+            tmp.rename(out)
+            shutil.rmtree(bucati, ignore_errors=True)
+            return
+    _overlay_variant_intreg(video, out, fps, length, cta, cta_windows, endcard, end_secs)
+
+
+def _overlay_variant_intreg(video, out, fps, length, cta=None, cta_windows=(), endcard=None, end_secs=25, start=0):
     """Re-encodează (o parte din) ciclu cu butoanele afișate în ferestrele date (cu fade)."""
-    inputs = ["-i", video]
+    inputs = (["-ss", start] if start else []) + ["-i", video]
     parts, last, idx = [], "[0:v]", 1
     for (a, b) in cta_windows:
         inputs += ["-loop", "1", "-framerate", fps, "-t", length, "-i", cta]
@@ -428,16 +495,16 @@ def _overlay_variant(video, out, fps, length, cta=None, cta_windows=(), endcard=
                      f"fade=t=out:st={b - 1}:d=1:alpha=1[o{idx}]")
         parts.append(f"{last}[o{idx}]overlay=enable='between(t,{a},{b})'[c{idx}]")
         last, idx = f"[c{idx}]", idx + 1
-    if endcard:
+    if endcard and end_secs:
         st = length - end_secs
         inputs += ["-loop", "1", "-framerate", fps, "-t", length, "-i", endcard]
         parts.append(f"[{idx}:v]format=rgba,fade=t=in:st={st}:d=3:alpha=1[o{idx}]")
         parts.append(f"{last}[o{idx}]overlay=enable='gte(t,{st})'[c{idx}]")
         last = f"[c{idx}]"
     out = Path(out)
-    if os.environ.get("REUSE_CYCLE") and out.exists():
-        return
     tmp = out.with_name(out.stem + ".tmp.mp4")
+    if not parts:                        # nimic de pus pe bucata asta
+        parts, last = ["[0:v]null[c0]"], "[c0]"
     run(["ffmpeg", "-y", "-v", "error", *inputs, "-t", length, "-filter_complex", ";".join(parts),
          "-map", last, "-r", fps, *enc(), tmp])
     tmp.rename(out)
