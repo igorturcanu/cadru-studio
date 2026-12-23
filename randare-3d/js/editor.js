@@ -1046,14 +1046,14 @@ function commit() {
   history = history.slice(0, hIndex + 1); history.push(s);
   if (history.length > 120) history.shift();
   hIndex = history.length - 1;
-  try { localStorage.setItem(STORE_KEY, s); } catch (e) { /* stocare indisponibilă */ }
+  lsOk(lsSet(STORE_KEY, s));
   scheduleStore();
   updateUndo();
 }
 function restore(s) { P = normalize(JSON.parse(s)); sel = null; refreshAll(); }
 function undo() { if (hIndex > 0) { hIndex--; restore(history[hIndex]); updateUndo(); saveLocal(); } }
 function redo() { if (hIndex < history.length - 1) { hIndex++; restore(history[hIndex]); updateUndo(); saveLocal(); } }
-function saveLocal() { try { localStorage.setItem(STORE_KEY, snapshot()); } catch (e) { } }
+function saveLocal() { lsOk(lsSet(STORE_KEY, snapshot())); }
 function updateUndo() { $('#undo').disabled = hIndex <= 0; $('#redo').disabled = hIndex >= history.length - 1; }
 
 function changed(rebuild = true) {
@@ -2258,14 +2258,13 @@ const glassOf = (o) => (o.glazing === 'mat' ? GLASS_MAT : o.glazing === 'triplu'
 const OCTX = { FRAME_COLORS, GLASS, mat };
 // produsele din magazin (magazin.json): culori de bucătărie, faianță, uși/ferestre, pereți; se pot schimba fără cod
 const SHOP = { faianta: [], pereti: [], magazine: [] };
-fetch('magazin.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((j) => {
-  if (!j) return;
+fetch('magazin.json', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((j) => {
   for (const f of j.fatade_bucatarie || []) if (!KITCHEN_PALETTES.some((p) => p[2] === f[2])) KITCHEN_PALETTES.push(f);
   for (const [id, n, hx] of j.culori_usi_ferestre || []) FRAME_COLORS[id] = [n, hx];
   for (const c of j.culori_pereti || []) if (!WALL_COLORS.some((w) => w[1] === c[1])) WALL_COLORS.push(c);
   SHOP.magazine = j.magazine || []; SHOP.faianta = j.faianta || []; SHOP.pereti = j.culori_pereti || [];
   renderProps();
-}).catch(() => {});
+}).catch((e) => { console.warn('magazin.json', e); toast(t('Produsele magazinului nu s-au încărcat; se folosesc culorile de bază.'), 5000); });
 const GLAF_TYPES = { antracit: ['Aluminiu antracit', '#3a3d42'], alb: ['Aluminiu alb', '#eeeeec'], maro: ['Aluminiu maro', '#5b4030'], piatra: ['Piatră (travertin)', '#d2c9b8'], tabla: ['Tablă zincată', '#a9adb1'], fara: ['Fără glaf', ''] };
 // soclu din piatră, ancadramente albe în jurul ferestrelor și brâu sub streașină, doar pe fața de afară
 function facadeDecor(grp, w, ops, L, t, H, s, li) {
@@ -2569,7 +2568,8 @@ function loadPP() {
   if (!ppLoading) ppLoading = Promise.all([
     import('../vendor/jsm/postprocessing/EffectComposer.js'), import('../vendor/jsm/postprocessing/RenderPass.js'),
     import('../vendor/jsm/postprocessing/GTAOPass.js'), import('../vendor/jsm/postprocessing/OutputPass.js'),
-  ]).then(([a, b, c, d]) => { PP = { ...a, ...b, ...c, ...d }; invalidate(); return PP; });
+  ]).then(([a, b, c, d]) => { PP = { ...a, ...b, ...c, ...d }; invalidate(); return PP; })
+    .catch((e) => { ppLoading = null; console.warn('umbre de contact', e); toast(t('Umbrele de contact nu s-au încărcat; randez fără ele.')); throw e; });
   return ppLoading;
 }
 // randare cu umbre de contact (ambient occlusion)
@@ -2611,7 +2611,7 @@ function loop() {
   if (controls.update()) invalidate();
   if (instGroups.length && instState().flow) { const dt = Math.min(0.05, (now - (loop.t || now)) / 1000); for (const g of instGroups) INST.animate(g, dt); if (instGroups.some((g) => g.userData.anim.length)) invalidate(); }
   loop.t = now;
-  if (P.env.hq && !PP) loadPP();
+  if (P.env.hq && !PP && !ppLoading) loadPP().catch(() => { P.env.hq = false; });
   const wantAO = P.env.hq && PP && !aoDone && now - lastChange > 160;
   if (!dirty && !wantAO && now - lastDraw < 2000) return;
   if (host3.offsetWidth <= 2) return;
@@ -2947,10 +2947,11 @@ async function aiVoice(text) {
   let key = null, model = 'gemini-flash-latest';
   try { key = localStorage.getItem(PF_KEY); model = localStorage.getItem(PF_MODEL) || model; } catch (e) { }
   if (!key) return null;
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 60000);
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({ contents: [{ parts: [{ text: VOCE.aiPrompt(text, voiceCtx()) }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }),
-  });
+    body: JSON.stringify({ contents: [{ parts: [{ text: VOCE.aiPrompt(text, voiceCtx()) }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }), signal: ac.signal,
+  }).catch((e) => { throw e.name === 'AbortError' ? new Error(t('Gemini nu a răspuns în 60 de secunde.')) : e; }).finally(() => clearTimeout(to));
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
   const out = (((j.candidates || [])[0] || {}).content || {}).parts?.map((p) => p.text || '').join('') || '[]';
   const arr = JSON.parse(out.replace(/^```json|```$/g, '').trim()); return Array.isArray(arr) ? arr : [arr];
@@ -3670,7 +3671,7 @@ async function renderPhoto(width, height, samples, onProgress, ao = true) {
   const acc = new Float32Array(width * height * 4);
   const basePos = sun.position.clone();
   const { el } = sunState(); const jitterR = sceneRadius * 0.06 * (el > 0 ? 1 : 0);
-  if (ao) await loadPP();
+  if (ao && !(await loadPP().then(() => true, () => false))) ao = false;
   const comp = ao ? makeComposer(cam, width, height) : null;
   if (comp) comp.setPixelRatio(1);
   try {
@@ -3783,14 +3784,15 @@ async function galleryAdd(canvas, kind) {
     const th = document.createElement('canvas'); th.width = 480; th.height = Math.round(480 * canvas.height / canvas.width);
     th.getContext('2d').drawImage(canvas, 0, 0, th.width, th.height);
     const d = await db();
-    await new Promise((res, rej) => { const tx = d.transaction('randari', 'readwrite'); tx.objectStore('randari').put({ id: Date.now() + '', date: new Date().toISOString(), name: P.name, kind, blob, thumb: th.toDataURL('image/jpeg', 0.8), w: canvas.width, h: canvas.height }); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
-  } catch (e) { console.warn('Galeria nu e disponibilă', e); }
+    await new Promise((res, rej) => { const tx = d.transaction('randari', 'readwrite'); tx.objectStore('randari').put({ id: Date.now() + '', date: new Date().toISOString(), name: P.name, kind, blob, thumb: th.toDataURL('image/jpeg', 0.8), w: canvas.width, h: canvas.height }); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); });
+    return true;
+  } catch (e) { console.warn('Galeria nu e disponibilă', e); toast(t('Imaginea nu s-a putut păstra în Galerie (memoria browserului e plină sau e mod privat). Descarc-o acum.'), 7000); return false; }
 }
 async function galleryList() {
   try { const d = await db(); return await new Promise((res) => { const q = d.transaction('randari').objectStore('randari').getAll(); q.onsuccess = () => res(q.result.reverse()); q.onerror = () => res([]); }); }
   catch (e) { return []; }
 }
-async function galleryDel(id) { const d = await db(); await new Promise((res) => { const tx = d.transaction('randari', 'readwrite'); tx.objectStore('randari').delete(id); tx.oncomplete = res; }); }
+async function galleryDel(id) { const d = await db(); await new Promise((res, rej) => { const tx = d.transaction('randari', 'readwrite'); tx.objectStore('randari').delete(id); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); }); }
 async function renderGallery() {
   const list = await galleryList();
   $('#galEmpty').hidden = list.length > 0;
@@ -3799,7 +3801,7 @@ async function renderGallery() {
   const dl = (g) => { const a = document.createElement('a'); a.href = URL.createObjectURL(g.blob); a.download = fileName(g.kind === '360' ? 'panorama-360' : 'randare', 'png'); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
   $$('#galList [data-dl]').forEach((b) => b.addEventListener('click', () => dl(byId[b.dataset.dl])));
   $$('#galList [data-open]').forEach((b) => b.addEventListener('click', () => window.open(URL.createObjectURL(byId[b.dataset.open].blob), '_blank')));
-  $$('#galList [data-rm]').forEach((b) => b.addEventListener('click', async () => { await galleryDel(b.dataset.rm); renderGallery(); }));
+  $$('#galList [data-rm]').forEach((b) => b.addEventListener('click', async () => { try { await galleryDel(b.dataset.rm); } catch (e) { toast(t('Nu am putut șterge randarea.')); } renderGallery(); }));
 }
 
 // ---------- video tur ----------
@@ -4152,7 +4154,7 @@ $('#pfGo').addEventListener('click', async () => {
   if (!pfPhoto) { pfStatus(t('Alege întâi poza planului.')); return; }
   const key = $('#pfKey').value.trim(), model = ($('#pfModel').value.trim() || 'gemini-flash-latest').replace(/^models\//, '');
   if (!key) { pfStatus(t('Lipește cheia Gemini sau folosește varianta cu Claude / Kitty de mai jos.')); return; }
-  try { localStorage.setItem(PF_KEY, key); localStorage.setItem(PF_MODEL, model); } catch (e) { }
+  if (!(lsSet(PF_KEY, key) && lsSet(PF_MODEL, model))) toast(t('Cheia nu s-a putut păstra în browser; va trebui lipită din nou data viitoare.'), 6000);
   pfQa = [];
   await pfGemini(key, model);
 });
@@ -4161,11 +4163,12 @@ let pfQa = [], pfLast = null;
 async function pfGemini(key, model) {
   $('#pfGo').disabled = true; $('#pfAskSend').disabled = true; pfStatus(t('Gemini citește planul… (10–40 de secunde)'));
   try {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 60000);
     const qa = pfQa.length ? '\nAnswers from the user:\n' + pfQa.map(([q, a]) => `- ${q} → ${a}`).join('\n') : '';
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({ contents: [{ parts: [{ text: PF_PROMPT + '\n' + pfLangLine() + qa }, { inline_data: { mime_type: 'image/jpeg', data: pfPhoto.b64 } }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }),
-    });
+      body: JSON.stringify({ contents: [{ parts: [{ text: PF_PROMPT + '\n' + pfLangLine() + qa }, { inline_data: { mime_type: 'image/jpeg', data: pfPhoto.b64 } }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }), signal: ac.signal,
+    }).catch((e) => { throw e.name === 'AbortError' ? new Error(t('Gemini nu a răspuns în 60 de secunde.')) : e; }).finally(() => clearTimeout(to));
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
     const text = (((j.candidates || [])[0] || {}).content || {}).parts?.map((p) => p.text || '').join('') || '';
@@ -4189,7 +4192,7 @@ $('#pfAskSend').addEventListener('click', async () => {
   const key = $('#pfKey').value.trim(), model = ($('#pfModel').value.trim() || 'gemini-flash-latest').replace(/^models\//, '');
   if (!key || !pfPhoto) {
     const txt = ans.map(([q, a]) => `${q} → ${a}`).join('\n');
-    try { await navigator.clipboard.writeText(txt); } catch (e) { }
+    try { await navigator.clipboard.writeText(txt); } catch (e) { $('#pfJson').value = txt; $('#pfJson').select(); pfStatus(t('Copiază textul din căsuță.')); return; }
     pfStatus(t('Răspunsurile sunt copiate. Trimite-le în Claude sau Kitty și lipește aici noul JSON.')); return;
   }
   pfQa = pfQa.concat(ans); await pfGemini(key, model);
@@ -4277,7 +4280,14 @@ new ResizeObserver(() => { resize2D(); resize3D(); }).observe($('#stage'));
 // Fiecare proiect se păstrează separat în browser; lista ține numele, data și o miniatură.
 const LIST_KEY = 'planora-proiecte-v1', PKEY = (id) => 'planora-p-' + id;
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+// când memoria browserului e plină, omul află o dată (până la prima salvare reușită) că proiectul NU s-a salvat
+let quotaWarned = false;
+function lsOk(ok) {
+  if (ok) { quotaWarned = false; return true; }
+  if (!quotaWarned) { quotaWarned = true; toast(t('Memoria browserului e plină: proiectul NU s-a salvat. Apasă Export ca să nu-l pierzi.'), 9000); }
+  return false;
+}
 const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) { } };
 function projList() { try { return JSON.parse(lsGet(LIST_KEY) || '[]'); } catch (e) { return []; } }
 let storeT = 0, freshLoad = false;
@@ -4298,7 +4308,7 @@ function storeProject(withThumb) {
   clearTimeout(storeT);
   if (!P.levels.some((L) => L.walls.length || L.items.length) && !P.id) return;
   if (!P.id) P.id = uid('p');
-  lsSet(PKEY(P.id), snapshot()); lsSet(STORE_KEY, snapshot());
+  lsOk(lsSet(PKEY(P.id), snapshot()) && lsSet(STORE_KEY, snapshot()));
   const list = projList(), old = list.find((x) => x.id === P.id);
   const entry = { id: P.id, name: P.name, updated: Date.now(), area: allRooms().reduce((a, r) => a + polyArea(r.pts), 0), thumb: (withThumb && thumb3D()) || (old && old.thumb) || null };
   const next = [entry, ...list.filter((x) => x.id !== P.id)];
@@ -4306,8 +4316,9 @@ function storeProject(withThumb) {
 }
 function openProject(id) {
   const raw = lsGet(PKEY(id)); if (!raw) return;
+  let d; try { d = normalize(JSON.parse(raw)); } catch (e) { toast(t('Proiectul e deteriorat și nu se poate deschide.')); return; }
   storeProject(true);
-  P = normalize(JSON.parse(raw)); P.id = id; history = []; hIndex = -1;
+  P = d; P.id = id; history = []; hIndex = -1;
   sel = null; refreshAll(); zoomFit(); setCam('persp'); commit(); lsSet(STORE_KEY, snapshot());
   $('#mProj').classList.remove('open'); toast(t('Proiect deschis.'));
 }
@@ -4327,7 +4338,8 @@ $('#pjList').addEventListener('click', (e) => {
   if (b.dataset.open) { if (b.dataset.open !== P.id) openProject(b.dataset.open); return; }
   if (b.dataset.dup) {
     const raw = lsGet(PKEY(b.dataset.dup)); if (!raw) return;
-    const d = JSON.parse(raw), id = uid('p'), src = projList().find((x) => x.id === b.dataset.dup) || {};
+    let d; try { d = JSON.parse(raw); } catch (e) { toast(t('Proiectul e deteriorat și nu se poate deschide.')); return; }
+    const id = uid('p'), src = projList().find((x) => x.id === b.dataset.dup) || {};
     d.id = id; d.name = (d.name || t('Proiect')) + ' · ' + t('Copie');
     lsSet(PKEY(id), JSON.stringify(d));
     lsSet(LIST_KEY, JSON.stringify([{ ...src, id, name: d.name, updated: Date.now() }, ...projList()]));
@@ -4357,9 +4369,9 @@ const costState = (() => { const d = { region: LANG_REGION[LANG] || 'md', roof: 
 // prețurile actualizate: preturi.json se citește la fiecare deschidere a paginii (fără cache vechi)
 let priceFileP = null;
 function loadPriceFile() {
-  return priceFileP || (priceFileP = fetch('preturi.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((d) => applyPriceFile(d)).catch(() => false));
+  return priceFileP || (priceFileP = fetch('preturi.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((d) => applyPriceFile(d)).catch(() => { priceFileP = null; return false; }));
 }
-function saveCost() { try { localStorage.setItem(PRICE_KEY, JSON.stringify(costState)); } catch (e) { } }
+function saveCost() { lsOk(lsSet(PRICE_KEY, JSON.stringify(costState))); }
 const money = (v, R) => { const dec = Math.abs(v) < 20 && v % 1 ? 2 : R.dec; return `${v.toLocaleString(LANG, { minimumFractionDigits: dec, maximumFractionDigits: dec })} ${R.cur}`; };
 function costData() {
   const R = REGIONS[costState.region] || REGIONS.md, rk = REGIONS[costState.region] ? costState.region : 'md';
@@ -4636,7 +4648,7 @@ try { saved = localStorage.getItem(STORE_KEY); } catch (e) { }
 if (saved && !projList().length) { try { const d = JSON.parse(saved); if (!d.id) { d.id = uid('p'); saved = JSON.stringify(d); } lsSet(PKEY(d.id), saved); lsSet(LIST_KEY, JSON.stringify([{ id: d.id, name: d.name, updated: Date.now(), area: 0, thumb: null }])); } catch (e) { } }
 const qp = new URLSearchParams(location.search).get('sablon');
 if (qp) loadTemplate(qp);
-else if (saved) { try { P = normalize(JSON.parse(saved)); refreshAll(); setTimeout(() => { zoomFit(); setCam('persp'); }, 0); commit(); } catch (e) { loadTemplate('apartament'); } }
+else if (saved) { try { P = normalize(JSON.parse(saved)); refreshAll(); setTimeout(() => { zoomFit(); setCam('persp'); }, 0); commit(); } catch (e) { console.error(e); lsSet('planora-backup-stricat', saved); loadTemplate('apartament'); toast(t('Proiectul salvat nu s-a putut citi; o copie e păstrată. Verifică „Proiectele mele”.'), 9000); } }
 else loadTemplate('apartament');
 setTimeout(() => { resize2D(); resize3D(); zoomFit(); }, 0);
 loop();
