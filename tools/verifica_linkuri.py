@@ -15,6 +15,7 @@ import argparse
 import json
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import date, timedelta
@@ -62,12 +63,16 @@ def gofile_acces():
 def verifica_gofile(url):
     cod = url.rstrip("/").split("/")[-1]
     g = gofile_acces()
-    st, b = cere(f"https://api.gofile.io/contents/{cod}?wt={g['wt']}&cache=true", primii=0,
-                 antet={"Authorization": f"Bearer {g['token']}", "X-Website-Token": g["wt"]})
-    try:
-        d = json.loads(b)
-    except Exception:
-        return False, f"gofile nu răspunde ({st})"
+    for pauza in (4, 15, 40, 90):          # gofile limitează întrebările rapide („rateLimit”): așteptăm și mai încercăm
+        time.sleep(pauza)
+        st, b = cere(f"https://api.gofile.io/contents/{cod}?wt={g['wt']}&cache=true", primii=0,
+                     antet={"Authorization": f"Bearer {g['token']}", "X-Website-Token": g["wt"]})
+        try:
+            d = json.loads(b)
+        except Exception:
+            return False, f"gofile nu răspunde ({st})"
+        if "rateLimit" not in d.get("status", ""):
+            break
     s = d.get("status", "")
     if s == "ok":
         fis = [c for c in (d.get("data", {}).get("children") or {}).values() if c.get("type") == "file"]
