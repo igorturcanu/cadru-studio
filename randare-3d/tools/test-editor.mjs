@@ -182,6 +182,22 @@ for (const tpl of TEMPLATES) {
   console.log(`${bad ? '✗' : '✓'} casă modulară: perete ${(r.tot * 100).toFixed(1)} cm, U ${r.u.toFixed(2)}, planșeu din casete ${(r.slabT * 100).toFixed(1)} cm, panouri și casete în costuri`);
   await page.close();
 }
+// pagina „Case modulare” și cele trei proiecte modulare
+{
+  const page = await browser.newPage({ viewport: { width: 1300, height: 900 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/case-modulare.html?lang=en`, { waitUntil: 'networkidle', timeout: 60000 });
+  const pg = await page.evaluate(() => ({ links: [...document.querySelectorAll('.proj a[href*="sablon=modular_"]')].map((a) => a.href.split('sablon=')[1]), imgs: [...document.querySelectorAll('.proj img')].every((i) => i.complete && i.naturalWidth > 0), h1: document.querySelector('h1').textContent }));
+  const res = [];
+  for (const k of pg.links) {
+    await page.goto(`${base}/editor.html?lang=ro&sablon=${k}`, { waitUntil: 'networkidle', timeout: 60000 });
+    await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+    res.push(await page.evaluate(() => { const P = window.planora.project, t = Math.max(...P.levels.flatMap((L) => L.walls.map((w) => w.t))); return { s: P.env.structure, slab: P.env.slab, t, rooms: P.levels.reduce((a, L) => a + L.rooms.length, 0) }; }));
+  }
+  const bad = errors.length || pg.links.length < 3 || !pg.imgs || !/modular/i.test(pg.h1 + '') && !/factory/.test(pg.h1) || res.some((r) => r.s !== 'modular' || r.slab !== 'modular' || Math.abs(r.t - 0.347) > 0.005 || !r.rooms);
+  if (bad) fail('case modulare', JSON.stringify({ errors: errors.slice(0, 2), pg, res }));
+  console.log(`${bad ? '✗' : '✓'} case modulare: pagina (en) cu ${pg.links.length} proiecte și imagini, fiecare se deschide cu pereți modulari de ${res.map((r) => Math.round(r.t * 1000) / 10).join('/')} cm`);
+  await page.close();
+}
 await browser.close(); server.close();
 console.log(failed ? `\n${failed} probleme găsite.` : '\nToate testele au trecut.');
 process.exit(failed ? 1 : 0);
