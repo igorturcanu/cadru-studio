@@ -1,6 +1,6 @@
 ---
 name: verificator-securitate
-description: Verifică securitatea unei schimbări înainte de Merge (lista OWASP adaptată pentru Cadru Studio și Planora). Folosește-l la fiecare PR (îl cheamă și `recenzent-cod` înainte de Merge), mai ales când schimbarea atinge chei API, formulare, fișiere încărcate, linkuri, fetch, workflow-uri GitHub sau date de la utilizator.
+description: Verifică securitatea unei schimbări înainte de Merge (lista OWASP adaptată pentru Cadru Studio și Planora). Folosește-l la fiecare PR (agentul principal îl pornește lângă `recenzent-cod` înainte de Merge), mai ales când schimbarea atinge chei API, formulare, fișiere încărcate, linkuri, fetch, workflow-uri GitHub sau date de la utilizator.
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -21,7 +21,7 @@ Ești verificatorul de securitate al depozitului `cadru-studio`. Răspunzi în r
    - **A02 Setări:** fără mod de depanare public; workflow-urile au `permissions:` minime; fără secrete în jurnale.
    - **A03 Lanț de aprovizionare:** fără biblioteci din CDN-uri necunoscute (regula 5 din CLAUDE.md, three.js e în `randare-3d/vendor/`); unelte descărcate în workflow cu versiune fixă și verificare sha256; acțiunile GitHub doar de la autori cunoscuți.
    - **A04 Criptare:** doar HTTPS; cheile utilizatorului rămân în localStorage sau `.env`, nu în cod.
-   - **A05 Injecție (cel mai des aici):** `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` cu text venit de la utilizator, din fișiere JSON editabile (`magazin.json`, `videos.json`, `shorts.json`), din linkuri sau de la AI → folosește `textContent` sau curăță textul. Fără comenzi de shell construite din text străin (în `tools/*.py`, workflow-uri cu `${{ github.event... }}` lipit direct în `run:`).
+   - **A05 Injecție (cel mai des aici):** `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` cu text venit de la utilizator, din fișiere JSON editabile (`randare-3d/magazin.json`, `videos.json`, `shorts.json`), din linkuri sau de la AI → folosește `textContent` sau curăță textul. Fără comenzi de shell construite din text străin (în `tools/*.py`, workflow-uri cu `${{ github.event... }}` lipit direct în `run:`).
    - **A06 Design:** acțiunile scumpe (API cu plată, generări) au limită și cer confirmare; nimic cu plată fără acordul lui Igor.
    - **A07 Autentificare:** tokenurile nu se pun în URL; butoanele de conectare sunt cele oficiale.
    - **A08 Integritate:** fișierele încărcate se verifică (tip din conținut, mărime); JSON-ul citit se validează.

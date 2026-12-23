@@ -17,7 +17,7 @@ Repo-ul are două aplicații web statice, publicate pe GitHub Pages:
 - Actualizezi `randare-3d/README.md` când adaugi o funcție.
 
 ## Securitate (la fiecare PR, Planora și Cadru)
-- Înainte de Merge, subagentul `recenzent-cod` (verificatorul separat) verifică PR-ul și cheamă `verificator-securitate` (lista OWASP adaptată). Orice problemă CRITICĂ sau MARE se repară înainte de Merge.
+- Înainte de Merge, agentul principal pornește subagenții `recenzent-cod` (verificatorul separat) și `verificator-securitate` (lista OWASP adaptată). Orice problemă CRITICĂ sau MARE se repară înainte de Merge.
 - Robotul `.github/workflows/verifica-chei.yml` (gitleaks) caută chei scăpate la fiecare PR; alarmele false se trec în `.gitleaks.toml`.
 - Poarta `.claude/hooks/poarta.py` oprește comenzile care șterg ireversibil (rm -rf larg, push forțat sau pe main, reset --hard, ștergeri de Release-uri). Dacă te oprește, ceri acordul lui Igor sau alegi o cale sigură. Testele ei: `python3 .claude/hooks/test_poarta.py`.
 

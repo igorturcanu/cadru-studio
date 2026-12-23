@@ -16,6 +16,9 @@ BLOCATE = [
     "git reset --hard HEAD~1", "git -C . reset --hard", "git clean -fdx", "git checkout -- .", "git checkout -f x",
     "git branch -D x", "git branch --delete --force x", "git restore .", "git stash drop", "git stash clear",
     "find . -name '*.mp4' -delete", "find . -exec rm {} \\;", "find . -name x | xargs rm -rf",
+    'rm -rf "/"', "rm -rf '/'", 'rm -rf "."', "rm -f -r /", "rm -rf ./.git", "git -C x push --force",
+    "git -C . push origin main", "git push origin 'main'", 'git push origin "HEAD:main"', "git checkout .",
+    "git switch -f main", "cd x && rm -rf .", "echo ok; git reset --hard",
     "gh release delete v1", "gh api -X DELETE repos/a/b/releases/5", "gh repo delete a/b",
 ]
 PERMISE = [
@@ -29,7 +32,11 @@ PERMISE = [
     "git commit -m 'fix: git push origin main nu mai merge'", 'git commit -m "rm -rf . era periculos"',
     "git commit -F - <<'EOF'\nInterzis: git push --force\nEOF", "gh pr create --title 'git push origin main fix'",
     "gh api repos/a/b/pulls -f body='Interzis: git push --force, rm -rf /, find care sterge'",
-    'echo "git reset --hard"', "cat > a.md <<EOF\ngit reset --hard\nEOF",
+    'echo "git reset --hard"', "git push -u origin claude/x\ngh pr create --base main --fill",
+    "git push origin claude/x\ngit checkout main", "git push -u origin claude/x\ngit diff -d",
+    'git commit -m "nu mai rulăm rm -rf $HOME din greșeală"', "git checkout -B claude/x origin/main",
+    "cd x && rm -rf build", "rm -rf test-out && node randare-3d/tools/test-editor.mjs",
+    'git commit -m "$(cat <<\'EOF\'\nfix: git push --force interzis\nEOF\n)"', "cat > a.md <<EOF\ngit reset --hard\nEOF",
 ]
 RAU = ["null", "[]", '{"tool_input":"x"}', '{"tool_input":{"command":5}}', "nu e json"]
 
