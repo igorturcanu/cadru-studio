@@ -27,7 +27,9 @@ Repo-ul are două aplicații web statice, publicate pe GitHub Pages:
 - `recenzent-cod`: verificatorul separat de dinainte de Merge; dă „Se poate da Merge: DA/NU”.
 - `verificator-securitate`: lista OWASP adaptată.
 - `reparator-erori`: repară cu cea mai mică schimbare când un test sau un robot GitHub e roșu.
-- `tester-browser`: încearcă pagina ca un om, pe telefon și pe calculator, cu capturi.
+- `tester-browser`: încearcă pagina ca un om, pe telefon și pe calculator, cu capturi; are și un „mod strict” cu note.
+- `vanator-erori-ascunse`: găsește erorile înghițite în tăcere (catch gol, fetch fără verificare, salvări fără plasă).
+- `optimizator-viteza`: măsoară și face mai rapide Planora 3D și Cadru, mai ales pe tabletă (înainte/după, cu cifre).
 - `curatator-documentatie`: scoate codul nefolosit și ține la zi README-ul și ghidurile.
 
 ## Unde e codul Planora
