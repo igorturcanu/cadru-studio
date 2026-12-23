@@ -72,6 +72,11 @@ const BASE = {
   izo_vata_usoara: ['Vată minerală ușoară', 'm³', [40, 80], [700, 1200]],
   izo_fibra_lemn: ['Fibră de lemn', 'm³', [180, 300], [4500, 7500]],
   sistem_fatada: ['Adeziv, plasă, dibluri și tencuială de fațadă', 'm²', [8, 14], [120, 200]],
+  // straturi din „Secțiune de perete”
+  placute_clincher: ['Plăcuțe de clincher pentru fațadă', 'm²', [35, 70], [450, 900]],
+  osb: ['Plăci OSB 12 mm', 'm²', [7, 12], [90, 150]],
+  placa_hidro: ['Plăci gips-carton hidrofuge', 'm²', [6, 10], [80, 130]],
+  lambriu_fatada: ['Lambriu de lemn pentru fațadă', 'm²', [30, 60], [350, 700]],
   ferestre: ['Ferestre PVC cu geam termopan', 'm²', [250, 450], [1800, 3000], { ro: [800, 1400], fr: [280, 520], uk: [250, 450], ru: [6000, 12000] }],
   usi: ['Uși (interioare și de intrare)', 'buc', [150, 450], [2000, 6000]],
   glaf: ['Glaf exterior din aluminiu', 'm', [15, 30], [150, 300]],
@@ -175,9 +180,16 @@ export function costLines(q, env, opt) {
   add('Acoperiș', 'jgheab', q.gutter);
   add('Acoperiș', 'burlan', (q.downpipes || 0) * (q.pipeLen || 0));
   // anvelopă și tâmplărie
-  // izolația exterioară aleasă (proiectele vechi, fără câmp insul, primesc polistiren 10 cm)
-  const ins = q.insul ? q.insul.t : 0.1, insKey = 'izo_' + (env.insul || 'eps');
-  if (ins > 0 && PRICES[insKey]) { add('Fațadă și tâmplărie', insKey, q.ext.area * ins); add('Fațadă și tâmplărie', 'sistem_fatada', q.ext.area); }
+  // straturile peretelui exterior: izolațiile la m³, plăcile și placările la m² (fără quantities nou: polistiren 10 cm, ca înainte)
+  const lay = q.insul ? q.insul.layers : [{ m: 'eps', vol: q.ext.area * 0.1 }];
+  const env2 = {}; // același material în două straturi = o singură linie
+  for (const x of lay) {
+    if (PRICES['izo_' + x.m]) env2['izo_' + x.m] = (env2['izo_' + x.m] || 0) + x.vol;
+    const m2 = { clincher: 'placute_clincher', osb: 'osb', gips_hidro: 'placa_hidro', lambriu: 'lambriu_fatada' }[x.m];
+    if (m2) env2[m2] = q.ext.area;
+  }
+  for (const [k, v] of Object.entries(env2)) add('Fațadă și tâmplărie', k, v);
+  if (Object.keys(env2).some((k) => k.startsWith('izo_'))) add('Fațadă și tâmplărie', 'sistem_fatada', q.ext.area);
   add('Fațadă și tâmplărie', 'ferestre', q.windows.area);
   add('Fațadă și tâmplărie', 'usi', q.doors);
   add('Fațadă și tâmplărie', 'glaf', q.windows.sills);
