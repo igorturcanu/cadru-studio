@@ -1,0 +1,12 @@
+name: Test gofile (temporar)
+on:
+  pull_request:
+    paths: [".github/workflows/test-gofile.yml", "tools/gofile_browser.py"]
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q playwright && python -m playwright install --with-deps chromium > /dev/null
+      - run: python tools/gofile_browser.py https://gofile.io/d/C78UCc7z https://gofile.io/d/CjgprINS https://gofile.io/d/hu3IjySu
