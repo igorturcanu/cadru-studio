@@ -52,6 +52,9 @@ const BASE = {
   beton: ['Beton C25/30 (livrat)', 'm³', [140, 195], [1500, 2100], { ro: [450, 600], ru: [5500, 7500] }],
   lemn: ['Lemn de construcție', 'm³', [550, 850], [5500, 7500], { ro: [1400, 2200], ru: [17000, 28000] }],
   sip: ['Panouri SIP', 'm²', [45, 75], [600, 950]],
+  // estimări decembrie 2026 pentru panourile de perete și casetele de planșeu din fabrică (fără montaj și transport)
+  modular: ['Panouri de perete din fabrică (cadru de lemn + vată)', 'm²', [110, 190], [1500, 2600]],
+  planseu_modular: ['Casete de planșeu din fabrică', 'm²', [90, 160], [1300, 2300]],
   bca10: ['BCA 10 cm (pereți interiori)', 'm³', [120, 175], [2300, 3300], { ro: [470, 730], de: [180, 240], fr: [200, 290], uk: [190, 320], ru: [5500, 8000] }],
   gips: ['Gips-carton cu profile', 'm²', [5, 9], [70, 110]],
   caramida12: ['Cărămidă (pereți interiori)', 'buc', [0.35, 0.75], [6, 12], { uk: [0.9, 1.7], ro: [1.4, 2.8] }],
@@ -156,12 +159,12 @@ export function priceFileData() {
 // q = rezultatul quantities() din editor; env = P.env; opt = { roofCover }
 // întoarce [{ key, group, qty }]
 export function costLines(q, env, opt) {
-  const L = [], add = (group, key, qty) => { if (qty > 0.001) L.push({ group, key, qty }); };
+  const L = [], add = (group, key, qty) => { if (qty <= 0.001) return; const o = L.find((l) => l.key === key); if (o) o.qty += qty; else L.push({ group, key, qty }); };
   const S = env.structure, PT = env.partition;
   // structura
   if (S === 'caramida') add('Structură', 'caramida', Math.ceil(q.ext.vol * 400));
   else if (S === 'ceramic') add('Structură', 'ceramic', Math.ceil(q.ext.vol * 44));
-  else if (S === 'sip') add('Structură', 'sip', q.ext.area);
+  else if (S === 'sip' || S === 'modular') add('Structură', S, q.ext.area);
   else add('Structură', S, q.ext.vol);
   if (PT === 'caramida12') add('Structură', 'caramida12', Math.ceil(q.int.vol * 400));
   else if (PT === 'gips') add('Structură', 'gips', q.int.area);
@@ -170,7 +173,11 @@ export function costLines(q, env, opt) {
   const blockVol = (S === 'bca' ? q.ext.vol : 0) + (PT === 'bca10' ? q.int.vol : 0);
   add('Structură', 'mortar', Math.ceil(brickVol * 2.5 + blockVol * 1.2));
   add('Structură', 'fundatie', q.extGround * 0.4 * 0.9);
-  add('Structură', 'planseu', q.slab * 0.18);
+  // planșeul după tip: beton turnat, grinzi de lemn cu OSB, sau casete din fabrică
+  const SL = env.slab || 'beton';
+  if (SL === 'lemn') { add('Structură', 'lemn', q.slab * 0.05); add('Structură', 'osb', q.slab); }
+  else if (SL === 'modular') add('Structură', 'planseu_modular', q.slab);
+  else add('Structură', 'planseu', q.slab * 0.18);
   // acoperiș
   if (q.roofArea) {
     if (env.roof === 'plat' || env.roof === 'plat_streasina') add('Acoperiș', 'hidro', q.roofArea * 1.1);
@@ -186,7 +193,7 @@ export function costLines(q, env, opt) {
   for (const x of lay) {
     if (PRICES['izo_' + x.m]) env2['izo_' + x.m] = (env2['izo_' + x.m] || 0) + x.vol;
     const m2 = { clincher: 'placute_clincher', osb: 'osb', gips_hidro: 'placa_hidro', lambriu: 'lambriu_fatada' }[x.m];
-    if (m2) env2[m2] = q.ext.area;
+    if (m2 && !(S === 'modular' && (x.m === 'osb' || x.m === 'gips_hidro'))) env2[m2] = q.ext.area; // panoul din fabrică vine deja cu OSB și placă hidrofugă
   }
   for (const [k, v] of Object.entries(env2)) add('Fațadă și tâmplărie', k, v);
   if (Object.keys(env2).some((k) => k.startsWith('izo_'))) add('Fațadă și tâmplărie', 'sistem_fatada', q.ext.area);

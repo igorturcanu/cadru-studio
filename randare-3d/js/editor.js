@@ -1,7 +1,7 @@
 // Planora 3D: editor de plan 2D + vizualizare 3D + randare foto și 360°, totul în browser.
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { shade, CATALOG, BY_TYPE, buildItem, FLOORS, floorTexture, grassTexture, WALL_COLORS, mat, WALL_FINISHES, finishTexture, roofTexture, STRUCTURES, PARTITIONS, INSULATIONS, INSUL_THICK, LAYER_MATS, defaultLayers, layerInfo, layersU, uRating, KITCHEN_PALETTES, PATH_MATS, ZONE_TYPES, gardenTexture, FAMILIES, familyOf } from './catalog.js';
+import { shade, CATALOG, BY_TYPE, buildItem, FLOORS, floorTexture, grassTexture, WALL_COLORS, mat, WALL_FINISHES, finishTexture, roofTexture, STRUCTURES, PARTITIONS, INSULATIONS, INSUL_THICK, LAYER_MATS, defaultLayers, layerInfo, layersU, uRating, SLABS, slabLayers, KITCHEN_PALETTES, PATH_MATS, ZONE_TYPES, gardenTexture, FAMILIES, familyOf } from './catalog.js';
 import { KIT_HANDLES, KIT_FRONTS } from './furniture.js';
 import { KITCHENS, BATHS, KITCHEN_TYPES, BATH_TYPES, GARDENS, gardenFromText, BEDROOMS, BEDROOM_TYPES } from './layouts.js';
 import { entranceDoor, interiorDoor, garageDoor, windowExtras, windowCurtain, ENTRANCE_STYLES, INTERIOR_NEW, GARAGE_STYLES, WINDOW_NEW, CURTAINS, isGarage, ROLE_STYLES } from './openings.js';
@@ -39,7 +39,7 @@ function linkLevels(p) {
 function defaultEnv() {
   return {
     hour: 15, north: 20, lights: 'auto', cutaway: false, ceiling: false, wallColor: '#f4f1ea', finish: 'vopsea', exposure: 1,
-    structure: 'caramida', partition: 'bca10', insul: 'eps', insulT: 0.1, roof: 'fara', roofColor: '#a4553a', hq: false,
+    structure: 'caramida', partition: 'bca10', insul: 'eps', insulT: 0.1, slab: 'beton', roof: 'fara', roofColor: '#a4553a', hq: false,
     gutters: true, gutterColor: '#6b6e72', allLevels: false,
   };
 }
@@ -3265,6 +3265,7 @@ function materialsHTML() {
     <p class="hint">${t((INSULATIONS[e.insul]).note)}</p>` : ''}
     ${uBox()}
     ${layersHTML()}
+    ${slabHTML()}
     <div class="field"><label>${t('Pereți interiori')}</label><select data-env="partition">${Object.entries(PARTITIONS).map(([id, d]) => `<option value="${id}" ${e.partition === id ? 'selected' : ''}>${t(d.name)}</option>`).join('')}</select></div>
     <div class="row" style="margin-top:2px"><button class="btn primary" data-act="applyT">${t('Aplică grosimile pe plan')}</button></div>
     ${qtyTable('qty')}
@@ -3272,7 +3273,7 @@ function materialsHTML() {
   </div>`;
 }
 // „Secțiune de perete”: desenul straturilor (interior → exterior) și lista lor, de modificat
-function layerSVG(L, st) {
+function layerSVG(L, st, ends = ['interior', 'exterior']) {
   const W = 300, H = 120, tot = layersT(L), min = 3, free = W - 20 - L.length * min;
   let x = 10, defs = '', body = '';
   defs += `<pattern id="pt-brick" width="14" height="8" patternUnits="userSpaceOnUse"><path d="M0 0H14M0 4H14M7 0V4M0 4V8M14 4V8" stroke="rgba(255,255,255,.45)" stroke-width="0.8" fill="none"/></pattern>`;
@@ -3285,11 +3286,20 @@ function layerSVG(L, st) {
     x += w;
   });
   return `<svg class="laysvg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;background:#fafaf8;border:1px solid #e6e3dc;border-radius:8px"><defs>${defs}</defs>
-    <text x="10" y="9" font-size="8.5" fill="#777">${esc(t('interior'))}</text><text x="${W - 10}" y="9" font-size="8.5" fill="#777" text-anchor="end">${esc(t('exterior'))}</text>${body}</svg>`;
+    <text x="10" y="9" font-size="8.5" fill="#777">${esc(t(ends[0]))}</text><text x="${W - 10}" y="9" font-size="8.5" fill="#777" text-anchor="end">${esc(t(ends[1]))}</text>${body}</svg>`;
+}
+// planșeul dintre niveluri: tipul și straturile lui, de sus în jos
+function slabHTML() {
+  const e = P.env, id = SLABS[e.slab] ? e.slab : 'beton', L = slabLayers(id), tot = layersT(L);
+  return `<div class="field"><label>${t('Planșeu între niveluri')}</label><select data-env="slab">${Object.entries(SLABS).map(([k, d]) => `<option value="${k}" ${id === k ? 'selected' : ''}>${esc(t(d.name))}</option>`).join('')}</select></div>
+    <div class="slabsec" style="margin:4px 0 10px">${layerSVG(L, e.structure, ['sus', 'jos'])}
+    <div style="font-size:11.5px;color:#666;margin-top:4px">${L.map((x, i) => `${i + 1}. ${esc(t(layerInfo(x, e.structure).name))} ${fmt(x.t * 1000, 0)} mm`).join(' · ')}</div>
+    <div class="stat"><span>${t('Grosime planșeu')}</span><b data-slabt="${tot.toFixed(4)}">${fmt(tot * 100, 1)} cm</b></div>
+    <p class="hint">${esc(t(SLABS[id].note))}</p></div>`;
 }
 function layersHTML() {
   const e = P.env, L = curLayers(), st = e.structure, custom = Array.isArray(e.layers);
-  const opts = (cur) => Object.entries(LAYER_MATS).map(([k, d]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${esc(t(d.name))}</option>`).join('');
+  const opts = (cur) => Object.entries(LAYER_MATS).filter(([k, d]) => !d.slab || k === cur).map(([k, d]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${esc(t(d.name))}</option>`).join('');
   const rows = L.map((ly, i) => {
     const d = layerInfo(ly, st), mm = +(ly.t * 1000).toFixed(1);
     return `<div class="layrow" style="display:grid;grid-template-columns:12px 12px minmax(0,1fr) 52px auto;gap:4px;align-items:center;margin:3px 0">
@@ -3340,7 +3350,7 @@ function qtyTable(cls) {
       ${Object.entries(q.floors).map(([f, a]) => `<tr><td>${t(FLOORS[f] ? FLOORS[f].name : f)}</td><td>${fmt(a)} m² <small>(+10%: ${fmt(a * 1.1)})</small></td></tr>`).join('')}
       <tr><td>${t('Vopsea lavabilă')} <small>(${t('2 straturi')})</small></td><td>~${Math.ceil(q.paint * 2 * 0.12)} L</td></tr>
       ${roofArea ? `<tr><td>${t('Acoperiș')}</td><td>${fmt(roofArea)} m²</td></tr>` : ''}
-      ${q.slab ? `<tr><td>${t('Planșeu între niveluri')}</td><td>${fmt(q.slab)} m² · ${fmt(q.slab * 0.18, 1)} m³ ${t('beton')}</td></tr>` : ''}
+      ${q.slab ? `<tr><td>${t('Planșeu între niveluri')} <small>(${esc(t((SLABS[e.slab] || SLABS.beton).name))})</small></td><td>${fmt(q.slab)} m²${(e.slab || 'beton') === 'beton' ? ` · ${fmt(q.slab * 0.18, 1)} m³ ${t('beton')}` : ''}</td></tr>` : ''}
       <tr><th colspan="2">${t('Tâmplărie și scurgerea apei')}</th></tr>
       <tr><td>${t('Ferestre')}</td><td>${q.windows.n} ${t('buc')} · ${fmt(q.windows.area)} m² ${t('geam')}</td></tr>
       <tr><td>${t('Uși')}</td><td>${q.doors} ${t('buc')}</td></tr>
@@ -3485,7 +3495,9 @@ function bindProps(obj) {
       if (k === 'gutters') renderProps();
       if (k === 'insulT') P.env.insulT = parseFloat(inp.value);
       if (k === 'structure' || k === 'insul' || k === 'insulT') delete P.env.layers; // alegerea nouă propune iar straturile
-      if (k === 'structure' || k === 'partition' || k === 'insul' || k === 'insulT') renderProps();
+      // casa modulară vine cu fibră de lemn de 10 cm și planșeu din casete (peretele de ~35 cm din clip)
+      if (k === 'structure' && P.env.structure === 'modular') Object.assign(P.env, { insul: 'fibra_lemn', insulT: 0.1, slab: 'modular' });
+      if (k === 'structure' || k === 'partition' || k === 'insul' || k === 'insulT' || k === 'slab') renderProps();
       applyEnv(); draw2D();
       if (final) commit();
     };

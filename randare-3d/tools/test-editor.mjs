@@ -147,7 +147,7 @@ for (const tpl of TEMPLATES) {
   const nStr = await page.evaluate(() => document.querySelectorAll('.layrow').length);
   await page.selectOption('select[data-layadd]', 'clincher');
   await page.selectOption('select[data-layadd]', 'vata_usoara');
-  const lay = await page.evaluate(() => ({ n: document.querySelectorAll('.layrow').length, svg: document.querySelectorAll('.laysvg [data-li]').length, m: window.planora.project.env.layers.map((x) => x.m) }));
+  const lay = await page.evaluate(() => ({ n: document.querySelectorAll('.layrow').length, svg: document.querySelectorAll('.laysec .laysvg [data-li]').length, m: window.planora.project.env.layers.map((x) => x.m) }));
   const uCuVata = await uOf();
   await page.click(`[data-laydel="${lay.m.indexOf('vata_usoara')}"]`);
   const c2 = await page.evaluate(() => { const L = window.planora.costData().lines; return { clincher: L.some((l) => l.key === 'placute_clincher'), vata: L.some((l) => l.key === 'izo_vata_usoara') }; });
@@ -162,6 +162,24 @@ for (const tpl of TEMPLATES) {
   if (Math.abs(r.maxT - tot) > 0.001) fail('izolație', `peretele exterior ar trebui să aibă ${tot} m, are ${r.maxT}`);
   if (!r.izo || !r.sistem || r.vechi) fail('izolație', 'costul izolației nu urmează alegerea');
   console.log(`${bad ? '✗' : '✓'} izolație: U ${uFara.toFixed(2)} → ${uGrafit.toFixed(2)} W/m²K, perete ${Math.round(r.maxT * 100)} cm, ${r.izo.toFixed(2)} m³ polistiren grafitat în costuri`);
+  await page.close();
+}
+// casa modulară: peretele de ~35 cm din clip și planșeul din casete
+{
+  const page = await browser.newPage({ viewport: { width: 1400, height: 850 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/editor.html?lang=ro&sablon=casa_etaj`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  await page.evaluate(() => window.planora.select(null, null));
+  await page.selectOption('select[data-env="structure"]', 'modular');
+  const r = await page.evaluate(() => {
+    const e = window.planora.project.env, L = window.planora.costData().lines;
+    return { u: parseFloat(document.querySelector('[data-u]').dataset.u), tot: parseFloat(document.querySelector('[data-tot]').dataset.tot), slabT: parseFloat(document.querySelector('[data-slabt]').dataset.slabt), insul: e.insul, slab: e.slab, keys: L.map((l) => l.key), dup: L.length !== new Set(L.map((l) => l.key)).size };
+  });
+  await page.selectOption('select[data-env="slab"]', 'beton');
+  const beton = await page.evaluate(() => window.planora.costData().lines.some((l) => l.key === 'planseu'));
+  const bad = errors.length || !(r.u < 0.15) || Math.abs(r.tot - 0.347) > 0.005 || r.insul !== 'fibra_lemn' || r.slab !== 'modular' || !r.keys.includes('modular') || !r.keys.includes('planseu_modular') || !r.keys.includes('izo_fibra_lemn') || r.dup || !beton || !(r.slabT > 0.25);
+  if (bad) fail('casă modulară', JSON.stringify({ errors: errors.slice(0, 2), ...r, beton }));
+  console.log(`${bad ? '✗' : '✓'} casă modulară: perete ${(r.tot * 100).toFixed(1)} cm, U ${r.u.toFixed(2)}, planșeu din casete ${(r.slabT * 100).toFixed(1)} cm, panouri și casete în costuri`);
   await page.close();
 }
 await browser.close(); server.close();
