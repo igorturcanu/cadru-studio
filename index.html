@@ -2366,7 +2366,7 @@ function renderAprob(){
     <b title="${esc(v.title)}">${esc(v.title)}</b>
     <span class="src">${esc(v.date || '')}${v.duration ? ' · ' + fmtLong(v.duration) : ''}${v.size ? ' · ' + esc(v.size) : ''}${v.resolution ? ' · ' + esc(String(v.resolution).toUpperCase()) : ''}</span>
     <span class="note">${f.ok === false ? '⚠️ Unele verificări n-au trecut: citește raportul.' : '✔ Toate verificările fabricii au trecut.'}</span>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">${v.preview ? `<button data-splay="${i}" style="padding:4px 10px;font-size:12px">▶ Previzualizare</button>` : ''}${lk(f.poze, '🖼️ Poze')}${lk(f.raport, '📋 Raport')}${lk(f.texte, '📝 Texte')}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${v.preview ? `<button data-splay="${i}" style="padding:4px 10px;font-size:12px">▶ Previzualizare</button>` : ''}${lk(v.download, '⬇️ Descarcă')}${lk(f.miniatura || v.thumb, '🖼️ Miniatura')}${lk(f.poze, '🖼️ Poze')}${lk(f.raport, '📋 Raport')}${lk(f.texte, '📝 Texte')}</div>
     ${aprobRefa === i ? `<label class="f">Ce să schimbe fabrica?<textarea id="aprobCe" rows="3" placeholder="ex. poze mai luminoase, fără ceață, muzică mai lentă"></textarea></label>
       <div style="display:flex;gap:6px"><button class="primary" data-refatrimite="${i}" style="padding:4px 10px;font-size:12px">Trimite la fabrică</button><button data-refanu style="padding:4px 10px;font-size:12px">Renunță</button></div>`
     : `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="primary" data-aprob="${i}" style="padding:4px 10px;font-size:12px">✅ Aprob</button><button data-refa="${i}" style="padding:4px 10px;font-size:12px">↻ Refă</button></div>`}

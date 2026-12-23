@@ -116,6 +116,7 @@ def livreaza_short(out, r, repo, acum):
     mesaj = (f"🎬 **Shortul zilei e gata: {r['titlu']}**\n\n{zi_txt}\n\n{verif}\n\n"
              f"- ⬇️ Shortul (58 s, vertical): {url(nume['short.mp4'])}\n"
              f"- 📝 Titlu, descriere, etichete și comentariul fixat: {url('texte.txt')}\n"
+             f"- 🖼️ Miniatura (gata făcută): {url('miniatura.jpg')}\n"
              f"- 🖼️ Pozele: {url('poze.jpg')}\n- 📋 Raport: {url('raport.md')}\n\n"
              "Îl verifici, apoi îl urci pe YouTube și lipești textele.")
     (out / "mesaj.md").write_text(mesaj)
@@ -148,12 +149,22 @@ def main():
     if video.stat().st_size > MAX_RELEASE:
         fisiere.remove(str(video))
         legatura = urca_gofile(video)
-        if legatura:
+        # gofile mută fișierele în „cold storage” (cere abonament) după câteva zile: punem mereu și o copie
+        # pe GitHub, în bucăți redabile sub 2 GiB, ca clipul să nu se piardă niciodată (Claude le poate lipi la loc).
+        loc = shutil.disk_usage(video.parent).free
+        if not legatura or loc > video.stat().st_size * 1.15:
+            parti = parti_redabile(video, r["durata"])
+            fisiere += [str(x) for x in parti]
+        else:
+            print(f"Nu e loc pe disc pentru copia de rezervă ({gb(loc)} liber).", flush=True)
+        if legatura and parti:
+            descarcare, unde = legatura, "gofile"
+            note += (f"\n\n⬇️ Clipul întreg ({gb(video.stat().st_size)}) e pe gofile: {legatura}"
+                     f"\n\n🛟 Copie de rezervă aici, în {len(parti)} bucăți (dacă gofile cere abonament).")
+        elif legatura:
             descarcare, unde = legatura, "gofile"
             note += f"\n\n⬇️ Clipul întreg ({gb(video.stat().st_size)}) e pe gofile: {legatura}"
         else:
-            parti = parti_redabile(video, r["durata"])
-            fisiere += [str(x) for x in parti]
             descarcare, unde = url(parti[0].name), "GitHub (pe bucăți)"
             note += ("\n\n⚠️ gofile nu a mers: clipul e pus aici în " + str(len(parti)) +
                      " bucăți redabile. Spune-i lui Claude să le lipească sau să-l urce din nou.")
@@ -184,7 +195,8 @@ def main():
         "note": "Făcut de Fabrica automată. Raport: " + url("raport.md") + " · Texte: " + url("texte.txt"),
         "stare": "de_aprobat",   # pagina „De aprobat” din Cadru Studio: Aprob / Refă
         "fabrica": {"tag": tag, "ok": bool(r.get("ok")), "raport": url("raport.md"), "texte": url("texte.txt"),
-                    "poze": url("poze.jpg"), "tema": r["tema"], "program_zi": r.get("program_zi")},
+                    "poze": url("poze.jpg"), "miniatura": url("miniatura.jpg"), "tema": r["tema"], "program_zi": r.get("program_zi"),
+                    "rezerva": [url(x.name) for x in parti]},
     }
     vids.insert(0, intrare)
     vf.write_text(json.dumps(vids, ensure_ascii=False, indent=2) + "\n")
@@ -197,11 +209,12 @@ def main():
     mesaj = (f"🎬 **Gata: {r['titlu']}**\n\n{verif}\n\n"
              f"👉 Îl aprobi din Cadru Studio › Videoclipuri › De aprobat, sau de aici: [✅ Aprob]({aprob}) · [↻ Refă]({refa})\n\n"
              f"- ▶ Previzualizare (2 min): {url('previzualizare.mp4')}\n"
+             f"- 🖼️ Miniatura pentru YouTube (gata făcută): {url('miniatura.jpg')}\n"
              f"- 🖼️ Toate pozele: {url('poze.jpg')}\n"
              f"- 📋 Raport (muzică, treceri, verificări): {url('raport.md')}\n"
              f"- 📝 Texte pentru YouTube: {url('texte.txt')}\n"
              f"- ⬇️ Clipul de 3 ore, {str(r.get('rezolutie', '1080p')).upper()} ({gb(int(r['marime']))}, pe {unde}): {descarcare}\n"
-             + (f"  (în {len(parti)} bucăți: " + ", ".join(url(x.name) for x in parti) + ")\n" if parti else "") + "\n"
+             + (f"  (copie de rezervă în {len(parti)} bucăți: " + ", ".join(url(x.name) for x in parti) + ")\n" if parti else "") + "\n"
              f"Îți place → descarcă și urcă-l. Nu-ți place → [Refă]({refa}) și scrie ce să schimbe.")
     (out / "mesaj.md").write_text(mesaj)
     (out / "livrare.env").write_text(f"tag={tag}\ndownload={descarcare}\n")

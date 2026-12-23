@@ -593,6 +593,18 @@ def fals(work, n, secunde_piesa):
     return poze
 
 
+def miniatura(imagini, plan, durata, rezolutie, dest, vertical=False, rezerva=()):
+    """Miniatura YouTube: cea mai frumoasă poză din clip, culori vii, tema mare, durata și calitatea pe etichete
+    (tools/miniatura.py). Dacă nu merge, rămâne vechiul cadru simplu, ca livrarea să nu se oprească."""
+    tema = re.sub(r"\s+", " ", str(plan.get("tema_en") or plan.get("slug", "").replace("-", " "))).strip().title()
+    try:
+        run([sys.executable, AICI / "miniatura.py", "--poze", imagini, "--tema", tema, "--durata", durata,
+             "--calitate", "4K" if rezolutie == "4k" else "HD", "--out", dest] + (["--vertical"] if vertical else []))
+    except Exception as e:
+        log("miniatura nouă n-a mers, folosesc cadrul simplu:", e)
+        run(["ffmpeg", "-y", "-v", "error", *rezerva, "-frames:v", "1", "-q:v", "2", dest])
+
+
 def main_short(a, out, work, plan, raport, verifica, client, tema):
     """Shortul zilei: 58 s, 4K vertical (2160x3840; 1080x1920 cu --rezolutie 1080p), 6 poze verticale, o piesă de pian nouă, butoanele canalului la început."""
     n = max(4, min(a.poze, 7))
@@ -666,8 +678,8 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     mar = video.stat().st_size
 
     # livrabile
-    run(["ffmpeg", "-y", "-v", "error", "-ss", 2, "-i", video, "-frames:v", "1", "-vf", "scale=720:1280", "-q:v", "2",
-         out / "miniatura.jpg"])
+    miniatura(imagini, plan, "58 SEC", a.rezolutie, out / "miniatura.jpg", vertical=True,
+              rezerva=["-ss", 2, "-i", video, "-frames:v", "1", "-vf", "scale=720:1280"])
     lst = sorted(imagini.iterdir())
     ins = []
     for f in lst:
@@ -914,8 +926,9 @@ def main():
     run(["ffmpeg", "-y", "-v", "error", *ins, "-filter_complex",
          flt + ";" + "".join(f"[s{i}]" for i in range(len(lst))) + f"xstack=inputs={len(lst)}:layout={lay}:fill=black[o]",
          "-map", "[o]", "-frames:v", "1", "-q:v", "3", out / "poze.jpg"])
-    run(["ffmpeg", "-y", "-v", "error", "-i", first, "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720",
-         "-q:v", "2", out / "miniatura.jpg"])
+    ore = f"{a.hours:g} HOUR" + ("" if a.hours == 1 else "S") if a.hours >= 1 else f"{round(a.hours * 60)} MIN"
+    miniatura(imagini, plan, ore, a.rezolutie, out / "miniatura.jpg",
+              rezerva=["-i", first, "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720"])
 
     credite = [p["credit"] for p in bune if p.get("credit")]
     sunete = {"water": "the soft sound of water", "rain": "gentle rain", "wind": "a light breeze"}
