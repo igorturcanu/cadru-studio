@@ -48,5 +48,6 @@ jobs:
             gh api repos/${{ github.repository }}/issues -f title="$TITLU" -F body=@corp.md
           fi
       - name: Rezultatul
-        if: steps.v.outputs.rele == '1'
+        # pe un PR doar arătăm raportul (linkurile moarte nu țin de codul din PR); zilnic, roșu = ceva de reparat
+        if: steps.v.outputs.rele == '1' && github.event_name != 'pull_request'
         run: exit 1
