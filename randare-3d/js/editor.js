@@ -1,7 +1,7 @@
 // Planora 3D: editor de plan 2D + vizualizare 3D + randare foto și 360°, totul în browser.
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { shade, CATALOG, BY_TYPE, buildItem, FLOORS, floorTexture, grassTexture, WALL_COLORS, mat, WALL_FINISHES, finishTexture, roofTexture, STRUCTURES, PARTITIONS, KITCHEN_PALETTES, PATH_MATS, ZONE_TYPES, gardenTexture, FAMILIES, familyOf } from './catalog.js';
+import { shade, CATALOG, BY_TYPE, buildItem, FLOORS, floorTexture, grassTexture, WALL_COLORS, mat, WALL_FINISHES, finishTexture, roofTexture, STRUCTURES, PARTITIONS, INSULATIONS, INSUL_THICK, wallU, uRating, KITCHEN_PALETTES, PATH_MATS, ZONE_TYPES, gardenTexture, FAMILIES, familyOf } from './catalog.js';
 import { KIT_HANDLES, KIT_FRONTS } from './furniture.js';
 import { KITCHENS, BATHS, KITCHEN_TYPES, BATH_TYPES, GARDENS, gardenFromText, BEDROOMS, BEDROOM_TYPES } from './layouts.js';
 import { entranceDoor, interiorDoor, garageDoor, windowExtras, windowCurtain, ENTRANCE_STYLES, INTERIOR_NEW, GARAGE_STYLES, WINDOW_NEW, CURTAINS, isGarage, ROLE_STYLES } from './openings.js';
@@ -39,7 +39,7 @@ function linkLevels(p) {
 function defaultEnv() {
   return {
     hour: 15, north: 20, lights: 'auto', cutaway: false, ceiling: false, wallColor: '#f4f1ea', finish: 'vopsea', exposure: 1,
-    structure: 'caramida', partition: 'bca10', roof: 'fara', roofColor: '#a4553a', hq: false,
+    structure: 'caramida', partition: 'bca10', insul: 'eps', insulT: 0.1, roof: 'fara', roofColor: '#a4553a', hq: false,
     gutters: true, gutterColor: '#6b6e72', allLevels: false,
   };
 }
@@ -3211,7 +3211,10 @@ function isExterior(w) {
   const nx = -(w.y2 - w.y1) / L, ny = (w.x2 - w.x1) / L, mx = (w.x1 + w.x2) / 2, my = (w.y1 + w.y2) / 2, o = w.t / 2 + 0.2;
   return !(inAnyRoom(mx + nx * o, my + ny * o) && inAnyRoom(mx - nx * o, my - ny * o));
 }
+// grosimea izolației exterioare alese (0 fără izolație)
+function insulThick() { const e = P.env; return (INSULATIONS[e.insul] || INSULATIONS.fara).l ? (parseFloat(e.insulT) || 0) : 0; }
 function quantities() {
+  const ins = insulThick(), S0 = STRUCTURES[P.env.structure] || STRUCTURES.caramida;
   const res = { ext: { len: 0, area: 0, vol: 0 }, int: { len: 0, area: 0, vol: 0 }, paint: 0, floors: {}, paths: {}, zones: {}, windows: { n: 0, area: 0, sills: 0 }, doors: 0, slab: 0, extGround: 0 };
   eachLevel((Lv, li) => {
   for (const o of P.openings) { if (o.type === 'window' && o.style !== 'balcon') { res.windows.n++; res.windows.area += o.w * o.h; const w = getWall(o.wall); if (w && isExterior(w)) res.windows.sills += o.w + 0.06; } else if (o.type === 'window') { res.windows.n++; res.windows.area += o.w * o.h; } else res.doors++; }
@@ -3221,7 +3224,9 @@ function quantities() {
   for (const w of P.walls) {
     const L = wallLen(w), ops = P.openings.filter((o) => o.wall === w.id).reduce((s2, o) => s2 + o.w * Math.min(o.h, w.h - o.sill), 0);
     const area = Math.max(0, L * w.h - ops), k = isExterior(w) ? res.ext : res.int;
-    k.len += L; k.area += area; k.vol += area * w.t;
+    // la peretele exterior izolația nu e zidărie: volumul se ia doar din zidul de bază
+    const core = k === res.ext && ins > 0 ? Math.max(w.t - ins, Math.min(w.t, S0.t)) : w.t;
+    k.len += L; k.area += area; k.vol += area * core;
     if (li === 0 && k === res.ext) res.extGround += L;
     const fin = w.finish || P.env.finish;
     if (fin === 'vopsea') res.paint += area * (isExterior(w) ? 1 : 2);
@@ -3236,6 +3241,7 @@ function quantities() {
     res.gutter = 2 * A + (P.env.roof !== 'doua_ape' ? 2 * B : 0); res.downpipes = 4; res.pipeLen = levelElev(P.levels.length - 1) + levelTop(P.levels[P.levels.length - 1]);
   }
   res.roofArea = roofAreaOf();
+  res.insul = { t: ins, vol: res.ext.area * ins };
   return res;
 }
 function qty(def, part) {
@@ -3246,11 +3252,23 @@ function materialsHTML() {
   const e = P.env;
   return `<div class="sec"><h3>${t('Din ce se construiește casa')}</h3>
     <div class="field"><label>${t('Pereți exteriori')}</label><select data-env="structure">${Object.entries(STRUCTURES).map(([id, d]) => `<option value="${id}" ${e.structure === id ? 'selected' : ''}>${t(d.name)} · ${Math.round(d.t * 100)} cm</option>`).join('')}</select></div>
+    <div class="field"><label>${t('Izolație exterioară')}</label><select data-env="insul">${Object.entries(INSULATIONS).map(([id, d]) => `<option value="${id}" ${e.insul === id ? 'selected' : ''}>${t(d.name)}${d.l ? ` · λ ${String(d.l).replace('.', ',')}` : ''}</option>`).join('')}</select></div>
+    ${(INSULATIONS[e.insul] || INSULATIONS.fara).l ? `<div class="field"><label>${t('Grosimea izolației')}</label><select data-env="insulT">${INSUL_THICK.map((v) => `<option value="${v}" ${Math.abs(parseFloat(e.insulT) - v) < 0.001 ? 'selected' : ''}>${Math.round(v * 100)} cm</option>`).join('')}</select></div>
+    <p class="hint">${t((INSULATIONS[e.insul]).note)}</p>` : ''}
+    ${uBox()}
     <div class="field"><label>${t('Pereți interiori')}</label><select data-env="partition">${Object.entries(PARTITIONS).map(([id, d]) => `<option value="${id}" ${e.partition === id ? 'selected' : ''}>${t(d.name)}</option>`).join('')}</select></div>
     <div class="row" style="margin-top:2px"><button class="btn primary" data-act="applyT">${t('Aplică grosimile pe plan')}</button></div>
     ${qtyTable('qty')}
     <p class="hint">${t('Cantitățile sunt estimative, fără pierderi și fără fundație. Golurile ușilor și ferestrelor sunt scăzute.')}</p>
   </div>`;
+}
+// coeficientul U al peretelui exterior, cu nota orientativă
+function uBox() {
+  const e = P.env, u = wallU(e.structure, e.insul, insulThick()), [lbl, col] = uRating(u);
+  const tot = (STRUCTURES[e.structure] || STRUCTURES.caramida).t + insulThick();
+  return `<div class="stat" data-u="${u.toFixed(3)}"><span>${t('Coeficient U perete exterior')}</span><b style="color:${col}">${fmt(u, 2)} W/m²K · ${t(lbl)}</b></div>
+    <div class="stat"><span>${t('Grosime perete exterior')}</span><b>${Math.round(tot * 100)} cm</b></div>
+    <p class="hint">${t('U arată câtă căldură trece prin 1 m² de perete: cu cât e mai mic, cu atât casa e mai caldă. Nota e orientativă, pentru case noi: până la 0,25 e bine, până la 0,15 foarte bine. Calculul exact îl face proiectantul.')}</p>`;
 }
 function roofAreaOf() {
   const e = P.env, top = P.levels.length - 1;
@@ -3268,6 +3286,8 @@ function qtyTable(cls) {
       <tr><td>${t('Lungime / suprafață')}</td><td>${fmt(q.ext.len)} m · ${fmt(q.ext.area)} m²</td></tr>
       <tr><td>${t('Volum zidărie')}</td><td>${fmt(q.ext.vol, 2)} m³</td></tr>
       <tr><td>${t('Necesar')} <small>(${t(S.note)})</small></td><td><b>${qty(S, q.ext)}</b></td></tr>
+      ${q.insul.t ? `<tr><td>${t((INSULATIONS[e.insul]).name)} <small>(${Math.round(q.insul.t * 100)} cm)</small></td><td><b>${fmt(q.ext.area)} m² · ${fmt(q.insul.vol, 2)} m³</b></td></tr>` : ''}
+      <tr><td>${t('Coeficient U')}</td><td>${fmt(wallU(e.structure, e.insul, q.insul.t), 2)} W/m²K</td></tr>
       <tr><th colspan="2">${t('Pereți interiori')} · ${t(Pt.name)}</th></tr>
       <tr><td>${t('Lungime / suprafață')}</td><td>${fmt(q.int.len)} m · ${fmt(q.int.area)} m²</td></tr>
       <tr><td>${t('Necesar')}</td><td><b>${qty(Pt, q.int)}</b></td></tr>
@@ -3405,7 +3425,8 @@ function bindProps(obj) {
       if (k === 'hour') { const hh = Math.floor(P.env.hour), mm = Math.round((P.env.hour - hh) * 60); const l = $('#hourLbl'); if (l) l.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
       if (['ceiling', 'roof', 'gutters', 'grass3d', 'roofCover', 'soclu', 'ancadrament', 'brau', 'cornisa'].includes(k)) rebuild3D();
       if (k === 'gutters') renderProps();
-      if (k === 'structure' || k === 'partition') renderProps();
+      if (k === 'insulT') P.env.insulT = parseFloat(inp.value);
+      if (k === 'structure' || k === 'partition' || k === 'insul' || k === 'insulT') renderProps();
       applyEnv(); draw2D();
       if (final) commit();
     };
@@ -3449,7 +3470,8 @@ function act(a, obj) {
   else if (a === 'applyT') {
     const S = STRUCTURES[P.env.structure], Pt = PARTITIONS[P.env.partition];
     const ext = P.walls.map(isExterior);
-    P.walls.forEach((w, i) => { w.t = ext[i] ? S.t : Pt.t; });
+    const T = Math.round((S.t + insulThick()) * 100) / 100;
+    P.walls.forEach((w, i) => { w.t = ext[i] ? T : Pt.t; });
     changed(); toast(t('Grosimile au fost aplicate.'));
   }
   else if (OPENING_TOOLS[a]) {

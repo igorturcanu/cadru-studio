@@ -1562,13 +1562,34 @@ export function roofTexture(kind = 'tigla') {
 
 // Structura pereților: grosime tipică și cum se calculează cantitatea
 export const STRUCTURES = {
-  caramida: { name: 'Cărămidă plină', t: 0.25, unit: 'cărămizi', perM3: 400, note: '250×120×65 mm, cu mortar' },
-  ceramic: { name: 'Blocuri ceramice', t: 0.25, unit: 'blocuri', perM3: 44, note: '380×250×238 mm' },
-  bca: { name: 'BCA (beton celular)', t: 0.30, unit: 'blocuri', perM3: 22.2, note: '600×250×300 mm' },
-  beton: { name: 'Beton armat', t: 0.20, unit: 'm³ beton', perM3: 1, note: 'turnat în cofraj' },
-  lemn: { name: 'Structură din lemn', t: 0.18, unit: 'm³ lemn', perM3: 0.14, note: 'cadre 45×150 mm + izolație' },
-  sip: { name: 'Panouri SIP', t: 0.17, unit: 'm² panouri', perM2: 1, note: 'OSB + polistiren' },
+  caramida: { name: 'Cărămidă plină', t: 0.25, r: 0.31, unit: 'cărămizi', perM3: 400, note: '250×120×65 mm, cu mortar' },
+  ceramic: { name: 'Blocuri ceramice', t: 0.25, r: 0.83, unit: 'blocuri', perM3: 44, note: '380×250×238 mm' },
+  bca: { name: 'BCA (beton celular)', t: 0.30, r: 2.3, unit: 'blocuri', perM3: 22.2, note: '600×250×300 mm' },
+  beton: { name: 'Beton armat', t: 0.20, r: 0.1, unit: 'm³ beton', perM3: 1, note: 'turnat în cofraj' },
+  lemn: { name: 'Structură din lemn', t: 0.18, r: 3.6, unit: 'm³ lemn', perM3: 0.14, note: 'cadre 45×150 mm + izolație' },
+  sip: { name: 'Panouri SIP', t: 0.17, r: 4.0, unit: 'm² panouri', perM2: 1, note: 'OSB + polistiren' },
 };
+// r = rezistența termică a zidului de bază, cu tencuiala (m²K/W), orientativ
+// izolația pusă pe fața de afară a peretelui exterior; l = λ, conductivitatea (W/mK), valori obișnuite din fișele producătorilor
+export const INSULATIONS = {
+  fara: { name: 'Fără izolație', l: 0 },
+  eps: { name: 'Polistiren expandat alb', l: 0.038, note: 'ieftin, ușor de montat; arde, nu lasă peretele să respire' },
+  eps_grafit: { name: 'Polistiren grafitat (gri)', l: 0.031, note: 'izolează mult la grosime mică, foarte rigid' },
+  vata: { name: 'Vată minerală bazaltică (densă, de fațadă)', l: 0.036, note: 'nu arde, bună la zgomot, lasă peretele să respire' },
+  vata_usoara: { name: 'Vată minerală ușoară (între montanți)', l: 0.039, note: 'pentru structuri din lemn și pereți ventilați, mai ieftină' },
+  fibra_lemn: { name: 'Fibră de lemn', l: 0.042, note: 'ecologică, ține răcoarea vara, tencuiala se pune direct pe ea' },
+};
+export const INSUL_THICK = [0.05, 0.08, 0.1, 0.12, 0.15, 0.2, 0.25];
+// coeficientul U al peretelui exterior (W/m²K): 1 / (Rsi + R zid + grosime/λ + Rse), cu Rsi = 0,13 și Rse = 0,04
+export function wallU(structure, insulation, thick) {
+  const S = STRUCTURES[structure] || STRUCTURES.caramida, I = INSULATIONS[insulation] || INSULATIONS.fara;
+  return 1 / (0.13 + S.r + (I.l ? thick / I.l : 0) + 0.04);
+}
+// notă orientativă pentru case noi: ≤ 0,15 foarte bine, ≤ 0,25 bine, ≤ 0,40 slab, peste: foarte slab
+export function uRating(u) {
+  u = Math.round(u * 100) / 100; // nota urmează valoarea afișată (două zecimale)
+  return u <= 0.15 ? ['Foarte bine izolat', '#2e8b57'] : u <= 0.25 ? ['Bine izolat', '#5aa469'] : u <= 0.4 ? ['Izolat slab', '#d39b2a'] : ['Foarte slab izolat', '#c0392b'];
+}
 export const PARTITIONS = {
   bca10: { name: 'BCA 10 cm', t: 0.10, unit: 'blocuri', perM3: 26.7, note: '600×250×100 mm' },
   gips: { name: 'Gips-carton', t: 0.10, unit: 'm² plăci', perM2: 2, note: 'profile 75 mm, câte o placă pe față' },
