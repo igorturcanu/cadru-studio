@@ -1562,29 +1562,77 @@ export function roofTexture(kind = 'tigla') {
 
 // Structura pereților: grosime tipică și cum se calculează cantitatea
 export const STRUCTURES = {
-  caramida: { name: 'Cărămidă plină', t: 0.25, r: 0.31, unit: 'cărămizi', perM3: 400, note: '250×120×65 mm, cu mortar' },
-  ceramic: { name: 'Blocuri ceramice', t: 0.25, r: 0.83, unit: 'blocuri', perM3: 44, note: '380×250×238 mm' },
-  bca: { name: 'BCA (beton celular)', t: 0.30, r: 2.3, unit: 'blocuri', perM3: 22.2, note: '600×250×300 mm' },
-  beton: { name: 'Beton armat', t: 0.20, r: 0.1, unit: 'm³ beton', perM3: 1, note: 'turnat în cofraj' },
-  lemn: { name: 'Structură din lemn', t: 0.18, r: 3.6, unit: 'm³ lemn', perM3: 0.14, note: 'cadre 45×150 mm + izolație' },
-  sip: { name: 'Panouri SIP', t: 0.17, r: 4.0, unit: 'm² panouri', perM2: 1, note: 'OSB + polistiren' },
+  caramida: { name: 'Cărămidă plină', t: 0.25, l: 0.8, color: '#b5583c', unit: 'cărămizi', perM3: 400, note: '250×120×65 mm, cu mortar' },
+  ceramic: { name: 'Blocuri ceramice', t: 0.25, l: 0.3, color: '#c9714f', unit: 'blocuri', perM3: 44, note: '380×250×238 mm' },
+  bca: { name: 'BCA (beton celular)', t: 0.30, l: 0.13, color: '#dedad0', unit: 'blocuri', perM3: 22.2, note: '600×250×300 mm' },
+  beton: { name: 'Beton armat', t: 0.20, l: 2.0, color: '#9a9a98', unit: 'm³ beton', perM3: 1, note: 'turnat în cofraj' },
+  lemn: { name: 'Structură din lemn', t: 0.18, l: 0.05, color: '#d9b77c', unit: 'm³ lemn', perM3: 0.14, note: 'cadre 45×150 mm + izolație' },
+  modular: { name: 'Casă modulară (panouri din fabrică)', t: 0.2, l: 0.044, color: '#d6b479', unit: 'm² panouri', perM2: 1, note: 'cadru de lemn 45×200 mm cu vată minerală, montat din fabrică' },
+  sip: { name: 'Panouri SIP', t: 0.17, l: 0.0425, color: '#d9c29a', unit: 'm² panouri', perM2: 1, note: 'OSB + polistiren' },
 };
-// r = rezistența termică a zidului de bază, cu tencuiala (m²K/W), orientativ
+// l = λ echivalent al zidului de bază (W/mK, orientativ; la lemn și SIP include izolația dintre montanți), color = culoarea în secțiune
 // izolația pusă pe fața de afară a peretelui exterior; l = λ, conductivitatea (W/mK), valori obișnuite din fișele producătorilor
 export const INSULATIONS = {
   fara: { name: 'Fără izolație', l: 0 },
-  eps: { name: 'Polistiren expandat alb', l: 0.038, note: 'ieftin, ușor de montat; arde, nu lasă peretele să respire' },
-  eps_grafit: { name: 'Polistiren grafitat (gri)', l: 0.031, note: 'izolează mult la grosime mică, foarte rigid' },
-  vata: { name: 'Vată minerală bazaltică (densă, de fațadă)', l: 0.036, note: 'nu arde, bună la zgomot, lasă peretele să respire' },
-  vata_usoara: { name: 'Vată minerală ușoară (între montanți)', l: 0.039, note: 'pentru structuri din lemn și pereți ventilați, mai ieftină' },
-  fibra_lemn: { name: 'Fibră de lemn', l: 0.042, note: 'ecologică, ține răcoarea vara, tencuiala se pune direct pe ea' },
+  eps: { name: 'Polistiren expandat alb', l: 0.038, color: '#f4f3ee', pat: 'dots', note: 'ieftin, ușor de montat; arde, nu lasă peretele să respire' },
+  eps_grafit: { name: 'Polistiren grafitat (gri)', l: 0.031, color: '#8c9096', pat: 'dots', note: 'izolează mult la grosime mică, foarte rigid' },
+  vata: { name: 'Vată minerală bazaltică (densă, de fațadă)', l: 0.036, color: '#cdb46a', pat: 'wool', note: 'nu arde, bună la zgomot, lasă peretele să respire' },
+  vata_usoara: { name: 'Vată minerală ușoară (între montanți)', l: 0.039, color: '#e4d39a', pat: 'wool', note: 'pentru structuri din lemn și pereți ventilați, mai ieftină' },
+  fibra_lemn: { name: 'Fibră de lemn', l: 0.042, color: '#a9825a', pat: 'fibre', note: 'ecologică, ține răcoarea vara, tencuiala se pune direct pe ea' },
 };
 export const INSUL_THICK = [0.05, 0.08, 0.1, 0.12, 0.15, 0.2, 0.25];
-// coeficientul U al peretelui exterior (W/m²K): 1 / (Rsi + R zid + grosime/λ + Rse), cu Rsi = 0,13 și Rse = 0,04
-export function wallU(structure, insulation, thick) {
-  const S = STRUCTURES[structure] || STRUCTURES.caramida, I = INSULATIONS[insulation] || INSULATIONS.fara;
-  return 1 / (0.13 + S.r + (I.l ? thick / I.l : 0) + 0.04);
+// straturile pe care le poți pune în secțiunea peretelui exterior (pe lângă zidul de bază „core” și izolații)
+// l = λ (W/mK), valori obișnuite din fișele producătorilor; t = grosimea propusă când adaugi stratul (m)
+export const LAYER_MATS = {
+  tencuiala_int: { name: 'Tencuială interioară', side: 'in', l: 0.7, t: 0.015, color: '#efe9df' },
+  gips: { name: 'Gips-carton', side: 'in', l: 0.25, t: 0.0125, color: '#f6f4ef' },
+  gips_hidro: { name: 'Placă hidrofugă (gips-carton verde)', side: 'in', l: 0.25, t: 0.0125, color: '#b7d3ad' },
+  bariera: { name: 'Barieră de vapori (folie)', side: 'in', l: 0.2, t: 0.0002, color: '#4f78b0' },
+  osb: { name: 'Placă OSB', l: 0.13, t: 0.012, color: '#c79e62', pat: 'fibre' },
+  membrana: { name: 'Membrană anti-vânt', l: 0.2, t: 0.0005, color: '#5c8f6d' },
+  tencuiala_dec: { name: 'Tencuială decorativă', l: 0.7, t: 0.01, color: '#e6dac6' },
+  clincher: { name: 'Plăcuțe de clincher (cărămidă subțire)', l: 1.0, t: 0.015, color: '#a5523a', pat: 'brick' },
+  lambriu: { name: 'Lambriu de lemn (fațadă ventilată)', l: 0.13, t: 0.02, color: '#9b6b43', pat: 'fibre' },
+  ...Object.fromEntries(Object.entries(INSULATIONS).filter(([, d]) => d.l).map(([k, d]) => [k, { ...d, t: 0.1, ins: true }])),
+};
+// materiale doar pentru planșeu (slab: true = nu apar în lista peretelui)
+Object.assign(LAYER_MATS, {
+  pardoseala: { name: 'Pardoseală (parchet sau gresie)', l: 0.2, t: 0.015, color: '#b98a5a', pat: 'fibre', slab: true },
+  sapa: { name: 'Șapă de ciment', l: 1.4, t: 0.05, color: '#b9b6ae', slab: true },
+  sapa_uscata: { name: 'Șapă uscată (plăci de fibrociment)', l: 0.3, t: 0.025, color: '#cfcac0', slab: true },
+  izo_fonic: { name: 'Izolație fonică (vată / polistiren pentru pardoseli)', l: 0.04, t: 0.03, color: '#e9e2c4', pat: 'wool', slab: true },
+  placa_beton: { name: 'Placă din beton armat', l: 2.0, t: 0.18, color: '#9a9a98', slab: true },
+  grinzi_lemn: { name: 'Grinzi de lemn cu vată între ele', l: 0.06, t: 0.22, color: '#d9b77c', pat: 'wool', slab: true },
+  caseta_lemn: { name: 'Casetă de lemn din fabrică (cu vată)', l: 0.055, t: 0.24, color: '#d6b479', pat: 'wool', slab: true },
+});
+// planșeul dintre niveluri, de sus în jos
+export const SLABS = {
+  beton: { name: 'Placă de beton armat', layers: [['pardoseala', 0.015], ['sapa', 0.05], ['izo_fonic', 0.03], ['placa_beton', 0.18], ['tencuiala_int', 0.015]], note: 'turnat pe loc, greu și rigid' },
+  lemn: { name: 'Grinzi de lemn', layers: [['pardoseala', 0.015], ['osb', 0.022], ['grinzi_lemn', 0.22], ['gips', 0.0125]], note: 'ușor, se face repede; are nevoie de izolație fonică bună' },
+  modular: { name: 'Planșeu modular (casete de lemn din fabrică)', layers: [['pardoseala', 0.015], ['sapa_uscata', 0.025], ['izo_fonic', 0.02], ['caseta_lemn', 0.24], ['gips', 0.0125]], note: 'vine gata din fabrică, se montează cu macaraua în câteva ore' },
+};
+export const slabLayers = (id) => (SLABS[id] || SLABS.beton).layers.map(([m, t]) => ({ m, t }));
+// straturile propuse pentru o structură și o izolație, de la interior spre exterior
+export function defaultLayers(structure, insulation, thick) {
+  const S = STRUCTURES[structure] || STRUCTURES.caramida, I = INSULATIONS[insulation] || INSULATIONS.fara, framed = ['lemn', 'sip', 'modular'].includes(structure);
+  // casa modulară ca în clipul despre peretele de 35 cm: gips, placă hidrofugă, barieră, cadru cu vată, OSB, izolație, tencuială
+  const L = structure === 'modular' ? [{ m: 'gips', t: 0.0125 }, { m: 'gips_hidro', t: 0.0125 }, { m: 'bariera', t: 0.0002 }] : framed ? [{ m: 'gips', t: 0.0125 }, { m: 'bariera', t: 0.0002 }] : [{ m: 'tencuiala_int', t: 0.015 }];
+  L.push({ m: 'core', t: S.t });
+  if (structure === 'lemn' || structure === 'modular') L.push({ m: 'osb', t: 0.012 });
+  if (I.l && thick > 0) L.push({ m: insulation, t: thick });
+  L.push({ m: 'tencuiala_dec', t: I.l && thick > 0 ? 0.01 : 0.02 });
+  return L;
 }
+// λ și culoarea unui strat (zidul de bază le ia de la structură)
+export function layerInfo(layer, structure) {
+  if (layer.m === 'core') { const S = STRUCTURES[structure] || STRUCTURES.caramida; return { name: S.name, l: S.l, color: S.color, pat: ['caramida', 'ceramic'].includes(structure) ? 'brick' : ['lemn', 'modular'].includes(structure) ? 'wool' : null, core: true }; }
+  return LAYER_MATS[layer.m] || LAYER_MATS.tencuiala_int;
+}
+// coeficientul U (W/m²K): 1 / (Rsi + Σ grosime/λ + Rse), cu Rsi = 0,13 și Rse = 0,04
+export function layersU(layers, structure) {
+  return 1 / (0.13 + layers.reduce((s, L) => s + L.t / layerInfo(L, structure).l, 0) + 0.04);
+}
+export function wallU(structure, insulation, thick) { return layersU(defaultLayers(structure, insulation, thick), structure); }
 // notă orientativă pentru case noi: ≤ 0,15 foarte bine, ≤ 0,25 bine, ≤ 0,40 slab, peste: foarte slab
 export function uRating(u) {
   u = Math.round(u * 100) / 100; // nota urmează valoarea afișată (două zecimale)

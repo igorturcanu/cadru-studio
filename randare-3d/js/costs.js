@@ -52,6 +52,9 @@ const BASE = {
   beton: ['Beton C25/30 (livrat)', 'm³', [140, 195], [1500, 2100], { ro: [450, 600], ru: [5500, 7500] }],
   lemn: ['Lemn de construcție', 'm³', [550, 850], [5500, 7500], { ro: [1400, 2200], ru: [17000, 28000] }],
   sip: ['Panouri SIP', 'm²', [45, 75], [600, 950]],
+  // estimări decembrie 2026 pentru panourile de perete și casetele de planșeu din fabrică (fără montaj și transport)
+  modular: ['Panouri de perete din fabrică (cadru de lemn + vată)', 'm²', [110, 190], [1500, 2600]],
+  planseu_modular: ['Casete de planșeu din fabrică', 'm²', [90, 160], [1300, 2300]],
   bca10: ['BCA 10 cm (pereți interiori)', 'm³', [120, 175], [2300, 3300], { ro: [470, 730], de: [180, 240], fr: [200, 290], uk: [190, 320], ru: [5500, 8000] }],
   gips: ['Gips-carton cu profile', 'm²', [5, 9], [70, 110]],
   caramida12: ['Cărămidă (pereți interiori)', 'buc', [0.35, 0.75], [6, 12], { uk: [0.9, 1.7], ro: [1.4, 2.8] }],
@@ -72,6 +75,11 @@ const BASE = {
   izo_vata_usoara: ['Vată minerală ușoară', 'm³', [40, 80], [700, 1200]],
   izo_fibra_lemn: ['Fibră de lemn', 'm³', [180, 300], [4500, 7500]],
   sistem_fatada: ['Adeziv, plasă, dibluri și tencuială de fațadă', 'm²', [8, 14], [120, 200]],
+  // straturi din „Secțiune de perete”
+  placute_clincher: ['Plăcuțe de clincher pentru fațadă', 'm²', [35, 70], [450, 900]],
+  osb: ['Plăci OSB 12 mm', 'm²', [7, 12], [90, 150]],
+  placa_hidro: ['Plăci gips-carton hidrofuge', 'm²', [6, 10], [80, 130]],
+  lambriu_fatada: ['Lambriu de lemn pentru fațadă', 'm²', [30, 60], [350, 700]],
   ferestre: ['Ferestre PVC cu geam termopan', 'm²', [250, 450], [1800, 3000], { ro: [800, 1400], fr: [280, 520], uk: [250, 450], ru: [6000, 12000] }],
   usi: ['Uși (interioare și de intrare)', 'buc', [150, 450], [2000, 6000]],
   glaf: ['Glaf exterior din aluminiu', 'm', [15, 30], [150, 300]],
@@ -151,12 +159,12 @@ export function priceFileData() {
 // q = rezultatul quantities() din editor; env = P.env; opt = { roofCover }
 // întoarce [{ key, group, qty }]
 export function costLines(q, env, opt) {
-  const L = [], add = (group, key, qty) => { if (qty > 0.001) L.push({ group, key, qty }); };
+  const L = [], add = (group, key, qty) => { if (qty <= 0.001) return; const o = L.find((l) => l.key === key); if (o) o.qty += qty; else L.push({ group, key, qty }); };
   const S = env.structure, PT = env.partition;
   // structura
   if (S === 'caramida') add('Structură', 'caramida', Math.ceil(q.ext.vol * 400));
   else if (S === 'ceramic') add('Structură', 'ceramic', Math.ceil(q.ext.vol * 44));
-  else if (S === 'sip') add('Structură', 'sip', q.ext.area);
+  else if (S === 'sip' || S === 'modular') add('Structură', S, q.ext.area);
   else add('Structură', S, q.ext.vol);
   if (PT === 'caramida12') add('Structură', 'caramida12', Math.ceil(q.int.vol * 400));
   else if (PT === 'gips') add('Structură', 'gips', q.int.area);
@@ -165,7 +173,11 @@ export function costLines(q, env, opt) {
   const blockVol = (S === 'bca' ? q.ext.vol : 0) + (PT === 'bca10' ? q.int.vol : 0);
   add('Structură', 'mortar', Math.ceil(brickVol * 2.5 + blockVol * 1.2));
   add('Structură', 'fundatie', q.extGround * 0.4 * 0.9);
-  add('Structură', 'planseu', q.slab * 0.18);
+  // planșeul după tip: beton turnat, grinzi de lemn cu OSB, sau casete din fabrică
+  const SL = env.slab || 'beton';
+  if (SL === 'lemn') { add('Structură', 'lemn', q.slab * 0.05); add('Structură', 'osb', q.slab); }
+  else if (SL === 'modular') add('Structură', 'planseu_modular', q.slab);
+  else add('Structură', 'planseu', q.slab * 0.18);
   // acoperiș
   if (q.roofArea) {
     if (env.roof === 'plat' || env.roof === 'plat_streasina') add('Acoperiș', 'hidro', q.roofArea * 1.1);
@@ -175,9 +187,16 @@ export function costLines(q, env, opt) {
   add('Acoperiș', 'jgheab', q.gutter);
   add('Acoperiș', 'burlan', (q.downpipes || 0) * (q.pipeLen || 0));
   // anvelopă și tâmplărie
-  // izolația exterioară aleasă (proiectele vechi, fără câmp insul, primesc polistiren 10 cm)
-  const ins = q.insul ? q.insul.t : 0.1, insKey = 'izo_' + (env.insul || 'eps');
-  if (ins > 0 && PRICES[insKey]) { add('Fațadă și tâmplărie', insKey, q.ext.area * ins); add('Fațadă și tâmplărie', 'sistem_fatada', q.ext.area); }
+  // straturile peretelui exterior: izolațiile la m³, plăcile și placările la m² (fără quantities nou: polistiren 10 cm, ca înainte)
+  const lay = q.insul ? q.insul.layers : [{ m: 'eps', vol: q.ext.area * 0.1 }];
+  const env2 = {}; // același material în două straturi = o singură linie
+  for (const x of lay) {
+    if (PRICES['izo_' + x.m]) env2['izo_' + x.m] = (env2['izo_' + x.m] || 0) + x.vol;
+    const m2 = { clincher: 'placute_clincher', osb: 'osb', gips_hidro: 'placa_hidro', lambriu: 'lambriu_fatada' }[x.m];
+    if (m2 && !(S === 'modular' && (x.m === 'osb' || x.m === 'gips_hidro'))) env2[m2] = q.ext.area; // panoul din fabrică vine deja cu OSB și placă hidrofugă
+  }
+  for (const [k, v] of Object.entries(env2)) add('Fațadă și tâmplărie', k, v);
+  if (Object.keys(env2).some((k) => k.startsWith('izo_'))) add('Fațadă și tâmplărie', 'sistem_fatada', q.ext.area);
   add('Fațadă și tâmplărie', 'ferestre', q.windows.area);
   add('Fațadă și tâmplărie', 'usi', q.doors);
   add('Fațadă și tâmplărie', 'glaf', q.windows.sills);
