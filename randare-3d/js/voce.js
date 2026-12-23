@@ -7,6 +7,7 @@
 //  {a:'pardoseala', tip, camera?}                              {a:'pereti', culoare, camera?|fatada:true}
 //  {a:'acoperis', tip?, culoare?, invelitoare?}                {a:'lumina', ora?, lampi?:'on'|'off'|'auto'}
 //  {a:'adauga', tip, camera?}   {a:'sterge', tip, camera?}     {a:'separa_bucataria'}  {a:'instalatii', on}  {a:'anuleaza'}
+//  {a:'structura', tip}  {a:'izolatie', tip?, cm?}  {a:'planseu', tip}  {a:'perete_u'} (spune U și grosimea peretelui exterior)
 
 export const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const stem = (w) => w.slice(0, Math.max(4, Math.min(6, w.length - 1)));
@@ -61,6 +62,19 @@ function parseOne(t, ctx) {
   const col = colorOf(t);
   if (/\b(anuleaza|inapoi|undo|da inapoi)\b/.test(t)) return { a: 'anuleaza' };
   if (has(t, 'separa bucatar', 'desparte bucatar', 'perete intre bucatar')) return { a: 'separa_bucataria' };
+  // pereții: structură, izolație, planșeu și „cât de cald e peretele”
+  if (has(t, 'casa modular', 'casa din panour', 'panouri din fabric')) return { a: 'structura', tip: 'modular' };
+  if (has(t, 'coeficient', 'cat de cald', 'cat de bine izolat', 'cat de gros', 'cat e de gros', 'grosimea perete') || /\bu (perete|peretelui)\b|\bvaloarea u\b/.test(t)) return { a: 'perete_u' };
+  if (has(t, 'izola', 'polistiren', 'vata minerala', 'vata bazaltica', 'fibra de lemn')) {
+    const tip = has(t, 'fara izola', 'scoate izola') ? 'fara' : has(t, 'grafit') ? 'eps_grafit' : has(t, 'fibra') ? 'fibra_lemn' : has(t, 'usoar', 'sticla') ? 'vata_usoara' : has(t, 'vata') ? 'vata' : has(t, 'polistiren', 'eps') ? 'eps' : null;
+    const m = t.match(/\b(\d{1,2}) ?(cm|centimetri)?\b/), cm = m ? +m[1] : null;
+    return { a: 'izolatie', tip, cm: cm && cm >= 5 && cm <= 25 ? cm : null };
+  }
+  if (has(t, 'planseu')) return { a: 'planseu', tip: has(t, 'modular', 'caset') ? 'modular' : has(t, 'lemn', 'grinzi') ? 'lemn' : 'beton' };
+  if (/\b(peretii|pereti|peretele|zidurile|zidul|structura|casa) (din|de) (caramida|bca|beton|lemn|sip|ceramic|blocuri ceramice|boltari)/.test(t)) {
+    const tip = has(t, 'ceramic', 'boltar') ? 'ceramic' : has(t, 'bca') ? 'bca' : has(t, 'beton') ? 'beton' : has(t, 'sip') ? 'sip' : has(t, 'lemn') ? 'lemn' : 'caramida';
+    return { a: 'structura', tip };
+  }
   if (has(t, 'instalati')) return { a: 'instalatii', on: !has(t, 'ascunde', 'opreste', 'scoate', 'inchide') };
   if (has(t, 'tapet', 'tapete')) {
     const m = bestMatch(t.replace(/tapet\w*/g, ''), ctx.wallpapers || []);
@@ -144,7 +158,7 @@ Acțiuni: {"a":"gard","tip":<gard>,"unde":["fata"|"vecini"|"spate"|"tot"]}; {"a"
 {"a":"manere","model":<mâner>,"unde":"usi"} sau {"a":"manere","model":<mâner bucătărie>,"unde":"bucatarie"}; {"a":"ferestre","stil":<stil fereastră>,"culoare":<culoare tâmplărie>};
 {"a":"pardoseala","tip":<pardoseală>,"camera":<nume cameră sau null>}; {"a":"pereti","culoare":"#hex","camera":<nume>|null,"fatada":true|null};
 {"a":"acoperis","tip":<acoperiș>,"culoare":"#hex","invelitoare":"tigla"|"tabla"}; {"a":"lumina","ora":0-24,"lampi":"on"|"off"|"auto"};
-{"a":"adauga","tip":<obiect>,"camera":<nume>}; {"a":"sterge","tip":<obiect>,"camera":<nume>}; {"a":"tapet","tip":<tapet>,"culoare":"#hex","camera":<nume>|null}; {"a":"jaluzele","tip":"duo"|"plisse"|"roleta"|"verduisterend"|"jaluzele"|"lemn"|"draperie"|"voal"|"none"}; {"a":"geam","tip":"dublu"|"hrpp"|"triplu"|"mat"|"fumuriu"}; {"a":"separa_bucataria"}; {"a":"instalatii","on":true|false}; {"a":"anuleaza"}.
+{"a":"adauga","tip":<obiect>,"camera":<nume>}; {"a":"sterge","tip":<obiect>,"camera":<nume>}; {"a":"tapet","tip":<tapet>,"culoare":"#hex","camera":<nume>|null}; {"a":"jaluzele","tip":"duo"|"plisse"|"roleta"|"verduisterend"|"jaluzele"|"lemn"|"draperie"|"voal"|"none"}; {"a":"geam","tip":"dublu"|"hrpp"|"triplu"|"mat"|"fumuriu"}; {"a":"separa_bucataria"}; {"a":"instalatii","on":true|false}; {"a":"structura","tip":"caramida"|"ceramic"|"bca"|"beton"|"lemn"|"sip"|"modular"}; {"a":"izolatie","tip":"fara"|"eps"|"eps_grafit"|"vata"|"vata_usoara"|"fibra_lemn"|null,"cm":5-25|null}; {"a":"planseu","tip":"beton"|"lemn"|"modular"}; {"a":"perete_u"} (când întreabă cât de cald/gros e peretele); {"a":"anuleaza"}.
 Camere: ${(ctx.rooms || []).join('; ')}
 Garduri: ${L(ctx.fences)}
 Porți: ${L(ctx.gates)}

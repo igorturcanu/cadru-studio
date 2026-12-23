@@ -3012,6 +3012,20 @@ function applyVoice(acts) {
         if (n) done.push(`${t('Geam')}: ${t((GLAZING[a.tip] || [a.tip])[0])} (${n})`);
       } else if (a.a === 'separa_bucataria') { const n = separaBucataria(); if (n) done.push(t('Bucătăria e separată de living')); }
       else if (a.a === 'instalatii') { setInst({ on: !!a.on }); done.push(t(a.on ? 'Instalațiile sunt la vedere' : 'Instalațiile sunt ascunse')); }
+      else if (a.a === 'structura' && STRUCTURES[a.tip]) {
+        P.env.structure = a.tip; delete P.env.layers;
+        if (a.tip === 'modular') Object.assign(P.env, { insul: 'fibra_lemn', insulT: 0.1, slab: 'modular' });
+        done.push(`${t('Structură')}: ${t(STRUCTURES[a.tip].name)}`);
+      } else if (a.a === 'izolatie' && (a.tip || a.cm)) {
+        if (a.tip && INSULATIONS[a.tip]) P.env.insul = a.tip;
+        if (a.cm) P.env.insulT = INSUL_THICK.reduce((b, x) => Math.abs(x - a.cm / 100) < Math.abs(b - a.cm / 100) ? x : b, INSUL_THICK[0]);
+        delete P.env.layers;
+        done.push(`${t('Izolație')}: ${t(INSULATIONS[P.env.insul].name)}${P.env.insul !== 'fara' ? ' ' + fmt(P.env.insulT * 100, 0) + ' cm' : ''}`);
+      } else if (a.a === 'planseu' && SLABS[a.tip]) { P.env.slab = a.tip; done.push(`${t('Planșeu')}: ${t(SLABS[a.tip].name)}`); }
+      else if (a.a === 'perete_u') {
+        const L = curLayers(), u = layersU(L, P.env.structure);
+        done.push(`${t('Coeficient U perete exterior')}: ${fmt(u, 2)} W/m²K (${t(uRating(u)[0])}), ${t('Grosime perete exterior').toLowerCase()}: ${fmt(layersT(L) * 100, 1)} cm`);
+      }
     } catch (e) { console.warn('voce', a, e); }
   }
   P.cur = cur;
@@ -3947,8 +3961,86 @@ function isoReset() {
     w.children.forEach((c) => { if (c.userData.isoY !== undefined) { c.position.y = c.userData.isoY; delete c.userData.isoY; } });
   });
 }
+// ===== Clip „Ce e în perete”: straturile peretelui exterior se desfac pe rând, cu nume, grosime și U =====
+function labelTex(lines, w, h, opt = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  if (opt.bg) { g.fillStyle = opt.bg; g.beginPath(); g.roundRect(0, 0, w, h, 18); g.fill(); }
+  lines.forEach(([txt, size, col, bold], i) => {
+    g.font = `${bold ? '700' : '500'} ${size}px system-ui, sans-serif`; g.fillStyle = col; g.textBaseline = 'middle';
+    g.textAlign = opt.align || 'left';
+    const y = lines.length === 1 ? h / 2 : h * (i + 0.5) / lines.length;
+    g.fillText(txt, opt.align === 'center' ? w / 2 : 24, y);
+  });
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+}
+function wallScene(W, H) {
+  const L = curLayers(), st = P.env.structure, tot = layersT(L), u = layersU(L, st), [lbl, col] = uRating(u);
+  const sc = new THREE.Scene(); sc.background = new THREE.Color('#eef1f4');
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x8c8c8c, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(3, 5, 4); sc.add(sun);
+  const spr = (tex, w, h) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); m.scale.set(w, h, 1); m.renderOrder = 10; return m; };
+  // straturile subțiri (folii, plăci) se îngroașă puțin ca să se vadă; ordinea: interior → exterior
+  const S = 3.2 / Math.max(tot, 0.15), hh = 2.2, dd = 1.6, parts = [];
+  // panoul fix (scenă separată, cameră ortografică): titlu cu U și grosime, apoi lista straturilor în stânga
+  const hud = new THREE.Scene(), hcam = new THREE.OrthographicCamera(0, W, H, 0, -1, 1), k0 = H / 720;
+  const title = spr(labelTex([[t('Ce e în perete?'), 46, '#1c2430', true], [`${t('Coeficient U perete exterior')}: ${fmt(u, 2)} W/m²K · ${t(lbl)}`, 30, col, true], [`${t('Grosime perete exterior')}: ${fmt(tot * 100, 1)} cm · ${L.length} ${t('straturi')}`, 28, '#3b4652']], 1000, 190, { bg: 'rgba(255,255,255,0.92)' }), 760 * k0, 144 * k0);
+  title.position.set(30 * k0 + 380 * k0, H - 24 * k0 - 72 * k0, 0); hud.add(title);
+  const rowH = Math.min(62, 470 / L.length) * k0;
+  let x = 0;
+  L.forEach((ly, i) => {
+    const d = layerInfo(ly, st), w = Math.max(ly.t * S, 0.05);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, dd), new THREE.MeshStandardMaterial({ color: d.color || '#cccccc', roughness: 0.85 }));
+    // numărul stratului deasupra lui, în 3D
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    g.fillStyle = '#1c2430'; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '700 70px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), 64, 68);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const num = spr(tex, 0.36, 0.36);
+    // rândul din listă: pătrățel de culoare, nume, grosime
+    const rc = document.createElement('canvas'); rc.width = 880; rc.height = 96; const r2 = rc.getContext('2d');
+    r2.fillStyle = 'rgba(255,255,255,0.92)'; r2.beginPath(); r2.roundRect(0, 6, 880, 84, 14); r2.fill();
+    r2.fillStyle = '#1c2430'; r2.beginPath(); r2.arc(46, 48, 26, 0, 7); r2.fill(); r2.fillStyle = '#fff'; r2.font = '700 30px system-ui, sans-serif'; r2.textAlign = 'center'; r2.textBaseline = 'middle'; r2.fillText(String(i + 1), 46, 50);
+    r2.fillStyle = d.color || '#ccc'; r2.fillRect(88, 26, 44, 44); r2.strokeStyle = 'rgba(0,0,0,.25)'; r2.strokeRect(88, 26, 44, 44);
+    r2.textAlign = 'left'; r2.fillStyle = '#1c2430'; r2.font = '600 30px system-ui, sans-serif';
+    let nm = t(d.name); while (r2.measureText(nm).width > 570 && nm.length > 8) nm = nm.slice(0, -2).trimEnd() + '…';
+    r2.fillText(nm, 150, 50);
+    r2.textAlign = 'right'; r2.fillStyle = '#56606c'; r2.font = '600 28px system-ui, sans-serif'; r2.fillText(`${fmt(ly.t * 1000, ly.t < 0.01 ? 1 : 0)} mm`, 860, 50);
+    const rt = new THREE.CanvasTexture(rc); rt.colorSpace = THREE.SRGBColorSpace;
+    const row = spr(rt, rowH * 880 / 96, rowH);
+    row.position.set(30 * k0 + rowH * 880 / 96 / 2, H - 190 * k0 - rowH * (i + 0.5), 0); hud.add(row);
+    sc.add(m, num); parts.push({ m, num, row, x0: x + w / 2, w }); x += w;
+  });
+  const span = x; parts.forEach((p) => { p.x0 -= span / 2; });
+  const cam = new THREE.PerspectiveCamera(34, W / H, 0.1, 100);
+  const listW = 30 * k0 + rowH * 880 / 96;
+  cam.setViewOffset(W, H, -listW * 0.5, -H * 0.09, W, H); // peretele stă în dreapta listei, sub titlu
+  const ease = (k) => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
+  const n = parts.length, gap = 0.5;
+  function set(T) {
+    // 0–12 %: peretele întreg se rotește; 12–62 %: straturile pleacă pe rând; 62–85 %: privire de ansamblu; 85–100 %: se strâng la loc
+    const close = 1 - ease((T - 0.85) / 0.15);
+    parts.forEach((p, i) => {
+      const k = Math.min(ease((T - 0.12 - i * 0.5 / n) / (0.5 / n)), close);
+      const kr = ease((T - 0.12 - i * 0.5 / n) / (0.5 / n)); // rândul din listă rămâne după ce apare
+      const dx = (i - (n - 1) / 2) * gap * k;
+      p.m.position.set(p.x0 + dx, 0, 0);
+      p.num.position.set(p.x0 + dx, hh / 2 + 0.32, dd / 2 - 0.2);
+      p.num.material.opacity = k; p.num.visible = k > 0.02;
+      p.row.material.opacity = 0.25 + 0.75 * kr;
+    });
+    const open = ease(Math.min(1, T / 0.6)) * close;
+    const a = -0.5 + 0.3 * Math.sin(T * Math.PI), r = 9.5 + (span + gap * (n - 1) - span) * 1.3 * open;
+    cam.position.set(Math.sin(a) * r, 1.5 + 0.5 * Math.sin(T * Math.PI), Math.cos(a) * r); cam.lookAt(0, -0.1, 0);
+  }
+  function render() {
+    renderer.render(sc, cam);
+    const ac = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(hud, hcam); renderer.autoClear = ac;
+  }
+  function dispose() { for (const s2 of [sc, hud]) s2.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); }
+  return { set, render, dispose, layers: L.length, u, tot };
+}
+
 async function recordTour(seconds, onProgress, W = 1280, H = 720, mode = 'tur') {
-  const iso = mode === 'iso';
+  const iso = mode === 'iso', wall = mode === 'perete' ? wallScene(W, H) : null;
   if (!window.MediaRecorder || !renderer.domElement.captureStream) throw new Error(t('Browserul nu poate înregistra video.'));
   const pl = tourPlan(), saved = { pos: camera.position.clone(), tgt: controls.target.clone(), fov: camera.fov, walk };
   if (P.levels.length > 1 && !P.env.allLevels) { P.env.allLevels = true; syncLevelUI(); rebuild3D(); }
@@ -3969,8 +4061,8 @@ async function recordTour(seconds, onProgress, W = 1280, H = 720, mode = 'tur') 
       const f = () => {
         const T = (performance.now() - t0) / (seconds * 1000);
         if (T >= 1 || tourRun.stop) { res(); return; }
-        if (iso) isoSet(T, pl); else tourSet(T, pl);
-        renderer.render(scene, camera); onProgress && onProgress(T);
+        if (wall) { wall.set(T); wall.render(); } else { if (iso) isoSet(T, pl); else tourSet(T, pl); renderer.render(scene, camera); }
+        onProgress && onProgress(T);
         requestAnimationFrame(f);
       };
       f();
@@ -3978,6 +4070,7 @@ async function recordTour(seconds, onProgress, W = 1280, H = 720, mode = 'tur') 
   } finally {
     rec.stop(); await stopped; stream.getTracks().forEach((tr) => tr.stop());
     if (iso) isoReset();
+    if (wall) wall.dispose();
     rendering = false; tourRun = null;
     renderer.setPixelRatio(pr); camera.position.copy(saved.pos); controls.target.copy(saved.tgt); camera.fov = saved.fov; resize3D(); controls.update(); updateCeiling(true); invalidate();
   }
@@ -4031,7 +4124,7 @@ $('#vGo').addEventListener('click', async () => {
     const mode = $('#vMode').value;
     const { blob, ext } = await recordTour(sec, (k) => { bar.firstElementChild.style.width = (k * 100).toFixed(1) + '%'; }, vw, vh, mode);
     const url = URL.createObjectURL(blob);
-    $('#vPlay').src = url; $('#vDl').href = url; $('#vDl').download = fileName(mode === 'iso' ? 'anatomie-izometrica' : 'video-tur', ext);
+    $('#vPlay').src = url; $('#vDl').href = url; $('#vDl').download = fileName(mode === 'iso' ? 'anatomie-izometrica' : mode === 'perete' ? 'ce-e-in-perete' : 'video-tur', ext);
     $('#vRow').hidden = false; $('#vStatus').textContent = `${t('Gata.')} ${(blob.size / 1048576).toFixed(1)} MB`;
   } catch (e) { console.error(e); $('#vStatus').textContent = t('Nu a reușit') + ': ' + e.message; }
   bar.hidden = true; $('#vGo').disabled = false; openModal('#mVid');
@@ -4721,5 +4814,7 @@ window.planora = {
   get project() { return P; }, costData, scene, loadTemplate, setCam, renderPhoto, renderPanorama, recordTour, tourPlan, tourSet, isoSet, isoReset, setLevel, addLevel, setWalk, get walk() { return walk; },
   setEnv(o) { Object.assign(P.env, o); rebuild3D(); applyEnv(); renderProps(); },
   instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, sectoareUsi: () => INST.swingSectors(P.levels[P.cur]), incape: (id) => { const it = P.levels[P.cur].items.find((x) => x.id === id); return it ? INST.fitCheck(P.levels[P.cur], it) : null; }, setInst, separaBucataria, comanda: (text) => runVoice(text), aplica: (acts) => applyVoice(acts), select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
+  // un cadru din clipul „Ce e în perete” (T de la 0 la 1), întors ca imagine: pentru teste și miniaturi
+  cadruPerete(T = 0.7, W = 1280, H = 720) { const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(W, H, false); const w = wallScene(W, H); w.set(T); w.render(); const url = renderer.domElement.toDataURL('image/jpeg', 0.9); w.dispose(); renderer.setPixelRatio(pr); resize3D(); invalidate(); return { url, layers: w.layers, u: w.u, tot: w.tot }; },
   camera, controls, presentationBoard, plan3D, frontView, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
 };
