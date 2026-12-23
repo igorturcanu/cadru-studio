@@ -593,6 +593,23 @@ def fals(work, n, secunde_piesa):
     return poze
 
 
+def ordine_frumoasa(bune):
+    """Cea mai frumoasă poză prima, apoi în ordinea frumuseții (culori, claritate, lumină — tools/miniatura.py),
+    ca primele secunde să-l atragă pe cel care deschide clipul."""
+    sys.path.insert(0, str(AICI))
+    import miniatura as mn
+    note = []
+    for p in bune:
+        try:
+            note.append(mn.scor(mn.deschide(p["fisier"])))
+        except Exception as e:
+            log("   scor poză:", e)
+            note.append(-1e9)
+    ordine = sorted(range(len(bune)), key=lambda i: -note[i])
+    log("   ordinea pozelor (cea mai frumoasă prima):", [Path(bune[i]["fisier"]).name for i in ordine][:5], "…")
+    return [bune[i] for i in ordine]
+
+
 def miniatura(imagini, plan, durata, rezolutie, dest, vertical=False, rezerva=()):
     """Miniatura YouTube: cea mai frumoasă poză din clip, culori vii, tema mare, durata și calitatea pe etichete
     (tools/miniatura.py). Dacă nu merge, rămâne vechiul cadru simplu, ca livrarea să nu se oprească."""
@@ -627,6 +644,7 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     imagini = work / "imagini"
     shutil.rmtree(imagini, ignore_errors=True)
     imagini.mkdir()
+    bune = ordine_frumoasa(bune)
     for i, p in enumerate(bune):
         run(["ffmpeg", "-y", "-v", "error", "-i", p["fisier"], "-q:v", "2", imagini / f"img_{i:02d}.jpg"])
     raport["media"] = [{"id": p["id"], "amprenta": p.get("amprenta")} for p in bune if p.get("id")]
@@ -816,7 +834,7 @@ def main():
     imagini = work / "imagini"
     shutil.rmtree(imagini, ignore_errors=True)
     imagini.mkdir()
-    random.Random(len(bune)).shuffle(bune)        # clipurile și pozele amestecate în ciclu
+    bune = ordine_frumoasa(bune)
     for i, p in enumerate(bune):
         tinta = imagini / f"img_{i:02d}{p['fisier'].suffix.lower()}"
         if a.stil:   # agentul Colorist: aceleași poze, alte culori
