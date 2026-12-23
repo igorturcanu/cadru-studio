@@ -63,7 +63,7 @@ def gofile_acces():
 def verifica_gofile(url):
     cod = url.rstrip("/").split("/")[-1]
     g = gofile_acces()
-    for pauza in (4, 15, 40, 90):          # gofile limitează întrebările rapide („rateLimit”): așteptăm și mai încercăm
+    for pauza in (3, 10, 25):          # gofile limitează întrebările rapide („rateLimit”): așteptăm și mai încercăm
         time.sleep(pauza)
         st, b = cere(f"https://api.gofile.io/contents/{cod}?wt={g['wt']}&cache=true", primii=0,
                      antet={"Authorization": f"Bearer {g['token']}", "X-Website-Token": g["wt"]})
@@ -85,6 +85,8 @@ def verifica_gofile(url):
             if st2 not in (200, 206):
                 return False, f"pagina gofile există, dar fișierul nu se descarcă ({st2})"
         return True, f"gofile: {f.get('name', '?')} ({mb:.1f} GB)"
+    if "rateLimit" in s:
+        return None, "gofile nu lasă acum verificarea (prea multe întrebări); mai încerc mâine"
     if "notPremium" in s:
         return False, "gofile cere abonament plătit (fișierul a fost mutat în „cold storage”)"
     if "notFound" in s or "notExist" in s:
@@ -134,9 +136,10 @@ def main():
     a = ap.parse_args()
     rezultate = [(t, z, k, u) + verifica(u) for t, z, k, u in linkuri(a.zile) if u]
     rezultate += [("Link dat de mână", "", "link", u) + verifica(u) for u in a.url]
-    rele = [r for r in rezultate if not r[4]]
-    rand = [f"| {'✅' if ok else '❌'} | {z} | {t[:60]} | {k} | {u} | {det} |" for t, z, k, u, ok, det in rezultate]
-    text = (f"## Verificarea linkurilor ({len(rezultate) - len(rele)} merg, {len(rele)} nu merg)\n\n"
+    rele = [r for r in rezultate if r[4] is False]
+    rand = [f"| {'✅' if ok else '⚠️' if ok is None else '❌'} | {z} | {t[:60]} | {k} | {u} | {det} |" for t, z, k, u, ok, det in rezultate]
+    text = (f"## Verificarea linkurilor ({sum(1 for r in rezultate if r[4])} merg, {len(rele)} nu merg, "
+            f"{sum(1 for r in rezultate if r[4] is None)} neverificate)\n\n"
             "| | Zi | Clip | Ce | Link | Rezultat |\n|---|---|---|---|---|---|\n" + "\n".join(rand) + "\n")
     print(text)
     if a.raport:

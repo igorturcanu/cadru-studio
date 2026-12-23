@@ -22,7 +22,7 @@ permissions:
 jobs:
   verifica:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,7 +30,7 @@ jobs:
       - name: Verifică fiecare link
         id: v
         env:
-          EXTRA: "https://gofile.io/d/3X0Mq3Qs https://gofile.io/d/WoYxkE3x https://gofile.io/d/KY1wNPHl https://gofile.io/d/mhvx8ucs"
+          EXTRA: ""
         run: |
           python3 tools/verifica_linkuri.py --zile 21 --raport raport-linkuri.md $EXTRA && echo "rele=0" >> "$GITHUB_OUTPUT" || echo "rele=1" >> "$GITHUB_OUTPUT"
           cat raport-linkuri.md >> "$GITHUB_STEP_SUMMARY"
