@@ -124,6 +124,32 @@ for (const tpl of TEMPLATES) {
   console.log(`${errors.length || r.err || !r.lovita || ask !== 1 ? '✗' : '✓'} Short: sectorul ușii se face roșu, „Încape?” verifică ușa camerei, „Plan din poză” întreabă ce lipsește`);
   await page.close();
 }
+// izolația exterioară: coeficientul U, grosimea aplicată pe plan și costul ei
+{
+  const page = await browser.newPage({ viewport: { width: 1400, height: 850 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/editor.html?lang=ro&sablon=casa`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  const uOf = () => page.evaluate(() => parseFloat(document.querySelector('[data-u]').dataset.u));
+  await page.evaluate(() => { window.planora.select(null, null); window.planora.setEnv({ structure: 'caramida', insul: 'fara' }); });
+  const uFara = await uOf();
+  await page.selectOption('select[data-env="insul"]', 'eps_grafit');
+  await page.selectOption('select[data-env="insulT"]', '0.15');
+  const uGrafit = await uOf();
+  await page.evaluate(() => document.querySelector('[data-act="applyT"]').click());
+  const r = await page.evaluate(() => {
+    const P = window.planora.project, t = P.levels[0].walls.map((w) => w.t);
+    const lines = window.planora.costData().lines, izo = lines.find((l) => l.key === 'izo_eps_grafit'), vechi = lines.some((l) => l.key === 'izo_fatada');
+    return { maxT: Math.max(...t), izo: izo ? izo.qty : 0, vechi, sistem: lines.some((l) => l.key === 'sistem_fatada') };
+  });
+  await page.screenshot({ path: join(OUT, 'izolatie-u.png') });
+  const bad = errors.length || !(uFara > 1.5 && uGrafit < 0.25) || Math.abs(r.maxT - 0.4) > 0.001 || !r.izo || r.vechi || !r.sistem;
+  if (errors.length) fail('izolație', `erori JavaScript: ${errors.slice(0, 3).join(' | ')}`);
+  if (!(uFara > 1.5 && uGrafit < 0.25)) fail('izolație', `U greșit: fără izolație ${uFara}, cu 15 cm grafitat ${uGrafit}`);
+  if (Math.abs(r.maxT - 0.4) > 0.001) fail('izolație', `peretele exterior ar trebui să aibă 40 cm, are ${r.maxT}`);
+  if (!r.izo || !r.sistem || r.vechi) fail('izolație', 'costul izolației nu urmează alegerea');
+  console.log(`${bad ? '✗' : '✓'} izolație: U ${uFara.toFixed(2)} → ${uGrafit.toFixed(2)} W/m²K, perete ${Math.round(r.maxT * 100)} cm, ${r.izo.toFixed(2)} m³ polistiren grafitat în costuri`);
+  await page.close();
+}
 await browser.close(); server.close();
 console.log(failed ? `\n${failed} probleme găsite.` : '\nToate testele au trecut.');
 process.exit(failed ? 1 : 0);

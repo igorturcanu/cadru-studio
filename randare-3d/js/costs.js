@@ -65,6 +65,13 @@ const BASE = {
   sarpanta: ['Lemn pentru șarpantă', 'm³', [550, 850], [5500, 7500], { ro: [1400, 2200], ru: [17000, 28000] }],
   izo_acoperis: ['Vată minerală 20 cm (acoperiș)', 'm²', [12, 20], [120, 200]],
   izo_fatada: ['Termoizolație fațadă 10 cm (polistiren)', 'm²', [15, 26], [150, 260]],
+  // izolația aleasă în „Din ce se construiește casa”, la metru cub (așa se vinde în Moldova); estimări decembrie 2026
+  izo_eps: ['Polistiren expandat alb', 'm³', [60, 100], [1000, 1500]],
+  izo_eps_grafit: ['Polistiren grafitat', 'm³', [80, 130], [1500, 2100]],
+  izo_vata: ['Vată minerală bazaltică de fațadă', 'm³', [90, 150], [1400, 2200]],
+  izo_vata_usoara: ['Vată minerală ușoară', 'm³', [40, 80], [700, 1200]],
+  izo_fibra_lemn: ['Fibră de lemn', 'm³', [180, 300], [4500, 7500]],
+  sistem_fatada: ['Adeziv, plasă, dibluri și tencuială de fațadă', 'm²', [8, 14], [120, 200]],
   ferestre: ['Ferestre PVC cu geam termopan', 'm²', [250, 450], [1800, 3000], { ro: [800, 1400], fr: [280, 520], uk: [250, 450], ru: [6000, 12000] }],
   usi: ['Uși (interioare și de intrare)', 'buc', [150, 450], [2000, 6000]],
   glaf: ['Glaf exterior din aluminiu', 'm', [15, 30], [150, 300]],
@@ -168,7 +175,9 @@ export function costLines(q, env, opt) {
   add('Acoperiș', 'jgheab', q.gutter);
   add('Acoperiș', 'burlan', (q.downpipes || 0) * (q.pipeLen || 0));
   // anvelopă și tâmplărie
-  add('Fațadă și tâmplărie', 'izo_fatada', q.ext.area);
+  // izolația exterioară aleasă (proiectele vechi, fără câmp insul, primesc polistiren 10 cm)
+  const ins = q.insul ? q.insul.t : 0.1, insKey = 'izo_' + (env.insul || 'eps');
+  if (ins > 0 && PRICES[insKey]) { add('Fațadă și tâmplărie', insKey, q.ext.area * ins); add('Fațadă și tâmplărie', 'sistem_fatada', q.ext.area); }
   add('Fațadă și tâmplărie', 'ferestre', q.windows.area);
   add('Fațadă și tâmplărie', 'usi', q.doors);
   add('Fațadă și tâmplărie', 'glaf', q.windows.sills);
