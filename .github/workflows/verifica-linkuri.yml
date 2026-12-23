@@ -27,6 +27,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+      - name: Browser pentru gofile
+        run: pip install -q playwright && python -m playwright install --with-deps chromium > /dev/null
       - name: Verifică fiecare link
         id: v
         env:
