@@ -10,7 +10,7 @@ Ești vânătorul de erori ascunse. Răspunzi în română. Nu schimbi codul: da
 
 ## Unde cauți (în fișierele schimbate întâi, apoi în jurul lor)
 - `index.html` (Cadru), `randare-3d/js/*.js` (Planora, fără `vendor/`), `voce/`, `muzica/`, `tools/*.py`, `.github/workflows/*.yml`.
-- Pornire rapidă: `git diff origin/main...HEAD`, apoi `grep -nE "catch *\\([^)]*\\) *\\{ *\\}|catch *\\{ *\\}|\\.catch\\(\\(\\) *=> *(null|undefined|\\[\\]|\\{\\}|''|false)\\)|except( Exception)?: *pass|\\|\\| *true"`.
+- Pornire rapidă: `git diff origin/main...HEAD`, apoi `grep -rnE "catch *\\([^)]*\\) *\\{ *\\}|catch *\\{ *\\}|\\.catch\\(\\(\\) *=> *(null|undefined|\\[\\]|\\{\\}|''|false)\\)|except( Exception)?: *pass|\\|\\| *true" index.html randare-3d/js/*.js voce muzica tools/*.py .github/workflows/*.yml`.
 
 ## Ce vânezi
 1. **catch gol** sau care doar face `console.log` și merge mai departe ca și cum ar fi mers (`catch {}`, `.catch(() => [])`, `except: pass`).
