@@ -8,7 +8,7 @@
 // Pornire:  node randare-3d/tools/test-editor.mjs        (din rădăcina repo-ului)
 // Nevoie:   npm i playwright && npx playwright install chromium
 import { createServer } from 'node:http';
-import { readFile, mkdir } from 'node:fs/promises';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -196,6 +196,26 @@ for (const tpl of TEMPLATES) {
   const bad = errors.length || pg.links.length < 3 || !pg.imgs || !/modular/i.test(pg.h1 + '') && !/factory/.test(pg.h1) || res.some((r) => r.s !== 'modular' || r.slab !== 'modular' || Math.abs(r.t - 0.347) > 0.005 || !r.rooms);
   if (bad) fail('case modulare', JSON.stringify({ errors: errors.slice(0, 2), pg, res }));
   console.log(`${bad ? '✗' : '✓'} case modulare: pagina (en) cu ${pg.links.length} proiecte și imagini, fiecare se deschide cu pereți modulari de ${res.map((r) => Math.round(r.t * 1000) / 10).join('/')} cm`);
+  await page.close();
+}
+// clipul „Ce e în perete” și comenzile pe voce pentru pereți
+{
+  const page = await browser.newPage({ viewport: { width: 1400, height: 850 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/editor.html?lang=ro&sablon=casa`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  const env = async (cmd) => { await page.evaluate((c) => window.planora.comanda(c), cmd); return page.evaluate(() => { const e = window.planora.project.env; return { s: e.structure, i: e.insul, t: e.insulT, slab: e.slab }; }); };
+  const v1 = await env('pune izolație cu polistiren grafitat de 15 cm');
+  const v2 = await env('pereții din BCA');
+  const v3 = await env('planșeu din grinzi de lemn');
+  await page.evaluate(() => window.planora.comanda('cât de cald e peretele?'));
+  const said = await page.evaluate(() => document.querySelector('#voiceLog').textContent);
+  const v4 = await env('vreau casă modulară');
+  const opt = await page.evaluate(() => !!document.querySelector('#vMode option[value="perete"]'));
+  const fr = await page.evaluate(() => window.planora.cadruPerete(0.7, 1280, 720));
+  await writeFile(join(OUT, 'ce-e-in-perete.jpg'), Buffer.from(fr.url.split(',')[1], 'base64'));
+  const bad = errors.length || v1.i !== 'eps_grafit' || Math.abs(v1.t - 0.15) > 1e-6 || v2.s !== 'bca' || v3.slab !== 'lemn' || !/W\/m²K/.test(said) || v4.s !== 'modular' || v4.slab !== 'modular' || !opt || fr.layers < 5 || fr.url.length < 20000;
+  if (bad) fail('ce e în perete', JSON.stringify({ errors: errors.slice(0, 2), v1, v2, v3, v4, opt, layers: fr.layers, len: fr.url.length, said: said.slice(0, 200) }));
+  console.log(`${bad ? '✗' : '✓'} ce e în perete: clip cu ${fr.layers} straturi (U ${fr.u.toFixed(2)}), voce: izolație ${v1.i} ${Math.round(v1.t * 100)} cm, BCA, planșeu lemn, casă modulară, răspuns U`);
   await page.close();
 }
 await browser.close(); server.close();
