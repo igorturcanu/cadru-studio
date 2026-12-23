@@ -22,3 +22,8 @@ Repo-ul are două aplicații web statice, publicate pe GitHub Pages:
 - `js/instalatii.js`: electricitate, apă, canalizare, internet/TV și verificarea ușilor (reguli simplificate, de estimare).
 - `js/costs.js` + `preturi.json`: prețurile pe 7 țări. `magazin.json`: produsele și culorile din magazin (se editează fără cod).
 - În browser: `window.planora` (ex. `planora.instalatii()`, `planora.verificaUsi()`, `planora.renderPhoto()`).
+
+## Linkuri trimise lui Igor
+- Înainte să-i dai lui Igor un link (clip, Short, miniatură, texte), verifică-l: `python3 tools/verifica_linkuri.py URL`. Dacă nu se deschide, nu-l trimite; repară-l întâi.
+- Robotul `.github/workflows/verifica-linkuri.yml` verifică zilnic linkurile din `videos.json` și `shorts.json` și deschide issue-ul „🔗 Linkuri care nu se deschid” când ceva nu merge.
+- gofile.io mută fișierele în „cold storage” (cere abonament) după câteva zile: clipurile mari au mereu și o copie de rezervă în GitHub Releases, pe bucăți.

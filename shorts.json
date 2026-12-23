@@ -1,5 +1,47 @@
 [
   {
+    "id": "short-2026-12-23-0915-alpine-wildflower-meadow",
+    "zi": "2026-12-23",
+    "nr": 13,
+    "title": "Alpine Meadow Relaxing Piano 🌼 #shorts",
+    "tema": "Pajiște alpină cu flori",
+    "duration": 58,
+    "download": "https://github.com/igorturcanu/cadru-studio/releases/download/short-2026-12-23-0915-alpine-wildflower-meadow/alpine-wildflower-meadow-short.mp4",
+    "thumb": "https://github.com/igorturcanu/cadru-studio/releases/download/short-2026-12-23-0915-alpine-wildflower-meadow/miniatura.jpg",
+    "texte": "https://github.com/igorturcanu/cadru-studio/releases/download/short-2026-12-23-0915-alpine-wildflower-meadow/texte.txt",
+    "raport": "https://github.com/igorturcanu/cadru-studio/releases/download/short-2026-12-23-0915-alpine-wildflower-meadow/raport.md",
+    "ok": true,
+    "youtube": null
+  },
+  {
+    "id": "short-2026-12-22-0941-cherry-blossoms-quiet-river",
+    "zi": "2026-12-22",
+    "nr": 12,
+    "title": "Cherry Blossoms by a Quiet River 🌸 Calm Piano #shorts",
+    "tema": "Cireși înfloriți lângă râu",
+    "duration": 58,
+    "download": "https://github.com/igorturcanu/cadru-studio/releases/download/short-2026-12-22-0941-cherry-blossoms-quiet-river/cherry-blossoms-quiet-river-short.mp4",
+    "thumb": "https://github.com/igorturcanu/cadru-studio/releases/download/short-2026-12-22-0941-cherry-blossoms-quiet-river/miniatura.jpg",
+    "texte": "https://github.com/igorturcanu/cadru-studio/releases/download/short-2026-12-22-0941-cherry-blossoms-quiet-river/texte.txt",
+    "raport": "https://github.com/igorturcanu/cadru-studio/releases/download/short-2026-12-22-0941-cherry-blossoms-quiet-river/raport.md",
+    "ok": true,
+    "youtube": null
+  },
+  {
+    "id": "short-2026-12-20-0842-tropical-jungle-waterfall",
+    "zi": "2026-12-20",
+    "nr": 10,
+    "title": "Tropical Jungle Waterfall 🌺 Calming Piano #shorts",
+    "tema": "Cascadă tropicală în junglă",
+    "duration": 58,
+    "download": "https://github.com/igorturcanu/cadru-studio/releases/download/short-2026-12-20-0842-tropical-jungle-waterfall/tropical-jungle-waterfall-short.mp4",
+    "thumb": "https://github.com/igorturcanu/cadru-studio/releases/download/short-2026-12-20-0842-tropical-jungle-waterfall/miniatura.jpg",
+    "texte": "https://github.com/igorturcanu/cadru-studio/releases/download/short-2026-12-20-0842-tropical-jungle-waterfall/texte.txt",
+    "raport": "https://github.com/igorturcanu/cadru-studio/releases/download/short-2026-12-20-0842-tropical-jungle-waterfall/raport.md",
+    "ok": true,
+    "youtube": null
+  },
+  {
     "id": "short-2026-12-17-0916-bamboo-forest-flowing-stream",
     "zi": "2026-12-17",
     "nr": 7,

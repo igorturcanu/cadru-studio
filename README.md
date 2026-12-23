@@ -7,7 +7,11 @@ Studio video în română care merge direct în browser. Faci video-uri pentru c
 ## Ce face
 
 - **Creează:** scenariu → voce → fundal → opțiuni, apoi „Generează video” construiește montajul scenă cu scenă.
+- **Anatomie 3D (izometric):** stil de fundal în Creează și în Montaj. Un obiect 3D desenat ca o schemă tehnică se rotește încet pe o masă cu grilă; obiectul se alege după textul scenei (satelit, router/Wi-Fi, placă video, casă, server/cloud, telefon/NFC, televizor), altfel un mecanism cu roți dințate. Se alege singur când apeși o idee de clip explicativ.
+- **Psihologie de marketing etică:** titlurile, scenariile (cârlig și final) și textele de publicare urmează aceleași reguli (`PSIH_ETIC`): curiozitate reală, cifre adevărate, beneficiul omului întâi; fără urgență falsă, cifre inventate sau clickbait. Fabrica (`tools/fabrica.py`) are aceleași reguli pentru titlu și descriere.
 - **Montaj:** încarci, lipești sau imporți din link filme, poze și audio. Le pui pe timeline, le tai și adaugi text (subtitrare, titlu, karaoke), filtre, zoom, voce și muzică. Exporți video WebM sau MP4.
+- **Agenți:** o echipă de agenți AI (Scenarist, Regizor, Casting, Design de producție, Colorist, Compozitor, agenți de scenă, Tranziții, Montajist, Finisare 4K, Publicare, plus agenți personalizați) care lucrează în paralel din aceeași memorie, își spun ce s-a schimbat și pun filmul pe timeline. Tu dai note fiecăruia și aprobi rezultatele.
+- **Efecte:** efecte de culoare (Oră de aur, Albastru rece, Culori vii, Visător, Film decolorat, Noir, alb-negru, sepia), mișcări (zoom înăuntru/în afară, panoramări) și tranziții (fade prin negru, flash alb, tăietură).
 - **Video AI 4K:** clipuri generate cu Gemini Omni Flash, Kling 3.0, Seedance 2.5, Veo 3.1 sau Grok Imagine 1.5, crescute la 4K.
 - **Export 4K:** Montajul exportă la 720p, 1080p sau 4K (3840×2160).
 - **Miniaturi:** editor de thumbnail 1280×720, salvat ca PNG.
@@ -25,6 +29,18 @@ Totul rulează local, în browser. Fișierele nu pleacă de pe dispozitiv.
 În tabul **Scenarii → 🔑 Cheia ta AI (Groq)** pui cheia ta Groq (`gsk_…`) și alegi modelul. Apoi „Scrie scenariul”, „5 idei de titlu” și „Împarte cu AI” merg direct pe GitHub Pages, fără claude.ai. Cheia se păstrează doar în browserul tău (localStorage) și se trimite doar la `api.groq.com`. Nu o pune niciodată în cod sau în repo.
 
 În claude.ai, aceleași butoane folosesc Claude. Bifa „Folosește Groq și în claude.ai” forțează Groq și acolo.
+
+## Agenți (echipa de producție)
+
+Fila **Agenți** pornește o echipă de agenți, fiecare cu o singură treabă. Un dirijor simplu pornește în paralel fiecare agent ale cărui dependențe sunt gata (de ex. Casting, Design de producție, Colorist și Compozitor pornesc împreună după Scenarist; agenții de scenă își împart scenele). Toți citesc **Memoria comună** (personaje, locuri, stil, reguli). Când un agent refăcut e aprobat, cei care depind de el sunt marcați „de refăcut” și apare un mesaj în **Discuția echipei**. Cu „Aprob eu fiecare rezultat”, nimic nu merge mai departe fără „✓ Aprobă”.
+
+- Agenții care scriu folosesc Claude (în claude.ai) sau cheia Groq din Scenarii; fără AI, echipa împarte ideea în fraze și caută poze/muzică.
+- Cadrele scenelor: poze gratuite din Openverse (cu credite) sau clipuri AI prin modelul ales în Video AI 4K (costă la fal.ai; o scenă deja făcută nu se regenerează decât la cerere).
+- Montajistul pune totul pe timeline cu titlu, subtitrări, efectul de culoare, mișcări și tranziții; Finisarea pune exportul pe 4K și spune ce surse sunt sub 4K.
+- Fiecare departament are agentul lui: Scriere, Regie, Imagine, Sunet, Post-producție, Miniaturi (miniatura din cea mai bună poză), Publicare, Calitate și Arhivă (salvează proiectul în Proiecte).
+- **Controlul calității** folosește aceleași praguri ca `tools/fabrica.py` (`claritate`, `controleaza_piese`): agenții de scenă resping singuri pozele întunecate, neclare, spălăcite sau cu ceață; **Controlorul de calitate** verifică la final pozele (și dublurile, rezoluția, forma), muzica (volum, pauze de peste 3 s, distorsiuni, repetări), montajul, exportul, textele și miniatura, dă un scor și „↻ Refă ce a picat”. După export, Montajul verifică și fișierul (rezoluție, durată, sunet).
+- **🏭 Tema zilei din fabrică** ia tema, titlul, descrierea și etichetele din `program-fabrica.json` și avertizează dacă `fabrica/istoric.json` arată că fabrica a făcut-o deja.
+- Echipa, memoria și discuția se păstrează în browser (`localStorage`, cheia `cadru-echipa`); pozele și clipurile nu, se refac după reîncărcare.
 
 ## Video AI 4K (Gemini Omni Flash, Kling 3.0, Seedance 2.5, Veo 3.1, Grok Imagine)
 
@@ -49,16 +65,39 @@ Fila **Video AI 4K** generează clipuri AI și le pune direct în Materiale. Toa
 - **Regizor AI (gratuit cu Groq):** scrii câteva fraze, primești 3–10 scene cu prompt complet și mișcare de cameră. Le generezi aici sau copiezi prompturile în site-uri cu credite gratuite (ex. Digen AI, care nu are API) și încarci clipurile înapoi.
 - Pe calculator: `tools/ai_video_4k.py` (`gen`, `upscale`, `join`), cu `FAL_KEY` în mediu.
 
+## Voce: Glas Studio (studio audio în română)
+
+Fila **Voce** (și separat la `/voce/`) este un studio audio original, cu instrumentele unui site ca ElevenLabs, în română, care rulează în browser:
+
+- **Text în voce:** Piper, vocea românească „Mihai” (CC0, folosire comercială liberă), plus voci CC0/domeniu public în engleză, germană, spaniolă, italiană, franceză, rusă, ucraineană și maghiară. Fără cheie; prima dată descarcă vocea (~63 MB) de pe huggingface.co și o păstrează în browser. Viteză, expresivitate, pauze, „stiluri” (ton grav/tânăr), texte lungi pe paragrafe, WAV.
+- **Șabloane și vocile mele:** 6 șabloane de text cu setări (documentar, poveste, meditație, reclamă, intro de canal, știre); timbru (cald/clar/radio) și spațiu (cameră/sală); setările se salvează sub un nume (`glas-voci-mele` în localStorage). Fiecare voce are și **⬇ SRT** (timp pe fiecare frază, cuvintele împărțite după lungime).
+- **În Cadru → Creează → Voce → „🗣️ Voce Glas”:** fiecare scenă e citită cu vocea aleasă (Mihai sau o voce salvată), scena durează cât vorbirea, iar cu Subtitrări pornite pista primește subtitrări karaoke (`S.subs`), fără Groq. Codul comun e în `voce/sunet.js`.
+- **Schimbă vocea:** mai gravă/subțire (WSOLA, fără schimbarea vitezei), copil, uriaș, robot, extraterestru, telefon, radio, sală, peșteră, ecou; „Citit de AI” = transcriere Groq + citire Piper.
+- **Clonare voce:** doar cu acord: fraza de acord înregistrată, mostra curățată și fișa acordului. Clonarea se face în ElevenLabs (plătit) sau cu OpenVoice V2 (MIT) local; XTTS/F5 sunt necomerciale.
+- **Dublaj:** Groq Whisper → traducere Groq (`openai/gpt-oss-120b`) → Piper, pus la momentele originale, cu fundalul original opțional.
+- **Transcriere:** Groq Whisper (TXT, SRT) sau dictare live din browser.
+- **Efecte sonore** sintetizate (ploaie, vânt, valuri, foc, pârâu, tunet, whoosh, zgomot roz/maro…) și căutare Openverse cu licențe comerciale.
+- **Curăță vocea:** filtre, scoate bâzâitul de 50 Hz, poartă de zgomot, compresor, normalizare.
+- Cheia Groq e aceeași ca în Cadru (`cadru-groq-key`, doar în localStorage). Butonul **＋ În video (Cadru)** pune sunetul pe pista Voce (`window.cadruAddVoice`).
+- Biblioteci în `voce/vendor/`: onnxruntime-web 1.18 (MIT), piper-phonemize + espeak-ng (GPL-3, sursa: github.com/espeak-ng/espeak-ng). Pentru agenți: `window.glas`.
+
 ## Muzică (generator de muzică instrumentală)
 
 Fila **Muzică** (și separat la `/muzica/`, instalabilă pe telefon ca aplicație) compune muzică direct în browser, fără cont:
 
-- 119 stiluri și 62 de instrumente pe 6 piste, plus 9 seturi de tobe; tempo, tonalitate, 15 scări, energie, volum pe pistă, reverb, fade.
+- 119 stiluri și 62 de instrumente pe 6 piste (acum și chitările, harpa, clavecinul, koto, sitar, țambal, care lipseau din liste), plus 9 seturi de tobe; tempo, tonalitate, 15 scări, energie, volum pe pistă, reverb, fade.
 - **8 instrumente reale înregistrate** (★): pian de concert, chitară, harpă, vioară, violoncel, contrabas, flaut, corn. Sample-urile sunt în `muzica/samples/` (CC BY 3.0, vezi `CREDITE.md`).
 - 17 sunete de natură și frecvențe 174–963 Hz plus binaurale.
 - **Mastering automat** la −14 LUFS (standardul YouTube) sau −18 LUFS pentru somn.
 - **Buclă perfectă** (se reia fără cusătură) și buclă repetată până la **10 ore**.
 - **Piste separate (stems)**, **certificat de licență** cu ID și **pachet YouTube** (titlu, descriere, etichete, în engleză sau română).
+- **Echipa muzicală (agenți)**: scrii tema (ex. „ploaie într-o pădure de pini, pian lent pentru somn, 10 minute”) și apeși „Pornește echipa”. Producătorul alege stilul, Compozitorul tempo-ul, gama și melodia, Aranjorul instrumentele (și scoate tobele la piesele liniștite), Sunetistul natura și frecvențele, Inginerul masteringul și durata. Controlorul de calitate ascultă începutul, mijlocul și finalul: volum (LUFS), vârfuri, pauze, stereo, natura față de muzică (~12 dB sub), forma piesei (de câte ori revine refrenul), varietatea melodiei, buclele și durata. Ce pică trimite înapoi la agentul care repară (de 2 ori, automat). „↻ Altă variantă” păstrează stilul și face altă melodie; „🏭 Tema zilei din fabrică” ia tema din `program-fabrica.json`.
+- **Mastering pe toată piesa:** la descărcare, piesa e randată întreagă, măsurată (LUFS) pe toată lungimea și adusă exact la țintă (−14 sau −18), cu un limitator blând.
+- **Piese diferite legate (1–3 ore):** în „Buclă / durată lungă”, opțiunea „Piese diferite legate” face 1–3 ore din piese de ~10 minute, fiecare cu altă melodie (alt seed, altă tonalitate dacă e „auto”), fiecare cu masteringul ei, legate lin în 8 s. Nu e o buclă repetată. Echipa de agenți o alege singură pentru teme de peste 10 minute.
+- **🎼 Lyria (Google):** în Echipa muzicală, agenții scriu promptul din temă, Lyria compune piesa (Lyria 3 Pro, Clip, 3.5 sau 4), apoi natura și frecvența aleasă se pun sub ea la 12 dB, masteringul se face pe toată piesa, iar Controlorul verifică volumul, vârfurile și pauzele. Mai multe piese se leagă lin. Merge cu cheia Gemini a utilizatorului, salvată doar în browser (localStorage `cadru-gemini-key`), cu facturarea pornită în Google AI Studio (Lyria nu are nivel gratuit). Test fără cost: `LYRIA_MOCK_MP3=piesa.mp3 node .claude/skills/run-cadru-studio/muzica-lyria.cjs mock`.
+- **🎼 ACE-Step 1.5 (gratuit):** model open source asemănător cu Lyria (licență MIT, muzica se poate folosi comercial). Rulează pe serverul oficial gratuit `ACE-Music/Ace-Step-v1.5` de pe Hugging Face (ZeroGPU), apelat direct din browser. Utilizatorul pune tokenul lui gratuit Hugging Face (doar în localStorage `cadru-hf-token`). Folosește promptul scris de agenți, apoi aceleași etape ca la Lyria: legare, natură + frecvență, mastering pe toată piesa, control. Instrumental sau cu versuri. Test: `ACE_MOCK_MP3=piesa.mp3 node .claude/skills/run-cadru-studio/muzica-acestep.cjs mock` (`real` încearcă serverul adevărat).
+- **Agenții care învață (Lyria și ACE-Step):** *Maestrul de prompturi* scrie prompturi detaliate (instrumente, interpretare umană, structură, dinamică, sunetul înregistrării) după atmosfera temei. *Agentul de sunet* face ce face un inginer de studio: taie sub 30 Hz, îndulcește asprimea de la 3 kHz, adaugă „aer”, compresie blândă 2:1, sală (reverb) după atmosferă și puțin mai multă lățime stereo. *Caietul de rețete* (localStorage `cadru-retete`): „👍 Îmi place” sub o piesă păstrează rețeta, iar la teme cu aceeași atmosferă Maestrul pornește de la ea.
+- **Fabrica de muzică gratuită pe Google Colab:** `tools/ace_step_colab.ipynb` rulează ACE-Step 1.5 pe placa gratuită T4: scrii temele, câte piese (până la 10 min fiecare), apoi leagă piesele bune într-o piesă lungă (ex. 3 ore) la −14 LUFS, în Google Drive › Fabrica-muzica. Controlul pieselor e ca la fabrică (fără tăceri peste 3 s, volum peste −45 dB).
 - „＋ În video (Cadru)” pune melodia în Materiale; „Descarcă” dă WAV, MP4 (AAC) sau WebM (Opus).
 - **Studio AI cu abonament**: generări cu voce și versuri, pe credite (Gratuit, Creator 5 €, Pro 12 €, pachet 3 €). Serverul e în `muzica/server/` și pornește după pașii din [muzica/server/README.md](muzica/server/README.md).
 
@@ -90,11 +129,41 @@ Atenție: dacă ștergi datele site-ului din Chrome, se șterg și filmările.
 
 Un singur fișier: `index.html`, fără build.
 
+## Aspect: Crom, Neon sau Simplu
+
+Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc, rame metalice, butoane aurii, titluri cromate), **💠 Neon** (cyan, violet, roz) sau **Simplu** (aspectul vechi). Alegerea rămâne în browser (`cadru-skin`). Crom și Neon sunt întunecate; tema luminoasă (◐) le oprește.
+
+## Asistentul de montaj (tehnici ca în CapCut, făcute de noi)
+
+În Montaj, sus: scrii ce vrei sau apeși un buton. Știe: **cârlig în 3 s** (zoom rapid, whoosh, text pop; în dreapta vezi dacă începutul e bun), **tăieturi pe ritm** (BPM din melodia de pe pista Muzică), **zoom rapid (punch-in)** și **puls pe ritm**, **efecte sonore** sintetizate în browser (whoosh, pop, clic, bum, ding; intră în export), **text animat** (pop, cuvânt cu cuvânt, mașină de scris, urcă), **viteză** 0,25×–4× pe filme, **cadru înghețat**, **tăiere la N secunde** pentru Shorts. Ce nu înțelege trimite la AI (cheia Groq) ca să-l transforme în comenzi. **💬 Subtitrări din voce**: vocea de pe pista Voce (sau sunetul filmului selectat) merge la Groq Whisper (`whisper-large-v3-turbo`, cheia gratuită a utilizatorului, bucăți WAV 16 kHz de 10 min); rândurile scurte apar pe video cu cuvântul rostit evidențiat. **📦 Pachet pentru CapCut**: un .zip cu fișierele folosite, `montaj.txt` (ordinea, tăieturile, viteza, textele), `subtitrari.srt` și creditele, ca să continui în CapCut sau alt editor (CapCut nu are API oficial). Pentru agenți: `window.cadruMontaj` (`S`, `op`, `asistent`). Test: flow `montajpro`.
+
+## Galerie + agenții Fotograf și Clipuri
+
+- Tab-ul **Galerie** caută poze și clipuri video 1080p / 4K / 8K doar în surse care dau voie la folosire pe YouTube: Pexels (poze + clipuri), Unsplash, Pixabay, Wikimedia Commons (CC0, CC BY, CC BY-SA), Openverse (fără NC) și NASA. Respinge ce e prea mic, clipurile sub 8 s, oamenii/textul/sărbătorile și ce s-a folosit deja. „☆ Păstrează” pune în galeria ta (în browser), „＋ Montaj” aduce fișierul în Materiale și pune creditul la descriere.
+- Cheile gratuite (Pexels, Unsplash, Pixabay) se scriu în pagină și rămân doar în browser. Fără chei merg Wikimedia, Openverse și NASA.
+- **🤖 Cere agenților** deschide un issue „Caută poze: …”; `.github/workflows/fotograf.yml` rulează `tools/fotograf.py`, adaugă rezultatele în `galerie.json` (galeria canalului) și răspunde în issue. Merge și din Actions › Fotograf.
+- YouTube, Google Images și Pinterest nu sunt surse: pozele de acolo sunt ale autorilor.
+- Test fără rețea: `python3 tools/fotograf.py --test`.
+
+## Agentul Colorist (stiluri de culoare pe poze și clipuri reale)
+
+`tools/coloreaza.py` schimbă doar culorile, contrastul și strălucirea, cu ffmpeg (gratuit, fără AI, orice rezoluție): `vii` (tropical, ca pe Pinterest), `neon`, `cyber` (albastru strălucitor), `uv`, `termic`, `infrarosu`, `polarizare`, `fuziune`.
+
+- `python3 tools/coloreaza.py poza.jpg --toate --out foaie.jpg` face o foaie cu originalul și toate stilurile; `--stil termic --out x.jpg` aplică unul; merge și pe `.mp4`.
+- Fabrica: `python3 tools/fabrica.py --stil vii …` colorează toate pozele și clipurile clipului; descrierea spune că e un efect de montaj, nu o cameră specială.
+
 ## Fabrica automată (clipuri de 3 ore, singure)
 
-`.github/workflows/fabrica.yml` + `tools/fabrica.py` fac un clip întreg fără om: plan (Gemini) → poze (Unsplash, sau Gemini) → controlul pozelor (fără oameni, text, sărbători) → muzică nouă (Lyria) egalizată la -18 LUFS → montaj cu `make_video.py` (treceri, sunet de natură, butoanele canalului) → control final (durată, volum la început/mijloc/sfârșit, tăceri, ecran negru, mărime) → texte YouTube → GitHub Release (clipul, previzualizare de 2 min, toate pozele, miniatura, texte, raport) → `videos.json`.
+`.github/workflows/fabrica.yml` + `tools/fabrica.py` fac un clip întreg fără om: plan (Gemini) → poze și clipuri (agentul Fotograf: Pexels, Unsplash, Pixabay, apoi Wikimedia/Openverse; sar peste ce s-a folosit deja) → controlul pozelor (fără oameni, text, sărbători) → muzică nouă (Lyria; dacă nu merge, compozitorul propriu `tools/compune_muzica.py`) egalizată la -18 LUFS → montaj cu `make_video.py` (treceri, sunet de natură, butoanele canalului) → control final (durată, volum la început/mijloc/sfârșit, tăceri, ecran negru, mărime) → texte YouTube → GitHub Release (clipul, previzualizare de 2 min, toate pozele, miniatura, texte, raport) → `videos.json`.
+
+**Echipa de roluri (`agenti/`):** șase roluri scrise în română (Regizorul muzicii relaxante, Specialistul YouTube, Editorul de Shorts, Inginerul de prompturi pentru poze, Povestitorul vizual, Controlorul), adaptate după [Agency Agents](https://github.com/msitarzewski/agency-agents) (MIT). Fabrica pune secțiunea „Reguli pentru fabrică” din fiecare în cererea pentru plan, iar la final Controlorul citește titlul, descrierea și etichetele și scrie un verdict (GATA / MAI E DE LUCRU) în `raport.md`. E doar o a doua părere: nu oprește fabrica. Regulile se schimbă editând fișierele, fără cod. Kitty are aceeași echipă în skill-ul `kitty-echipa-agenti`.
+
+**Compozitorul fabricii (`tools/compune_muzica.py`, gratuit):** când Lyria nu merge, fabrica compune singură ~8 piese de ~6,5 minute (aproape o oră de muzică unică pe clip, în loc de un ciclu de 12 minute repetat). Fiecare piesă are altă tonalitate, alt mod (major, minor, doric, lidian, mixolidian), alt tempo și alte instrumente reale (pian, harpă, chitară, vioară, violoncel, contrabas, flaut, corn din `muzica/samples/`), cu formă intro–A–B–A–C–A–final, motiv care revine, bas, pad și reverb. Seed-urile vin din temă + data zilei, deci fiecare clip are muzică nouă; piesele vecine nu repetă tonalitatea sau instrumentele. Raportul arată tonalitatea și instrumentele fiecărei piese, iar descrierea YouTube creditează sample-urile (CC BY 3.0). Încercare: `python3 tools/compune_muzica.py --plan "Misty Lake" --n 4 --secunde 120 --dir /tmp/m`.
 
 - **Când:** luni, miercuri și vineri dimineața; la cerere din Actions; sau când proprietarul deschide un issue „Clip nou: …” ori „Refă: …” (butoanele din panou).
-- **Secrete (Settings → Secrets → Actions):** `GEMINI_API_KEY` (obligatoriu), `UNSPLASH_ACCESS_KEY` (poze reale, gratuite).
+- **Secrete (Settings → Secrets → Actions):** `GEMINI_API_KEY` (obligatoriu), `UNSPLASH_ACCESS_KEY`, `PEXELS_API_KEY` (poze 4K și clipuri video, gratuit), `PIXABAY_API_KEY` (opțional).
 - **Test fără chei:** `python3 tools/fabrica.py --test --hours 0.1 --poze 10 --secunde-piesa 70 --out /tmp/t`
-- Clipul iese 1080p sub 2 GB (limita unui fișier din Releases). YouTube nu permite urcarea automată ca public fără auditul Google, deci urcarea o faci tu.
+- **Calitate:** implicit 4K (3840×2160, maxrate 8M; Short 2160×3840). Cu `--rezolutie 1080p` iese 1920×1080 la 5M și titlul nu mai spune „4K”. Controlul final verifică rezoluția și bitrate-ul.
+- **Livrare:** clipul 4K de 3 ore are 5–11 GB, deci nu încape în Releases (max 2 GB): se urcă pe gofile.io și linkul ajunge în `videos.json`; dacă gofile nu merge, clipul e tăiat în părți redabile sub 2 GB. Pozele folosite se notează în `fabrica/media-folosite.json`, ca să nu se repete.
+- **De aprobat:** fiecare clip nou al fabricii intră în `videos.json` cu `"stare": "de_aprobat"` și apare în Cadru Studio › Videoclipuri › De aprobat (cu numărul pe tab). „✅ Aprob” deschide issue-ul „Aprob: TAG”; `.github/workflows/aprobare.yml` + `tools/aprobare.py` îl trec în „aprobat” și răspund cu pașii pentru YouTube. „↻ Refă” cere ce să schimbe și deschide „Refă: …” pentru fabrică.
+- YouTube nu permite urcarea automată ca public fără auditul Google, deci urcarea o faci tu.

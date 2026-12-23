@@ -1,7 +1,7 @@
 // Planora 3D: editor de plan 2D + vizualizare 3D + randare foto și 360°, totul în browser.
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { shade, CATALOG, BY_TYPE, buildItem, FLOORS, floorTexture, grassTexture, WALL_COLORS, mat, WALL_FINISHES, finishTexture, roofTexture, STRUCTURES, PARTITIONS, KITCHEN_PALETTES, PATH_MATS, ZONE_TYPES, gardenTexture, FAMILIES, familyOf } from './catalog.js';
+import { shade, CATALOG, BY_TYPE, buildItem, FLOORS, floorTexture, grassTexture, WALL_COLORS, mat, WALL_FINISHES, finishTexture, roofTexture, STRUCTURES, PARTITIONS, INSULATIONS, INSUL_THICK, LAYER_MATS, defaultLayers, layerInfo, layersU, uRating, SLABS, slabLayers, KITCHEN_PALETTES, PATH_MATS, ZONE_TYPES, gardenTexture, FAMILIES, familyOf } from './catalog.js';
 import { KIT_HANDLES, KIT_FRONTS } from './furniture.js';
 import { KITCHENS, BATHS, KITCHEN_TYPES, BATH_TYPES, GARDENS, gardenFromText, BEDROOMS, BEDROOM_TYPES } from './layouts.js';
 import { entranceDoor, interiorDoor, garageDoor, windowExtras, windowCurtain, ENTRANCE_STYLES, INTERIOR_NEW, GARAGE_STYLES, WINDOW_NEW, CURTAINS, isGarage, ROLE_STYLES } from './openings.js';
@@ -39,7 +39,7 @@ function linkLevels(p) {
 function defaultEnv() {
   return {
     hour: 15, north: 20, lights: 'auto', cutaway: false, ceiling: false, wallColor: '#f4f1ea', finish: 'vopsea', exposure: 1,
-    structure: 'caramida', partition: 'bca10', roof: 'fara', roofColor: '#a4553a', hq: false,
+    structure: 'caramida', partition: 'bca10', insul: 'eps', insulT: 0.1, slab: 'beton', roof: 'fara', roofColor: '#a4553a', hq: false,
     gutters: true, gutterColor: '#6b6e72', allLevels: false,
   };
 }
@@ -1209,8 +1209,21 @@ function draw2D() {
   }
   g2.lineCap = 'butt';
   // goluri (uși, ferestre)
+  // sectorul de deschidere al ușilor: colorat plin, roșu când o piesă de mobilier intră în el
+  const swings = INST.swingSectors(P), swingPath = (poly) => { g2.beginPath(); poly.forEach(([x, y], i) => { const [sx, sy] = toS(x, y); i ? g2.lineTo(sx, sy) : g2.moveTo(sx, sy); }); g2.closePath(); };
+  for (const z of swings) { swingPath(z.poly); g2.fillStyle = z.hits.length ? 'rgba(229,72,77,.28)' : 'rgba(42,125,225,.10)'; g2.fill(); }
   for (const o of P.openings) drawOpening2D(o);
   rest.sort((a, b) => (a.elev || 0) - (b.elev || 0)).forEach(drawItem2D);
+  for (const z of swings) if (z.hits.length) {
+    swingPath(z.poly); g2.fillStyle = 'rgba(229,72,77,.30)'; g2.fill(); g2.strokeStyle = 'rgba(200,40,45,.9)'; g2.lineWidth = 1.5; g2.stroke();
+    if (view.s >= 18) {
+      const [cx, cy] = toS(z.poly.reduce((a, p) => a + p[0], 0) / z.poly.length, z.poly.reduce((a, p) => a + p[1], 0) / z.poly.length);
+      const txt = '🚪 ' + t('Ușa lovește') + ': ' + z.hits.map((it) => t((BY_TYPE[it.type] || {}).name || it.type)).join(', ');
+      g2.font = '600 11px system-ui, sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+      const tw = g2.measureText(txt).width + 10; g2.fillStyle = 'rgba(200,40,45,.92)'; roundRect(cx - tw / 2, cy - 9, tw, 18, 5); g2.fill();
+      g2.fillStyle = '#fff'; g2.fillText(txt, cx, cy + 1);
+    }
+  }
   // etichete camere
   g2.textAlign = 'center'; g2.textBaseline = 'middle';
   for (const rm of P.rooms) {
@@ -2950,14 +2963,25 @@ async function runVoice(text) {
   const hasKey = (() => { try { return !!localStorage.getItem(PF_KEY); } catch (e) { return false; } })();
   if (hasKey) { try { const ai = await aiVoice(text); if (ai && ai.length) { acts = ai; how = 'ai'; } } catch (e) { line(`<span class="hint">${esc(t('AI nu a răspuns, folosesc varianta simplă'))}: ${esc(e.message)}</span>`); } }
   const done = acts.length ? applyVoice(acts) : [];
-  if (done.length) { line(done.map((d) => `✅ ${esc(d)}`).join('<br>')); toast(done.join(' · '), 4000); }
-  else line(`🤔 ${esc(t('Nu am înțeles ce să schimb. Încearcă de exemplu: „pune gard din lamele spre vecini”, „bucătăria verde salvie”, „ușile pe role albe”, „acoperiș în patru ape cu țiglă”, „pardoseală linoleum în dormitor”, „seara cu lămpile aprinse”.'))}${how === 'local' && !hasKey ? '<br>' + esc(t('Pentru fraze mai libere, pune cheia Gemini la „Plan din poză”: atunci înțelege și AI-ul.')) : ''}`);
+  if (done.length) { line(done.map((d) => `✅ ${esc(d)}`).join('<br>')); toast(done.join(' · '), 4000); speakBack(t('Gata') + '. ' + done.join('. ') + '.'); }
+  else { speakBack(t('Nu am înțeles ce să schimb. Spune din nou, mai simplu.')); line(`🤔 ${esc(t('Nu am înțeles ce să schimb. Încearcă de exemplu: „pune gard din lamele spre vecini”, „bucătăria verde salvie”, „ușile pe role albe”, „acoperiș în patru ape cu țiglă”, „pardoseală linoleum în dormitor”, „seara cu lămpile aprinse”.'))}${how === 'local' && !hasKey ? '<br>' + esc(t('Pentru fraze mai libere, pune cheia Gemini la „Plan din poză”: atunci înțelege și AI-ul.')) : ''}`); }
 }
 let voiceRec = null;
+// răspunsul vorbit: vocea Glas din Cadru Studio (voce/spune.js), altfel vocea browserului
+const voiceReplyOn = () => { try { return localStorage.getItem('planora-voce-raspuns') !== '0'; } catch (e) { return true; } };
+let glasSpune = null;
+async function speakBack(text) {
+  if (!voiceReplyOn()) return;
+  const lang = document.documentElement.lang || 'ro';
+  try { glasSpune = glasSpune || await import('../../voce/spune.js'); await glasSpune.spune(text, { lang }); }
+  catch (e) { try { const u = new SpeechSynthesisUtterance(text); u.lang = lang; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e2) {} }
+}
+function stopSpeaking() { try { glasSpune && glasSpune.opreste(); speechSynthesis.cancel(); } catch (e) {} }
 function startVoice() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toast(t('Browserul nu are recunoaștere vocală. Scrie comanda în căsuță (sau folosește Chrome).'), 5000); $('#voiceText').focus(); return; }
   if (voiceRec) { voiceRec.stop(); return; }
+  stopSpeaking(); // să nu se audă pe sine
   const rec = new SR(); voiceRec = rec;
   rec.lang = { ro: 'ro-RO', en: 'en-US', ru: 'ru-RU', fr: 'fr-FR', de: 'de-DE' }[LANG] || 'ro-RO'; rec.interimResults = true; rec.maxAlternatives = 1;
   $('#voiceMic').classList.add('on'); $('#voiceMic').textContent = '⏺ ' + t('Ascult… (atinge ca să oprești)');
@@ -3013,6 +3037,8 @@ function useProduct(p, room, win) {
 $('#shopBtn').addEventListener('click', () => { renderShops(); openModal('#mShop'); });
 
 $('#voiceBtn').addEventListener('click', () => { openModal('#mVoice'); });
+$('#voiceReply').checked = voiceReplyOn();
+$('#voiceReply').addEventListener('change', (e) => { try { localStorage.setItem('planora-voce-raspuns', e.target.checked ? '1' : '0'); } catch (er) {} if (!e.target.checked) stopSpeaking(); });
 $('#voiceMic').addEventListener('click', startVoice);
 $('#voiceGo').addEventListener('click', () => runVoice($('#voiceText').value));
 $('#voiceText').addEventListener('keydown', (e) => { if (e.key === 'Enter') runVoice($('#voiceText').value); });
@@ -3056,6 +3082,7 @@ function renderProps() {
       ${num(t('Lățime'), 'w', it.w, 0.05, 0.05)}${num(t('Adâncime'), 'd', it.d, 0.05, 0.02)}${num(t('Înălțime'), 'h', it.h, 0.05, 0.01)}
       ${num(t('De la podea'), 'elev', it.elev || 0, 0.05, 0, 5)}
       <div class="field"><label>${t('Rotire')}</label><input type="range" data-k="rot" min="0" max="359" step="1" value="${it.rot}"></div>`, false);
+    if (it.h > 0.06 && (it.elev || 0) < 1.2) h += acc('fit', `📏 ${t('Încape?')}`, fitPanel(it), /^canapea|^pat|^dulap|^masa/.test(it.type));
     if (SHOP.magazine.length) h += acc('shop', `🛒 ${t('Unde găsești ceva asemănător')}`, `<div class="gal">${SHOP.magazine.map((m) => `<a class="btn sm" target="_blank" rel="noopener" href="${esc(m.cauta ? m.cauta.replace('{q}', encodeURIComponent(c.name)) : m.url)}" title="${esc(t(m.ce || ''))}">${m.tara === 'MD' ? '🇲🇩' : '🇳🇱'} ${esc(t(m.nume))}</a>`).join('')}</div><p class="hint">${t('Prețurile le vezi pe site-ul magazinului (se schimbă des).')}</p>`, false);
     h += `<div class="obj-actions"><button class="btn" data-act="rot90">⟳ 90°</button><button class="btn" data-act="dup">${t('Dublează')}</button><button class="btn danger" data-act="del">${t('Șterge')}</button></div>`;
   } else if (sel.kind === 'wall') {
@@ -3184,7 +3211,18 @@ function isExterior(w) {
   const nx = -(w.y2 - w.y1) / L, ny = (w.x2 - w.x1) / L, mx = (w.x1 + w.x2) / 2, my = (w.y1 + w.y2) / 2, o = w.t / 2 + 0.2;
   return !(inAnyRoom(mx + nx * o, my + ny * o) && inAnyRoom(mx - nx * o, my - ny * o));
 }
+// straturile peretelui exterior, de la interior spre exterior: cele modificate de om sau cele propuse din structură + izolație
+function insulThickSel() { const e = P.env; return (INSULATIONS[e.insul] || INSULATIONS.fara).l ? (parseFloat(e.insulT) || 0) : 0; }
+function curLayers() {
+  const L = P.env.layers;
+  if (Array.isArray(L) && L.length && L.some((x) => x.m === 'core') && L.every((x) => (x.m === 'core' || LAYER_MATS[x.m]) && x.t > 0)) return L;
+  return defaultLayers(P.env.structure, P.env.insul, insulThickSel());
+}
+const layersT = (L) => L.reduce((s2, x) => s2 + x.t, 0);
+// grosimea izolațiilor din secțiune (tot ce e în afara zidului de bază nu se numără la zidărie)
+function insulThick() { return curLayers().filter((x) => LAYER_MATS[x.m] && LAYER_MATS[x.m].ins).reduce((s2, x) => s2 + x.t, 0); }
 function quantities() {
+  const lay = curLayers(), ins = insulThick(), coreT = (lay.find((x) => x.m === 'core') || { t: 0.25 }).t, extra = layersT(lay) - coreT;
   const res = { ext: { len: 0, area: 0, vol: 0 }, int: { len: 0, area: 0, vol: 0 }, paint: 0, floors: {}, paths: {}, zones: {}, windows: { n: 0, area: 0, sills: 0 }, doors: 0, slab: 0, extGround: 0 };
   eachLevel((Lv, li) => {
   for (const o of P.openings) { if (o.type === 'window' && o.style !== 'balcon') { res.windows.n++; res.windows.area += o.w * o.h; const w = getWall(o.wall); if (w && isExterior(w)) res.windows.sills += o.w + 0.06; } else if (o.type === 'window') { res.windows.n++; res.windows.area += o.w * o.h; } else res.doors++; }
@@ -3194,7 +3232,9 @@ function quantities() {
   for (const w of P.walls) {
     const L = wallLen(w), ops = P.openings.filter((o) => o.wall === w.id).reduce((s2, o) => s2 + o.w * Math.min(o.h, w.h - o.sill), 0);
     const area = Math.max(0, L * w.h - ops), k = isExterior(w) ? res.ext : res.int;
-    k.len += L; k.area += area; k.vol += area * w.t;
+    // la peretele exterior izolația nu e zidărie: volumul se ia doar din zidul de bază
+    const core = k === res.ext && extra > 0.001 ? Math.max(w.t - extra, Math.min(w.t, coreT)) : w.t;
+    k.len += L; k.area += area; k.vol += area * core;
     if (li === 0 && k === res.ext) res.extGround += L;
     const fin = w.finish || P.env.finish;
     if (fin === 'vopsea') res.paint += area * (isExterior(w) ? 1 : 2);
@@ -3209,6 +3249,7 @@ function quantities() {
     res.gutter = 2 * A + (P.env.roof !== 'doua_ape' ? 2 * B : 0); res.downpipes = 4; res.pipeLen = levelElev(P.levels.length - 1) + levelTop(P.levels[P.levels.length - 1]);
   }
   res.roofArea = roofAreaOf();
+  res.insul = { t: ins, vol: res.ext.area * ins, layers: lay.filter((x) => x.m !== 'core').map((x) => ({ m: x.m, t: x.t, area: res.ext.area, vol: res.ext.area * x.t })) };
   return res;
 }
 function qty(def, part) {
@@ -3219,11 +3260,70 @@ function materialsHTML() {
   const e = P.env;
   return `<div class="sec"><h3>${t('Din ce se construiește casa')}</h3>
     <div class="field"><label>${t('Pereți exteriori')}</label><select data-env="structure">${Object.entries(STRUCTURES).map(([id, d]) => `<option value="${id}" ${e.structure === id ? 'selected' : ''}>${t(d.name)} · ${Math.round(d.t * 100)} cm</option>`).join('')}</select></div>
+    <div class="field"><label>${t('Izolație exterioară')}</label><select data-env="insul">${Object.entries(INSULATIONS).map(([id, d]) => `<option value="${id}" ${e.insul === id ? 'selected' : ''}>${t(d.name)}${d.l ? ` · λ ${String(d.l).replace('.', ',')}` : ''}</option>`).join('')}</select></div>
+    ${(INSULATIONS[e.insul] || INSULATIONS.fara).l ? `<div class="field"><label>${t('Grosimea izolației')}</label><select data-env="insulT">${INSUL_THICK.map((v) => `<option value="${v}" ${Math.abs(parseFloat(e.insulT) - v) < 0.001 ? 'selected' : ''}>${Math.round(v * 100)} cm</option>`).join('')}</select></div>
+    <p class="hint">${t((INSULATIONS[e.insul]).note)}</p>` : ''}
+    ${uBox()}
+    ${layersHTML()}
+    ${slabHTML()}
     <div class="field"><label>${t('Pereți interiori')}</label><select data-env="partition">${Object.entries(PARTITIONS).map(([id, d]) => `<option value="${id}" ${e.partition === id ? 'selected' : ''}>${t(d.name)}</option>`).join('')}</select></div>
     <div class="row" style="margin-top:2px"><button class="btn primary" data-act="applyT">${t('Aplică grosimile pe plan')}</button></div>
     ${qtyTable('qty')}
     <p class="hint">${t('Cantitățile sunt estimative, fără pierderi și fără fundație. Golurile ușilor și ferestrelor sunt scăzute.')}</p>
   </div>`;
+}
+// „Secțiune de perete”: desenul straturilor (interior → exterior) și lista lor, de modificat
+function layerSVG(L, st, ends = ['interior', 'exterior']) {
+  const W = 300, H = 120, tot = layersT(L), min = 3, free = W - 20 - L.length * min;
+  let x = 10, defs = '', body = '';
+  defs += `<pattern id="pt-brick" width="14" height="8" patternUnits="userSpaceOnUse"><path d="M0 0H14M0 4H14M7 0V4M0 4V8M14 4V8" stroke="rgba(255,255,255,.45)" stroke-width="0.8" fill="none"/></pattern>`;
+  defs += `<pattern id="pt-dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="0.9" fill="rgba(0,0,0,.22)"/></pattern>`;
+  defs += `<pattern id="pt-wool" width="8" height="6" patternUnits="userSpaceOnUse"><path d="M0 3Q2 0 4 3T8 3" stroke="rgba(0,0,0,.25)" stroke-width="0.8" fill="none"/></pattern>`;
+  defs += `<pattern id="pt-fibre" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="rgba(0,0,0,.2)" stroke-width="0.7"/></pattern>`;
+  L.forEach((ly, i) => {
+    const d = layerInfo(ly, st), w = min + free * ly.t / tot;
+    body += `<g data-li="${i}"><title>${i + 1}. ${esc(t(d.name))} · ${fmt(ly.t * 1000, ly.t < 0.001 ? 1 : 0)} mm</title><rect x="${x.toFixed(1)}" y="12" width="${w.toFixed(1)}" height="${H - 30}" fill="${d.color}" stroke="rgba(0,0,0,.25)" stroke-width="0.5"/>${d.pat ? `<rect x="${x.toFixed(1)}" y="12" width="${w.toFixed(1)}" height="${H - 30}" fill="url(#pt-${d.pat})"/>` : ''}${w > 11 ? `<text x="${(x + w / 2).toFixed(1)}" y="${H - 9}" font-size="9" text-anchor="middle" fill="#555">${i + 1}</text>` : ''}</g>`;
+    x += w;
+  });
+  return `<svg class="laysvg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;background:#fafaf8;border:1px solid #e6e3dc;border-radius:8px"><defs>${defs}</defs>
+    <text x="10" y="9" font-size="8.5" fill="#777">${esc(t(ends[0]))}</text><text x="${W - 10}" y="9" font-size="8.5" fill="#777" text-anchor="end">${esc(t(ends[1]))}</text>${body}</svg>`;
+}
+// planșeul dintre niveluri: tipul și straturile lui, de sus în jos
+function slabHTML() {
+  const e = P.env, id = SLABS[e.slab] ? e.slab : 'beton', L = slabLayers(id), tot = layersT(L);
+  return `<div class="field"><label>${t('Planșeu între niveluri')}</label><select data-env="slab">${Object.entries(SLABS).map(([k, d]) => `<option value="${k}" ${id === k ? 'selected' : ''}>${esc(t(d.name))}</option>`).join('')}</select></div>
+    <div class="slabsec" style="margin:4px 0 10px">${layerSVG(L, e.structure, ['sus', 'jos'])}
+    <div style="font-size:11.5px;color:#666;margin-top:4px">${L.map((x, i) => `${i + 1}. ${esc(t(layerInfo(x, e.structure).name))} ${fmt(x.t * 1000, 0)} mm`).join(' · ')}</div>
+    <div class="stat"><span>${t('Grosime planșeu')}</span><b data-slabt="${tot.toFixed(4)}">${fmt(tot * 100, 1)} cm</b></div>
+    <p class="hint">${esc(t(SLABS[id].note))}</p></div>`;
+}
+function layersHTML() {
+  const e = P.env, L = curLayers(), st = e.structure, custom = Array.isArray(e.layers);
+  const opts = (cur) => Object.entries(LAYER_MATS).filter(([k, d]) => !d.slab || k === cur).map(([k, d]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${esc(t(d.name))}</option>`).join('');
+  const rows = L.map((ly, i) => {
+    const d = layerInfo(ly, st), mm = +(ly.t * 1000).toFixed(1);
+    return `<div class="layrow" style="display:grid;grid-template-columns:12px 12px minmax(0,1fr) 52px auto;gap:4px;align-items:center;margin:3px 0">
+      <span style="width:12px;height:12px;border-radius:3px;background:${d.color};border:1px solid rgba(0,0,0,.2)"></span><small>${i + 1}</small>
+      ${d.core ? `<span style="font-size:12.5px"><b>${esc(t(d.name))}</b> <small class="hint">(${esc(t('structura'))})</small></span>` : `<select data-laym="${i}" style="min-width:0">${opts(ly.m)}</select>`}
+      <input type="number" data-layt="${i}" value="${mm}" min="0.1" max="600" step="${mm < 1 ? 0.1 : 1}" title="mm" style="width:52px;padding:4px">
+      <span style="white-space:nowrap;display:flex;gap:2px">${[['◀', `data-laymv="${i}:-1"`, t('Mută spre interior'), !i], ['▶', `data-laymv="${i}:1"`, t('Mută spre exterior'), i === L.length - 1], ['✕', `data-laydel="${i}"`, t('Șterge stratul'), d.core]].map(([s2, at, ti, off]) => `<button class="btn" ${at} title="${ti}" ${off ? 'disabled style="visibility:hidden;padding:2px 5px;font-size:11px;min-width:0"' : 'style="padding:2px 5px;font-size:11px;min-width:0"'}>${s2}</button>`).join('')}</span>
+    </div>`;
+  }).join('');
+  return `<div class="laysec" style="margin:8px 0 10px">
+    <div style="font-weight:600;font-size:13px;margin:6px 0 4px">${t('Secțiune de perete')}</div>
+    ${layerSVG(L, st)}
+    <div style="font-size:11px;color:#777;margin:4px 0 2px">${t('Straturi, de la interior spre exterior (grosimea în mm)')}</div>
+    ${rows}
+    <div class="row" style="margin-top:4px;gap:6px;flex-wrap:wrap"><select data-layadd style="flex:1;min-width:0"><option value="">+ ${t('Adaugă strat')}…</option>${opts('')}</select>${custom ? `<button class="btn" data-act="layReset">${t('Straturile propuse')}</button>` : ''}</div>
+  </div>`;
+}
+// coeficientul U al peretelui exterior, cu nota orientativă
+function uBox() {
+  const e = P.env, L = curLayers(), u = layersU(L, e.structure), [lbl, col] = uRating(u);
+  const tot = layersT(L);
+  return `<div class="stat" data-u="${u.toFixed(3)}"><span>${t('Coeficient U perete exterior')}</span><b style="color:${col}">${fmt(u, 2)} W/m²K · ${t(lbl)}</b></div>
+    <div class="stat"><span>${t('Grosime perete exterior')}</span><b data-tot="${tot.toFixed(4)}">${fmt(tot * 100, 1)} cm</b></div>
+    <p class="hint">${t('U arată câtă căldură trece prin 1 m² de perete: cu cât e mai mic, cu atât casa e mai caldă. Nota e orientativă, pentru case noi: până la 0,25 e bine, până la 0,15 foarte bine. Calculul exact îl face proiectantul.')}</p>`;
 }
 function roofAreaOf() {
   const e = P.env, top = P.levels.length - 1;
@@ -3241,6 +3341,8 @@ function qtyTable(cls) {
       <tr><td>${t('Lungime / suprafață')}</td><td>${fmt(q.ext.len)} m · ${fmt(q.ext.area)} m²</td></tr>
       <tr><td>${t('Volum zidărie')}</td><td>${fmt(q.ext.vol, 2)} m³</td></tr>
       <tr><td>${t('Necesar')} <small>(${t(S.note)})</small></td><td><b>${qty(S, q.ext)}</b></td></tr>
+      ${q.insul.layers.filter((x) => LAYER_MATS[x.m].ins).map((x) => `<tr><td>${t(LAYER_MATS[x.m].name)} <small>(${fmt(x.t * 100, 1)} cm)</small></td><td><b>${fmt(x.area)} m² · ${fmt(x.vol, 2)} m³</b></td></tr>`).join('')}
+      <tr><td>${t('Coeficient U')}</td><td>${fmt(layersU(curLayers(), e.structure), 2)} W/m²K</td></tr>
       <tr><th colspan="2">${t('Pereți interiori')} · ${t(Pt.name)}</th></tr>
       <tr><td>${t('Lungime / suprafață')}</td><td>${fmt(q.int.len)} m · ${fmt(q.int.area)} m²</td></tr>
       <tr><td>${t('Necesar')}</td><td><b>${qty(Pt, q.int)}</b></td></tr>
@@ -3248,7 +3350,7 @@ function qtyTable(cls) {
       ${Object.entries(q.floors).map(([f, a]) => `<tr><td>${t(FLOORS[f] ? FLOORS[f].name : f)}</td><td>${fmt(a)} m² <small>(+10%: ${fmt(a * 1.1)})</small></td></tr>`).join('')}
       <tr><td>${t('Vopsea lavabilă')} <small>(${t('2 straturi')})</small></td><td>~${Math.ceil(q.paint * 2 * 0.12)} L</td></tr>
       ${roofArea ? `<tr><td>${t('Acoperiș')}</td><td>${fmt(roofArea)} m²</td></tr>` : ''}
-      ${q.slab ? `<tr><td>${t('Planșeu între niveluri')}</td><td>${fmt(q.slab)} m² · ${fmt(q.slab * 0.18, 1)} m³ ${t('beton')}</td></tr>` : ''}
+      ${q.slab ? `<tr><td>${t('Planșeu între niveluri')} <small>(${esc(t((SLABS[e.slab] || SLABS.beton).name))})</small></td><td>${fmt(q.slab)} m²${(e.slab || 'beton') === 'beton' ? ` · ${fmt(q.slab * 0.18, 1)} m³ ${t('beton')}` : ''}</td></tr>` : ''}
       <tr><th colspan="2">${t('Tâmplărie și scurgerea apei')}</th></tr>
       <tr><td>${t('Ferestre')}</td><td>${q.windows.n} ${t('buc')} · ${fmt(q.windows.area)} m² ${t('geam')}</td></tr>
       <tr><td>${t('Uși')}</td><td>${q.doors} ${t('buc')}</td></tr>
@@ -3371,6 +3473,19 @@ function bindProps(obj) {
     for (const i of targets) { i.color = f; if (BY_TYPE[i.type].c2) i.color2 = top; }
     changed();
   }));
+  // secțiunea de perete: orice schimbare salvează straturile proprii în P.env.layers
+  const layEdit = (fn) => { const L = curLayers().map((x) => ({ ...x })); fn(L); P.env.layers = L; renderProps(); commit(); };
+  props.querySelectorAll('[data-laym]').forEach((sl) => sl.addEventListener('change', () => layEdit((L) => { L[+sl.dataset.laym].m = sl.value; })));
+  props.querySelectorAll('[data-layt]').forEach((inp) => inp.addEventListener('change', () => { const v = parseFloat(inp.value); if (v > 0) layEdit((L) => { L[+inp.dataset.layt].t = Math.min(0.6, v / 1000); }); }));
+  props.querySelectorAll('[data-laymv]').forEach((b) => b.addEventListener('click', () => { const [i, d] = b.dataset.laymv.split(':').map(Number); layEdit((L) => { const j = i + d; if (j >= 0 && j < L.length) [L[i], L[j]] = [L[j], L[i]]; }); }));
+  props.querySelectorAll('[data-laydel]').forEach((b) => b.addEventListener('click', () => layEdit((L) => { L.splice(+b.dataset.laydel, 1); })));
+  props.querySelectorAll('[data-layadd]').forEach((sl) => sl.addEventListener('change', () => { const m = sl.value; if (!LAYER_MATS[m]) return; layEdit((L) => {
+    // un finisaj de fațadă nou îl înlocuiește pe cel de afară; izolațiile și membrana intră sub finisaj
+    const FIN = ['tencuiala_dec', 'clincher', 'lambriu'], last = L.length - 1, iDec = L.findIndex((x) => FIN.includes(x.m));
+    if (FIN.includes(m) && FIN.includes(L[last].m)) { L[last] = { m, t: LAYER_MATS[m].t }; return; }
+    // plăcile de interior intră chiar înaintea zidului de bază, restul sub finisajul de afară
+    const at = LAYER_MATS[m].side === 'in' ? L.findIndex((x) => x.m === 'core') : iDec >= 0 ? iDec : L.length; L.splice(at, 0, { m, t: LAYER_MATS[m].t });
+  }); }));
   props.querySelectorAll('[data-env]').forEach((inp) => {
     const k = inp.dataset.env;
     const apply = (final) => {
@@ -3378,7 +3493,11 @@ function bindProps(obj) {
       if (k === 'hour') { const hh = Math.floor(P.env.hour), mm = Math.round((P.env.hour - hh) * 60); const l = $('#hourLbl'); if (l) l.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
       if (['ceiling', 'roof', 'gutters', 'grass3d', 'roofCover', 'soclu', 'ancadrament', 'brau', 'cornisa'].includes(k)) rebuild3D();
       if (k === 'gutters') renderProps();
-      if (k === 'structure' || k === 'partition') renderProps();
+      if (k === 'insulT') P.env.insulT = parseFloat(inp.value);
+      if (k === 'structure' || k === 'insul' || k === 'insulT') delete P.env.layers; // alegerea nouă propune iar straturile
+      // casa modulară vine cu fibră de lemn de 10 cm și planșeu din casete (peretele de ~35 cm din clip)
+      if (k === 'structure' && P.env.structure === 'modular') Object.assign(P.env, { insul: 'fibra_lemn', insulT: 0.1, slab: 'modular' });
+      if (k === 'structure' || k === 'partition' || k === 'insul' || k === 'insulT' || k === 'slab') renderProps();
       applyEnv(); draw2D();
       if (final) commit();
     };
@@ -3387,17 +3506,44 @@ function bindProps(obj) {
   });
 }
 
+// „Încape?”: mărimile reale din magazin + ce lovește piesa în casă
+function fitPanel(it) {
+  const r = INST.fitCheck(P, it), nm = (o) => t((BY_TYPE[o.type] || {}).name || o.type), cm = (v) => Math.round(v * 100);
+  const ok = (m) => `<li style="color:#1f7a4a">✓ ${m}</li>`, bad = (m) => `<li style="color:#b42318">⚠ ${m}</li>`;
+  const li = [
+    r.walls.length ? bad(t('Intră în perete. Mut-o sau alege una mai mică.')) : ok(t('Nu intră în pereți.')),
+    r.items.length ? bad(t('Se suprapune cu') + ': ' + esc(r.items.map(nm).join(', '))) : ok(t('Nu se suprapune cu alte obiecte.')),
+    r.swing ? bad(t('Ușa lovește piesa când se deschide (sectorul roșu din plan).')) : ok(t('Ușile se deschid liber.')),
+    r.doorZone ? bad(t('Blochează cei 90 cm liberi din fața unei uși.')) : ok(t('Trecerea prin fața ușilor rămâne liberă.')),
+    r.passes == null ? '' : r.passes ? ok(`${t('Trece prin ușa camerei')} (${t('lățime liberă')} ~${cm(r.narrow)} cm, ${t('piesa culcată')} ${cm(Math.min(it.w, it.d, it.h))} cm)`) : bad(`${t('Nu trece prin ușa camerei')} (${t('lățime liberă')} ~${cm(r.narrow)} cm, ${t('piesa culcată')} ${cm(Math.min(it.w, it.d, it.h))} cm). ${t('Caută una demontabilă sau cu picioare detașabile.')}`),
+  ].join('');
+  return `<p class="hint" style="margin-top:0">${t('Scrie mărimile din magazin (în cm) și vezi dacă piesa încape, înainte să o comanzi.')}</p>
+    <div class="opts"><div class="field"><label>${t('Lățime')} (cm)</label><input type="number" id="fitW" min="20" max="600" value="${cm(it.w)}"></div>
+    <div class="field"><label>${t('Adâncime')} (cm)</label><input type="number" id="fitD" min="20" max="400" value="${cm(it.d)}"></div>
+    <div class="field"><label>${t('Înălțime')} (cm)</label><input type="number" id="fitH" min="10" max="300" value="${cm(it.h)}"></div></div>
+    <div class="row" style="margin:6px 0"><button class="btn primary" data-act="fit">${t('Verifică cu mărimile astea')}</button></div>
+    <ul style="margin:6px 0;padding-left:18px;font-size:13px;line-height:1.5">${li}</ul>
+    <p class="hint">📏 ${t('Planul e o estimare. Înainte de comandă măsoară cu ruleta peretele, ușile și holul pe unde intră.')}</p>`;
+}
 function act(a, obj) {
+  if (a === 'fit') {
+    const v = (id, min, max) => { const x = parseFloat($(id).value) / 100; return isFinite(x) ? Math.max(min, Math.min(max, x)) : null; };
+    const w = v('#fitW', 0.2, 6), d = v('#fitD', 0.2, 4), h = v('#fitH', 0.1, 3);
+    if (w) obj.w = w; if (d) obj.d = d; if (h) obj.h = h;
+    ACC.fit = true; changed(); return;
+  }
   if (a === 'del') deleteSel();
   else if (a === 'dup') duplicateSel();
   else if (a === 'rot90') { obj.rot = (obj.rot + 90) % 360; changed(); }
   else if (a === 'wallreset') { obj.color = null; delete obj.finish; changed(); }
   else if (a === 'lvlAdd') addLevel();
   else if (a === 'lvlDel') deleteLevel();
+  else if (a === 'layReset') { delete P.env.layers; renderProps(); commit(); }
   else if (a === 'applyT') {
     const S = STRUCTURES[P.env.structure], Pt = PARTITIONS[P.env.partition];
     const ext = P.walls.map(isExterior);
-    P.walls.forEach((w, i) => { w.t = ext[i] ? S.t : Pt.t; });
+    const T = Math.round(layersT(curLayers()) * 1000) / 1000;
+    P.walls.forEach((w, i) => { w.t = ext[i] ? T : Pt.t; });
     changed(); toast(t('Grosimile au fost aplicate.'));
   }
   else if (OPENING_TOOLS[a]) {
@@ -3702,12 +3848,37 @@ function tourSet(T, pl) {
   const { pos, tgt } = tourPose(T, pl);
   camera.position.copy(pos); controls.target.copy(tgt); camera.lookAt(tgt); updateCeiling();
 }
-async function recordTour(seconds, onProgress, W = 1280, H = 720) {
+// ---------- „Anatomie” izometrică ----------
+// Casa se rotește încet o dată (360°), văzută de sus ca într-un desen izometric (unghi 35°, obiectiv îngust),
+// iar la mijlocul clipului etajele și acoperișul se ridică unul de altul, ca să se vadă ce e înăuntru, apoi se strâng la loc.
+const ISO_GAP = 2.4, ISO_FOV = 22, ISO_ELEV = Math.atan(1 / Math.SQRT2); // 35,26°
+const isoLift = (T) => T < 0.3 ? 0 : T < 0.45 ? ss((T - 0.3) / 0.15) : T < 0.75 ? 1 : T < 0.9 ? 1 - ss((T - 0.75) / 0.15) : 0;
+function isoSet(T, pl) {
+  const k = isoLift(T), n = root.children.length;
+  root.children.forEach((w) => {
+    if (w.userData.isoY === undefined) w.userData.isoY = w.position.y;
+    const i = w.userData.level || 0; w.position.y = w.userData.isoY + i * ISO_GAP * k;
+    if (i === P.levels.length - 1) w.children.forEach((c) => { if (c.userData.roof) { if (c.userData.isoY === undefined) c.userData.isoY = c.position.y; c.position.y = c.userData.isoY + ISO_GAP * 1.15 * k; } });
+  });
+  const lift = (n - 1) * ISO_GAP * k + ISO_GAP * 1.15 * k;
+  const ext = Math.hypot(pl.R, pl.H + lift) * 0.62 + 1.5, dist = ext / Math.tan(ISO_FOV * DEG / 2);
+  const a = pl.aEnd + Math.PI / 4 - T * Math.PI * 2, tgt = new THREE.Vector3(pl.cx, (pl.H + lift) * 0.45, pl.cz);
+  camera.position.set(pl.cx + Math.cos(a) * Math.cos(ISO_ELEV) * dist, tgt.y + Math.sin(ISO_ELEV) * dist, pl.cz + Math.sin(a) * Math.cos(ISO_ELEV) * dist);
+  controls.target.copy(tgt); camera.lookAt(tgt); updateCeiling();
+}
+function isoReset() {
+  root.children.forEach((w) => {
+    if (w.userData.isoY !== undefined) { w.position.y = w.userData.isoY; delete w.userData.isoY; }
+    w.children.forEach((c) => { if (c.userData.isoY !== undefined) { c.position.y = c.userData.isoY; delete c.userData.isoY; } });
+  });
+}
+async function recordTour(seconds, onProgress, W = 1280, H = 720, mode = 'tur') {
+  const iso = mode === 'iso';
   if (!window.MediaRecorder || !renderer.domElement.captureStream) throw new Error(t('Browserul nu poate înregistra video.'));
   const pl = tourPlan(), saved = { pos: camera.position.clone(), tgt: controls.target.clone(), fov: camera.fov, walk };
   if (P.levels.length > 1 && !P.env.allLevels) { P.env.allLevels = true; syncLevelUI(); rebuild3D(); }
   if (P.cur !== 0) setLevel(0);
-  walkAnim = null; camera.fov = 62;
+  walkAnim = null; camera.fov = iso ? ISO_FOV : 62;
   // clipul are mărime fixă (720p sau 1080p), indiferent cât de mare e panoul 3D pe ecran
   const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix();
   const mime = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find((m2) => MediaRecorder.isTypeSupported(m2)) || '';
@@ -3723,13 +3894,15 @@ async function recordTour(seconds, onProgress, W = 1280, H = 720) {
       const f = () => {
         const T = (performance.now() - t0) / (seconds * 1000);
         if (T >= 1 || tourRun.stop) { res(); return; }
-        tourSet(T, pl); renderer.render(scene, camera); onProgress && onProgress(T);
+        if (iso) isoSet(T, pl); else tourSet(T, pl);
+        renderer.render(scene, camera); onProgress && onProgress(T);
         requestAnimationFrame(f);
       };
       f();
     });
   } finally {
     rec.stop(); await stopped; stream.getTracks().forEach((tr) => tr.stop());
+    if (iso) isoReset();
     rendering = false; tourRun = null;
     renderer.setPixelRatio(pr); camera.position.copy(saved.pos); controls.target.copy(saved.tgt); camera.fov = saved.fov; resize3D(); controls.update(); updateCeiling(true); invalidate();
   }
@@ -3780,9 +3953,10 @@ $('#vGo').addEventListener('click', async () => {
   $('#vGo').disabled = true; $('#vRow').hidden = true; $('#mVid').classList.remove('open');
   const bar = $('#vBar'); bar.hidden = false;
   try {
-    const { blob, ext } = await recordTour(sec, (k) => { bar.firstElementChild.style.width = (k * 100).toFixed(1) + '%'; }, vw, vh);
+    const mode = $('#vMode').value;
+    const { blob, ext } = await recordTour(sec, (k) => { bar.firstElementChild.style.width = (k * 100).toFixed(1) + '%'; }, vw, vh, mode);
     const url = URL.createObjectURL(blob);
-    $('#vPlay').src = url; $('#vDl').href = url; $('#vDl').download = fileName('video-tur', ext);
+    $('#vPlay').src = url; $('#vDl').href = url; $('#vDl').download = fileName(mode === 'iso' ? 'anatomie-izometrica' : 'video-tur', ext);
     $('#vRow').hidden = false; $('#vStatus').textContent = `${t('Gata.')} ${(blob.size / 1048576).toFixed(1)} MB`;
   } catch (e) { console.error(e); $('#vStatus').textContent = t('Nu a reușit') + ': ' + e.message; }
   bar.hidden = true; $('#vGo').disabled = false; openModal('#mVid');
@@ -3814,14 +3988,21 @@ const PF_PROMPT = `You are reading a photo of a building floor plan (it may be h
  "imageWidthM": real-world width in meters covered by the FULL width of the image,
  "rooms": [{"name": "room name in Romanian (as written on the plan, or inferred)", "type": "living|kitchen|bedroom|bathroom|wc|hall|office|dining|storage|garage|balcony|other", "x": 0, "y": 0, "w": 0, "d": 0}],
  "doors": [{"x": 0, "y": 0, "w": 0.9, "entrance": false}],
- "windows": [{"x": 0, "y": 0, "w": 1.2}]}
+ "windows": [{"x": 0, "y": 0, "w": 1.2}],
+ "questions": ["short question for every dimension you could not read"]}
 Rules:
 - All numbers in meters. Origin = top-left corner of the image, x to the right, y downwards.
 - Each room is an axis-aligned rectangle: x,y = its top-left corner, w = width (along x), d = depth (along y), measured between wall centre lines.
 - Neighbouring rooms must share exactly the same edge coordinate (no gaps, no overlaps). Split an L-shaped room into two rectangles with the same name.
 - Get the scale from the dimension labels on the plan (convert cm or mm to meters). If there are none, assume an interior door is 0.9 m wide.
 - Door and window x,y = the middle of the opening, exactly on the wall line. Mark the main entrance door with "entrance": true.
-- Round everything to 0.05 m.`;
+- Round everything to 0.05 m.
+- If a dimension you need is missing or unreadable (a wall length, a door width, which way a door opens), do NOT silently invent it: add one short question about it to "questions" (in the language given at the end) and still give your best guess in the JSON. If everything is readable, "questions" is [].
+- When the user's answers to earlier questions are given below, use them and return "questions": [].`;
+const PF_LANG_NAME = { ro: 'Romanian', en: 'English', ru: 'Russian', fr: 'French', de: 'German' };
+const pfLangLine = () => `Language for questions: ${PF_LANG_NAME[document.documentElement.lang] || 'Romanian'}.`;
+// pentru Claude / Kitty: ca în chat, întâi întreabă ce lipsește, apoi dă JSON-ul
+const pfChatPrompt = () => PF_PROMPT + `\n- In this chat: if any dimension is missing or unreadable, FIRST ask me about it and wait for my answer; only then reply with the JSON.\n` + pfLangLine();
 var UNDER = null; // poza de sub plan: { src, x, y, w, on, img }
 function pfStatus(msg) { $('#pfStatus').textContent = msg || ''; }
 function pfLoadUnder() {
@@ -3958,7 +4139,7 @@ function pfBuild(d, photo) {
 }
 $('#btnPlanFoto').addEventListener('click', () => {
   try { $('#pfKey').value = localStorage.getItem(PF_KEY) || ''; $('#pfModel').value = localStorage.getItem(PF_MODEL) || 'gemini-flash-latest'; } catch (e) { }
-  pfStatus(''); openModal('#mPlanFoto');
+  pfStatus(''); $('#pfAsk').hidden = true; openModal('#mPlanFoto');
 });
 $('#pfPick').addEventListener('click', () => $('#pfFile').click());
 $('#pfFile').addEventListener('change', async (e) => {
@@ -3972,25 +4153,54 @@ $('#pfGo').addEventListener('click', async () => {
   const key = $('#pfKey').value.trim(), model = ($('#pfModel').value.trim() || 'gemini-flash-latest').replace(/^models\//, '');
   if (!key) { pfStatus(t('Lipește cheia Gemini sau folosește varianta cu Claude / Kitty de mai jos.')); return; }
   try { localStorage.setItem(PF_KEY, key); localStorage.setItem(PF_MODEL, model); } catch (e) { }
-  $('#pfGo').disabled = true; pfStatus(t('Gemini citește planul… (10–40 de secunde)'));
+  pfQa = [];
+  await pfGemini(key, model);
+});
+// citirea cu Gemini; answers = răspunsurile omului la întrebările de data trecută
+let pfQa = [], pfLast = null;
+async function pfGemini(key, model) {
+  $('#pfGo').disabled = true; $('#pfAskSend').disabled = true; pfStatus(t('Gemini citește planul… (10–40 de secunde)'));
   try {
+    const qa = pfQa.length ? '\nAnswers from the user:\n' + pfQa.map(([q, a]) => `- ${q} → ${a}`).join('\n') : '';
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({ contents: [{ parts: [{ text: PF_PROMPT }, { inline_data: { mime_type: 'image/jpeg', data: pfPhoto.b64 } }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }),
+      body: JSON.stringify({ contents: [{ parts: [{ text: PF_PROMPT + '\n' + pfLangLine() + qa }, { inline_data: { mime_type: 'image/jpeg', data: pfPhoto.b64 } }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
     const text = (((j.candidates || [])[0] || {}).content || {}).parts?.map((p) => p.text || '').join('') || '';
-    pfBuild(pfParse(text), pfPhoto);
+    pfCheck(pfParse(text));
   } catch (err) { pfStatus(t('Nu a reușit') + ': ' + err.message); }
-  $('#pfGo').disabled = false;
+  $('#pfGo').disabled = false; $('#pfAskSend').disabled = false;
+}
+// dacă pe schiță lipsesc dimensiuni, întâi întreabă omul; altfel construiește
+function pfCheck(d) {
+  const qs = (Array.isArray(d.questions) ? d.questions : []).map((q) => String(q).trim()).filter(Boolean).slice(0, 8);
+  pfLast = d;
+  if (!qs.length) { $('#pfAsk').hidden = true; pfBuild(d, pfPhoto); return; }
+  $('#pfAskList').innerHTML = qs.map((q, i) => `<div class="field"><label>${esc(q)}</label><input type="text" data-pfq="${i}" placeholder="${esc(t('Răspunsul tău'))}"></div>`).join('');
+  $('#pfAskList').querySelectorAll('input').forEach((el, i) => { el.dataset.q = qs[i]; });
+  $('#pfAsk').hidden = false; $('#pfAskList').querySelector('input')?.focus();
+  pfStatus(t('Pe schiță lipsesc câteva dimensiuni. Răspunde mai jos sau construiește cu dimensiunile ghicite.'));
+}
+$('#pfAskSend').addEventListener('click', async () => {
+  const ans = [...$('#pfAskList').querySelectorAll('input')].map((el) => [el.dataset.q, el.value.trim()]).filter(([, a]) => a);
+  if (!ans.length) { pfStatus(t('Scrie cel puțin un răspuns.')); return; }
+  const key = $('#pfKey').value.trim(), model = ($('#pfModel').value.trim() || 'gemini-flash-latest').replace(/^models\//, '');
+  if (!key || !pfPhoto) {
+    const txt = ans.map(([q, a]) => `${q} → ${a}`).join('\n');
+    try { await navigator.clipboard.writeText(txt); } catch (e) { }
+    pfStatus(t('Răspunsurile sunt copiate. Trimite-le în Claude sau Kitty și lipește aici noul JSON.')); return;
+  }
+  pfQa = pfQa.concat(ans); await pfGemini(key, model);
 });
+$('#pfAskBuild').addEventListener('click', () => { if (!pfLast) return; $('#pfAsk').hidden = true; pfBuild(pfLast, pfPhoto); });
 $('#pfCopy').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(PF_PROMPT); pfStatus(t('Instrucțiunea e copiată. Trimite-o în Claude sau Kitty împreună cu poza planului.')); }
-  catch (e) { $('#pfJson').value = PF_PROMPT; $('#pfJson').select(); pfStatus(t('Copiază textul din căsuță.')); }
+  try { await navigator.clipboard.writeText(pfChatPrompt()); pfStatus(t('Instrucțiunea e copiată. Trimite-o în Claude sau Kitty împreună cu poza planului.')); }
+  catch (e) { $('#pfJson').value = pfChatPrompt(); $('#pfJson').select(); pfStatus(t('Copiază textul din căsuță.')); }
 });
 $('#pfBuild').addEventListener('click', () => {
-  try { pfBuild(pfParse($('#pfJson').value), pfPhoto); } catch (err) { pfStatus(t('Nu pot construi') + ': ' + err.message); }
+  try { pfQa = []; pfCheck(pfParse($('#pfJson').value)); } catch (err) { pfStatus(t('Nu pot construi') + ': ' + err.message); }
 });
 $('#pfUnder').addEventListener('click', () => {
   if (!pfPhoto) { pfStatus(t('Alege întâi poza planului.')); return; }
@@ -4433,8 +4643,8 @@ loop();
 
 // Interfață pentru automatizare și teste (capturi pentru galerie)
 window.planora = {
-  get project() { return P; }, costData, scene, loadTemplate, setCam, renderPhoto, renderPanorama, recordTour, tourPlan, tourSet, setLevel, addLevel, setWalk, get walk() { return walk; },
+  get project() { return P; }, costData, scene, loadTemplate, setCam, renderPhoto, renderPanorama, recordTour, tourPlan, tourSet, isoSet, isoReset, setLevel, addLevel, setWalk, get walk() { return walk; },
   setEnv(o) { Object.assign(P.env, o); rebuild3D(); applyEnv(); renderProps(); },
-  instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, setInst, separaBucataria, comanda: (text) => runVoice(text), aplica: (acts) => applyVoice(acts), select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
+  instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, sectoareUsi: () => INST.swingSectors(P.levels[P.cur]), incape: (id) => { const it = P.levels[P.cur].items.find((x) => x.id === id); return it ? INST.fitCheck(P.levels[P.cur], it) : null; }, setInst, separaBucataria, comanda: (text) => runVoice(text), aplica: (acts) => applyVoice(acts), select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
   camera, controls, presentationBoard, plan3D, frontView, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
 };
