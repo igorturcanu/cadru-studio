@@ -1,0 +1,29 @@
+# Robotul care caută chei, parole și tokenuri scăpate în cod (gitleaks, gratuit).
+# Rulează la fiecare pull request și la fiecare schimbare pe main. Dacă găsește ceva, testul se face roșu.
+# Valorile găsite NU apar în jurnal (--redact): se vede doar fișierul și rândul.
+name: Verifică chei scăpate
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Descarcă gitleaks (versiune fixă, verificată cu sha256)
+        run: |
+          curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar xzf gitleaks.tgz gitleaks
+      - name: Caută chei în tot istoricul
+        run: ./gitleaks git . --redact --no-banner --config .gitleaks.toml

@@ -1,0 +1,9 @@
+# Setările robotului care caută chei (gitleaks). Pornește de la regulile lui standard.
+[extend]
+useDefault = true
+
+# Alarme false: numele sub care Planora își ține proiectele în browser (localStorage), nu sunt chei.
+[[allowlists]]
+description = "Nume de salvări localStorage din Planora"
+regexTarget = "match"
+regexes = ['''(STORE|LIST)_KEY = 'planora-proiec''']

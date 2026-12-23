@@ -16,6 +16,11 @@ Repo-ul are două aplicații web statice, publicate pe GitHub Pages:
 - Te uiți la capturile din `test-out/` pentru schimbările vizuale.
 - Actualizezi `randare-3d/README.md` când adaugi o funcție.
 
+## Securitate (la fiecare PR, Planora și Cadru)
+- Agentul de verificare de dinainte de Merge rulează și subagentul `verificator-securitate` (`.claude/agents/`): lista OWASP adaptată. Orice problemă CRITICĂ sau MARE se repară înainte de Merge.
+- Robotul `.github/workflows/verifica-chei.yml` (gitleaks) caută chei scăpate la fiecare PR; alarmele false se trec în `.gitleaks.toml`.
+- Poarta `.claude/hooks/poarta.py` oprește comenzile care șterg ireversibil (rm -rf larg, push forțat sau pe main, reset --hard, ștergeri de Release-uri). Dacă te oprește, ceri acordul lui Igor sau alegi o cale sigură.
+
 ## Unde e codul Planora
 - `js/editor.js`: planul 2D, scena 3D, panourile, salvarea proiectului (`P.levels[i]` = walls, openings, rooms, items…).
 - `js/catalog.js` + `js/furniture*.js`: obiectele și modelele lor. `js/openings.js`: uși și ferestre. `js/layouts.js`: bucătării, băi, dormitoare.
