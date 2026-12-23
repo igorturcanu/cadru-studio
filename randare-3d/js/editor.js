@@ -1046,14 +1046,14 @@ function commit() {
   history = history.slice(0, hIndex + 1); history.push(s);
   if (history.length > 120) history.shift();
   hIndex = history.length - 1;
-  lsOk(lsSet(STORE_KEY, s));
+  if (!lsSet(STORE_KEY, s)) lsOk(false);
   scheduleStore();
   updateUndo();
 }
 function restore(s) { P = normalize(JSON.parse(s)); sel = null; refreshAll(); }
 function undo() { if (hIndex > 0) { hIndex--; restore(history[hIndex]); updateUndo(); saveLocal(); } }
 function redo() { if (hIndex < history.length - 1) { hIndex++; restore(history[hIndex]); updateUndo(); saveLocal(); } }
-function saveLocal() { lsOk(lsSet(STORE_KEY, snapshot())); }
+function saveLocal() { if (!lsSet(STORE_KEY, snapshot())) lsOk(false); }
 function updateUndo() { $('#undo').disabled = hIndex <= 0; $('#redo').disabled = hIndex >= history.length - 1; }
 
 function changed(rebuild = true) {
@@ -2611,7 +2611,7 @@ function loop() {
   if (controls.update()) invalidate();
   if (instGroups.length && instState().flow) { const dt = Math.min(0.05, (now - (loop.t || now)) / 1000); for (const g of instGroups) INST.animate(g, dt); if (instGroups.some((g) => g.userData.anim.length)) invalidate(); }
   loop.t = now;
-  if (P.env.hq && !PP && !ppLoading) loadPP().catch(() => { P.env.hq = false; });
+  if (P.env.hq && !PP && !ppLoading) loadPP().catch(() => { P.env.hq = false; $('#hqBtn').classList.remove('on'); });
   const wantAO = P.env.hq && PP && !aoDone && now - lastChange > 160;
   if (!dirty && !wantAO && now - lastDraw < 2000) return;
   if (host3.offsetWidth <= 2) return;
@@ -4308,7 +4308,8 @@ function storeProject(withThumb) {
   clearTimeout(storeT);
   if (!P.levels.some((L) => L.walls.length || L.items.length) && !P.id) return;
   if (!P.id) P.id = uid('p');
-  lsOk(lsSet(PKEY(P.id), snapshot()) && lsSet(STORE_KEY, snapshot()));
+  const okP = lsSet(PKEY(P.id), snapshot()), okS = lsSet(STORE_KEY, snapshot());
+  lsOk(okP && okS);
   const list = projList(), old = list.find((x) => x.id === P.id);
   const entry = { id: P.id, name: P.name, updated: Date.now(), area: allRooms().reduce((a, r) => a + polyArea(r.pts), 0), thumb: (withThumb && thumb3D()) || (old && old.thumb) || null };
   const next = [entry, ...list.filter((x) => x.id !== P.id)];
@@ -4338,7 +4339,8 @@ $('#pjList').addEventListener('click', (e) => {
   if (b.dataset.open) { if (b.dataset.open !== P.id) openProject(b.dataset.open); return; }
   if (b.dataset.dup) {
     const raw = lsGet(PKEY(b.dataset.dup)); if (!raw) return;
-    let d; try { d = JSON.parse(raw); } catch (e) { toast(t('Proiectul e deteriorat și nu se poate deschide.')); return; }
+    let d; try { d = JSON.parse(raw); } catch (e) { d = null; }
+    if (!d || typeof d !== 'object') { toast(t('Proiectul e deteriorat și nu se poate deschide.')); return; }
     const id = uid('p'), src = projList().find((x) => x.id === b.dataset.dup) || {};
     d.id = id; d.name = (d.name || t('Proiect')) + ' · ' + t('Copie');
     lsSet(PKEY(id), JSON.stringify(d));
@@ -4648,7 +4650,7 @@ try { saved = localStorage.getItem(STORE_KEY); } catch (e) { }
 if (saved && !projList().length) { try { const d = JSON.parse(saved); if (!d.id) { d.id = uid('p'); saved = JSON.stringify(d); } lsSet(PKEY(d.id), saved); lsSet(LIST_KEY, JSON.stringify([{ id: d.id, name: d.name, updated: Date.now(), area: 0, thumb: null }])); } catch (e) { } }
 const qp = new URLSearchParams(location.search).get('sablon');
 if (qp) loadTemplate(qp);
-else if (saved) { try { P = normalize(JSON.parse(saved)); refreshAll(); setTimeout(() => { zoomFit(); setCam('persp'); }, 0); commit(); } catch (e) { console.error(e); lsSet('planora-backup-stricat', saved); loadTemplate('apartament'); toast(t('Proiectul salvat nu s-a putut citi; o copie e păstrată. Verifică „Proiectele mele”.'), 9000); } }
+else if (saved) { try { P = normalize(JSON.parse(saved)); refreshAll(); setTimeout(() => { zoomFit(); setCam('persp'); }, 0); commit(); } catch (e) { console.error(e); const kept = lsSet('planora-backup-stricat', saved); loadTemplate('apartament'); toast(kept ? t('Proiectul salvat nu s-a putut citi; o copie e păstrată în browser. Am deschis un șablon.') : t('Proiectul salvat nu s-a putut citi și nici copia nu a încăput în memorie. Am deschis un șablon.'), 9000); } }
 else loadTemplate('apartament');
 setTimeout(() => { resize2D(); resize3D(); zoomFit(); }, 0);
 loop();
