@@ -16,14 +16,17 @@ REGULI = [
      "rm -r pe o țintă largă (/, ~, ., *, .git)"),
     (r"\bgit\s+push\b[^;&|]*(\s--force(?!-with-lease)\b|\s-f\b|\s\+\S)",
      "git push forțat (rescrie istoria pe GitHub); --force-with-lease e permis"),
-    (r"\bgit\s+push\b[^;&|]*\s(origin\s+)?(main|master)\b(?!\S)",
+    (r"\bgit\s+push\b[^;&|]*[\s:/+](main|master)(?![\w/.-])",
      "git push direct pe main (regula: doar prin pull request)"),
-    (r"\bgit\s+push\b[^;&|]*\s--delete\b|\bgit\s+push\s+\S+\s+:\S",
-     "ștergerea unei ramuri de pe GitHub"),
-    (r"\bgit\s+reset\s+--hard\b", "git reset --hard (pierde schimbările nesalvate)"),
-    (r"\bgit\s+clean\s+-[a-zA-Z]*f", "git clean -f (șterge fișierele nesalvate)"),
+    (r"\bgit\s+push\b[^;&|]*\s(--delete|-d|--mirror)\b|\bgit\s+push\s+\S+\s+:\S",
+     "ștergerea unei ramuri de pe GitHub sau push --mirror"),
+    (r"\bgit\s+(-C\s+\S+\s+)?reset\s+--hard\b", "git reset --hard (pierde schimbările nesalvate)"),
+    (r"\bgit\s+(-C\s+\S+\s+)?clean\s+-[a-zA-Z]*f", "git clean -f (șterge fișierele nesalvate)"),
     (r"\bgit\s+checkout\s+(-f\b|--force\b|--\s+\.(\s|$))", "git checkout forțat (pierde schimbările)"),
-    (r"\bgit\s+branch\s+-D\b", "git branch -D (șterge o ramură nesalvată)"),
+    (r"\bgit\s+branch\s+(-D\b|--delete\s+--force\b|--force\s+--delete\b)", "git branch -D (șterge o ramură nesalvată)"),
+    (r"\bgit\s+restore\s+(?![^;&|]*--staged)", "git restore (pierde schimbările nesalvate)"),
+    (r"\bgit\s+stash\s+(drop|clear)\b", "git stash drop/clear (pierde schimbări puse deoparte)"),
+    (r"\bxargs\s+(-\S+\s+)*rm\b", "xargs rm (șterge multe fișiere deodată)"),
     (r"\bfind\b[^;&|]*\s(-delete\b|-exec\s+rm\b)", "find care șterge fișiere"),
     (r"\bgh\s+release\s+delete\b|\bgh\s+api\b[^;&|]*(-X|--method)\s*DELETE\b[^;&|]*releases",
      "ștergerea unui Release de pe GitHub (Releases nu se ating)"),
@@ -32,7 +35,19 @@ REGULI = [
 ]
 
 
+def curata(comanda: str) -> str:
+    """Scoate textul dintre ghilimele și corpul heredoc-urilor (mesaje de commit, texte de PR),
+    ca să nu blocăm o comandă doar pentru că *vorbește* despre git push sau rm -rf."""
+    c = re.sub(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\s*(\n|$)", " ", comanda, flags=re.S)
+    c = re.sub(r"'[^']*'", "''", c)
+    c = re.sub(r'"(?:\\.|[^"\\])*"', '""', c)
+    return c
+
+
 def verifica(comanda: str):
+    if re.search(r"\brm\s+-[a-zA-Z]*[rR][^;&|]*[\"']?\$\{?HOME\}?/?\*?[\"']?(\s|$|;|&|\|)", comanda):
+        return "rm -r pe tot dosarul personal ($HOME)"
+    comanda = curata(comanda)
     for tipar, motiv in REGULI:
         if re.search(tipar, comanda):
             return motiv
@@ -42,9 +57,11 @@ def verifica(comanda: str):
 def main():
     try:
         date = json.load(sys.stdin)
+        comanda = date["tool_input"]["command"]
+        if not isinstance(comanda, str):
+            return 0
     except Exception:
         return 0  # fără date citibile nu blocăm nimic
-    comanda = (date.get("tool_input") or {}).get("command") or ""
     motiv = verifica(comanda)
     if motiv:
         print(

@@ -17,9 +17,18 @@ Repo-ul are două aplicații web statice, publicate pe GitHub Pages:
 - Actualizezi `randare-3d/README.md` când adaugi o funcție.
 
 ## Securitate (la fiecare PR, Planora și Cadru)
-- Agentul de verificare de dinainte de Merge rulează și subagentul `verificator-securitate` (`.claude/agents/`): lista OWASP adaptată. Orice problemă CRITICĂ sau MARE se repară înainte de Merge.
+- Înainte de Merge, subagentul `recenzent-cod` (verificatorul separat) verifică PR-ul și cheamă `verificator-securitate` (lista OWASP adaptată). Orice problemă CRITICĂ sau MARE se repară înainte de Merge.
 - Robotul `.github/workflows/verifica-chei.yml` (gitleaks) caută chei scăpate la fiecare PR; alarmele false se trec în `.gitleaks.toml`.
-- Poarta `.claude/hooks/poarta.py` oprește comenzile care șterg ireversibil (rm -rf larg, push forțat sau pe main, reset --hard, ștergeri de Release-uri). Dacă te oprește, ceri acordul lui Igor sau alegi o cale sigură.
+- Poarta `.claude/hooks/poarta.py` oprește comenzile care șterg ireversibil (rm -rf larg, push forțat sau pe main, reset --hard, ștergeri de Release-uri). Dacă te oprește, ceri acordul lui Igor sau alegi o cale sigură. Testele ei: `python3 .claude/hooks/test_poarta.py`.
+
+## Agenții (în `.claude/agents/`, în română)
+- `planificator`: planul înainte de cod (pași, fișiere, „gata înseamnă”, riscuri).
+- `tester`: test întâi, apoi cod; măsoară acoperirea codului schimbat (țintă 80%).
+- `recenzent-cod`: verificatorul separat de dinainte de Merge; dă „Se poate da Merge: DA/NU”.
+- `verificator-securitate`: lista OWASP adaptată.
+- `reparator-erori`: repară cu cea mai mică schimbare când un test sau un robot GitHub e roșu.
+- `tester-browser`: încearcă pagina ca un om, pe telefon și pe calculator, cu capturi.
+- `curatator-documentatie`: scoate codul nefolosit și ține la zi README-ul și ghidurile.
 
 ## Unde e codul Planora
 - `js/editor.js`: planul 2D, scena 3D, panourile, salvarea proiectului (`P.levels[i]` = walls, openings, rooms, items…).

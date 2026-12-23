@@ -27,3 +27,5 @@ jobs:
           tar xzf gitleaks.tgz gitleaks
       - name: Caută chei în tot istoricul
         run: ./gitleaks git . --redact --no-banner --config .gitleaks.toml
+      - name: Testele porții pentru comenzi periculoase
+        run: python3 .claude/hooks/test_poarta.py
