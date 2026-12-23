@@ -19,6 +19,7 @@ BLOCATE = [
     'rm -rf "/"', "rm -rf '/'", 'rm -rf "."', "rm -f -r /", "rm -rf ./.git", "git -C x push --force",
     "git -C . push origin main", "git push origin 'main'", 'git push origin "HEAD:main"', "git checkout .",
     "git switch -f main", "cd x && rm -rf .", "echo ok; git reset --hard",
+    'git commit -m "it\'s ok" && git push origin main && echo \'a b\'', "git -c x=y push origin main",
     "gh release delete v1", "gh api -X DELETE repos/a/b/releases/5", "gh repo delete a/b",
 ]
 PERMISE = [
@@ -35,7 +36,7 @@ PERMISE = [
     'echo "git reset --hard"', "git push -u origin claude/x\ngh pr create --base main --fill",
     "git push origin claude/x\ngit checkout main", "git push -u origin claude/x\ngit diff -d",
     'git commit -m "nu mai rulăm rm -rf $HOME din greșeală"', "git checkout -B claude/x origin/main",
-    "cd x && rm -rf build", "rm -rf test-out && node randare-3d/tools/test-editor.mjs",
+    "cd x && rm -rf build", "cat > a.md <<'END-X'\nrm -rf /\nEND-X", "rm -rf test-out && node randare-3d/tools/test-editor.mjs",
     'git commit -m "$(cat <<\'EOF\'\nfix: git push --force interzis\nEOF\n)"', "cat > a.md <<EOF\ngit reset --hard\nEOF",
 ]
 RAU = ["null", "[]", '{"tool_input":"x"}', '{"tool_input":{"command":5}}', "nu e json"]

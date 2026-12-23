@@ -10,7 +10,7 @@ import json
 import re
 import sys
 
-GIT = r"\bgit\s+(-C\s+\S+\s+)?"
+GIT = r"\bgit\s+((-C|-c)\s+\S+\s+)*"
 RM_R = r"\brm\s+(-\S+\s+)*(-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)\s+(-\S+\s+)*"
 
 # (tipar, motiv, larg): larg=True → „cere acordul lui Igor”; altfel → „folosește o țintă precisă”.
@@ -44,9 +44,8 @@ def curata(comanda: str) -> str:
     2) scoate corpul heredoc-urilor și textele lungi dintre ghilimele (mesaje de commit, texte de PR),
     ca să nu blocăm o comandă doar pentru că *vorbește* despre git push sau rm -rf."""
     c = re.sub(r"(['\"])([^\s'\"]*)\1", r"\2", comanda)
-    c = re.sub(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\s*(\n|$)", "\n", c, flags=re.S)
-    c = re.sub(r"'[^']*'", "''", c)
-    c = re.sub(r'"(?:\\.|[^"\\])*"', '""', c)
+    c = re.sub(r"<<-?\s*(['\"]?)([\w-]+)\1[^\n]*\n.*?\n\s*\2\s*(\n|$)", "\n", c, flags=re.S)
+    c = re.sub(r"'[^']*'|\"(?:\\.|[^\"\\])*\"", lambda m: m.group(0)[0] * 2, c)
     return c
 
 
