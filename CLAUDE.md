@@ -26,4 +26,4 @@ Repo-ul are două aplicații web statice, publicate pe GitHub Pages:
 ## Linkuri trimise lui Igor
 - Înainte să-i dai lui Igor un link (clip, Short, miniatură, texte), verifică-l: `python3 tools/verifica_linkuri.py URL`. Dacă nu se deschide, nu-l trimite; repară-l întâi.
 - Robotul `.github/workflows/verifica-linkuri.yml` verifică zilnic linkurile din `videos.json` și `shorts.json` și deschide issue-ul „🔗 Linkuri care nu se deschid” când ceva nu merge.
-- gofile.io mută fișierele în „cold storage” (cere abonament) după câteva zile: clipurile mari au mereu și o copie de rezervă în GitHub Releases, pe bucăți.
+- gofile.io se verifică doar într-un browser adevărat (robotul folosește Chromium): API-ul gofile răspunde fals „notPremium”. Clipurile mari au și o copie de rezervă în GitHub Releases, pe bucăți.

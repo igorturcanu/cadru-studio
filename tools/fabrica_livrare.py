@@ -149,8 +149,8 @@ def main():
     if video.stat().st_size > MAX_RELEASE:
         fisiere.remove(str(video))
         legatura = urca_gofile(video)
-        # gofile mută fișierele în „cold storage” (cere abonament) după câteva zile: punem mereu și o copie
-        # pe GitHub, în bucăți redabile sub 2 GiB, ca clipul să nu se piardă niciodată (Claude le poate lipi la loc).
+        # gofile poate șterge fișierele nedescărcate o vreme: punem și o copie pe GitHub, în bucăți redabile
+        # sub 2 GiB, ca clipul să nu se piardă niciodată (Claude le poate lipi la loc).
         loc = shutil.disk_usage(video.parent).free
         if not legatura or loc > video.stat().st_size * 1.15:
             parti = parti_redabile(video, r["durata"])
@@ -160,7 +160,7 @@ def main():
         if legatura and parti:
             descarcare, unde = legatura, "gofile"
             note += (f"\n\n⬇️ Clipul întreg ({gb(video.stat().st_size)}) e pe gofile: {legatura}"
-                     f"\n\n🛟 Copie de rezervă aici, în {len(parti)} bucăți (dacă gofile cere abonament).")
+                     f"\n\n🛟 Copie de rezervă aici, în {len(parti)} bucăți (dacă gofile nu merge).")
         elif legatura:
             descarcare, unde = legatura, "gofile"
             note += f"\n\n⬇️ Clipul întreg ({gb(video.stat().st_size)}) e pe gofile: {legatura}"

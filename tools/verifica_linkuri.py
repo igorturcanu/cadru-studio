@@ -4,8 +4,7 @@ verifica_linkuri.py - robotul care verifică dacă linkurile clipurilor se desch
 
 Citește videos.json și shorts.json (plus linkuri date pe linia de comandă) și încearcă fiecare link:
 - GitHub Releases / site: cere primul KB din fișier (trebuie să vină 200/206);
-- gofile.io: întreabă API-ul gofile dacă dosarul există și dacă se poate descărca fără cont plătit
-  (gofile mută fișierele nedescărcate o vreme în „cold storage” și atunci cere abonament).
+- gofile.io: deschide pagina într-un Chromium adevărat și apasă Download (ca pe telefon).
 
   python3 tools/verifica_linkuri.py --zile 14 --raport raport-linkuri.md [URL ...]
 
@@ -24,7 +23,6 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 UA = {"User-Agent": "Mozilla/5.0 (cadru-studio verifica-linkuri)"}
 SITE = "https://igorturcanu.github.io/cadru-studio/"
-_gofile = {}
 
 
 def cere(url, metoda="GET", date_=None, antet=None, primii=1024, timp=40):
@@ -41,57 +39,41 @@ def cere(url, metoda="GET", date_=None, antet=None, primii=1024, timp=40):
         return 0, str(e).encode()
 
 
-def gofile_acces():
-    """Un cont de vizitator gofile (gratuit, fără date) + codul „wt” cerut de site, ca un browser."""
-    if not _gofile:
-        st, b = cere("https://api.gofile.io/accounts", "POST", b"", primii=0)
-        try:
-            _gofile["token"] = json.loads(b)["data"]["token"]
-        except Exception:
-            _gofile["token"] = ""
-        wt = "4fd6sg89d7s6"
-        for js in ("https://gofile.io/dist/js/config.js", "https://gofile.io/dist/js/global.js"):
-            st, b = cere(js, primii=0)
-            m = re.search(rb'wt["\']?\s*[:=]\s*["\']([0-9a-zA-Z]{8,})', b or b"")
-            if m:
-                wt = m.group(1).decode()
-                break
-        _gofile["wt"] = wt
-    return _gofile
+_browser = {}
 
 
 def verifica_gofile(url):
-    cod = url.rstrip("/").split("/")[-1]
-    g = gofile_acces()
-    for pauza in (3, 10, 25):          # gofile limitează întrebările rapide („rateLimit”): așteptăm și mai încercăm
-        time.sleep(pauza)
-        st, b = cere(f"https://api.gofile.io/contents/{cod}?wt={g['wt']}&cache=true", primii=0,
-                     antet={"Authorization": f"Bearer {g['token']}", "X-Website-Token": g["wt"]})
-        try:
-            d = json.loads(b)
-        except Exception:
-            return False, f"gofile nu răspunde ({st})"
-        if "rateLimit" not in d.get("status", ""):
-            break
-    s = d.get("status", "")
-    if s == "ok":
-        fis = [c for c in (d.get("data", {}).get("children") or {}).values() if c.get("type") == "file"]
-        if not fis:
-            return False, "dosarul gofile e gol (fișierul a fost șters)"
-        f = fis[0]
-        mb = int(f.get("size", 0)) / 1e9
-        if f.get("link"):
-            st2, _ = cere(f["link"], antet={"Cookie": f"accountToken={g['token']}"})
-            if st2 not in (200, 206):
-                return False, f"pagina gofile există, dar fișierul nu se descarcă ({st2})"
-        return True, f"gofile: {f.get('name', '?')} ({mb:.1f} GB)"
-    if "rateLimit" in s:
-        return None, "gofile nu lasă acum verificarea (prea multe întrebări); mai încerc mâine"
-    if "notPremium" in s:
-        return False, "gofile cere abonament plătit (fișierul a fost mutat în „cold storage”)"
-    if "notFound" in s or "notExist" in s:
-        return False, "gofile: fișierul nu mai există (șters)"
-    return False, f"gofile: {s or st}"
+    """gofile se verifică într-un Chromium adevărat (ca pe telefonul lui Igor): deschidem pagina și apăsăm Download.
+    API-ul gofile răspunde greșit („notPremium”) la vizitatori, de aceea nu ne bazăm pe el."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return None, "neverificat (lipsește playwright: pip install playwright && python -m playwright install chromium)"
+    if "pg" not in _browser:
+        _browser["p"] = sync_playwright().start()
+        b = _browser["p"].chromium.launch()
+        _browser["pg"] = b.new_context(accept_downloads=True, user_agent=(
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36")).new_page()
+    pg = _browser["pg"]
+    try:
+        pg.goto(url, wait_until="networkidle", timeout=60000)
+        pg.wait_for_timeout(4000)
+        txt = pg.inner_text("body")
+    except Exception as e:
+        return False, f"pagina gofile nu se deschide ({str(e)[:80]})"
+    nume = next((l.strip() for l in txt.splitlines() if l.strip().lower().endswith((".mp4", ".mov", ".zip"))), "")
+    if not nume:
+        low = txt.lower()
+        if "premium" in low and "download" not in low:
+            return False, "gofile cere abonament plătit"
+        return False, "pe pagina gofile nu mai e niciun fișier (șters)"
+    try:
+        with pg.expect_download(timeout=30000) as d:
+            pg.get_by_text("Download", exact=True).first.click()
+        d.value.cancel()
+        return True, f"gofile: {nume}, descărcarea pornește"
+    except Exception:
+        return False, f"gofile: {nume} apare, dar descărcarea nu pornește"
 
 
 def verifica(url):
