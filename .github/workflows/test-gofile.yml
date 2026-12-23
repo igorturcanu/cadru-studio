@@ -9,4 +9,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q playwright && python -m playwright install --with-deps chromium > /dev/null
-      - run: python tools/gofile_browser.py https://gofile.io/d/C78UCc7z https://gofile.io/d/CjgprINS https://gofile.io/d/hu3IjySu
+      - run: python tools/gofile_browser.py https://gofile.io/d/C78UCc7z https://gofile.io/d/CjgprINS https://gofile.io/d/hu3IjySu https://gofile.io/d/KY1wNPHl https://gofile.io/d/3X0Mq3Qs
