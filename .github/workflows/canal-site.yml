@@ -14,23 +14,31 @@ on:
       - ".github/workflows/canal-site.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  actualizeaza:
+  teste:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Testele filtrelor
         run: python3 tools/canal_site.py --test
+
+  actualizeaza:
+    needs: teste
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
       - name: Ia videoclipurile și comentariile
-        if: github.event_name != 'pull_request'
         env:
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
         run: python3 tools/canal_site.py
       - name: Salvează
-        if: github.event_name != 'pull_request'
         run: |
           git config user.name "robot-canal"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

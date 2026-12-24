@@ -46,7 +46,7 @@ POZITIVE = re.compile(
     r"hermos\w*|gracias|precios\w*|schön|schon|danke|merci|magnifique|bellissim\w*|grazie)\b",
     re.I)
 NEGATIVE = re.compile(
-    r"\b(lag\w*|bad|hate|boring|annoy\w*|worst|ads|reclam\w*|urât|urat|prost\w*|"
+    r"\b(lag(gy|ging|s)?|bad|hate|boring|annoy\w*|worst|ads|reclam\w*|urât|urat|prost\w*|"
     r"stutter\w*|glitch\w*|loud|noise|fake|scam)\b", re.I)
 RECLAMA = re.compile(r"https?://|www\.|\.com\b|subscrib\w* (to )?(me|my)|sub4sub|my channel|"
                      r"check (out )?my|thanks for (the )?subscri|canalul meu|abonează-te la mine", re.I)
@@ -110,9 +110,9 @@ def comentarii_pentru(video, ascunse):
         s = it["snippet"]["topLevelComment"]["snippet"]
         cid = it["snippet"]["topLevelComment"]["id"]
         autor_id = (s.get("authorChannelId") or {}).get("value", "")
-        if cid in ascunse or not e_comentariu_bun(s.get("textOriginal", ""), autor_id):
+        if cid in ascunse or not e_comentariu_bun(s.get("textOriginal") or s.get("textDisplay", ""), autor_id):
             continue
-        bune.append({"id": cid, "text": s["textOriginal"].strip(),
+        bune.append({"id": cid, "text": (s.get("textOriginal") or s.get("textDisplay", "")).strip(),
                      "autor": s.get("authorDisplayName", ""),
                      "data": s.get("publishedAt", "")[:10],
                      "video": video["id"], "video_titlu": video["titlu"],
@@ -178,6 +178,7 @@ def test():
         assert e_comentariu_bun(t), t
     for t, a in rele:
         assert not e_comentariu_bun(t, a), t
+    assert e_comentariu_bun("The lagoon looks so calm and beautiful")
     assert not e_video_potrivit("Winter Wonderland 🎄 Relaxing Christmas Piano Music")
     assert e_video_potrivit("Autumn Forest Stream & Soft Piano • 3 Hours 4K")
     rss = b"""<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015"

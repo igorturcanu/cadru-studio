@@ -10,6 +10,7 @@
 <meta property="og:image" content="https://igorturcanu.github.io/cadru-studio/canal/avatar.jpg">
 <meta property="og:type" content="website">
 <link rel="icon" href="avatar.jpg">
+<link rel="canonical" href="https://igorturcanu.github.io/cadru-studio/canal/">
 <style>
 :root{--bg:#0b1220;--card:#131c2e;--line:#22304a;--txt:#e8eef8;--mut:#9fb0c9;--gold:#e8c26a;--red:#e5484d}
 *{box-sizing:border-box}
@@ -173,7 +174,7 @@ function render() {
   if (D.comentarii.length) {
     q.innerHTML = '<div class="quotes">' + D.comentarii.map(c => `
       <blockquote class="q"><p>“${esc(c.text)}”</p>
-      <footer>${esc(c.autor)} · <a target="_blank" rel="noopener" href="${esc(c.link)}">${esc(c.video_titlu)}</a></footer></blockquote>`).join("") + "</div>";
+      <footer>${esc(c.autor)} · <a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${encodeURIComponent(c.video)}&amp;lc=${encodeURIComponent(c.id)}">${esc(c.video_titlu)}</a></footer></blockquote>`).join("") + "</div>";
   } else {
     q.innerHTML = `<div class="empty">${tr("empty")}</div>`;
     const first = D.videoclipuri[0];
@@ -212,7 +213,8 @@ function setTimer(min) {
 
 window.onYouTubeIframeAPIReady = () => {
   player = new YT.Player("yt", {host: "https://www.youtube-nocookie.com", videoId: current || undefined,
-    playerVars: {rel: 0, playsinline: 1, modestbranding: 1}});
+    playerVars: {rel: 0, playsinline: 1, modestbranding: 1},
+    events: {onReady: () => { player.setVolume(100); if (end) player.playVideo(); }}});
 };
 
 document.addEventListener("click", e => {
@@ -230,6 +232,8 @@ fetch("date.json", {cache: "no-cache"})
   .then(r => { if (!r.ok) throw new Error("date.json " + r.status); return r.json(); })
   .then(d => {
     D = Object.assign(D, d);
+    D.videoclipuri = Array.isArray(D.videoclipuri) ? D.videoclipuri : [];
+    D.comentarii = Array.isArray(D.comentarii) ? D.comentarii : [];
     const longOnes = D.videoclipuri.filter(v => /3 hours/i.test(v.titlu));
     current = (longOnes[0] || D.videoclipuri[0] || {}).id || null;
     if (player && player.cueVideoById && current) player.cueVideoById(current);
