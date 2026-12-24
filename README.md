@@ -121,6 +121,12 @@ aplicația îți propune să ștergi cele mai vechi filmări, în afară de cele
 mai departe prin WhatsApp, e-mail etc. Se poate instala pe ecranul principal (Chrome → „Adaugă pe ecranul de pornire”).
 Atenție: dacă ștergi datele site-ului din Chrome, se șterg și filmările.
 
+## Site-ul canalului (canal/)
+Pagina publică a canalului „Sounds and Dreamscapes”: https://igorturcanu.github.io/cadru-studio/canal/
+- Un singur buton mare de abonare, playerul de somn cu temporizator (muzica se stinge singură în ultimul minut), videoclipurile pe nevoi (somn, studiu, meditație, apă, 3 ore), engleză/română.
+- „Ce spun ascultătorii”: doar comentarii **reale** de pe YouTube, alese de robot (fără linkuri, reclame sau critici, nu ale canalului). Nimic inventat. Un comentariu nedorit se ascunde punând id-ul lui în `canal/ascunse.txt`.
+- Robotul `tools/canal_site.py` (workflow „Site canal”, lunea) ia videoclipurile noi din RSS (fără cheie). Pentru comentarii și abonați are nevoie de secretul `YT_API_KEY` (cheie gratuită YouTube Data API v3). Fără material de sărbători.
+
 ## Pași următori
 
 - Server mic pentru import din linkuri care nu permit descărcarea directă
