@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sounds and Dreamscapes · Calm Music for Sleep, Study &amp; Stress Relief</title>
+<meta name="description" content="Gentle piano and nature sounds for deep sleep, study and stress relief. 3-hour relaxing videos with a free sleep timer that fades the music out for you.">
+<meta property="og:title" content="Sounds and Dreamscapes · Calm Music for Sleep">
+<meta property="og:description" content="Gentle piano and nature sounds, with a free sleep timer.">
+<meta property="og:image" content="https://igorturcanu.github.io/cadru-studio/canal/avatar.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" href="avatar.jpg">
+<style>
+:root{--bg:#0b1220;--card:#131c2e;--line:#22304a;--txt:#e8eef8;--mut:#9fb0c9;--gold:#e8c26a;--red:#e5484d}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);line-height:1.5}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 18px}
+header{display:flex;align-items:center;gap:12px;padding:14px 0}
+header img{width:44px;height:44px;border-radius:50%}
+header b{font-size:1.05rem}
+header .sp{flex:1}
+.lang{background:none;border:1px solid var(--line);color:var(--mut);border-radius:20px;padding:5px 12px;cursor:pointer;font:inherit}
+.hero{text-align:center;padding:36px 0 26px}
+.hero h1{font-size:clamp(1.7rem,4.5vw,2.7rem);margin:0 0 10px;line-height:1.15}
+.hero p{color:var(--mut);max-width:620px;margin:0 auto 22px;font-size:1.08rem}
+.sub{display:inline-block;background:var(--red);color:#fff;text-decoration:none;font-weight:700;font-size:1.1rem;padding:14px 30px;border-radius:999px}
+.sub:hover{filter:brightness(1.1)}
+.stats{margin-top:14px;color:var(--mut);font-size:.95rem}
+section{padding:26px 0}
+h2{font-size:1.35rem;margin:0 0 14px}
+.player{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.frame{position:relative;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden}
+.frame>div,.frame iframe{position:absolute;inset:0;width:100%;height:100%}
+.timer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.timer span{color:var(--mut);margin-right:4px}
+.chip{background:#0f1726;border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:7px 14px;cursor:pointer;font:inherit;font-size:.92rem}
+.chip.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-weight:700}
+#left{color:var(--gold);font-weight:600;margin-left:auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000}
+.card .b{padding:10px 12px;display:flex;flex-direction:column;gap:8px;flex:1}
+.card h3{font-size:.95rem;margin:0;font-weight:600}
+.card .m{color:var(--mut);font-size:.82rem}
+.card .acts{display:flex;gap:8px;margin-top:auto}
+.card button,.card a.yt{flex:1;text-align:center;font:inherit;font-size:.85rem;padding:7px;border-radius:8px;cursor:pointer;text-decoration:none}
+.card button{background:var(--gold);color:#1a1405;border:0;font-weight:700}
+.card a.yt{border:1px solid var(--line)}
+.quotes{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.q{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0}
+.q p{margin:0 0 8px}
+.q footer{color:var(--mut);font-size:.85rem}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:18px;color:var(--mut)}
+.empty a{color:var(--gold)}
+.end{text-align:center;padding:34px 0 50px;color:var(--mut);font-size:.88rem}
+.end .sub{margin-bottom:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <img src="avatar.jpg" alt="">
+  <b>Sounds and Dreamscapes</b>
+  <span class="sp"></span>
+  <button class="lang" id="lang" type="button">Română</button>
+</header>
+
+<div class="hero">
+  <h1 data-t="h1">Calm music for deep sleep, study &amp; stress relief</h1>
+  <p data-t="lead">Gentle piano, soft water and nature scenery. Press play, set the sleep timer, and let the music fade out on its own.</p>
+  <a class="sub" id="subTop" target="_blank" rel="noopener" data-t="subscribe">Subscribe on YouTube · free</a>
+  <div class="stats" id="stats"></div>
+</div>
+
+<section>
+  <h2 data-t="playerH">🌙 Sleep player with timer</h2>
+  <div class="player">
+    <div class="frame"><div id="yt"></div></div>
+    <div class="timer">
+      <span data-t="stopAfter">Stop the music after:</span>
+      <button class="chip" data-min="15" type="button">15 min</button>
+      <button class="chip" data-min="30" type="button">30 min</button>
+      <button class="chip" data-min="60" type="button">1 h</button>
+      <button class="chip" data-min="90" type="button">1 h 30</button>
+      <button class="chip" data-min="0" type="button" data-t="noTimer">No timer</button>
+      <span id="left"></span>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2 data-t="allH">Pick what you need</h2>
+  <div class="chips" id="filters"></div>
+  <div class="grid" id="grid"></div>
+  <div style="text-align:center;margin-top:16px"><button class="chip" id="more" type="button" hidden>Show more</button></div>
+</section>
+
+<section>
+  <h2 data-t="saysH">💬 What listeners say</h2>
+  <div id="quotes"></div>
+</section>
+
+<div class="end">
+  <a class="sub" id="subEnd" target="_blank" rel="noopener" data-t="subscribe">Subscribe on YouTube · free</a>
+  <div data-t="foot">Original piano music made with AI tools for Sounds and Dreamscapes. Photos credited in each video description.</div>
+  <div id="upd"></div>
+</div>
+</div>
+
+<script>
+const SUB = "https://www.youtube.com/@SoundsAndDreamscapes?sub_confirmation=1";
+const T = {
+  en: {},
+  ro: {
+    h1: "Muzică liniștită pentru somn adânc, studiu și relaxare",
+    lead: "Pian blând, susur de apă și peisaje din natură. Apeși play, pui temporizatorul și muzica se stinge singură.",
+    subscribe: "Abonează-te pe YouTube · gratuit",
+    playerH: "🌙 Player de somn cu temporizator",
+    stopAfter: "Oprește muzica după:",
+    noTimer: "Fără temporizator",
+    allH: "Alege ce ai nevoie",
+    saysH: "💬 Ce spun ascultătorii",
+    foot: "Muzică de pian originală, făcută cu unelte AI pentru Sounds and Dreamscapes. Autorii pozelor sunt trecuți în descrierea fiecărui video.",
+    play: "▶ Ascultă aici", watch: "YouTube", views: "vizionări", subs: "abonați", vids: "videoclipuri", more: "Arată mai multe",
+    left: "Se oprește în", stopped: "Noapte bună 🌙",
+    empty: 'Încă nu sunt comentarii aici. Fii primul: spune-ne <a id="emptyLink" target="_blank" rel="noopener">de unde asculți în seara asta</a>. Comentariile frumoase apar automat pe această pagină.',
+    upd: "Actualizat", all: "Toate", sleep: "Somn", study: "Studiu", med: "Meditație", water: "Apă și ploaie", long: "3 ore"
+  }
+};
+const EN = {play: "▶ Play here", watch: "YouTube", views: "views", subs: "subscribers", vids: "videos", more: "Show more",
+  left: "Stops in", stopped: "Good night 🌙",
+  empty: 'No comments here yet. Be the first: tell us <a id="emptyLink" target="_blank" rel="noopener">where you are listening from tonight</a>. Kind comments appear on this page automatically.',
+  upd: "Updated", all: "All", sleep: "Sleep", study: "Study & focus", med: "Meditation", water: "Water & rain", long: "3 hours"};
+const FILTERS = [["all", /./], ["sleep", /sleep|night|dream|rest/i], ["study", /study|focus/i],
+  ["med", /meditat|peace|stress/i], ["water", /water|rain|ocean|wave|stream|river|waterfall|lagoon/i], ["long", /3 hours/i]];
+let lang = localStorage.getItem("sd-lang") || ((navigator.language || "").startsWith("ro") ? "ro" : "en");
+let D = {videoclipuri: [], comentarii: []}, filt = "all", shown = 8, player = null, current = null, end = 0, tick = null;
+
+const tr = k => (lang === "ro" ? T.ro[k] : EN[k]);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const fmt = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "K" : String(n);
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.getElementById("lang").textContent = lang === "ro" ? "English" : "Română";
+  document.querySelectorAll("[data-t]").forEach(el => {
+    if (!el.dataset.en) el.dataset.en = el.innerHTML;
+    el.innerHTML = lang === "ro" && T.ro[el.dataset.t] ? T.ro[el.dataset.t] : el.dataset.en;
+  });
+  render();
+}
+
+function render() {
+  document.getElementById("stats").textContent = D.abonati ? `${fmt(D.abonati)} ${tr("subs")} · ${D.videoclipuri.length} ${tr("vids")}` : "";
+  document.getElementById("upd").textContent = D.actualizat ? `${tr("upd")}: ${D.actualizat}` : "";
+  document.getElementById("filters").innerHTML = FILTERS.map(([k]) =>
+    `<button type="button" class="chip${k === filt ? " on" : ""}" data-f="${k}">${tr(k)}</button>`).join("");
+  const re = FILTERS.find(f => f[0] === filt)[1];
+  const list = D.videoclipuri.filter(v => re.test(v.titlu));
+  document.getElementById("more").hidden = list.length <= shown;
+  document.getElementById("more").textContent = tr("more");
+  document.getElementById("grid").innerHTML = list.slice(0, shown).map(v => `
+    <article class="card">
+      <img loading="lazy" src="https://i.ytimg.com/vi/${esc(v.id)}/hqdefault.jpg" alt="${esc(v.titlu)}">
+      <div class="b"><h3>${esc(v.titlu)}</h3>
+        <div class="m">${v.vizionari ? fmt(v.vizionari) + " " + tr("views") : ""}</div>
+        <div class="acts"><button type="button" data-play="${esc(v.id)}">${tr("play")}</button>
+        <a class="yt" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${esc(v.id)}">${tr("watch")}</a></div>
+      </div></article>`).join("");
+  const q = document.getElementById("quotes");
+  if (D.comentarii.length) {
+    q.innerHTML = '<div class="quotes">' + D.comentarii.map(c => `
+      <blockquote class="q"><p>“${esc(c.text)}”</p>
+      <footer>${esc(c.autor)} · <a target="_blank" rel="noopener" href="${esc(c.link)}">${esc(c.video_titlu)}</a></footer></blockquote>`).join("") + "</div>";
+  } else {
+    q.innerHTML = `<div class="empty">${tr("empty")}</div>`;
+    const first = D.videoclipuri[0];
+    const a = document.getElementById("emptyLink");
+    if (a) a.href = first ? `https://www.youtube.com/watch?v=${first.id}` : SUB;
+  }
+}
+
+function play(id) {
+  current = id;
+  if (player && player.loadVideoById) { player.loadVideoById(id); player.setVolume(100); }
+  document.querySelector(".player").scrollIntoView({behavior: "smooth", block: "center"});
+}
+
+function setTimer(min) {
+  clearInterval(tick); end = min ? Date.now() + min * 60000 : 0;
+  document.querySelectorAll(".timer .chip").forEach(b => b.classList.toggle("on", +b.dataset.min === min && min > 0));
+  if (player && player.setVolume) player.setVolume(100);
+  document.getElementById("left").textContent = "";
+  if (!min) return;
+  if (player && player.playVideo) player.playVideo();
+  tick = setInterval(() => {
+    const ms = end - Date.now(), el = document.getElementById("left");
+    if (ms <= 0) {
+      clearInterval(tick); el.textContent = tr("stopped");
+      if (player && player.pauseVideo) { player.pauseVideo(); player.setVolume(100); }
+      document.querySelectorAll(".timer .chip").forEach(b => b.classList.remove("on"));
+      return;
+    }
+    // ultimele 60 de secunde: muzica se stinge încet
+    if (ms < 60000 && player && player.setVolume) player.setVolume(Math.round(ms / 600));
+    const m = Math.floor(ms / 60000), s = Math.floor(ms % 60000 / 1000);
+    el.textContent = `${tr("left")} ${m}:${String(s).padStart(2, "0")}`;
+  }, 1000);
+}
+
+window.onYouTubeIframeAPIReady = () => {
+  player = new YT.Player("yt", {host: "https://www.youtube-nocookie.com", videoId: current || undefined,
+    playerVars: {rel: 0, playsinline: 1, modestbranding: 1}});
+};
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-play],[data-f],[data-min]");
+  if (!t) return;
+  if (t.dataset.play) play(t.dataset.play);
+  else if (t.dataset.f) { filt = t.dataset.f; shown = 8; render(); }
+  else setTimer(+t.dataset.min);
+});
+document.getElementById("more").onclick = () => { shown += 12; render(); };
+document.getElementById("lang").onclick = () => { lang = lang === "ro" ? "en" : "ro"; localStorage.setItem("sd-lang", lang); applyLang(); };
+document.getElementById("subTop").href = document.getElementById("subEnd").href = SUB;
+
+fetch("date.json", {cache: "no-cache"})
+  .then(r => { if (!r.ok) throw new Error("date.json " + r.status); return r.json(); })
+  .then(d => {
+    D = Object.assign(D, d);
+    const longOnes = D.videoclipuri.filter(v => /3 hours/i.test(v.titlu));
+    current = (longOnes[0] || D.videoclipuri[0] || {}).id || null;
+    if (player && player.cueVideoById && current) player.cueVideoById(current);
+    applyLang();
+  })
+  .catch(err => { console.error(err); applyLang(); });
+
+const s = document.createElement("script");
+s.src = "https://www.youtube.com/iframe_api";
+document.head.appendChild(s);
+</script>
+</body>
+</html>
