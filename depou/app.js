@@ -959,6 +959,54 @@ document.addEventListener("click", (e) => {
 });
 window.addEventListener("scroll", () => { $("#meniu").hidden = true; }, { passive: true });
 
+// ---------- pachet YouTube (titlu, descriere, etichete, link; se copiază pe bucăți) ----------
+function lipsestePachet(p) {
+  const l = [];
+  if (!p || !p.titlu) l.push("titlu");
+  if (!p || !p.descriere) l.push("descriere");
+  if (!p || !p.etichete) l.push("etichete");
+  return l;
+}
+function actualizeazaLipsa() {
+  const l = lipsestePachet({ titlu: $("#pachet-titlu").value.trim(), descriere: $("#pachet-descriere").value.trim(), etichete: $("#pachet-etichete").value.trim() });
+  $("#pachet-lipseste").textContent = l.length ? "Lipsește: " + l.join(", ") + "." : "Totul e completat.";
+}
+function actualizeazaDescarca() {
+  const a = $("#pachet-descarca"), l = $("#pachet-link").value.trim();
+  const ok = /^https?:\/\//.test(l);
+  a.href = ok ? l : "#";
+  a.style.opacity = ok ? "1" : ".4";
+  a.style.pointerEvents = ok ? "auto" : "none";
+}
+function deschidePachet(f) {
+  const p = f.pachet || {};
+  $("#pachet-nume").textContent = f.nume;
+  $("#pachet-titlu").value = p.titlu || "";
+  $("#pachet-descriere").value = p.descriere || "";
+  $("#pachet-etichete").value = p.etichete || "";
+  $("#pachet-link").value = p.link || (f.gofile ? f.gofile.link : "");
+  actualizeazaDescarca();
+  actualizeazaLipsa();
+  const dlg = $("#dlg-pachet");
+  dlg.dataset.id = f.id;
+  dlg.showModal();
+}
+$("#pachet-link").addEventListener("input", actualizeazaDescarca);
+["#pachet-titlu", "#pachet-descriere", "#pachet-etichete"].forEach((s) => $(s).addEventListener("input", actualizeazaLipsa));
+$("#dlg-pachet").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-copiaza]");
+  if (!b) return;
+  const txt = $("#" + b.dataset.copiaza).value.trim();
+  if (!txt) return toast("Câmpul e gol.");
+  copiazaText(txt, "Copiat.");
+});
+$("#dlg-pachet").addEventListener("close", async () => {
+  const f = biblioteca.find((x) => x.id === $("#dlg-pachet").dataset.id);
+  if (!f) return;
+  const nou = { titlu: $("#pachet-titlu").value.trim(), descriere: $("#pachet-descriere").value.trim(), etichete: $("#pachet-etichete").value.trim(), link: $("#pachet-link").value.trim() };
+  if (JSON.stringify(nou) !== JSON.stringify(f.pachet || {})) { f.pachet = nou; await salveaza(); deseneaza(); }
+});
+
 function meniuFisier(f) {
   return [
     { ic: "▶", t: "Vezi", fn: () => vezi(f) },
@@ -968,6 +1016,7 @@ function meniuFisier(f) {
       { ic: "🔒", t: "Acces, parolă și expirare", fn: () => deschideAcces(tintaAcces(f)) },
     ] : []),
     { ic: "✉", t: "Trimite fișierul…", fn: () => trimiteFisier(f) },
+    { ic: "📝", t: f.pachet ? (lipsestePachet(f.pachet).length ? "Pachet YouTube (incomplet)" : "Pachet YouTube ✓") : "Pachet YouTube", fn: () => deschidePachet(f) },
     { ic: "≡", t: "Descriere și etichete", fn: async () => {
       const r = await intreabaText("Descriere și etichete", [
         { eticheta: "Descriere", valoare: f.nota, placeholder: "ce se vede în filmare" },
