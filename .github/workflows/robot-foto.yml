@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     concurrency:                      # la nivelul jobului: issue-urile sărite nu mai anulează o cerere care așteaptă
-      group: robot-foto
+      group: robot-foto-${{ github.event.issue.number || github.run_id }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
