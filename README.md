@@ -158,6 +158,15 @@ Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc
 - `python3 tools/coloreaza.py poza.jpg --toate --out foaie.jpg` face o foaie cu originalul și toate stilurile; `--stil termic --out x.jpg` aplică unul; merge și pe `.mp4`.
 - Fabrica: `python3 tools/fabrica.py --stil vii …` colorează toate pozele și clipurile clipului; descrierea spune că e un efect de montaj, nu o cameră specială.
 
+## Agentul Iluminator (efecte de lumină pe poze reale) și codurile de cameră
+
+`tools/lumini.py` adaugă lumina din pozele-model de pe Pinterest, local, gratuit, fără AI (Pillow + numpy, orice rezoluție, sub o secundă pe poză): `raze` (/godrays), `stea` (/lightburst), `scurgere` (/lightleak), `curcubeu` (/prismflare), `ceata`, `bokeh`, `vis` (/dreamcore), `aurie` (/goldenhour), `oglinda` (/waterreflection), `miniatura` (tilt-shift), `dubla` (/doubleexposure), `miscare`, `zoom`, `aberatie`, `glitch`, `laser`, plus 7 rețete (`dimineata_in_padure`, `apus_cinematic`…).
+
+- `--analiza` arată ce vede robotul (soare, claritate, 4K, culori) și ce recomandă; `--auto` aplică singur; `--foaie` face foaia de comparație.
+- Fabrica: `python3 tools/fabrica.py --lumina auto …` (doar pe poze, nu pe clipuri; fără ceață, ca pozele să rămână clare). Descrierea spune că lumina e adăugată digital.
+- `tools/coduri_prompt.py` are 116 coduri (unghiuri, obiective, lumini, reflexii, compoziție, mișcări de cameră pentru Veo/Flow, tranziții, stiluri) și face din ele promptul complet în engleză: `python3 tools/coduri_prompt.py "/godrays /lowangle lac de munte" [--video]`.
+- Ghidul pentru agenți: `.claude/skills/robot-foto/SKILL.md`. Teste: `python3 tools/lumini.py --test`, `python3 tools/coduri_prompt.py --test`.
+
 ## Fabrica automată (clipuri de 3 ore, singure)
 
 `.github/workflows/fabrica.yml` + `tools/fabrica.py` fac un clip întreg fără om: plan (Gemini) → poze și clipuri (agentul Fotograf: Pexels, Unsplash, Pixabay, apoi Wikimedia/Openverse; sar peste ce s-a folosit deja) → controlul pozelor (fără oameni, text, sărbători) → muzică nouă (Lyria; dacă nu merge, compozitorul propriu `tools/compune_muzica.py`) egalizată la -18 LUFS → montaj cu `make_video.py` (treceri, sunet de natură, butoanele canalului) → control final (durată, volum la început/mijloc/sfârșit, tăceri, ecran negru, mărime) → texte YouTube → GitHub Release (clipul, previzualizare de 2 min, toate pozele, miniatura, texte, raport) → `videos.json`.
