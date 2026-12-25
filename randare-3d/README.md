@@ -63,6 +63,7 @@ Sait de prezentare + editor web pentru randări 3D de case, construit după mode
 - Un card pentru fiecare cameră din plan (iconiță după tipul camerei, suprafață, nivel, temperatură și umiditate de exemplu); apăsat, aprinde sau stinge lumina camerei (exemplu).
 - **Clima** (țintă cu −/+, moduri răcire/automat/ventilație/încălzire), **Energie** (consum estimat pe oră, zi, săptămână, lună; panourile solare din instalații, dacă sunt), **Siguranță** (alarmă, uși blocate de mobilă din verificarea ușilor, uși, ferestre și senzori propuși).
 - **Scene:** Acasă, Dimineață, Noapte, Plec de acasă, Film: schimbă ora și luminile din scena 3D (și globul se randează din nou); „Plec” pornește alarma și stinge luminile.
+- Scenele schimbă proiectul (ora și luminile), deci se pot anula cu Ctrl+Z. Vremea vine de la api.open-meteo.com (vede doar orașul și adresa IP a browserului).
 - ⛶ Ecran întreg, bun pe tabletă. Senzorii nu sunt conectați: valorile sunt de exemplu și scrie asta pe ecran. Setările panoului stau în browser (`planora-casa-smart`). Codul: `js/casa-smart.js`.
 
 ## Instalațiile casei și verificarea ușilor

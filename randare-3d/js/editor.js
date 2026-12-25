@@ -4659,14 +4659,21 @@ loop();
 // ================= Panoul „Casa mea inteligentă” =================
 // cadre mici cu casa privită de jur împrejur, pentru globul din panou (randare rapidă, fără umbre fine)
 async function orbitFrames(n = 36, w = 560, h = 420) {
-  rendering = true; updateCeiling(true);
-  const prevPR = renderer.getPixelRatio(), prevSize = renderer.getSize(new THREE.Vector2()), keepAll = P.env.allLevels;
-  if (!P.env.allLevels && P.levels.length > 1) { P.env.allLevels = true; rebuild3D(); }
-  const hb = houseBounds(), hx = (hb.x1 + hb.x2) / 2, hz = (hb.y1 + hb.y2) / 2, R = Math.max(hb.x2 - hb.x1, hb.y2 - hb.y1, 4);
-  const top = Math.max(2.7, ...P.levels.map((L, i) => levelElev(i) + levelTop(L)));
-  const cam = new THREE.PerspectiveCamera(38, w / h, 0.1, 4000), frames = [];
-  renderer.setPixelRatio(1); renderer.setSize(w, h, false);
+  rendering = true;
+  const prevPR = renderer.getPixelRatio(), prevSize = renderer.getSize(new THREE.Vector2()), keepAll = P.env.allLevels, keepCut = P.env.cutaway, frames = [];
+  // globul arată casa curată, din afară: fără instalații, fără cutia obiectului selectat și fără pereți tăiați
+  const hidden = [...instGroups, selBox].filter((o) => o && o.visible);
   try {
+    let rb = false;
+    if (!P.env.allLevels && P.levels.length > 1) { P.env.allLevels = true; rb = true; }
+    if (P.env.cutaway) { P.env.cutaway = false; rb = true; }
+    if (rb) rebuild3D();
+    hidden.forEach((o) => { o.visible = false; });
+    updateCeiling(true);
+    const hb = houseBounds(), hx = (hb.x1 + hb.x2) / 2, hz = (hb.y1 + hb.y2) / 2, R = Math.max(hb.x2 - hb.x1, hb.y2 - hb.y1, 4);
+    const top = Math.max(2.7, ...P.levels.map((L, i) => levelElev(i) + levelTop(L)));
+    const cam = new THREE.PerspectiveCamera(38, w / h, 0.1, 4000);
+    renderer.setPixelRatio(1); renderer.setSize(w, h, false);
     for (let i = 0; i < n; i++) {
       const a = Math.PI * 0.75 + (i / n) * Math.PI * 2, D = R * 1.6 + top * 0.9 + 6;
       cam.position.set(hx + Math.cos(a) * D, top * 0.6 + R * 0.45 + 2, hz + Math.sin(a) * D); cam.lookAt(hx, top * 0.38, hz);
@@ -4676,7 +4683,8 @@ async function orbitFrames(n = 36, w = 560, h = 420) {
     }
   } finally {
     renderer.setPixelRatio(prevPR); renderer.setSize(prevSize.x, prevSize.y, false);
-    if (P.env.allLevels !== keepAll) { P.env.allLevels = keepAll; syncLevelUI(); rebuild3D(); }
+    hidden.forEach((o) => { o.visible = true; });
+    if (P.env.allLevels !== keepAll || P.env.cutaway !== keepCut) { P.env.allLevels = keepAll; P.env.cutaway = keepCut; syncLevelUI(); rebuild3D(); }
     rendering = false; invalidate();
   }
   return frames;

@@ -152,13 +152,13 @@ const T = {
     play: "▶ Ascultă aici", watch: "YouTube", views: "vizionări", subs: "abonați", vids: "videoclipuri", more: "Arată mai multe",
     left: "Se oprește în", stopped: "Noapte bună 🌙",
     empty: 'Încă nu sunt comentarii aici. Fii primul: spune-ne <a id="emptyLink" target="_blank" rel="noopener">de unde asculți în seara asta</a>. Comentariile frumoase apar automat pe această pagină.',
-    upd: "Actualizat", all: "Toate", sleep: "Somn", study: "Studiu", med: "Meditație", water: "Apă și ploaie", long: "3 ore"
+    upd: "Actualizat", globe: "Ascultă videoul din glob", color: "Auriu / albastru", all: "Toate", sleep: "Somn", study: "Studiu", med: "Meditație", water: "Apă și ploaie", long: "3 ore"
   }
 };
 const EN = {play: "▶ Play here", watch: "YouTube", views: "views", subs: "subscribers", vids: "videos", more: "Show more",
   left: "Stops in", stopped: "Good night 🌙",
   empty: 'No comments here yet. Be the first: tell us <a id="emptyLink" target="_blank" rel="noopener">where you are listening from tonight</a>. Kind comments appear on this page automatically.',
-  upd: "Updated", all: "All", sleep: "Sleep", study: "Study & focus", med: "Meditation", water: "Water & rain", long: "3 hours"};
+  upd: "Updated", globe: "Play the video in the globe", color: "Gold / blue", all: "All", sleep: "Sleep", study: "Study & focus", med: "Meditation", water: "Water & rain", long: "3 hours"};
 const FILTERS = [["all", /./], ["sleep", /sleep|night|dream|rest/i], ["study", /study|focus/i],
   ["med", /meditat|peace|stress/i], ["water", /water|rain|ocean|wave|stream|river|waterfall|lagoon/i], ["long", /3 hours/i]];
 let lang = localStorage.getItem("sd-lang") || ((navigator.language || "").startsWith("ro") ? "ro" : "en");
@@ -179,6 +179,7 @@ function applyLang() {
 }
 
 function render() {
+  document.getElementById("vGlobe").setAttribute("aria-label", tr("globe")); document.getElementById("vCul").title = tr("color"); document.getElementById("vCul").setAttribute("aria-label", tr("color"));
   document.getElementById("stats").textContent = D.abonati ? `${fmt(D.abonati)} ${tr("subs")} · ${D.videoclipuri.length} ${tr("vids")}` : "";
   document.getElementById("upd").textContent = D.actualizat ? `${tr("upd")}: ${D.actualizat}` : "";
   document.getElementById("filters").innerHTML = FILTERS.map(([k]) =>

@@ -192,8 +192,9 @@ for (const tpl of TEMPLATES) {
   await page.waitForFunction(() => window.planora.casaSmart.frames > 0, null, { timeout: 90000 });
   await page.waitForFunction(() => /nu s-a putut/.test(document.querySelector('#csWeather').textContent), null, { timeout: 15000 });
   const a = await page.evaluate(() => ({ rooms: document.querySelectorAll('#casaBody .cs-room').length, inPlan: window.planora.project.levels.reduce((s, L) => s + L.rooms.length, 0), bars: document.querySelectorAll('#casaBody .cs-bars i').length, time: document.querySelector('#csTime').textContent }));
-  await page.click('[data-scene="noapte"]');
-  await page.waitForFunction(() => window.planora.casaSmart.frames > 0, null, { timeout: 90000 });
+  const c0 = await page.evaluate(() => window.planora.casaSmart.captures);
+  await page.click('[data-scene="noapte"]'); await page.click('[data-scene="film"]'); await page.click('[data-scene="noapte"]');
+  await page.waitForFunction((c) => window.planora.casaSmart.captures >= c + 2 && !window.planora.casaSmart.busy, c0, { timeout: 180000 });
   const night = await page.evaluate(() => ({ h: window.planora.project.env.hour, l: window.planora.project.env.lights }));
   await page.click('[data-scene="plec"]');
   const away = await page.evaluate(() => ({ armed: window.planora.casaSmart.state.armed, lit: document.querySelectorAll('#casaBody .cs-room.lit').length, l: window.planora.project.env.lights }));

@@ -24,12 +24,17 @@ const WEATHER = (c) => (c === 0 ? ['☀', 'Senin'] : c <= 2 ? ['🌤', 'Parțial
 
 function loadState() {
   const d = { target: 22.5, mode: 'auto', armed: false, scene: 'acasa', off: [] };
-  try { return { ...d, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { return d; }
+  let S = d;
+  try { S = { ...d, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { console.warn('Panou casă: setări stricate, folosesc implicitele', e); }
+  if (!Array.isArray(S.off)) S.off = [];
+  if (!Number.isFinite(S.target)) S.target = d.target;
+  S.armed = !!S.armed;
+  return S;
 }
 
 export function initCasaSmart(api) {
   // api: { project(), polyArea, orbitFrames(n,w,h), setScene(hour, lights), region(), openModal, toast }
-  let S = loadState(), frames = [], fi = 0, timer = null, clock = null, busy = false;
+  let S = loadState(), frames = [], fi = 0, timer = null, clock = null, busy = false, again = false, captures = 0;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { api.toast(t('Setările panoului nu s-au putut păstra în browser.')); } };
   const body = $('#casaBody'), modal = $('#mCasa');
 
@@ -116,7 +121,7 @@ export function initCasaSmart(api) {
         </div>
       </div>
       <p class="cs-note">${t('Date de exemplu: senzorii nu sunt conectați, iar consumul e o estimare pentru o casă fără încălzire electrică. Scenele schimbă ora și luminile din scena 3D.')}</p>`;
-    tick(); paint(); weather();
+    tick(); paint(); showWeather();
     body.querySelectorAll('[data-scene]').forEach((b) => b.addEventListener('click', () => scene(b.dataset.scene)));
     body.querySelectorAll('[data-room]').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.room; S.off = S.off.includes(id) ? S.off.filter((x) => x !== id) : [...S.off, id]; save(); render(); }));
     body.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { S.target = Math.max(16, Math.min(28, S.target + 0.5 * +b.dataset.t)); save(); render(); }));
@@ -135,32 +140,47 @@ export function initCasaSmart(api) {
     const f = frames[fi % frames.length], g = cv.getContext('2d');
     g.clearRect(0, 0, cv.width, cv.height); g.drawImage(f, 0, 0, cv.width, cv.height);
   }
-  let wx = null;
-  async function weather() {
+  // vremea se cere o dată la deschidere (și cel mult o dată la 15 minute); eșecul se ține minte 2 minute
+  let wx = null, wxErr = 0, wxBusy = false;
+  const cityNow = () => CITY[api.region()] || CITY.md;
+  function showWeather() {
     const box = $('#csWeather'); if (!box) return;
-    const [city, lat, lon] = CITY[api.region()] || CITY.md;
-    const show = (w) => { box.innerHTML = `<div class="cs-w1"><span class="cs-wi">${WEATHER(w.code)[0]}</span><div><b>${esc(t(city))}</b><span>${t(WEATHER(w.code)[1])}</span></div><span class="cs-wt">${Math.round(w.temp)}°</span></div><div class="cs-w2">↑ ${Math.round(w.max)}° · ↓ ${Math.round(w.min)}°</div>`; };
-    if (wx && wx.city === city && Date.now() - wx.at < 15 * 60000) return show(wx);
+    const [city] = cityNow();
+    if (wx && wx.city === city) box.innerHTML = `<div class="cs-w1"><span class="cs-wi">${WEATHER(wx.code)[0]}</span><div><b>${esc(t(city))}</b><span>${t(WEATHER(wx.code)[1])}</span></div><span class="cs-wt">${Math.round(wx.temp)}°</span></div><div class="cs-w2">↑ ${Math.round(wx.max)}° · ↓ ${Math.round(wx.min)}°</div>`;
+    else if (wxErr && !wxBusy) box.innerHTML = `<b>${esc(t(city))}</b> <span class="hint">${t('Vremea nu s-a putut încărca (fără internet?).')}</span>`;
+  }
+  async function weather() {
+    const [city, lat, lon] = cityNow();
+    if (wxBusy || (wx && wx.city === city && Date.now() - wx.at < 15 * 60000) || Date.now() - wxErr < 120000) return showWeather();
+    wxBusy = true;
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 8000);
     try {
       const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`, { signal: ac.signal });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       if (!j.current || !j.daily) throw new Error('răspuns fără date');
-      wx = { city, at: Date.now(), temp: j.current.temperature_2m, code: j.current.weather_code, max: j.daily.temperature_2m_max[0], min: j.daily.temperature_2m_min[0] };
-      if ($('#csWeather')) show(wx);
+      wx = { city, at: Date.now(), temp: j.current.temperature_2m, code: j.current.weather_code, max: j.daily.temperature_2m_max[0], min: j.daily.temperature_2m_min[0] }; wxErr = 0;
     } catch (e) {
-      console.warn('Panou casă: vremea', e);
-      const b = $('#csWeather'); if (b) b.innerHTML = `<b>${esc(t(city))}</b><span class="hint">${t('Vremea nu s-a putut încărca (fără internet?).')}</span>`;
-    } finally { clearTimeout(to); }
+      console.warn('Panou casă: vremea', e); wxErr = Date.now();
+    } finally { clearTimeout(to); wxBusy = false; showWeather(); }
   }
 
+  const freeFrames = (list) => list.forEach((c) => { c.width = 0; c.height = 0; });
   async function capture() {
-    if (busy) return; busy = true;
+    if (busy) { again = true; return; }
+    busy = true;
     const ld = $('#csLoad'); if (ld) ld.hidden = false;
-    try { frames = await api.orbitFrames(36, 560, 420); fi = 0; }
+    try { const fresh = await api.orbitFrames(36, 560, 420); freeFrames(frames); frames = fresh; fi = 0; captures++; }
     catch (e) { console.error(e); api.toast(t('Casa 3D nu s-a putut pregăti pentru panou.')); }
-    finally { busy = false; const l = $('#csLoad'); if (l) l.hidden = frames.length > 0; paint(); }
+    finally {
+      busy = false; const l = $('#csLoad'); if (l) l.hidden = frames.length > 0; paint();
+      if (again && modal.classList.contains('open')) { again = false; capture(); } else again = false;
+    }
+  }
+  function close() {
+    clearInterval(timer); clearInterval(clock);
+    if (document.fullscreenElement) document.exitFullscreen().catch((e) => console.warn(e));
+    if (!busy) { freeFrames(frames); frames = []; }
   }
   function scene(k) {
     S.scene = k;
@@ -173,9 +193,9 @@ export function initCasaSmart(api) {
   }
 
   function open() {
-    api.openModal('#mCasa'); render(); capture();
+    api.openModal('#mCasa'); render(); capture(); weather();
     clearInterval(timer); clearInterval(clock);
-    timer = setInterval(() => { if (!modal.classList.contains('open')) { clearInterval(timer); clearInterval(clock); return; } if (frames.length) { fi++; paint(); } }, 110);
+    timer = setInterval(() => { if (!modal.classList.contains('open')) { close(); return; } if (frames.length) { fi++; paint(); } }, 110);
     clock = setInterval(tick, 15000);
   }
   $('#casaBtn').addEventListener('click', open);
@@ -183,6 +203,7 @@ export function initCasaSmart(api) {
     const el = modal.querySelector('.dialog');
     if (document.fullscreenElement) document.exitFullscreen().catch((e) => console.warn(e));
     else if (el.requestFullscreen) el.requestFullscreen().catch(() => api.toast(t('Ecranul întreg nu e permis aici.')));
+    else api.toast(t('Ecranul întreg nu e permis aici.'));
   });
-  return { open, render, get frames() { return frames.length; }, get state() { return S; } };
+  return { open, render, get frames() { return frames.length; }, get captures() { return captures; }, get busy() { return busy || again; }, get state() { return S; } };
 }

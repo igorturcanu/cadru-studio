@@ -651,7 +651,7 @@ td.w{color:var(--muted);white-space:nowrap}
   </div>
   <section class="vitrina" id="vitrina" hidden>
     <div class="vt-top"><div><b>🔮 Glob de cristal</b><span id="vtSub"></span></div><div class="vt-clock"><span id="vtDate"></span><b id="vtTime"></b></div><button id="vtCul" title="Schimbă culoarea vitrinei: auriu-mov sau albastru">◐ Culoare</button></div>
-    <div class="vt-stage"><button class="vt-nav" id="vtPrev" aria-label="Videoul de dinainte">‹</button><div class="vt-globe" id="vtGlobe" title="Pornește previzualizarea"><img id="vtImg" alt=""><i></i><i class="r2"></i></div><button class="vt-nav" id="vtNext" aria-label="Videoul următor">›</button><div class="vt-ped"><span>360°</span></div></div>
+    <div class="vt-stage"><button class="vt-nav" id="vtPrev" aria-label="Videoul de dinainte">‹</button><div class="vt-globe" id="vtGlobe" title="Pornește previzualizarea" role="button" tabindex="0"><img id="vtImg" alt=""><i></i><i class="r2"></i></div><button class="vt-nav" id="vtNext" aria-label="Videoul următor">›</button><div class="vt-ped"><span>360°</span></div></div>
     <div class="vt-cats" id="vtCats"></div>
     <div class="vt-grid"><div class="vt-card" id="vtPlayer"></div><div class="vt-card" id="vtStats"></div><div class="vt-card" id="vtCheck"></div><div class="vt-card" id="vtTexte"></div></div>
   </section>
@@ -2417,13 +2417,15 @@ const VT_CATS = [['toate','✦','Toate',/./],['somn','🌙','Somn',/sleep|night|
 const VT_SUB = 'https://www.youtube.com/@SoundsAndDreamscapes?sub_confirmation=1';
 let vtCat = 'toate', vtIdx = 0, vtClock = null;
 const vtList = () => { const re = VT_CATS.find(c => c[0] === vtCat)[3]; return (studioList || []).filter(v => re.test(v.title || '')).sort((a, b) => String(b.date).localeCompare(String(a.date))); };
+const vtUrl = u => typeof u === 'string' && /^(https:\/\/|media\/)/i.test(u) ? u : '';
 function vtDesc(v){
+  // descrierea pentru YouTube rămâne în engleză (fișa videoului e în română, așa că nu intră aici)
   const ph = (v.credits && v.credits.photos || []).map(x => '- ' + x).join('\n');
-  return [v.title, '', v.seen || v.note || '', v.heard ? '\n🎵 ' + v.heard : '', '', '🔔 Subscribe: ' + VT_SUB, ph ? '\n📷 Photos (Unsplash):\n' + ph : '', '', 'Music: original piano made with AI tools (altered/synthetic content).'].join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return [v.title, '', 'Gentle original piano with soft nature sounds for deep sleep, relaxation and study. Put it on, dim the lights and let your mind rest.', '', '🔔 Subscribe for new 3-hour videos: ' + VT_SUB, ph ? '\n📷 Photos:\n' + ph : '', '', 'Music: original piano made with AI tools (altered/synthetic content).'].join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 function vtTags(v){
   const base = ['sleep music','relaxing piano','relaxing music','calm music','deep sleep','study music','stress relief','Sounds and Dreamscapes'];
-  const words = String(v.title || '').split(/[•|·🌙❄🌧🍁🧊🏔️☀🌌🌸🌊✨]/)[0].replace(/[^\p{L}\p{N} ]/gu, ' ').trim().toLowerCase();
+  const words = String(v.title || '').split(/[•|·]|\p{Extended_Pictographic}/u)[0].replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
   return [...new Set([words, ...base].filter(Boolean))].join(', ');
 }
 function vtTick(){ const d = new Date(); if (!$('#vtTime')) return; $('#vtDate').textContent = d.toLocaleDateString('ro-RO', {weekday:'short', day:'numeric', month:'long', year:'numeric'}); $('#vtTime').textContent = d.toLocaleTimeString('ro-RO', {hour:'2-digit', minute:'2-digit'}); }
@@ -2435,11 +2437,11 @@ function renderVitrina(){
   $('#vtSub').textContent = `${all.length} videoclipuri · ${ore.toFixed(0)} ore de muzică`;
   vtTick(); clearInterval(vtClock); vtClock = setInterval(() => { if ($('#v-videoclipuri').hidden) { clearInterval(vtClock); return; } vtTick(); }, 15000);
   $('#vtCats').innerHTML = VT_CATS.map(([k, ic, n, re]) => `<button data-vtcat="${k}" class="${k === vtCat ? 'on' : ''}"><b>${ic}</b>${n} <span class="note">${all.filter(x => re.test(x.title || '')).length}</span></button>`).join('');
-  $('#vtImg').src = v && v.thumb ? v.thumb : ''; $('#vtImg').alt = v ? v.title : '';
+  $('#vtImg').src = v ? vtUrl(v.thumb) : ''; $('#vtImg').alt = v ? v.title : '';
   $('#vtPrev').disabled = $('#vtNext').disabled = list.length < 2;
-  const lk = (u, t) => u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : '';
-  $('#vtPlayer').innerHTML = v ? `<h4>🎬 Cinema</h4>${v.preview ? `<video id="vtVid" controls playsinline preload="none" poster="${esc(v.thumb || '')}" src="${esc(v.preview)}"></video>` : (v.thumb ? `<img class="vt-pimg" src="${esc(v.thumb)}" alt="">` : '')}
-    <div class="vt-t">${esc(v.title)}</div><span class="note">${esc(v.date || '')}${v.duration ? ' · ' + fmtLong(v.duration) : ''}${v.size ? ' · ' + esc(v.size) : ''} · ${vtIdx + 1}/${list.length}</span>
+  const lk = (u, t) => vtUrl(u) ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : '';
+  $('#vtPlayer').innerHTML = v ? `<h4>🎬 Cinema</h4>${vtUrl(v.preview) ? `<video id="vtVid" controls playsinline preload="none" poster="${esc(vtUrl(v.thumb))}" src="${esc(v.preview)}"></video>` : (vtUrl(v.thumb) ? `<img class="vt-pimg" src="${esc(v.thumb)}" alt="">` : '')}
+    <div class="vt-t">${v.stare === 'de_aprobat' ? '<span class="pill">De aprobat</span> ' : ''}${esc(v.title)}</div><span class="note">${esc(v.date || '')}${v.duration ? ' · ' + fmtLong(v.duration) : ''}${v.size ? ' · ' + esc(v.size) : ''} · ${vtIdx + 1}/${list.length}</span>
     <div class="vt-acts">${lk(v.youtube, '▶ YouTube')}${lk(v.download, '⬇ Video')}${lk(v.short, '📱 Short')}</div>` : '<h4>🎬 Cinema</h4><p class="note">Niciun video în această categorie.</p>';
   // câte videoclipuri pe săptămână, ultimele 8 săptămâni
   const wk = Array(8).fill(0), now = Date.now();
@@ -2450,12 +2452,13 @@ function renderVitrina(){
   if (v) {
     const ck = [[/sleep music|relaxing music|relaxing piano/i.test(v.title), 'Titlul are „Sleep Music” / „Relaxing Music” / „Relaxing Piano”'], [String(v.title).length <= 100, `Titlul are ${String(v.title).length} caractere (maxim 100)`], [!!v.thumb, 'Miniatură'], [!!v.short, 'Short-ul de 58 s'], [!!v.download, 'Link de descărcare'], [!!(v.seen && v.heard), 'Fișa: ce se vede și ce se aude'], [!!(v.credits && v.credits.photos && v.credits.photos.length), 'Autorii pozelor pentru descriere'], [!!v.youtube, 'Urcat pe YouTube']];
     $('#vtCheck').innerHTML = `<h4>✅ Gata pentru YouTube?</h4><ul class="vt-check">${ck.map(([ok, t]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}</li>`).join('')}</ul><p class="note" style="margin:6px 0 0">La urcare: „Conținut modificat sau sintetic” = Da.</p>`;
-    $('#vtTexte').innerHTML = `<h4>📋 Texte pentru YouTube</h4><div class="vt-txt"><div><code>${esc(v.title)}</code><button data-vtcopy="t">Copiază titlul</button></div><div><code>${esc(vtDesc(v).split('\n').slice(2, 3).join(' ') || '…')}</code><button data-vtcopy="d">Copiază descrierea</button></div><div><code>${esc(vtTags(v))}</code><button data-vtcopy="g">Copiază etichetele</button></div></div><p class="note" style="margin:6px 0 0">Descrierea e o ciornă făcută din fișa videoului; verific-o înainte de publicare.</p>`;
+    $('#vtTexte').innerHTML = `<h4>📋 Texte pentru YouTube</h4><div class="vt-txt"><div><code>${esc(v.title)}</code><button data-vtcopy="t">Copiază titlul</button></div><div><code>${esc(vtDesc(v).split('\n').slice(2, 3).join(' ') || '…')}</code><button data-vtcopy="d">Copiază descrierea</button></div><div><code>${esc(vtTags(v))}</code><button data-vtcopy="g">Copiază etichetele</button></div></div><p class="note" style="margin:6px 0 0">Descrierea e o ciornă în engleză, cu autorii pozelor; verific-o înainte de publicare.</p>`;
   } else { $('#vtCheck').innerHTML = $('#vtTexte').innerHTML = ''; }
 }
 $('#vtPrev').onclick = () => { const n = vtList().length; if (n) { vtIdx = (vtIdx - 1 + n) % n; renderVitrina(); } };
 $('#vtNext').onclick = () => { const n = vtList().length; if (n) { vtIdx = (vtIdx + 1) % n; renderVitrina(); } };
 $('#vtGlobe').onclick = () => { const vid = $('#vtVid'); if (vid) { vid.scrollIntoView({behavior:'smooth', block:'center'}); vid.play().catch(e => toast('Previzualizarea nu a pornit: ' + e.message)); } else toast('Videoul acesta nu are previzualizare; folosește linkurile de sub imagine.'); };
+$('#vtGlobe').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#vtGlobe').click(); } };
 $('#vtCul').onclick = () => { const b = $('#vitrina'), c = b.dataset.cul === 'albastru' ? '' : 'albastru'; b.dataset.cul = c; try { localStorage.setItem('cadru-vitrina', c); } catch(e){ toast('Culoarea nu s-a putut păstra în browser.'); } };
 $('#vtCats').onclick = e => { const b = e.target.closest('[data-vtcat]'); if (b) { vtCat = b.dataset.vtcat; vtIdx = 0; renderVitrina(); } };
 $('#vtTexte').onclick = async e => { const b = e.target.closest('[data-vtcopy]'); if (!b) return; const v = vtList()[vtIdx]; if (!v) return;
