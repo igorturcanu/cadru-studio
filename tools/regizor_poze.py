@@ -166,6 +166,7 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
 
 
 MAX_RASPUNS = 40 * 1024 * 1024
+POLL_PAUZA = 16          # Pollinations fără cont primește o cerere la ~15 secunde de la același calculator
 
 
 class _FaraRedirect(urllib.request.HTTPRedirectHandler):
@@ -281,6 +282,7 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
     Un generator care dă erori de 3 ori la rând e scos; după `buget` secunde se oprește (fabrica nu stă ore)."""
     start = time.monotonic()
     erori_la_rand = {}
+    ultima_poll, asteptari = -1e9, 0
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     gen = generatoare(generator)
@@ -302,9 +304,26 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
             continue                           # același cadru de două ori: nu-l refacem
         ok = False
         for nume, fn in gen:
-            for incercare in range(2):
+            incercare = -1
+            while incercare < 1:
+                incercare += 1
+                if nume == "pollinations" and not os.environ.get("POLLINATIONS_TOKEN"):
+                    time.sleep(max(0, POLL_PAUZA - (time.monotonic() - ultima_poll)))   # fără cont: o cerere la ~15 s
+                    ultima_poll = time.monotonic()
                 try:
                     date = fn(c["prompt"], gw, gh, c["samanta"] + incercare)
+                except urllib.error.HTTPError as e:
+                    if e.code in (402, 429) and asteptari < 4:   # prea repede: așteptăm, nu e o eroare a generatorului
+                        asteptari += 1
+                        probleme.append(f"cadrul {c['nr']} · {nume}: HTTP {e.code}, aștept {POLL_PAUZA * 2} s")
+                        time.sleep(POLL_PAUZA * 2 * (pauza > 0))
+                        incercare -= 1                    # așteptarea nu se socotește încercare
+                        continue
+                    erori_la_rand[nume] = erori_la_rand.get(nume, 0) + 1
+                    probleme.append(f"cadrul {c['nr']} · {nume}: {str(e)[:160]}")
+                    if erori_la_rand[nume] >= 3:
+                        break
+                    continue
                 except Exception as e:
                     erori_la_rand[nume] = erori_la_rand.get(nume, 0) + 1
                     probleme.append(f"cadrul {c['nr']} · {nume}: {str(e)[:160]}")
@@ -398,6 +417,7 @@ def exporta_pentru_site(iesire=REPO / "fabrica" / "robot-foto.json"):
 
 
 def test():
+    global POLL_PAUZA, generatoare
     t = "a frozen waterfall in a quiet pine forest"
     a, b = plan_cadre(t, 8, "2026-12-11"), plan_cadre(t, 8, "2026-12-11")
     assert a == b, "aceeași temă și zi trebuie să dea aceleași cadre"
@@ -424,7 +444,6 @@ def test():
         raise RuntimeError("generator căzut")
     stricat.n = 0
     import tempfile
-    global generatoare
     vechi = generatoare
     generatoare = lambda ales="auto": [("stricat", stricat)]  # noqa: E731
     try:
@@ -473,6 +492,20 @@ def test():
             assert foaie_contact(bune, Path(d) / "foaie.jpg")
     finally:
         generatoare = original
+    def plin(prompt, w, h, samanta):          # Pollinations „prea repede” (402) de două ori, apoi merge
+        plin.n += 1
+        if plin.n <= 2:
+            raise urllib.error.HTTPError("u", 402, "Payment Required", {}, None)
+        return fals(prompt, w, h, samanta)
+    plin.n = 0
+    vechea_pauza, POLL_PAUZA = POLL_PAUZA, 0
+    generatoare = lambda ales="auto": [("pollinations", plin)]  # noqa: E731
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            b, pr = genereaza_set(a[:2], d, 640, 360, pauza=0, log=lambda *x: None)
+        assert len(b) == 2 and any("402" in p for p in pr), (b, pr)
+    finally:
+        generatoare, POLL_PAUZA = original, vechea_pauza
     fis = REPO / "fabrica" / "robot-foto.json"
     if fis.exists():
         import tempfile

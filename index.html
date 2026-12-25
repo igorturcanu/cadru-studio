@@ -3558,24 +3558,29 @@ async function rfGenereaza(){
   if (!tema){ toast('Scrie subiectul sau alege o zi din program.'); return; }
   const vertical = $('#rfOr').value === 'vertical', n = +$('#rfN').value;
   RF.rez = rfCadre(tema, n, vertical, zi || new Date().toISOString().slice(0, 10), $('#rfStil').value).map(c => Object.assign(c, {url: rfUrl(c, vertical), tema, vertical}));
-  $('#rfStare').textContent = `Robotul face ${n} poze pentru „${tema}”. Fiecare durează 10–40 de secunde; apar pe rând.`;
-  $('#rfRez').innerHTML = RF.rez.map((c, i) => `<div class="pcard"><div class="th"><img src="${esc(c.url)}" alt="${esc(c.ro)}" loading="lazy" referrerpolicy="no-referrer" data-rfimg="${i}"></div><div class="bd">
+  $('#rfStare').textContent = `Robotul face ${n} poze pentru „${tema}”. Generatorul gratuit le face pe rând, cam 15–40 de secunde fiecare.`;
+  $('#rfRez').innerHTML = RF.rez.map((c, i) => `<div class="pcard"><div class="th"><img alt="${esc(c.ro)}" referrerpolicy="no-referrer" data-rfimg="${i}"></div><div class="bd">
     <b>Cadrul ${c.nr}</b><span class="src" title="${esc(c.coduri.join(' '))}">${esc(c.ro)}</span>
     <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="primary" data-rfmontaj="${i}" style="padding:4px 10px;font-size:12px">＋ Montaj</button>
     <a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener" style="padding:4px 10px;font-size:12px">Descarcă ↗</a>
     <button data-rfalta="${i}" style="padding:4px 10px;font-size:12px" title="Aceeași idee, altă variantă">🔁 Alta</button>
-    <span class="note" data-rfstare="${i}"></span>
+    <span class="note" data-rfstare="${i}">⏳ la rând</span>
     ${c.video ? `<button data-rfvideo="${i}" style="padding:4px 10px;font-size:12px" title="Promptul pentru un clip AI din acest cadru (${esc(c.miscare)}, buclă)">🎬 Prompt video</button>` : ''}</div></div></div>`).join('');
 }
+// generatorul gratuit primește o cerere pe rând (~15 s) de la același calculator: pozele vin una după alta
 function rfUrmareste(){
-  document.querySelectorAll('#rfRez [data-rfimg]').forEach(im => {
-    const i = +im.dataset.rfimg, st = document.querySelector(`[data-rfstare="${i}"]`);
-    im.onerror = () => { const c = RF.rez[i]; if (!c) return;
-      if ((c.reincercari = (c.reincercari || 0) + 1) <= 2){ c.samanta = (c.samanta + 104729) % 2147483647; c.url = rfUrl(c, c.vertical); im.src = c.url;
-        const a = im.closest('.pcard').querySelector('a.btn'); if (a) a.href = c.url; if (st) st.textContent = 'reîncerc…'; }
-      else if (st) st.textContent = '⚠️ nu a venit; apasă 🔁 Alta'; };
-    im.onload = () => { if (st) st.textContent = ''; };
-  });
+  const lot = RF.lot = (RF.lot || 0) + 1, imgs = [...document.querySelectorAll('#rfRez [data-rfimg]')];
+  const stare = i => document.querySelector(`[data-rfstare="${i}"]`);
+  const urmatoarea = k => { if (lot !== RF.lot || k >= imgs.length) return; const im = imgs[k], i = +im.dataset.rfimg, c = RF.rez[i]; if (!c) return;
+    const st = stare(i); if (st) st.textContent = '⏳ se face…';
+    im.onload = () => { if (st) st.textContent = ''; setTimeout(() => urmatoarea(k + 1), 1500); };
+    im.onerror = () => {
+      if ((c.reincercari = (c.reincercari || 0) + 1) <= 2){ if (st) st.textContent = '⏳ generatorul e ocupat, reîncerc…';
+        setTimeout(() => { if (lot !== RF.lot) return; c.samanta = (c.samanta + 104729) % 2147483647; c.url = rfUrl(c, c.vertical); im.src = c.url;
+          const a = im.closest('.pcard').querySelector('a.btn'); if (a) a.href = c.url; }, 16000); }
+      else { if (st) st.textContent = '⚠️ nu a venit; apasă 🔁 Alta'; setTimeout(() => urmatoarea(k + 1), 16000); } };
+    im.src = c.url; };
+  urmatoarea(0);
 }
 async function rfInMontaj(c){
   toast('Se aduce poza…');
@@ -3596,7 +3601,7 @@ document.getElementById('rfPanou').addEventListener('click', e => { const t = e.
   if (t.dataset.rfmontaj != null){ const c = RF.rez[+t.dataset.rfmontaj]; if (c) rfInMontaj(c); }
   if (t.dataset.rfvideo != null){ const c = RF.rez[+t.dataset.rfvideo]; if (c) navigator.clipboard.writeText(c.video).then(() => toast('Promptul video e copiat (Veo, Flow, Kling…).'), () => prompt('Copiază promptul video:', c.video)); }
   if (t.dataset.rfalta != null){ const i = +t.dataset.rfalta, c = RF.rez[i]; if (!c) return; c.samanta = (c.samanta + 7919) % 2147483647;
-    c.reincercari = 0; c.url = rfUrl(c, c.vertical); const im = document.querySelector(`[data-rfimg="${i}"]`); if (im) im.src = c.url;
+    c.reincercari = 0; c.url = rfUrl(c, c.vertical); const im = document.querySelector(`[data-rfimg="${i}"]`); if (im){ im.onload = im.onerror = null; im.src = c.url; }
     const a = im && im.closest('.pcard').querySelector('a.btn'); if (a) a.href = c.url; }
 });
 
