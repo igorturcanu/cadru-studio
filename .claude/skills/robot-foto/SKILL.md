@@ -21,6 +21,14 @@ Fabrica: `python3 tools/fabrica.py --lumina auto` (sau o rețetă). Clipurile vi
 ## Pentru prompturi AI (poze sau video)
 `python3 tools/coduri_prompt.py "/godrays /lowangle /85mm lac de munte la răsărit"` → prompt complet în engleză, cu regulile de calitate (4K, clar, fără text, fără oameni). `--video` pentru Veo/Flow/Kling (adaugă „single continuous shot, smooth stable camera”). `--lista lumina|unghi|obiectiv|miscare|reflexie|compozitie|actiune|tranzitie|stil|culoare`.
 
+## Poze generate singur, pe o temă (regizorul de cadre)
+`tools/regizor_poze.py` planifică un set: alt unghi, obiectiv, lumină și compoziție la fiecare poză, ceața scoasă din temă, prompt video lin pentru fiecare cadru. Generează gratuit (Cloudflare FLUX → Hugging Face → Pollinations), controlează și mărește la 4K; rezervă: poze reale + Iluminator.
+- `--zi AAAA-LL-ZZ` ia tema din `program-fabrica.json`; `--tema "…" --n 8 --genereaza [--vertical] [--stil /cod] [--iluminator]`; `--capturi` = ce s-a învățat din fiecare din cele 20 de capturi.
+- Igor cere poze gata făcute cu un issue „Generează poze: …” (workflow `robot-foto.yml` → Release) sau din Cadru Studio › Galerie › Robot foto.
+- Fabrica: `--poze-ai N` / variabila `FABRICA_POZE_AI`.
+- Ghidul tehnic (capturile 17–20): `coduri_prompt.unghi_vedere(mm)`, `rezolutie(w, h)`, `senzor_info(nume)`.
+- După ce schimbi codurile sau listele regizorului: `python3 tools/regizor_poze.py --exporta` (altfel `--test` pică).
+
 ## Regulile lui Igor (nu le încălca)
 - Poze CLARE, luminoase, culori vii; fără ceață, pâclă sau cer gri în fabrică (agenti/prompturi-imagini.md).
 - 4K: poza trebuie să aibă cel puțin 3840 px lățime; `--analiza` avertizează.
@@ -29,5 +37,5 @@ Fabrica: `python3 tools/fabrica.py --lumina auto` (sau o rețetă). Clipurile vi
 - Efectele schimbă ce se vede: în descriere „light effects added digitally”, la YouTube „conținut modificat” = Da.
 
 ## Cum verifici
-- `python3 tools/lumini.py --test` și `python3 tools/coduri_prompt.py --test` (fără internet, sub o secundă).
+- `python3 tools/lumini.py --test`, `python3 tools/coduri_prompt.py --test` și `python3 tools/regizor_poze.py --test` (fără internet, câteva secunde).
 - Uită-te mereu la rezultat: `--foaie` pe 2–3 poze reale (pădure, plajă cu soare, lac). Dacă efectul spală poza (negrele devin gri) sau razele pleacă din cerul alb, scade `--putere` sau alege alt efect.

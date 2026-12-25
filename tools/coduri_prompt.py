@@ -39,7 +39,7 @@ CODURI = {
     # --- obiective și adâncime (captura 7 „Lens & depth codes”, 18-19)
     "/14mm": ("obiectiv", "shot on 14mm ultra-wide lens, vast sense of space", "ultra-larg 14 mm"),
     "/24mm": ("obiectiv", "shot on 24mm wide lens, environmental view", "larg 24 mm"),
-    "/35mm": ("obiectiv", "shot on 35mm lens, natural street-photo perspective", "35 mm natural"),
+    "/35mm": ("obiectiv", "shot on 35mm lens, natural documentary perspective", "35 mm natural"),
     "/50mm": ("obiectiv", "shot on 50mm lens, true-to-eye perspective", "50 mm ca ochiul"),
     "/85mm": ("obiectiv", "shot on 85mm portrait lens, creamy background compression", "portret 85 mm"),
     "/200mm": ("obiectiv", "shot on 200mm telephoto, compressed layered distance, far mountains look close",
@@ -60,6 +60,10 @@ CODURI = {
     "/rainbowrefraction": ("lumina", "rainbow light refraction falling on a surface", "curcubeu pe perete ★"),
     "/goldenhour": ("lumina", "golden hour, low warm sun, long soft shadows", "ora de aur ★"),
     "/bluehour": ("lumina", "blue hour twilight, deep blue sky and warm city lights", "ora albastră"),
+    "/sunrise": ("lumina", "first light of sunrise, pink and gold sky, crystal clear air", "răsărit limpede"),
+    "/clearday": ("lumina", "bright clear daylight, deep blue sky, crisp clean air", "zi senină"),
+    "/moonlight": ("lumina", "soft silver moonlight on the landscape, clear night", "lumina lunii"),
+    "/starrysky": ("lumina", "clear night sky full of sharp stars and the Milky Way", "cer înstelat"),
     "/softlight": ("lumina", "soft diffused overcast light, no harsh shadows", "lumină moale"),
     "/backlit": ("lumina", "backlit rim light outlining the subject", "contra-lumină"),
     "/silhouette": ("lumina", "dark silhouette against a bright sky", "siluetă"),
@@ -147,6 +151,26 @@ CODURI = {
     "/timetravel": ("stil", "same place in another era", "altă epocă"),
     "/glitch": ("stil", "digital glitch, RGB split, scanlines", "glitch ★"),
     "/chromaticshift": ("stil", "chromatic aberration fringes", "aberație ★"),
+    # restul celor „30 secret codes” (captura 14), ca robotul să le aibă pe toate
+    "/giantmode": ("stil", "one ordinary object made enormous in the landscape", "obiect uriaș"),
+    "/postapocalypse": ("stil", "abandoned overgrown world reclaimed by nature", "lume părăsită"),
+    "/candyversion": ("stil", "everything rebuilt from colorful candy and sweets", "din bomboane"),
+    "/futureversion": ("stil", "the same place in a clean green future", "în viitor"),
+    "/legoify": ("stil", "rebuilt from colorful plastic toy bricks", "din cărămizi de jucărie"),
+    "/pixelart": ("stil", "retro 16-bit pixel art", "pixel art"),
+    "/blueprint": ("stil", "technical blueprint drawing, white lines on blue", "plan tehnic"),
+    "/wireframe": ("stil", "glowing 3D wireframe model", "wireframe 3D"),
+    "/neon": ("stil", "glowing neon light aesthetic", "neon"),
+    "/cyberpunk": ("stil", "cyberpunk city mood, neon reflections", "cyberpunk"),
+    "/toyversion": ("stil", "turned into a cute collectible toy", "jucărie"),
+    "/actionfigure": ("stil", "realistic boxed action figure", "figurină"),
+    "/dollhouse": ("stil", "miniature dollhouse cutaway", "casă de păpuși"),
+    "/cutaway": ("stil", "cutaway view revealing the inside", "secțiune"),
+    "/explodedview": ("stil", "exploded view with parts separated", "piese desfăcute"),
+    "/glass": ("stil", "rebuilt entirely from clear glass", "din sticlă clară"),
+    "/gold": ("stil", "luxury polished gold version", "din aur"),
+    "/crystal": ("stil", "translucent crystal version", "din cristal"),
+    "/aging": ("stil", "the same subject shown across decades", "trecerea anilor"),
     # --- culoare (captura 10: „Smart video commands”, color grading)
     "/vibrant": ("culoare", "vivid saturated colors, turquoise water, lush greens", "culori vii"),
     "/moody": ("culoare", "moody desaturated teal and orange grade", "întunecat, cinematic"),
@@ -160,6 +184,80 @@ CALITATE_POZA = ("ultra-detailed, sharp focus, high dynamic range, natural reali
                  "no text, no watermark, no people unless asked")
 CALITATE_VIDEO = ("single continuous shot, smooth stable camera, no shaking, photorealistic, 4K, "
                   "no text, no graphics, no people unless asked")
+
+# ghidul tehnic din capturile 17-20 (senzori, distanțe focale, rezoluții), ca robotul să aleagă singur
+UNGHI_VEDERE = {14: 114, 24: 84, 35: 63, 50: 46, 85: 28, 135: 18, 200: 12, 400: 6, 600: 4}   # mm → grade (full frame)
+SENZORI = {"medium format": (43.8, 32.9), "full frame": (36, 24), "aps-c": (23.6, 15.6),
+           "micro 4/3": (17.3, 13), "1 inch": (13.2, 8.8), "telefon": (6.17, 4.55)}
+REZOLUTII = {"1080p": (1920, 1080), "4K": (3840, 2160), "6K": (6144, 3240), "8K": (7680, 4320)}
+
+
+def unghi_vedere(mm):
+    """Unghiul de vedere aproximativ al unui obiectiv (full frame), interpolat din tabelul capturii 18."""
+    pts = sorted(UNGHI_VEDERE.items())
+    if mm <= pts[0][0]:
+        return pts[0][1]
+    for (a, ua), (b, ub) in zip(pts, pts[1:]):
+        if mm <= b:
+            return round(ua + (ub - ua) * (mm - a) / (b - a))
+    return pts[-1][1]
+
+
+def rezolutie(w, h):
+    """Numele rezoluției, megapixeli și verdictul pentru YouTube (regula lui Igor: 4K)."""
+    lat = max(w, h)
+    nume = next((n for n, (rw, _) in sorted(REZOLUTII.items(), key=lambda x: -x[1][0]) if lat >= rw * 0.98), "sub 1080p")
+    mp = round(w * h / 1e6, 1)
+    verdict = ("bună pentru 4K" if lat >= 3840 * 0.98 else
+               "merge mărită la 4K (FLUX + mărire)" if lat >= 1900 else "prea mică, caută alta")
+    return {"nume": nume, "megapixeli": mp, "verdict": verdict}
+
+
+def senzor_info(nume):
+    """Mărimea senzorului și factorul de crop față de full frame (captura 17, „Sensor Size Comparison”)."""
+    w, h = SENZORI[nume]
+    return {"mm": (w, h), "crop": round((36 ** 2 + 24 ** 2) ** 0.5 / (w ** 2 + h ** 2) ** 0.5, 2)}
+
+
+# manualul robotului: ce a învățat din fiecare din cele 20 de capturi și cu ce unealtă lucrează
+CAPTURI = [   # aceeași numerotare ca în darea de seamă trimisă lui Igor
+    (1, "Coduri de acțiune (/bulletfreeze, /motiontrail, /speedtrail, /ghostmotion…)", "actiune",
+     "lumini.py „miscare” și „zoom” pentru Shorts și miniaturi; restul în bibliotecă (canalul e fără oameni)"),
+    (2, "Coduri de lumină (/lightburst, /prismflare, /godrays, /lightleak, /lasergrid…)", "lumina",
+     "promptul AI primește lumina cadrului; pe poze reale lumini.py pune raze, stea, scurgere, curcubeu, laser"),
+    (3, "Coduri de reflexie (/puddleframe, /waterreflection, /mirrorclone…)", "reflexie",
+     "coduri de reflexie în bibliotecă; lumini.py „oglinda” doar pentru miniaturi"),
+    (4, "Foi amestecate: adâncime, compoziție, low angle, comenzi Flow", "compozitie",
+     "regizorul pune altă compoziție la fiecare cadru (/leadinglines, /framewithinframe, /depthshot…)"),
+    (5, "Coduri ChatGPT pe personaj (/forcedperspective, /fisheyepov, /throughobject…)", "unghi,compozitie",
+     "/forcedperspective, /fisheyepov, /framewithinframe în bibliotecă"),
+    (6, "Unghiuri de cameră (/topangle… /dutchangle) + Lens & Depth (14 mm… anamorphic)", "unghi,obiectiv",
+     "regizor_poze.py alege alt unghi și un obiectiv potrivit unghiului la fiecare cadru"),
+    (7, "Gemini Video Codes (15 mișcări de cameră)", "miscare",
+     "regizorul scrie pentru fiecare cadru și un prompt video cu o mișcare lină"),
+    (8, "Google Flow: un singur drum FPV", "miscare",
+     "/fpvdrone + „single continuous shot”: drumul camerei descris de la început la sfârșit"),
+    (9, "Flow 50 Video Commands", "miscare", "22 de mișcări în bibliotecă; /seamlessloop pentru bucle de 3 ore"),
+    (10, "7 Faceless YouTube Ideas", "-", "„Peaceful forest walk & calm narration” confirmă direcția canalului"),
+    (11, "5 Faceless AI Video Ideas", "-",
+     "natură relaxantă = ce face fabrica; prim-plan + peisaj în spate pentru adâncime (/foregroundframe)"),
+    (12, "15 AI Visual Effects Prompt Pack", "lumina,stil",
+     "rețetele gata făcute din lumini.py (apus_cinematic, munte_cu_soare…)"),
+    (13, "Effects & Reality Bends (/glassart, /doubleexposure, /dreamcore, /glitch…)", "stil,actiune",
+     "coduri de stil + efecte locale lumini.py: dubla, vis, glitch (ceața nu în fabrică)"),
+    (14, "30 ChatGPT Secret Codes (/tinyhumans… /aging)", "stil",
+     "toate 30 în bibliotecă; regizorul primește --stil pentru miniaturi și Shorts"),
+    (15, "Google Flow Transitions (/whiptransition, /matchcut, /lightleak…)", "tranzitie",
+     "coduri de tranziție pentru clipuri AI"),
+    (16, "Reflection Codes (a doua foaie)", "reflexie", "aceleași coduri ca la captura 3"),
+    (17, "Sensor Size Comparison", "-",
+     "senzor_info(): senzor mare = poză curată în lumină slabă; robotul măsoară claritatea fiecărei poze"),
+    (18, "Camera sensors, focal lengths, resolution", "obiectiv",
+     "unghi_vedere(mm): 14 mm = 114°, 200 mm = 12°; de aici obiectivul potrivit fiecărui unghi"),
+    (19, "Video Resolution 1080p / 4K / 6K / 8K", "-",
+     "rezolutie(w, h): robotul generează la 1920 și mărește la 3840 (4K); avertizează sub 4K"),
+    (20, "Video Resolution 2026 Guide", "-", "4K rămâne standardul, 8K e prea mare; pozele uriașe se micșorează"),
+]
 
 LUMINI_LOCALE = {"/godrays", "/volumetriclight", "/lightburst", "/lightleak", "/prismflare",
                  "/rainbowrefraction", "/goldenhour", "/bokeh", "/lasergrid", "/misty", "/waterreflection",
@@ -192,6 +290,12 @@ def test():
     import lumini
     lipsa = [c for c in LUMINI_LOCALE if c not in lumini.COD_LA_EFECT]
     assert not lipsa, f"coduri marcate ★ fără efect local: {lipsa}"
+    assert unghi_vedere(14) == 114 and unghi_vedere(600) == 4 and 40 < unghi_vedere(60) < 46
+    assert rezolutie(3840, 2160)["nume"] == "4K" and rezolutie(1080, 1920)["verdict"].startswith("merge")
+    assert senzor_info("aps-c")["crop"] == 1.53, senzor_info("aps-c")
+    assert len(CAPTURI) == 20 and [c[0] for c in CAPTURI] == list(range(1, 21))
+    for _, _, cat, _ in CAPTURI:
+        assert cat == "-" or all(any(v[0] == k for v in CODURI.values()) for k in cat.split(",")), cat
     print(f"TEST OK: {len(CODURI)} coduri în {len(set(c[0] for c in CODURI.values()))} categorii")
 
 

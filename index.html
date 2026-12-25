@@ -647,6 +647,22 @@ td.w{color:var(--muted);white-space:nowrap}
     <p class="note" id="galStare" style="margin:8px 0 0"></p>
     <div class="pgrid" id="galRez" style="margin-top:8px"></div>
   </section>
+  <section class="panel" style="margin-top:12px" id="rfPanou">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">📷 Robot foto: generează poze pe orice subiect</h3><div class="spacer"></div><span class="note">Gratuit (FLUX), fără cheie</span></div>
+    <p class="note" style="margin:4px 0 8px">Scrii subiectul, iar robotul face fiecare poză cu alt unghi, alt obiectiv, altă lumină și altă compoziție (codurile învățate: /godrays, /lowangle, /leadinglines…). Clare, fără oameni și fără text. La YouTube bifezi „conținut sintetic” = Da.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+      <label class="f" style="flex:2 1 240px">Subiectul (în engleză iese mai bine)<input id="rfTema" placeholder="turquoise lagoon with palm trees at sunset"></label>
+      <label class="f" style="flex:1 1 200px">sau tema zilei din program<select id="rfZi"><option value="">— alege o zi —</option></select></label>
+      <label class="f" style="flex:0 1 90px">Câte<select id="rfN"><option>4</option><option selected>6</option><option>8</option><option>12</option></select></label>
+      <label class="f" style="flex:0 1 130px">Format<select id="rfOr"><option value="lat">16:9 lat</option><option value="vertical">9:16 Short</option></select></label>
+      <label class="f" style="flex:0 1 170px">Stil (miniaturi)<select id="rfStil"><option value="">foto realist</option></select></label>
+      <button class="primary" id="rfGo">✨ Generează</button>
+      <button id="rfGithub" title="Robotul de pe GitHub face aceleași poze la 4K, le controlează și ți le trimite gata (Release cu zip)">🚀 4K, gata făcute (GitHub)</button>
+    </div>
+    <p class="note" id="rfStare" style="margin:8px 0 0"></p>
+    <div class="pgrid" id="rfRez" style="margin-top:8px"></div>
+    <details style="margin-top:10px"><summary class="note" style="cursor:pointer">📚 Ce a învățat robotul din cele 20 de capturi</summary><ol id="rfManual" class="note" style="margin:6px 0 0 18px"></ol></details>
+  </section>
   <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:18px 0 8px">
     <h3 style="margin:0">Galeria canalului</h3><span class="note" id="galNr"></span><div class="spacer"></div>
     <label class="f" style="flex:0 1 220px">Filtru<input id="galFiltru" placeholder="temă, sursă, 4K, clip…"></label>
@@ -3501,6 +3517,89 @@ document.getElementById('v-galerie').addEventListener('click', e => { const t = 
   if (t.dataset.galmontaj){ const [unde, i] = t.dataset.galmontaj.split(':'); const r = (unde === 'rez' ? GAL.rez : unde === 'mea' ? GAL.mea : GAL.canal)[+i]; if (r) galInMontaj(r); }
 });
 
+/* ---------- Robot foto (tools/regizor_poze.py în browser) ---------- */
+const RF = {date: null, rez: [], program: null};
+async function rfIncarca(){
+  if (!RF.date){ try { const r = await fetch('fabrica/robot-foto.json', {cache:'no-store'}); RF.date = r.ok ? await r.json() : null; } catch(e){ RF.date = null; } }
+  if (!RF.program){ try { const r = await fetch('program-fabrica.json', {cache:'no-store'}); RF.program = r.ok ? (await r.json()).rows || [] : []; } catch(e){ RF.program = []; }
+    const sel = $('#rfZi'); if (sel.options.length < 2) RF.program.forEach(r => sel.add(new Option(`${r.zi} · ${r.tema}`, r.zi))); }
+  const st = $('#rfStil'); if (RF.date && st.options.length < 2){ (RF.date.stiluri || []).forEach(k => st.add(new Option(`${k} · ${RF.date.ro_extra[k] || ''}`, k)));
+    $('#rfManual').innerHTML = (RF.date.capturi || []).map(c => `<li><b>${esc(c.titlu)}</b>: ${esc(c.cum)}</li>`).join(''); }
+}
+function rfSubiect(r){ let t = r.imagini || ''; const m = t.match(/\)\s*:\s*|:\s+/); if (m) t = t.slice(m.index + m[0].length);
+  return t.split('—')[0].replace(/,\s*(photorealistic|vivid colors|no people|no text)\b/gi, '').replace(/[ ,.]+$/, '').trim() || r.tema; }
+function rfRng(text){ let h = 1779033703 ^ text.length; for (const c of text){ h = Math.imul(h ^ c.charCodeAt(0), 3432918353); h = h << 13 | h >>> 19; }
+  return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
+function rfAmesteca(a, rnd){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function rfFaraCeata(t){ if (!RF.date || !RF.date.ceata) return t;
+  let r; try { r = t.replace(new RegExp(RF.date.ceata, 'giu'), ''); } catch(e){ return t; }
+  return r.replace(/\b(cu|și|si)\s+(și|si)(?!\p{L})/giu, '$1').replace(/\s+(with|and|cu|și|si)\s*(,|$)/giu, '$2').replace(/\s{2,}/g, ' ').replace(/^[ ,]+|[ ,]+$/g, '') || 'a clear sunny landscape'; }
+function rfCadre(tema, n, vertical, samanta, stil){
+  tema = rfFaraCeata(tema);
+  const D = RF.date, rnd = rfRng(tema + '|' + samanta), noapte = new RegExp(D.noapte, 'i').test(tema), apa = new RegExp(D.apa, 'i').test(tema);
+  const ung = rfAmesteca(Object.keys(D.unghiuri), rnd), lum = rfAmesteca(noapte ? D.lumini_noapte : D.lumini_zi, rnd);
+  const comp = rfAmesteca(D.compozitii.filter(c => apa || c !== '/symmetrymirror'), rnd);
+  let det = noapte ? ['fireflies', 'a shooting star', 'a warm light in a far cabin window'] : D.detalii.filter(d => apa || !/water|fish/.test(d));
+  det = rfAmesteca(det, rnd); const mis = rfAmesteca(D.miscari || [], rnd), T = Object.assign({}, D.texte, D.texte_extra || {});
+  return Array.from({length: n}, (_, i) => {
+    const u = ung[i % ung.length], o = D.unghiuri[u][Math.floor(i / ung.length) % D.unghiuri[u].length], l = lum[i % lum.length], c = comp[i % comp.length];
+    const coduri = [u, o, l, c], detaliu = u === '/birdseye' ? '' : det[i % det.length];
+    const prompt = [tema + (detaliu ? ', ' + detaliu : ''), ...coduri.map(k => T[k]), ...(stil && T[stil] ? [T[stil]] : []), D.calitate, vertical ? '9:16 vertical composition, subject in the upper third' : '16:9 landscape'].join(', ');
+    const m = mis.length ? mis[i % mis.length] : '';
+    const video = m ? [tema + (detaliu ? ', ' + detaliu : ''), T[l], T[m], T['/seamlessloop'], D.calitate_video].filter(Boolean).join(', ') : '';
+    return {nr: i + 1, coduri, prompt, video, miscare: m, ro: coduri.map(k => D.ro[k]).join(' · '), samanta: Math.floor(rnd() * 2147483647)};
+  });
+}
+function rfUrl(c, vertical){ const [w, h] = vertical ? [1080, 1920] : [1920, 1080];
+  return 'https://image.pollinations.ai/prompt/' + encodeURIComponent(c.prompt.slice(0, 1500)) + '?' + new URLSearchParams({width: w, height: h, seed: c.samanta, nologo: 'true', model: 'flux', safe: 'true'}); }
+async function rfGenereaza(){
+  await rfIncarca(); if (!RF.date){ toast('Nu găsesc fabrica/robot-foto.json (merge pe site-ul de pe GitHub Pages).'); return; }
+  const zi = $('#rfZi').value, rand = zi && RF.program.find(r => r.zi === zi), tema = rfFaraCeata($('#rfTema').value.trim() || (rand ? rfSubiect(rand) : ''));
+  if (!tema){ toast('Scrie subiectul sau alege o zi din program.'); return; }
+  const vertical = $('#rfOr').value === 'vertical', n = +$('#rfN').value;
+  RF.rez = rfCadre(tema, n, vertical, zi || new Date().toISOString().slice(0, 10), $('#rfStil').value).map(c => Object.assign(c, {url: rfUrl(c, vertical), tema, vertical}));
+  $('#rfStare').textContent = `Robotul face ${n} poze pentru „${tema}”. Fiecare durează 10–40 de secunde; apar pe rând.`;
+  $('#rfRez').innerHTML = RF.rez.map((c, i) => `<div class="pcard"><div class="th"><img src="${esc(c.url)}" alt="${esc(c.ro)}" loading="lazy" referrerpolicy="no-referrer" data-rfimg="${i}"></div><div class="bd">
+    <b>Cadrul ${c.nr}</b><span class="src" title="${esc(c.coduri.join(' '))}">${esc(c.ro)}</span>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="primary" data-rfmontaj="${i}" style="padding:4px 10px;font-size:12px">＋ Montaj</button>
+    <a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener" style="padding:4px 10px;font-size:12px">Descarcă ↗</a>
+    <button data-rfalta="${i}" style="padding:4px 10px;font-size:12px" title="Aceeași idee, altă variantă">🔁 Alta</button>
+    <span class="note" data-rfstare="${i}"></span>
+    ${c.video ? `<button data-rfvideo="${i}" style="padding:4px 10px;font-size:12px" title="Promptul pentru un clip AI din acest cadru (${esc(c.miscare)}, buclă)">🎬 Prompt video</button>` : ''}</div></div></div>`).join('');
+}
+function rfUrmareste(){
+  document.querySelectorAll('#rfRez [data-rfimg]').forEach(im => {
+    const i = +im.dataset.rfimg, st = document.querySelector(`[data-rfstare="${i}"]`);
+    im.onerror = () => { const c = RF.rez[i]; if (!c) return;
+      if ((c.reincercari = (c.reincercari || 0) + 1) <= 2){ c.samanta = (c.samanta + 104729) % 2147483647; c.url = rfUrl(c, c.vertical); im.src = c.url;
+        const a = im.closest('.pcard').querySelector('a.btn'); if (a) a.href = c.url; if (st) st.textContent = 'reîncerc…'; }
+      else if (st) st.textContent = '⚠️ nu a venit; apasă 🔁 Alta'; };
+    im.onload = () => { if (st) st.textContent = ''; };
+  });
+}
+async function rfInMontaj(c){
+  toast('Se aduce poza…');
+  try { const res = await fetch(c.url); if (!res.ok) throw new Error(res.status); const b = await res.blob();
+    const m = makeMedia(b, 'image', `robot-foto-${c.nr}.jpg`); m.credit = 'Imagine generată cu AI (FLUX) de Robotul foto'; renderMedia(); refreshPickers();
+    toast('E în Materiale (Montaj). Nu uita: la YouTube „conținut sintetic” = Da.'); }
+  catch(e){ toast('Nu s-a putut aduce direct; se deschide poza, salveaz-o și adaug-o în Montaj.'); open(c.url, '_blank', 'noopener'); }
+}
+$('#rfGo').onclick = () => rfGenereaza().then(rfUrmareste);
+$('#rfTema').addEventListener('keydown', e => { if (e.key === 'Enter') rfGenereaza().then(rfUrmareste); });
+$('#rfZi').addEventListener('focus', rfIncarca);
+$('#rfGithub').onclick = async () => { await rfIncarca(); const zi = $('#rfZi').value, rand = zi && (RF.program || []).find(r => r.zi === zi);
+  const tema = $('#rfTema').value.trim() || (rand ? rfSubiect(rand) : ''); if (!tema){ toast('Scrie întâi subiectul.'); return; }
+  const corp = `${$('#rfN').value} poze${$('#rfOr').value === 'vertical' ? '\nvertical' : ''}${$('#rfStil').value ? '\nstil ' + $('#rfStil').value : ''}`;
+  open('https://github.com/igorturcanu/cadru-studio/issues/new?' + new URLSearchParams({title: 'Generează poze: ' + tema.slice(0, 120), body: corp}), '_blank', 'noopener');
+  toast('Apasă „Submit” pe GitHub; robotul îți scrie acolo linkul cu pozele 4K gata făcute.'); };
+document.getElementById('rfPanou').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.rfmontaj != null){ const c = RF.rez[+t.dataset.rfmontaj]; if (c) rfInMontaj(c); }
+  if (t.dataset.rfvideo != null){ const c = RF.rez[+t.dataset.rfvideo]; if (c) navigator.clipboard.writeText(c.video).then(() => toast('Promptul video e copiat (Veo, Flow, Kling…).'), () => prompt('Copiază promptul video:', c.video)); }
+  if (t.dataset.rfalta != null){ const i = +t.dataset.rfalta, c = RF.rez[i]; if (!c) return; c.samanta = (c.samanta + 7919) % 2147483647;
+    c.reincercari = 0; c.url = rfUrl(c, c.vertical); const im = document.querySelector(`[data-rfimg="${i}"]`); if (im) im.src = c.url;
+    const a = im && im.closest('.pcard').querySelector('a.btn'); if (a) a.href = c.url; }
+});
+
 /* ---------- routing ---------- */
 const VIEWS = ['creeaza','agenti','montaj','scenarii','miniaturi','proiecte','videoclipuri','galerie','publica','videoai','muzica','voce','ai','ghid'];
 /* puntea cu generatorul de muzică (muzica/index.html, același domeniu) */
@@ -3513,7 +3612,7 @@ window.cadruAddVoice = (blob, name, subs) => { const m = makeMedia(blob, 'audio'
 window.cadruMontaj = { S, op: montajOp, asistent, dur, startOf, renderInspector, setT: v => { T = v; } };
 function route(){ const v = (location.hash || '#creeaza').slice(1); const name = VIEWS.includes(v) ? v : 'creeaza';
   for (const n of VIEWS) $('#v-' + n).hidden = n !== name;
-  if (name === 'miniaturi') drawThumb(); if (name === 'proiecte') renderProjects(); if (name === 'videoclipuri') renderVideos(); if (name === 'galerie') galRender(); if (name === 'creeaza') renderVoices(); if (name === 'agenti') agRender(); if (name === 'muzica' && !$('#muzFrame').src) $('#muzFrame').src = 'muzica/index.html'; if (name === 'voce' && !$('#voceFrame').src) $('#voceFrame').src = 'voce/index.html';
+  if (name === 'miniaturi') drawThumb(); if (name === 'proiecte') renderProjects(); if (name === 'videoclipuri') renderVideos(); if (name === 'galerie'){ galRender(); rfIncarca(); } if (name === 'creeaza') renderVoices(); if (name === 'agenti') agRender(); if (name === 'muzica' && !$('#muzFrame').src) $('#muzFrame').src = 'muzica/index.html'; if (name === 'voce' && !$('#voceFrame').src) $('#voceFrame').src = 'voce/index.html';
   document.querySelectorAll('nav.tabs a').forEach(a => { if (a.dataset.view === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (name !== 'montaj') stop(); }
 addEventListener('hashchange', route);
