@@ -225,6 +225,42 @@ for (const tpl of TEMPLATES) {
   console.log(`${bad ? '✗' : '✓'} butoane aranjate: pe telefon barele Instrumente și Cameră se deschid la cerere și se închid după alegere, ⛶ lasă proiectul pe ${focus.h} px, butoanele traduse`);
   await page.close();
 }
+// telefon îngust (360 px): butoanele de jos nu se suprapun; pe calculator modul persoană nu e acoperit de bara de cameră
+{
+  const page = await browser.newPage({ viewport: { width: 360, height: 740 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/editor.html?lang=ro&sablon=casa`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  const over = (a, b) => page.evaluate(([x, y]) => { const r = document.querySelector(x).getBoundingClientRect(), q = document.querySelector(y).getBoundingClientRect(); return !(r.right <= q.left || q.right <= r.left || r.bottom <= q.top || q.bottom <= r.top); }, [a, b]);
+  const r360 = { views: await over('#viewBtns', '#toolsTrayBtn'), rows: await page.evaluate(() => document.querySelector('#viewBtns').offsetHeight) };
+  await page.setViewportSize({ width: 1400, height: 850 }); await page.waitForTimeout(400);
+  await page.evaluate(() => window.planora.setCam('exterior')); await page.waitForTimeout(400);
+  const walkOpen = await page.evaluate(() => !document.querySelector('#walkHint').hidden);
+  const camOpen = await page.evaluate(() => document.querySelector('#camTray').classList.contains('open'));
+  const covered = walkOpen && camOpen ? await over('#camBtns', '#walkDoor') : false;
+  const bad = errors.length || r360.views || r360.rows > 44 || covered;
+  if (bad) fail('butoane 360 px', JSON.stringify({ errors: errors.slice(0, 2), r360, walkOpen, camOpen, covered }));
+  console.log(`${bad ? '✗' : '✓'} butoane la 360 px: rândul 2D/3D/⛶ pe un rând, fără suprapuneri; pe calculator modul persoană stă sub bara de cameră`);
+  await page.close();
+}
+// vremea: orașul după fusul orar al telefonului, apoi 📍 locația exactă (2 zecimale), apoi ↺ înapoi la fusul orar
+{
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 880 }, timezoneId: 'Europe/Amsterdam', geolocation: { latitude: 51.9244, longitude: 4.4777 }, permissions: ['geolocation'] });
+  const page = await ctx.newPage(); const errors = [], asked = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.route('https://api.open-meteo.com/**', (r) => { asked.push((r.request().url().match(/latitude=([^&]+)&longitude=([^&]+)/) || []).slice(1).join(',')); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ current: { temperature_2m: 6.2, weather_code: 61 }, daily: { temperature_2m_max: [8], temperature_2m_min: [3] } }) }); });
+  await page.goto(`${base}/editor.html?lang=ro&sablon=casa`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  await page.evaluate(() => window.planora.casaSmart.open());
+  await page.waitForFunction(() => /Amsterdam/.test(document.querySelector('#csWeather').textContent), null, { timeout: 15000 });
+  await page.evaluate(() => document.querySelector('#csGps').click());
+  await page.waitForFunction(() => /Locația ta/.test(document.querySelector('#csWeather').textContent), null, { timeout: 15000 });
+  const saved = await page.evaluate(() => localStorage.getItem('planora-casa-loc'));
+  await page.evaluate(() => document.querySelector('#csTz').click());
+  await page.waitForFunction(() => /Amsterdam/.test(document.querySelector('#csWeather').textContent), null, { timeout: 15000 });
+  const bad = errors.length || asked[0] !== '52.37,4.9' || !asked.includes('51.92,4.48') || saved !== '{"lat":51.92,"lon":4.48}';
+  if (bad) fail('vremea după locație', JSON.stringify({ errors: errors.slice(0, 2), asked, saved }));
+  console.log(`${bad ? '✗' : '✓'} vremea după locație: Amsterdam după fusul orar, 📍 locația telefonului rotunjită (${saved}), ↺ înapoi`);
+  await ctx.close();
+}
 await browser.close(); server.close();
 console.log(failed ? `\n${failed} probleme găsite.` : '\nToate testele au trecut.');
 process.exit(failed ? 1 : 0);

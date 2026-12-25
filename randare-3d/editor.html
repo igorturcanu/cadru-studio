@@ -362,8 +362,9 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
 .app.focus .main { grid-template-columns: 1fr !important; grid-template-rows: 1fr !important; }
 .app.focus aside.left, .app.focus aside.right, .app.focus .mobile-tabs, .app.focus .edge { display: none !important; }
 #focusBtn.on { background: var(--accent); color: #fff; }
+#viewBtns { flex-wrap: nowrap; width: max-content; } #viewBtns .chip { white-space: nowrap; }
+@media (max-width: 400px) { #viewBtns .chip { padding: 6px 9px; } #v3d .overlay.br.tray { bottom: 50px; } }
 @media (max-width: 600px) {
-  #viewBtns { flex-wrap: nowrap; }
   .tray-grp { grid-template-columns: minmax(0, 230px); }
   .tray-body.tools3d { max-height: min(60vh, calc(100% - 20px)); }
 }

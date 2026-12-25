@@ -4261,22 +4261,33 @@ $$('#viewBtns .chip[data-view]').forEach((b) => b.addEventListener('click', () =
 // ---------- bare de instrumente (se deschid și se închid) și proiectul pe tot ecranul ----------
 const WIDE = () => matchMedia('(min-width: 1001px)').matches;
 const UI_KEY = 'planora-ui';
-const uiState = (() => { try { return JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { return {}; } })();
+const uiState = (() => { try { const v = JSON.parse(localStorage.getItem(UI_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } })();
 const uiSave = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(uiState)); } catch (e) { console.warn('Planora: aranjarea panourilor nu s-a putut păstra', e); } };
 function setTray(id, open) {
   const tr = $(id); tr.classList.toggle('open', open);
   tr.querySelector('.tray-btn').setAttribute('aria-expanded', String(open));
+  placeWalk();
 }
-// pe calculator barele stau deschise (dacă nu le-ai închis tu), pe telefon și tabletă stau închise
-setTray('#toolsTray', WIDE() && uiState.tools !== false);
-setTray('#camTray', WIDE() && uiState.cam !== false);
+// modul persoană stă sub bara de cameră, ca bara deschisă să nu-i acopere butoanele
+function placeWalk() {
+  const wh = $('#walkHint'), ct = $('#camTray'); if (!wh || !ct) return;
+  wh.style.top = ct.classList.contains('open') && !wh.hidden ? (ct.offsetTop + ct.offsetHeight + 6) + 'px' : '';
+}
+new MutationObserver(placeWalk).observe($('#walkHint'), { attributes: true, attributeFilter: ['hidden'] });
+// pe calculator barele stau deschise (dacă nu le-ai închis tu), dar nu când vederea 3D e prea îngustă; pe telefon și tabletă stau închise
+const roomy = () => WIDE() && $('#v3d').offsetWidth >= 480;
+function trayDefaults() { setTray('#toolsTray', roomy() && uiState.tools !== false); setTray('#camTray', roomy() && uiState.cam !== false); }
+trayDefaults();
+matchMedia('(min-width: 1001px)').addEventListener('change', trayDefaults);
+let roomyWas = roomy();
+new ResizeObserver(() => { const r = roomy(); if (r !== roomyWas) { roomyWas = r; trayDefaults(); } else placeWalk(); }).observe($('#v3d'));
 $('#toolsTrayBtn').addEventListener('click', () => { const o = !$('#toolsTray').classList.contains('open'); setTray('#toolsTray', o); if (o && !WIDE()) setTray('#camTray', false); if (WIDE()) { uiState.tools = o; uiSave(); } });
 $('#camTrayBtn').addEventListener('click', () => { const o = !$('#camTray').classList.contains('open'); setTray('#camTray', o); if (o && !WIDE()) setTray('#toolsTray', false); if (WIDE()) { uiState.cam = o; uiSave(); } });
 // pe telefon, după ce alegi o cameră sau un instrument, bara se închide singură și lasă casa la vedere
 $('#camBtns').addEventListener('click', (e) => { if (e.target.closest('[data-cam]') && !WIDE()) setTray('#camTray', false); });
 $('#toolsTrayBody').addEventListener('click', (e) => { if (e.target.closest('button') && !WIDE()) setTray('#toolsTray', false); });
 // eticheta barei de cameră arată camera aleasă
-new MutationObserver(() => { const on = $('#camBtns .chip.on'); $('#camTrayLbl').textContent = on ? on.textContent : t('Cameră'); }).observe($('#camBtns'), { subtree: true, attributes: true, attributeFilter: ['class'] });
+new MutationObserver(() => { const on = $('#camBtns .chip.on'); $('#camTrayLbl').textContent = on ? on.textContent : t('Unghi de vedere'); }).observe($('#camBtns'), { subtree: true, attributes: true, attributeFilter: ['class'] });
 // panourile din părți: pe calculator se ascund cu ‹ ›, pe telefon se închid și când atingi proiectul
 function sides() { $('.main').classList.toggle('no-left', !!uiState.noLeft); $('.main').classList.toggle('no-right', !!uiState.noRight); $('#edgeL').textContent = uiState.noLeft ? '›' : '‹'; $('#edgeR').textContent = uiState.noRight ? '‹' : '›'; }
 sides();
@@ -4292,6 +4303,7 @@ function setFocus(on) {
   setTimeout(() => { resize2D(); resize3D(); }, 50);
 }
 $('#focusBtn').addEventListener('click', () => setFocus(!$('.app').classList.contains('focus')));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('.app').classList.contains('focus') && !$('.modal.open')) setFocus(false); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && $('.app').classList.contains('focus') && !$('.modal.open')) setFocus(false); });
 $('#mLeft').addEventListener('click', () => { $('#left').classList.toggle('show'); $('#right').classList.remove('show'); });
 $('#mRight').addEventListener('click', () => { $('#right').classList.toggle('show'); $('#left').classList.remove('show'); });

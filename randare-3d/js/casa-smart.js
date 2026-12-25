@@ -151,10 +151,11 @@ export function initCasaSmart(api) {
   // vremea se cere o dată la deschidere (și cel mult o dată la 15 minute); eșecul se ține minte 2 minute
   let wx = null, wxErr = 0, wxBusy = false;
   const cityNow = () => {
-    try { const g = JSON.parse(localStorage.getItem(LOC_KEY) || 'null'); if (g && Number.isFinite(g.lat) && Number.isFinite(g.lon)) return [t('Locația ta'), g.lat, g.lon]; } catch (e) { console.warn('Panou casă: locația salvată', e); }
+    try { const g = JSON.parse(localStorage.getItem(LOC_KEY) || 'null'); if (g && Number.isFinite(g.lat) && Number.isFinite(g.lon) && Math.abs(g.lat) <= 90 && Math.abs(g.lon) <= 180) return [t('Locația ta'), g.lat, g.lon]; } catch (e) { console.warn('Panou casă: locația salvată', e); }
     let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { /* browser fără fus orar */ }
     return TZ[tz] || CITY[api.region()] || CITY.md;
   };
+  const hasGps = () => { try { return !!localStorage.getItem(LOC_KEY); } catch (e) { return false; } };
   function useGps() {
     if (!navigator.geolocation) return api.toast(t('Telefonul nu dă locația în această pagină.'));
     api.toast(t('Caut locația telefonului…'));
@@ -168,11 +169,14 @@ export function initCasaSmart(api) {
   function showWeather() {
     const box = $('#csWeather'); if (!box) return;
     const [city] = cityNow();
-    if (wx && wx.city === city) box.innerHTML = `<div class="cs-w1"><span class="cs-wi">${WEATHER(wx.code)[0]}</span><div><b>${esc(t(city))}</b><span>${t(WEATHER(wx.code)[1])}</span></div><span class="cs-wt">${Math.round(wx.temp)}°</span></div><div class="cs-w2"><button class="cs-gps" id="csGps" title="${t('Vremea după locația telefonului')}">📍</button> ↑ ${Math.round(wx.max)}° · ↓ ${Math.round(wx.min)}°</div>`;
-    else if (wxErr && !wxBusy) box.innerHTML = `<b>${esc(t(city))}</b> <span class="hint">${t('Vremea nu s-a putut încărca (fără internet?).')}</span> <button class="cs-gps" id="csGps" title="${t('Vremea după locația telefonului')}">📍</button>`;
+    if (wx && wx.city === city) box.innerHTML = `<div class="cs-w1"><span class="cs-wi">${WEATHER(wx.code)[0]}</span><div><b>${esc(t(city))}</b><span>${t(WEATHER(wx.code)[1])}</span></div><span class="cs-wt">${Math.round(wx.temp)}°</span></div><div class="cs-w2"><button class="cs-gps" id="csGps" title="${t('Vremea după locația telefonului')}" aria-label="${t('Vremea după locația telefonului')}">📍</button>${hasGps() ? `<button class="cs-gps" id="csTz" title="${t('Vremea după fusul orar')}" aria-label="${t('Vremea după fusul orar')}">↺</button>` : ''} ↑ ${Math.round(wx.max)}° · ↓ ${Math.round(wx.min)}°</div>`;
+    else if (wxErr && !wxBusy) box.innerHTML = `<b>${esc(t(city))}</b> <span class="hint">${t('Vremea nu s-a putut încărca (fără internet?).')}</span> <button class="cs-gps" id="csGps" title="${t('Vremea după locația telefonului')}" aria-label="${t('Vremea după locația telefonului')}">📍</button>${hasGps() ? `<button class="cs-gps" id="csTz" title="${t('Vremea după fusul orar')}" aria-label="${t('Vremea după fusul orar')}">↺</button>` : ''}`;
   }
   // butonul 📍 din cardul vremii (cardul se rescrie, așa că ascultăm pe tot panoul)
-  body.addEventListener('click', (e) => { if (e.target.closest('#csGps')) useGps(); });
+  body.addEventListener('click', (e) => {
+    if (e.target.closest('#csGps')) useGps();
+    else if (e.target.closest('#csTz')) { try { localStorage.removeItem(LOC_KEY); } catch (err) { console.warn(err); } wx = null; wxErr = 0; weather(); }
+  });
   async function weather() {
     const [city, lat, lon] = cityNow();
     if (wxBusy || (wx && wx.city === city && wx.lat === lat && wx.lon === lon && Date.now() - wx.at < 15 * 60000) || Date.now() - wxErr < 120000) return showWeather();
@@ -186,7 +190,11 @@ export function initCasaSmart(api) {
       wx = { city, lat, lon, at: Date.now(), temp: j.current.temperature_2m, code: j.current.weather_code, max: j.daily.temperature_2m_max[0], min: j.daily.temperature_2m_min[0] }; wxErr = 0;
     } catch (e) {
       console.warn('Panou casă: vremea', e); wxErr = Date.now();
-    } finally { clearTimeout(to); wxBusy = false; showWeather(); }
+    } finally {
+      clearTimeout(to); wxBusy = false;
+      const now = cityNow();
+      if (now[1] !== lat || now[2] !== lon) weather(); else showWeather();
+    }
   }
 
   const freeFrames = (list) => list.forEach((c) => { c.width = 0; c.height = 0; });
