@@ -225,7 +225,7 @@ export function initCasaSmart(api) {
   }
 
   function open() {
-    api.openModal('#mCasa'); render(); capture(); weather();
+    api.openModal('#mCasa'); render(); weather(); capture(); // vremea întâi: globul se randează greu pe telefoane slabe
     clearInterval(timer); clearInterval(clock);
     timer = setInterval(() => { if (!modal.classList.contains('open')) { close(); return; } if (frames.length) { fi++; paint(); } }, 110);
     clock = setInterval(tick, 15000);

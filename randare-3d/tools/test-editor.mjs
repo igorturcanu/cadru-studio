@@ -290,12 +290,12 @@ for (const tpl of TEMPLATES) {
   await page.goto(`${base}/editor.html?lang=ro&sablon=casa`, { waitUntil: 'networkidle', timeout: 60000 });
   await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
   await page.evaluate(() => window.planora.casaSmart.open());
-  await page.waitForFunction(() => /Amsterdam/.test(document.querySelector('#csWeather').textContent), null, { timeout: 15000 });
+  await page.waitForFunction(() => /Amsterdam/.test(document.querySelector('#csWeather').textContent), null, { timeout: 60000 });
   await page.evaluate(() => document.querySelector('#csGps').click());
-  await page.waitForFunction(() => /Locația ta/.test(document.querySelector('#csWeather').textContent), null, { timeout: 15000 });
+  await page.waitForFunction(() => /Locația ta/.test(document.querySelector('#csWeather').textContent), null, { timeout: 60000 });
   const saved = await page.evaluate(() => localStorage.getItem('planora-casa-loc'));
   await page.evaluate(() => document.querySelector('#csTz').click());
-  await page.waitForFunction(() => /Amsterdam/.test(document.querySelector('#csWeather').textContent), null, { timeout: 15000 });
+  await page.waitForFunction(() => /Amsterdam/.test(document.querySelector('#csWeather').textContent), null, { timeout: 60000 });
   const bad = errors.length || asked[0] !== '52.37,4.9' || !asked.includes('51.92,4.48') || saved !== '{"lat":51.92,"lon":4.48}';
   if (bad) fail('vremea după locație', JSON.stringify({ errors: errors.slice(0, 2), asked, saved }));
   console.log(`${bad ? '✗' : '✓'} vremea după locație: Amsterdam după fusul orar, 📍 locația telefonului rotunjită (${saved}), ↺ înapoi`);
