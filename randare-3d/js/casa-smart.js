@@ -155,7 +155,7 @@ export function initCasaSmart(api) {
     let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { /* browser fără fus orar */ }
     return TZ[tz] || CITY[api.region()] || CITY.md;
   };
-  const hasGps = () => { try { return !!localStorage.getItem(LOC_KEY); } catch (e) { return false; } };
+  const hasGps = () => { try { return !!localStorage.getItem(LOC_KEY); } catch (e) { return false; } }; // ↺ apare și pentru o valoare stricată, ca s-o poți șterge
   function useGps() {
     if (!navigator.geolocation) return api.toast(t('Telefonul nu dă locația în această pagină.'));
     api.toast(t('Caut locația telefonului…'));

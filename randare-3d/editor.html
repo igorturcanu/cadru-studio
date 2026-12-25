@@ -363,7 +363,20 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
 .app.focus aside.left, .app.focus aside.right, .app.focus .mobile-tabs, .app.focus .edge { display: none !important; }
 #focusBtn.on { background: var(--accent); color: #fff; }
 #viewBtns { flex-wrap: nowrap; width: max-content; } #viewBtns .chip { white-space: nowrap; }
-@media (max-width: 400px) { #viewBtns .chip { padding: 6px 9px; } #v3d .overlay.br.tray { bottom: 50px; } }
+@media (max-width: 400px) { #viewBtns .chip { padding: 6px 9px; } }
+/* pe telefon și tabletă camerele stau pe un singur rând care se derulează: încape pe orice înălțime */
+@media (max-width: 1000px) {
+  #camTray { max-width: calc(100% - 20px); }
+  .tray-body.cam { flex-direction: row; flex-wrap: nowrap; max-width: 100%; min-width: 0; overflow-x: auto; overscroll-behavior: contain; }
+  .tray-body.cam .chip { flex: 0 0 auto; white-space: nowrap; }
+  /* cât alegi camera, restul butoanelor din 3D se dau la o parte; bara se închide singură după alegere */
+  #v3d.picking .walkhint, #v3d.picking #viewBtns, #v3d.picking #toolsTray { visibility: hidden; }
+}
+/* vedere 3D scundă (telefon culcat): modul persoană strâns pe un rând */
+@media (max-height: 520px) and (max-width: 1000px) {
+  .walkhint .txt, .walkhint > span:first-child { display: none; }
+  .walkhint { top: 8px; padding: 4px; background: rgba(20,28,38,.55); } .walkhint .pad { flex-direction: row; }
+}
 @media (max-width: 600px) {
   .tray-grp { grid-template-columns: minmax(0, 230px); }
   .tray-body.tools3d { max-height: min(60vh, calc(100% - 20px)); }

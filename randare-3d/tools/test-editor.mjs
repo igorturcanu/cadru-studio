@@ -242,6 +242,37 @@ for (const tpl of TEMPLATES) {
   console.log(`${bad ? '✗' : '✓'} butoane la 360 px: rândul 2D/3D/⛶ pe un rând, fără suprapuneri; pe calculator modul persoană stă sub bara de cameră`);
   await page.close();
 }
+// grilă de ecrane: cu bara de cameră deschisă, fiecare cameră și butonul „Intră în casă” se pot apăsa (nimic acoperit sau tăiat)
+{
+  const page = await browser.newPage({ viewport: { width: 360, height: 640 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/editor.html?lang=ro&sablon=casa`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  await page.evaluate(() => window.planora.setCam('exterior'));
+  const bad = [];
+  for (const [w, h] of [[360, 640], [740, 360], [412, 880], [1024, 600], [1400, 850]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350);
+    await page.evaluate(() => { for (const id of ['#camTray', '#toolsTray']) { const t = document.querySelector(id); if (!t.classList.contains('open')) t.querySelector('.tray-btn').click(); } if (!document.querySelector('#camTray').classList.contains('open')) document.querySelector('#camTrayBtn').click(); });
+    await page.waitForTimeout(250);
+    const r = await page.evaluate(() => {
+      const hit = (el) => { if (!el || el.offsetParent === null) return 'ascuns'; el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const q = el.getBoundingClientRect(); const x = q.left + q.width / 2, y = q.top + q.height / 2; const v = document.querySelector('#v3d').getBoundingClientRect(); if (x < v.left || x > v.right || y < v.top || y > v.bottom) return 'în afară'; const top = document.elementFromPoint(x, y); return top && (top === el || el.contains(top)) ? '' : 'acoperit de ' + (top && (top.id || top.className)); };
+      const out = {}; document.querySelectorAll('#camBtns [data-cam]').forEach((b) => { const m = hit(b); if (m) out[b.dataset.cam] = m; });
+      // pe ecran strâmt bara se închide după alegere; „Intră în casă” trebuie să se poată apăsa după aceea
+      if (!document.querySelector('#v3d').classList.contains('picking') && !document.querySelector('#walkHint').hidden) { const m = hit(document.querySelector('#walkDoor')); if (m) out.walkDoor = m; }
+      return out;
+    });
+    if (await page.evaluate(() => document.querySelector('#v3d').classList.contains('picking'))) Object.assign(r, await page.evaluate(() => {
+      document.querySelector('#camBtns [data-cam="exterior"]').click();
+      const el = document.querySelector('#walkDoor'); if (document.querySelector('#walkHint').hidden) return {};
+      const q = el.getBoundingClientRect(), v = document.querySelector('#v3d').getBoundingClientRect(); const x = q.left + q.width / 2, y = q.top + q.height / 2;
+      if (y > v.bottom || x > v.right) return { walkDoor: 'în afară' };
+      const top = document.elementFromPoint(x, y); return top === el || el.contains(top) ? {} : { walkDoor: 'acoperit de ' + (top && (top.id || top.className)) };
+    }));
+    if (Object.keys(r).length) bad.push(`${w}x${h}: ${JSON.stringify(r)}`);
+  }
+  if (bad.length || errors.length) fail('grilă ecrane', JSON.stringify({ bad, errors: errors.slice(0, 2) }));
+  console.log(`${bad.length || errors.length ? '✗' : '✓'} grilă de ecrane (360x640, 740x360, 412x880, 1024x600, 1400x850): camerele și „Intră în casă” se pot apăsa`);
+  await page.close();
+}
 // vremea: orașul după fusul orar al telefonului, apoi 📍 locația exactă (2 zecimale), apoi ↺ înapoi la fusul orar
 {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 880 }, timezoneId: 'Europe/Amsterdam', geolocation: { latitude: 51.9244, longitude: 4.4777 }, permissions: ['geolocation'] });
