@@ -4253,11 +4253,77 @@ $('#btnPlan').addEventListener('click', () => {
   const a = document.createElement('a'); a.href = planCanvas().toDataURL('image/png'); a.download = fileName('plan-2d', 'png'); a.click();
 });
 $('#zoomFit').addEventListener('click', zoomFit);
-$$('#viewBtns .chip').forEach((b) => b.addEventListener('click', () => {
-  $$('#viewBtns .chip').forEach((x) => x.classList.toggle('on', x === b));
+$$('#viewBtns .chip[data-view]').forEach((b) => b.addEventListener('click', () => {
+  $$('#viewBtns .chip[data-view]').forEach((x) => x.classList.toggle('on', x === b));
   const st = $('#stage'); st.classList.remove('split', 'only2d', 'only3d'); st.classList.add(b.dataset.view);
   setTimeout(() => { resize2D(); resize3D(); }, 0);
 }));
+// ---------- bare de instrumente (se deschid și se închid) și proiectul pe tot ecranul ----------
+const WIDE = () => matchMedia('(min-width: 1001px)').matches;
+const UI_KEY = 'planora-ui';
+const uiState = (() => { try { const v = JSON.parse(localStorage.getItem(UI_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } })();
+const uiSave = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(uiState)); } catch (e) { console.warn('Planora: aranjarea panourilor nu s-a putut păstra', e); } };
+function setTray(id, open) {
+  const tr = $(id); tr.classList.toggle('open', open);
+  tr.querySelector('.tray-btn').setAttribute('aria-expanded', String(open));
+  // cât alegi dintr-o bară pe un ecran strâmt, modul persoană (și pe telefon bara cealaltă) se dau la o parte
+  $('#v3d').classList.toggle('picking', !roomy() && $('#camTray').classList.contains('open'));
+  $('#v3d').classList.toggle('picking-tools', !roomy() && $('#toolsTray').classList.contains('open'));
+  placeWalk();
+}
+// modul persoană stă sub bara de cameră când s-ar suprapune, dar nu iese din vederea 3D și nu coboară peste bara Instrumente
+function placeWalk() {
+  const wh = $('#walkHint'), ct = $('#camTray'), v = $('#v3d'); if (!wh || !ct || !v) return;
+  wh.style.top = '';
+  if (wh.hidden || !ct.classList.contains('open')) return;
+  const a = wh.getBoundingClientRect(), b = ct.getBoundingClientRect(), vr = v.getBoundingClientRect();
+  if (a.right <= b.left || b.right <= a.left || a.top >= b.bottom) return;
+  let limit = vr.height - a.height - 56;
+  const tb = $('#toolsTray.open #toolsTrayBody');
+  if (tb) { const r = tb.getBoundingClientRect(); if (!(a.right <= r.left || r.right <= a.left)) limit = Math.min(limit, r.top - vr.top - a.height - 6); }
+  wh.style.top = Math.max(40, Math.min(b.bottom - vr.top + 6, limit)) + 'px';
+}
+new MutationObserver(placeWalk).observe($('#walkHint'), { attributes: true, attributeFilter: ['hidden'] });
+// pe calculator barele stau deschise (dacă nu le-ai închis tu), dar nu când vederea 3D e prea îngustă; pe telefon și tabletă stau închise
+const roomy = () => WIDE() && $('#v3d').offsetWidth >= 480;
+// ce ai deschis tu de mână pe calculator rămâne deschis; altfel barele stau deschise doar când e loc
+const trayOpen = (k) => WIDE() && (uiState[k] === true || (roomy() && uiState[k] !== false));
+function trayDefaults() { setTray('#toolsTray', trayOpen('tools')); setTray('#camTray', trayOpen('cam')); }
+trayDefaults();
+matchMedia('(min-width: 1001px)').addEventListener('change', trayDefaults);
+let roomyWas = roomy();
+new ResizeObserver(() => { const r = roomy(); if (r !== roomyWas) { roomyWas = r; trayDefaults(); } else placeWalk(); }).observe($('#v3d'));
+$('#toolsTrayBtn').addEventListener('click', () => { const o = !$('#toolsTray').classList.contains('open');
+  // vederea 3D prea scundă pentru instrumente (telefon culcat în 2D + 3D): trecem pe 3D, ca bara să încapă
+  if (o && $('#v3d').offsetHeight < 240) { const b3 = $('#viewBtns [data-view="only3d"]'); if (b3 && !b3.classList.contains('on')) b3.click(); }
+  setTray('#toolsTray', o); if (o && !roomy()) setTray('#camTray', false); if (WIDE()) { uiState.tools = o; uiSave(); } });
+$('#camTrayBtn').addEventListener('click', () => { const o = !$('#camTray').classList.contains('open'); setTray('#camTray', o); if (o && !roomy()) setTray('#toolsTray', false); if (WIDE()) { uiState.cam = o; uiSave(); } });
+// pe telefon (și când vederea 3D e strâmtă) e deschisă o singură bară; după ce alegi o cameră sau un instrument, bara se închide singură
+$('#camBtns').addEventListener('click', (e) => { if (e.target.closest('[data-cam]') && !roomy()) setTray('#camTray', false); });
+$('#toolsTrayBody').addEventListener('click', (e) => { if (e.target.closest('button') && !roomy()) setTray('#toolsTray', false); });
+// eticheta barei de cameră arată camera aleasă
+new MutationObserver(() => { const on = $('#camBtns .chip.on'); $('#camTrayLbl').textContent = on ? on.textContent : t('Unghi de vedere'); }).observe($('#camBtns'), { subtree: true, attributes: true, attributeFilter: ['class'] });
+// panourile din părți: pe calculator se ascund cu ‹ ›, pe telefon se închid și când atingi proiectul
+function sides() { $('.main').classList.toggle('no-left', !!uiState.noLeft); $('.main').classList.toggle('no-right', !!uiState.noRight); $('#edgeL').textContent = uiState.noLeft ? '›' : '‹'; $('#edgeR').textContent = uiState.noRight ? '‹' : '›'; }
+sides();
+$('#edgeL').addEventListener('click', () => { uiState.noLeft = !uiState.noLeft; uiSave(); sides(); });
+$('#edgeR').addEventListener('click', () => { uiState.noRight = !uiState.noRight; uiSave(); sides(); });
+$('#stage').addEventListener('pointerdown', () => { if (!WIDE()) { $('#left').classList.remove('show'); $('#right').classList.remove('show'); } });
+// ⛶ proiectul pe tot ecranul: fără bara de sus și fără panouri; încă o apăsare le aduce înapoi
+function setFocus(on) {
+  $('.app').classList.toggle('focus', on); $('#focusBtn').classList.toggle('on', on);
+  const el = document.documentElement;
+  if (on && !document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => { /* fără ecran întreg al browserului: rămâne modul fără panouri */ });
+  if (!on && document.fullscreenElement) document.exitFullscreen().catch((e) => console.warn(e));
+  setTimeout(() => { resize2D(); resize3D(); }, 50);
+}
+$('#focusBtn').addEventListener('click', () => setFocus(!$('.app').classList.contains('focus')));
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !$('.app').classList.contains('focus') || $('.modal.open')) return;
+  if (e.target.closest && e.target.closest('input, select, textarea') || wallChain || pathDraft || roomDraft || (measure && measure.active)) return; // Esc termină întâi desenul
+  setFocus(false);
+});
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && $('.app').classList.contains('focus') && !$('.modal.open')) setFocus(false); });
 $('#mLeft').addEventListener('click', () => { $('#left').classList.toggle('show'); $('#right').classList.remove('show'); });
 $('#mRight').addEventListener('click', () => { $('#right').classList.toggle('show'); $('#left').classList.remove('show'); });
 
