@@ -170,9 +170,10 @@ LUMINI_LOCALE = {"/godrays", "/volumetriclight", "/lightburst", "/lightleak", "/
 
 def construieste(text, video=False):
     """Înlocuiește codurile cu textul lor și pune la final regulile de calitate."""
-    coduri = re.findall(r"/[a-z0-9]+", text.lower())
+    coduri = re.findall(r"(?<![\w/])/[a-z][a-z0-9]*|(?<![\w/])/\d+mm", text.lower())
     necunoscute = [c for c in coduri if c not in CODURI]
-    subiect = re.sub(r"/[a-zA-Z0-9]+", "", text).strip(" ,")
+    subiect = re.sub(r"(?<![\w/])/(?:[a-zA-Z][a-zA-Z0-9]*|\d+mm)", "", text).strip(" ,")
+    subiect = re.sub(r"\s{2,}", " ", subiect)
     bucati = [subiect] if subiect else []
     bucati += [CODURI[c][1] for c in coduri if c in CODURI]
     bucati.append(CALITATE_VIDEO if video else CALITATE_POZA)
@@ -183,6 +184,8 @@ def test():
     p, nec = construieste("/godrays /lowangle misty pine forest /nimic")
     assert p.startswith("misty pine forest, volumetric god rays"), p
     assert nec == ["/nimic"], nec
+    p2, _ = construieste("cafe open 24/7 /85mm")
+    assert p2.startswith("cafe open 24/7, shot on 85mm"), p2
     v, _ = construieste("/dronepullaway lagoon", video=True)
     assert "single continuous shot" in v and "drone pull-away" in v
     sys.path.insert(0, __file__.rsplit("/", 1)[0])

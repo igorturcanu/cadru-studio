@@ -762,6 +762,9 @@ def main():
     ap.add_argument("--format", choices=["lung", "short"], default="lung", help="lung = 3 ore 16:9; short = 58 s 9:16")
     ap.add_argument("--zi", default="", help="ziua din programul pe 60 de zile (AAAA-LL-ZZ); gol = azi")
     a = ap.parse_args()
+    if a.lumina:   # o greșeală de scriere se vede acum, nu după descărcarea pozelor
+        import lumini
+        lumini.verifica_pentru_fabrica(a.lumina)
     a.calitate = CALITATE[a.rezolutie]
     a.maxrate = a.maxrate or a.calitate["maxrate"]
     if float(a.maxrate.rstrip("Mm")) < float(a.calitate["maxrate"].rstrip("M")):
@@ -844,10 +847,15 @@ def main():
             coloreaza.coloreaza(p["fisier"], tinta, a.stil)
         else:
             shutil.copy(p["fisier"], tinta)
-        if a.lumina and p.get("tip") != "clip":   # agentul Iluminator: raze, ceață, stea… doar pe poze
+        if a.lumina and p.get("tip") != "clip":   # agentul Iluminator: raze, stea, auriu… doar pe poze
             import lumini
-            pasi = lumini.aplica_fisier(tinta, tinta, a.lumina)
-            raport.setdefault("lumini", []).append({"poza": tinta.name, "efecte": pasi})
+            try:
+                pasi = lumini.aplica_fisier(tinta, tinta, a.lumina)
+            except Exception as e:   # o poză ciudată nu oprește toată fabrica; rămâne fără efecte
+                log(f"   Iluminator: {tinta.name} rămâne fără efecte ({e})")
+                pasi = []
+            if pasi:
+                raport.setdefault("lumini", []).append({"poza": tinta.name, "efecte": pasi})
     if a.stil:
         raport["stil"] = a.stil
     nr_clipuri = sum(1 for p in bune if p.get("tip") == "clip")
@@ -960,7 +968,7 @@ def main():
              f"🌿 What you see: {plan['tema_en']} in {len(bune) - nr_clipuri} calm photographs"
              + (f" and {nr_clipuri} real nature video clips" if nr_clipuri else "") + ", with slow, gentle transitions."
              + (f" Colours are an artistic \"{a.stil}\" grade made in editing, not a special camera." if a.stil else "")
-             + (" Soft light effects (sun rays, mist, glow) were added digitally in editing." if raport.get("lumini") else ""),
+             + (" Soft light effects (sun rays, sun glow, warm light) were added digitally in editing." if raport.get("lumini") else ""),
              "🎹 What you hear: slow, gentle original piano (" + str(len(bune_p)) + " pieces)" +
              (f" with {sunete[plan['sunet']]} softly in the background." if plan["sunet"] else "."), "",
              "Good for:"] + [f"• {x}" for x in plan.get("pentru_ce", [])] + [""]

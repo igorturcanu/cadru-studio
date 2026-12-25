@@ -46,7 +46,10 @@ def deschide(cale):
         except Exception as e:  # profil stricat: continuăm fără conversie, dar spunem
             print(f"[lumini] profilul de culoare nu s-a putut citi ({e}); folosesc culorile așa cum sunt",
                   file=sys.stderr)
-    return im.convert("RGB")
+    im = im.convert("RGB")
+    if max(im.size) > 7680:   # peste 8K nu ajută la nimic și poate umple memoria pe GitHub Actions
+        im.thumbnail((7680, 7680), Image.LANCZOS)
+    return im
 
 
 def arr(im):
@@ -135,7 +138,7 @@ def ef_raze(im, o):
     mic = sfert(im)
     w, h = mic.size
     px, py = _punct(im, o)
-    py = min(py, 0.2)                      # razele cad de sus (soarele e deasupra coroanelor)
+    py = min(py, 0.35)                     # razele cad de sus (soarele e deasupra coroanelor)
     l = np.asarray(mic.convert("L"), np.float32)
     # razele pleacă din golurile mici și luminoase (printre frunze, ferestre), nu din tot cerul alb:
     # lumina minus media ei din jur arată doar petele mici mai luminoase decât vecinii
@@ -235,7 +238,7 @@ def ef_glitch(im, o):
     for _ in range(int(14 * p)):
         y0 = rng.integers(0, h - 2)
         hh = int(rng.integers(h // 120 + 1, h // 25 + 2))
-        dx = int(rng.integers(-w // 20, w // 20))
+        dx = int(rng.integers(-max(1, w // 20), max(1, w // 20)))
         a[y0:y0 + hh] = np.roll(a[y0:y0 + hh], dx, axis=1)
     dx = max(2, int(w * 0.006 * p))
     a[..., 0] = np.roll(a[..., 0], dx, axis=1)
@@ -361,7 +364,7 @@ def ef_miscare(im, o):
         acc += np.asarray(jum.transform(jum.size, Image.AFFINE, (1, 0, dist * (i / n - 0.5), 0, 1, 0)), np.float32)
     neclar = mare(img(acc / n), im.size)
     w, h = im.size
-    m = gauss((w // 4, h // 4), w / 8, h / 8, min(w, h) / 16)
+    m = gauss((max(2, w // 4), max(2, h // 4)), w / 8, h / 8, max(1, min(w, h) / 16))
     masca = mare(Image.fromarray(((1 - m / m.max()) * 255).astype(np.uint8), "L"), im.size)
     return amesteca(im, neclar, masca)
 
@@ -372,7 +375,7 @@ def ef_zoom(im, o):
     jum = sfert(im, 2)
     neclar = mare(blur_radial(jum, jum.width / 2, jum.height / 2, pasi=24, lungime=0.12 * p), im.size)
     w, h = im.size
-    m = gauss((w // 4, h // 4), w / 8, h / 8, min(w, h) / 14)
+    m = gauss((max(2, w // 4), max(2, h // 4)), w / 8, h / 8, max(1, min(w, h) / 14))
     masca = mare(Image.fromarray(((1 - m / m.max()) * 255).astype(np.uint8), "L"), im.size)
     return amesteca(im, neclar, masca)
 
@@ -446,6 +449,21 @@ RETETE = {
 COD_LA_EFECT = {cod: nume for nume, (_, _, coduri, _) in EFECTE.items() for cod in coduri}
 
 
+FABRICA_INTERZISE = {"ceata", "oglinda"}   # Igor vrea poze clare și adevărate în video lungi
+
+
+def verifica_pentru_fabrica(ce):
+    """Oprește devreme (înainte de descărcări) o valoare greșită la fabrica --lumina."""
+    if ce == "auto":
+        return
+    pasi = [n for n, _ in RETETE[ce]] if ce in RETETE else [nume_efect(e) for e in ce.split(",") if e.strip()]
+    rele = [n for n in pasi if not EFECTE[n][3] or n in FABRICA_INTERZISE]
+    if rele:
+        sys.exit(f"--lumina: {', '.join(rele)} nu se potrivește în video relaxante (fără ceață și efecte "
+                 f"care schimbă ce se vede). Potrivite: "
+                 + ", ".join(k for k, v in EFECTE.items() if v[3] and k not in FABRICA_INTERZISE))
+
+
 def nume_efect(x):
     x = x.strip().lower()
     if x.startswith("/"):
@@ -506,7 +524,9 @@ def recomanda(an):
         note.append(f"Poza are {w}px lățime: sub 4K (3840). Pentru video 4K caută una mai mare.")
     if an["claritate"] < 40:
         note.append("Poza pare neclară (claritate mică): uit-te la ea mărită; dacă e mișcată, respinge-o pentru 4K.")
-    if an["luminozitate"] < 55:
+    if an["luminozitate"] < 8 or an["luminozitate"] > 250:
+        note.append("Poza e aproape toată neagră sau albă: n-are ce lumină să primească; respinge-o.")
+    elif an["luminozitate"] < 55:
         pasi = [("bokeh", 0.8)]
         note.append("Poză de noapte: cercuri moi de lumină (bokeh).")
     elif an["luminozitate"] < 110 and an["contrast"] > 35 and an["lumina"]["putere"] >= 210:
