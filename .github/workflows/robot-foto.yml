@@ -26,10 +26,6 @@ on:
   issues:
     types: [opened]
 
-concurrency:
-  group: robot-foto
-  cancel-in-progress: false
-
 permissions:
   contents: write
   issues: write
@@ -41,6 +37,9 @@ jobs:
       (github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Generează poze'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    concurrency:                      # la nivelul jobului: issue-urile sărite nu mai anulează o cerere care așteaptă
+      group: robot-foto
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -57,19 +56,20 @@ jobs:
           S_IN: ${{ github.event.inputs.stil }}
         run: |
           python3 - <<'PY'
-          import os, re, time
+          import os, re, secrets, time
           titlu, corp = os.environ.get("TITLU") or "", os.environ.get("CORP") or ""
-          tema = (os.environ.get("TEMA_IN") or re.sub(r"^Generează poze\s*:?\s*", "", titlu)).strip()
-          m = re.search(r"(\d+)\s*poze", corp)
-          n = int(os.environ.get("N_IN") or (m.group(1) if m else 8))
-          vertical = (os.environ.get("V_IN") or "").lower() == "da" or bool(re.search(r"\bvertical|short", corp, re.I))
+          tema = " ".join((os.environ.get("TEMA_IN") or re.sub(r"^Generează poze\s*:?\s*", "", titlu)).split())
+          m = re.search(r"\d+", os.environ.get("N_IN") or "") or re.search(r"(\d+)\s*poze", corp)
+          n = int(m.group(1) if m and m.groups() else m.group(0)) if m else 8
+          vertical = (os.environ.get("V_IN") or "").lower() == "da" or bool(re.search(r"\b(vertical|shorts?)\b", corp, re.I))
           ms = re.search(r"(/[a-z]{3,20})\b", os.environ.get("S_IN") or "") or re.search(r"\bstil\s*:?\s*(/[a-z]{3,20})\b", corp, re.I)
           stil = ms.group(1).lower() if ms else ""
           efecte = "da" if re.search(r"\befecte|\biluminator", corp, re.I) else "nu"
           slug = re.sub(r"[^a-z0-9]+", "-", tema.lower())[:40].strip("-") or "poze"
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write(f"tema<<X\n{tema[:200]}\nX\nn={max(1, min(n, 16))}\nvertical={'da' if vertical else 'nu'}\n"
-                      f"stil={stil}\nefecte={efecte}\ntag=poze-{time.strftime('%Y%m%d-%H%M')}-{slug}\n")
+              sep = "EOF" + secrets.token_hex(8)
+              f.write(f"tema<<{sep}\n{tema[:200]}\n{sep}\nn={max(1, min(n, 16))}\nvertical={'da' if vertical else 'nu'}\n"
+                      f"stil={stil}\nefecte={efecte}\ntag=poze-{time.strftime('%Y%m%d-%H%M%S')}-{slug}\n")
           PY
       - name: Unelte
         run: python -m pip install -q pillow numpy
@@ -88,7 +88,7 @@ jobs:
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: |
-          ARGS=(--tema "$TEMA" --n "$N" --genereaza --dir poze_robot)
+          ARGS=("--tema=$TEMA" --n "$N" --genereaza --dir poze_robot)
           [ "$VERTICAL" = "da" ] && ARGS+=(--vertical)
           [ -n "$STIL" ] && ARGS+=(--stil "$STIL")
           [ "$EFECTE" = "da" ] && ARGS+=(--iluminator)
@@ -134,9 +134,13 @@ jobs:
           gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments -F body=@mesaj.md
           gh api -X PATCH repos/${{ github.repository }}/issues/${{ github.event.issue.number }} -f state=closed
       - name: Dacă n-a mers
-        if: failure() && github.event_name == 'issues'
+        if: (failure() || cancelled()) && github.event_name == 'issues'
         env:
           GH_TOKEN: ${{ github.token }}
+          STIL: ${{ steps.c.outputs.stil }}
         run: |
-          gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments \
-            -f body="⚠️ Robotul foto nu a reușit de data asta (vezi jurnalul în Actions → Robot foto). Încearcă din nou peste câteva minute."
+          MESAJ="⚠️ Robotul foto nu a reușit de data asta (jurnalul: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Încearcă din nou peste câteva minute."
+          if [ -n "$STIL" ] && ! python3 tools/coduri_prompt.py --lista stil | grep -q -- "$STIL\b"; then
+            MESAJ="⚠️ Nu cunosc stilul $STIL. Stilurile bune sunt în Cadru Studio › Galerie › Robot foto (lista Stil)."
+          fi
+          gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments -f body="$MESAJ"

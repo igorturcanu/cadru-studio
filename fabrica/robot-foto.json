@@ -69,7 +69,7 @@
   "fireflies"
  ],
  "noapte": "night|aurora|northern lights|star|milky|moon|noapte|stele|înstelat|lun[aă]|auror",
- "ceata": "(?:\\b(?:light|soft|thin|gentle|morning|early|rolling|low)\\s+)*\\b(?:mist|fog|haze)\\b(?:\\s+and\\b)?|\\b(?:misty|foggy|hazy)\\s+|\\b(?:ceață|ceața|negură)\\b",
+ "ceata": "(?:\\b(?:light|soft|thin|gentle|morning|early|rolling|low)\\s+)*\\b(?:mist|fog|haze)\\b(?:\\s+and\\b)?|\\b(?:misty|foggy|hazy)\\s+|(?<!\\p{L})(?:ceață|ceața|ceata|negură|negura)(?!\\p{L})",
  "apa": "lake|sea|ocean|lagoon|river|stream|waterfall|pond|lac|mare|lagun|râu|pârâu|cascad",
  "texte": {
   "/14mm": "shot on 14mm ultra-wide lens, vast sense of space",
@@ -292,81 +292,81 @@
  "capturi": [
   {
    "nr": 1,
-   "titlu": "Unghiuri de cameră (/topangle… /dutchangle) + Lens & Depth",
-   "categorii": "unghi,obiectiv",
-   "cum": "regizor_poze.py alege alt unghi și obiectiv compatibil la fiecare cadru"
+   "titlu": "Coduri de acțiune (/bulletfreeze, /motiontrail, /speedtrail, /ghostmotion…)",
+   "categorii": "actiune",
+   "cum": "lumini.py „miscare” și „zoom” pentru Shorts și miniaturi; restul în bibliotecă (canalul e fără oameni)"
   },
   {
    "nr": 2,
-   "titlu": "Coduri de lumină (/lightburst, /prismflare, /godrays, /lightleak…)",
+   "titlu": "Coduri de lumină (/lightburst, /prismflare, /godrays, /lightleak, /lasergrid…)",
    "categorii": "lumina",
-   "cum": "promptul AI primește lumina; pe poze reale lumini.py pune raze, stea, scurgere, curcubeu"
+   "cum": "promptul AI primește lumina cadrului; pe poze reale lumini.py pune raze, stea, scurgere, curcubeu, laser"
   },
   {
    "nr": 3,
-   "titlu": "Effects & Reality Bends (/glassart, /doubleexposure, /dreamcore, /glitch…)",
-   "categorii": "stil,actiune",
-   "cum": "coduri de stil + efecte locale lumini.py: dubla, vis, glitch (ceața nu în fabrică)"
+   "titlu": "Coduri de reflexie (/puddleframe, /waterreflection, /mirrorclone…)",
+   "categorii": "reflexie",
+   "cum": "coduri de reflexie în bibliotecă; lumini.py „oglinda” doar pentru miniaturi"
   },
   {
    "nr": 4,
-   "titlu": "5 Faceless AI Video Ideas",
-   "categorii": "-",
-   "cum": "idei de canal: natură relaxantă = ce face fabrica; prim-plan + peisaj în spate pentru adâncime"
+   "titlu": "Foi amestecate: adâncime, compoziție, low angle, comenzi Flow",
+   "categorii": "compozitie",
+   "cum": "regizorul pune altă compoziție la fiecare cadru (/leadinglines, /framewithinframe, /depthshot…)"
   },
   {
    "nr": 5,
-   "titlu": "Google Flow Transitions (/whiptransition, /matchcut, /seamlessloop…)",
-   "categorii": "tranzitie",
-   "cum": "coduri de tranziție pentru clipuri AI; /seamlessloop pentru bucle de 3 ore"
+   "titlu": "Coduri ChatGPT pe personaj (/forcedperspective, /fisheyepov, /throughobject…)",
+   "categorii": "unghi,compozitie",
+   "cum": "/forcedperspective, /fisheyepov, /framewithinframe în bibliotecă"
   },
   {
    "nr": 6,
-   "titlu": "Sensor Size Comparison",
-   "categorii": "-",
-   "cum": "coduri_prompt.senzor_info: senzor mare = poză curată în lumină slabă; robotul măsoară claritatea"
+   "titlu": "Unghiuri de cameră (/topangle… /dutchangle) + Lens & Depth (14 mm… anamorphic)",
+   "categorii": "unghi,obiectiv",
+   "cum": "regizor_poze.py alege alt unghi și un obiectiv potrivit unghiului la fiecare cadru"
   },
   {
    "nr": 7,
-   "titlu": "Reflection Codes (/puddleframe, /waterreflection, /mirrorclone…)",
-   "categorii": "reflexie",
-   "cum": "coduri de reflexie; lumini.py „oglinda” doar pentru miniaturi"
+   "titlu": "Gemini Video Codes (15 mișcări de cameră)",
+   "categorii": "miscare",
+   "cum": "regizorul scrie pentru fiecare cadru și un prompt video cu o mișcare lină"
   },
   {
    "nr": 8,
-   "titlu": "Foi amestecate: compoziție, low angle, comenzi Flow",
-   "categorii": "compozitie",
-   "cum": "regizorul pune o compoziție diferită la fiecare cadru (/leadinglines, /framewithinframe…)"
+   "titlu": "Google Flow: un singur drum FPV",
+   "categorii": "miscare",
+   "cum": "/fpvdrone + „single continuous shot”: drumul camerei descris de la început la sfârșit"
   },
   {
    "nr": 9,
+   "titlu": "Flow 50 Video Commands",
+   "categorii": "miscare",
+   "cum": "22 de mișcări în bibliotecă; /seamlessloop pentru bucle de 3 ore"
+  },
+  {
+   "nr": 10,
+   "titlu": "7 Faceless YouTube Ideas",
+   "categorii": "-",
+   "cum": "„Peaceful forest walk & calm narration” confirmă direcția canalului"
+  },
+  {
+   "nr": 11,
+   "titlu": "5 Faceless AI Video Ideas",
+   "categorii": "-",
+   "cum": "natură relaxantă = ce face fabrica; prim-plan + peisaj în spate pentru adâncime (/foregroundframe)"
+  },
+  {
+   "nr": 12,
    "titlu": "15 AI Visual Effects Prompt Pack",
    "categorii": "lumina,stil",
    "cum": "rețetele gata făcute din lumini.py (apus_cinematic, munte_cu_soare…)"
   },
   {
-   "nr": 10,
-   "titlu": "Camera sensors, focal lengths, resolution",
-   "categorii": "obiectiv",
-   "cum": "coduri_prompt.unghi_vedere: 14 mm = 114°, 200 mm = 12°; robotul alege obiectivul după cadru"
-  },
-  {
-   "nr": 11,
-   "titlu": "Gemini Video Codes (15 mișcări)",
-   "categorii": "miscare",
-   "cum": "regizorul scrie pentru fiecare cadru și un prompt video cu o mișcare lină"
-  },
-  {
-   "nr": 12,
-   "titlu": "Coduri de acțiune (/bulletfreeze, /motiontrail, /speedtrail…)",
-   "categorii": "actiune",
-   "cum": "lumini.py „miscare” și „zoom” pentru Shorts; restul în bibliotecă (canalul e fără oameni)"
-  },
-  {
    "nr": 13,
-   "titlu": "Reflection Codes (a doua foaie)",
-   "categorii": "reflexie",
-   "cum": "aceleași coduri ca la captura 7"
+   "titlu": "Effects & Reality Bends (/glassart, /doubleexposure, /dreamcore, /glitch…)",
+   "categorii": "stil,actiune",
+   "cum": "coduri de stil + efecte locale lumini.py: dubla, vis, glitch (ceața nu în fabrică)"
   },
   {
    "nr": 14,
@@ -376,39 +376,39 @@
   },
   {
    "nr": 15,
-   "titlu": "7 Faceless YouTube Ideas",
-   "categorii": "-",
-   "cum": "„Peaceful forest walk & calm narration” confirmă direcția canalului"
+   "titlu": "Google Flow Transitions (/whiptransition, /matchcut, /lightleak…)",
+   "categorii": "tranzitie",
+   "cum": "coduri de tranziție pentru clipuri AI"
   },
   {
    "nr": 16,
-   "titlu": "Coduri ChatGPT pe personaj (/portrait, /forcedperspective, /fisheyepov…)",
-   "categorii": "unghi,compozitie",
-   "cum": "/forcedperspective, /fisheyepov, /framewithinframe în bibliotecă"
+   "titlu": "Reflection Codes (a doua foaie)",
+   "categorii": "reflexie",
+   "cum": "aceleași coduri ca la captura 3"
   },
   {
    "nr": 17,
-   "titlu": "Flow 50 Video Commands",
-   "categorii": "miscare",
-   "cum": "22 de mișcări în bibliotecă; cele line merg la video relaxant"
+   "titlu": "Sensor Size Comparison",
+   "categorii": "-",
+   "cum": "senzor_info(): senzor mare = poză curată în lumină slabă; robotul măsoară claritatea fiecărei poze"
   },
   {
    "nr": 18,
-   "titlu": "Video Resolution 2026 Guide",
-   "categorii": "-",
-   "cum": "coduri_prompt.rezolutie: 4K standard, 8K prea mare"
+   "titlu": "Camera sensors, focal lengths, resolution",
+   "categorii": "obiectiv",
+   "cum": "unghi_vedere(mm): 14 mm = 114°, 200 mm = 12°; de aici obiectivul potrivit fiecărui unghi"
   },
   {
    "nr": 19,
-   "titlu": "Google Flow: un singur drum FPV",
-   "categorii": "miscare",
-   "cum": "/fpvdrone + „single continuous shot”: drumul camerei descris de la început la sfârșit"
+   "titlu": "Video Resolution 1080p / 4K / 6K / 8K",
+   "categorii": "-",
+   "cum": "rezolutie(w, h): robotul generează la 1920 și mărește la 3840 (4K); avertizează sub 4K"
   },
   {
    "nr": 20,
-   "titlu": "Video Resolution 1080p / 4K / 6K / 8K",
+   "titlu": "Video Resolution 2026 Guide",
    "categorii": "-",
-   "cum": "robotul generează la 1920 și mărește la 3840 (4K); avertizează sub 4K"
+   "cum": "4K rămâne standardul, 8K e prea mare; pozele uriașe se micșorează"
   }
  ],
  "unghi_vedere": {

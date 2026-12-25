@@ -3532,7 +3532,8 @@ function rfRng(text){ let h = 1779033703 ^ text.length; for (const c of text){ h
   return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
 function rfAmesteca(a, rnd){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function rfFaraCeata(t){ if (!RF.date || !RF.date.ceata) return t;
-  return t.replace(new RegExp(RF.date.ceata, 'gi'), '').replace(/\s+(with|and)\s*(,|$)/gi, '$2').replace(/\s{2,}/g, ' ').replace(/^[ ,]+|[ ,]+$/g, '') || t; }
+  let r; try { r = t.replace(new RegExp(RF.date.ceata, 'giu'), ''); } catch(e){ return t; }
+  return r.replace(/\b(cu|și|si)\s+(și|si)(?!\p{L})/giu, '$1').replace(/\s+(with|and|cu|și|si)\s*(,|$)/giu, '$2').replace(/\s{2,}/g, ' ').replace(/^[ ,]+|[ ,]+$/g, '') || 'a clear sunny landscape'; }
 function rfCadre(tema, n, vertical, samanta, stil){
   tema = rfFaraCeata(tema);
   const D = RF.date, rnd = rfRng(tema + '|' + samanta), noapte = new RegExp(D.noapte, 'i').test(tema), apa = new RegExp(D.apa, 'i').test(tema);
@@ -3556,14 +3557,25 @@ async function rfGenereaza(){
   const zi = $('#rfZi').value, rand = zi && RF.program.find(r => r.zi === zi), tema = rfFaraCeata($('#rfTema').value.trim() || (rand ? rfSubiect(rand) : ''));
   if (!tema){ toast('Scrie subiectul sau alege o zi din program.'); return; }
   const vertical = $('#rfOr').value === 'vertical', n = +$('#rfN').value;
-  RF.rez = rfCadre(tema, n, vertical, zi || new Date().toISOString().slice(0, 10), $('#rfStil').value).map(c => Object.assign(c, {url: rfUrl(c, vertical), tema}));
+  RF.rez = rfCadre(tema, n, vertical, zi || new Date().toISOString().slice(0, 10), $('#rfStil').value).map(c => Object.assign(c, {url: rfUrl(c, vertical), tema, vertical}));
   $('#rfStare').textContent = `Robotul face ${n} poze pentru „${tema}”. Fiecare durează 10–40 de secunde; apar pe rând.`;
   $('#rfRez').innerHTML = RF.rez.map((c, i) => `<div class="pcard"><div class="th"><img src="${esc(c.url)}" alt="${esc(c.ro)}" loading="lazy" referrerpolicy="no-referrer" data-rfimg="${i}"></div><div class="bd">
     <b>Cadrul ${c.nr}</b><span class="src" title="${esc(c.coduri.join(' '))}">${esc(c.ro)}</span>
     <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="primary" data-rfmontaj="${i}" style="padding:4px 10px;font-size:12px">＋ Montaj</button>
     <a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener" style="padding:4px 10px;font-size:12px">Descarcă ↗</a>
     <button data-rfalta="${i}" style="padding:4px 10px;font-size:12px" title="Aceeași idee, altă variantă">🔁 Alta</button>
+    <span class="note" data-rfstare="${i}"></span>
     ${c.video ? `<button data-rfvideo="${i}" style="padding:4px 10px;font-size:12px" title="Promptul pentru un clip AI din acest cadru (${esc(c.miscare)}, buclă)">🎬 Prompt video</button>` : ''}</div></div></div>`).join('');
+}
+function rfUrmareste(){
+  document.querySelectorAll('#rfRez [data-rfimg]').forEach(im => {
+    const i = +im.dataset.rfimg, st = document.querySelector(`[data-rfstare="${i}"]`);
+    im.onerror = () => { const c = RF.rez[i]; if (!c) return;
+      if ((c.reincercari = (c.reincercari || 0) + 1) <= 2){ c.samanta = (c.samanta + 104729) % 2147483647; c.url = rfUrl(c, c.vertical); im.src = c.url;
+        const a = im.closest('.pcard').querySelector('a.btn'); if (a) a.href = c.url; if (st) st.textContent = 'reîncerc…'; }
+      else if (st) st.textContent = '⚠️ nu a venit; apasă 🔁 Alta'; };
+    im.onload = () => { if (st) st.textContent = ''; };
+  });
 }
 async function rfInMontaj(c){
   toast('Se aduce poza…');
@@ -3572,8 +3584,8 @@ async function rfInMontaj(c){
     toast('E în Materiale (Montaj). Nu uita: la YouTube „conținut sintetic” = Da.'); }
   catch(e){ toast('Nu s-a putut aduce direct; se deschide poza, salveaz-o și adaug-o în Montaj.'); open(c.url, '_blank', 'noopener'); }
 }
-$('#rfGo').onclick = rfGenereaza;
-$('#rfTema').addEventListener('keydown', e => { if (e.key === 'Enter') rfGenereaza(); });
+$('#rfGo').onclick = () => rfGenereaza().then(rfUrmareste);
+$('#rfTema').addEventListener('keydown', e => { if (e.key === 'Enter') rfGenereaza().then(rfUrmareste); });
 $('#rfZi').addEventListener('focus', rfIncarca);
 $('#rfGithub').onclick = async () => { await rfIncarca(); const zi = $('#rfZi').value, rand = zi && (RF.program || []).find(r => r.zi === zi);
   const tema = $('#rfTema').value.trim() || (rand ? rfSubiect(rand) : ''); if (!tema){ toast('Scrie întâi subiectul.'); return; }
@@ -3584,7 +3596,7 @@ document.getElementById('rfPanou').addEventListener('click', e => { const t = e.
   if (t.dataset.rfmontaj != null){ const c = RF.rez[+t.dataset.rfmontaj]; if (c) rfInMontaj(c); }
   if (t.dataset.rfvideo != null){ const c = RF.rez[+t.dataset.rfvideo]; if (c) navigator.clipboard.writeText(c.video).then(() => toast('Promptul video e copiat (Veo, Flow, Kling…).'), () => prompt('Copiază promptul video:', c.video)); }
   if (t.dataset.rfalta != null){ const i = +t.dataset.rfalta, c = RF.rez[i]; if (!c) return; c.samanta = (c.samanta + 7919) % 2147483647;
-    c.url = rfUrl(c, $('#rfOr').value === 'vertical'); const im = document.querySelector(`[data-rfimg="${i}"]`); if (im) im.src = c.url;
+    c.reincercari = 0; c.url = rfUrl(c, c.vertical); const im = document.querySelector(`[data-rfimg="${i}"]`); if (im) im.src = c.url;
     const a = im && im.closest('.pcard').querySelector('a.btn'); if (a) a.href = c.url; }
 });
 

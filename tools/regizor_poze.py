@@ -30,6 +30,7 @@ import re
 import sys
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -76,13 +77,14 @@ INTERZISE = {"/misty", "/smoke", "/fog", "/silhouette"}   # Igor vrea poze clare
 
 
 CEATA = re.compile(r"(?:\b(?:light|soft|thin|gentle|morning|early|rolling|low)\s+)*\b(?:mist|fog|haze)\b(?:\s+and\b)?"
-                   r"|\b(?:misty|foggy|hazy)\s+|\b(?:ceață|ceața|negură)\b", re.I)
+                   r"|\b(?:misty|foggy|hazy)\s+|(?<![^\W\d_])(?:ceață|ceața|ceata|negură|negura)(?![^\W\d_])", re.I)
 
 
 def fara_ceata(text):
     """Igor vrea poze clare: scoate ceața/negura din descriere (și din programul fabricii)."""
     t = CEATA.sub("", text)
-    t = re.sub(r"\s+(with|and)\s*(,|$)", r"\2", t)
+    t = re.sub(r"\b(cu|și|si)\s+(și|si)\b", r"\1", t)
+    t = re.sub(r"\s+(with|and|cu|și|si)\s*(,|$)", r"\2", t)
     return re.sub(r"\s{2,}", " ", t).strip(" ,")
 
 
@@ -140,7 +142,8 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
             lum = lumini[(i + 1) % len(lumini)]
         vazute.add((u, lum))
         coduri = [u, o, lum, c]
-        subiect = fara_ceata((descrieri[i % len(descrieri)] if descrieri else tema).strip().rstrip(".")) or tema
+        subiect = fara_ceata((descrieri[i % len(descrieri)] if descrieri else tema).strip().rstrip(".")) \
+            or "a clear sunny landscape"
         detaliu = detalii[i % len(detalii)] if u != "/birdseye" else ""
         text = f"{subiect}, {detaliu}" if detaliu else subiect
         prompt, _ = cp.construieste(text + " " + " ".join(coduri + ([stil] if stil else [])))
@@ -148,7 +151,7 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
         video, _ = cp.construieste(f"{text} {lum} {m} /seamlessloop", video=True)
         prompt += ", " + ("9:16 vertical composition, subject in the upper third" if vertical else "16:9 landscape")
         cautare = " ".join(dict.fromkeys(w for w in [CAUTARE.get(u, ""), CAUTARE.get(lum, "")] if w))
-        nucleu = re.split(r"\s+(?:with|surrounded|full of)\s+|,", fara_ceata(tema) or tema, maxsplit=1)[0]
+        nucleu = re.split(r"\s+(?:with|surrounded|full of)\s+|,", fara_ceata(tema) or "landscape", maxsplit=1)[0]
         nucleu = " ".join(w for w in nucleu.split() if w.lower() not in ("a", "an", "the", "in", "of", "quiet"))[:40]
         cadre.append({"nr": i + 1, "coduri": coduri, "prompt": prompt,
                       "cautare": f"{nucleu} {cautare}".strip(), "lumina_locala": LUMINA_LOCALA.get(lum),
@@ -162,10 +165,27 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
 # ---------------------------------------------------------------- generatoarele gratuite
 
 
-def _cere(req, timeout=180):
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+MAX_RASPUNS = 40 * 1024 * 1024
+
+
+class _FaraRedirect(urllib.request.HTTPRedirectHandler):
+    """Cererile cu token nu urmează redirecționări, ca tokenul să nu ajungă la alt site."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if req.has_header("Authorization"):
+            raise urllib.error.HTTPError(newurl, code, "redirecționare refuzată (cerere cu token)", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_DESCHIDE = urllib.request.build_opener(_FaraRedirect).open
+
+
+def _cere(req, timeout=90):
+    with _DESCHIDE(req, timeout=timeout) as r:
         tip = r.headers.get("Content-Type", "")
-        return tip, r.read()
+        date = r.read(MAX_RASPUNS + 1)
+        if len(date) > MAX_RASPUNS:
+            raise RuntimeError("răspuns prea mare (peste 40 MB)")
+        return tip, date
 
 
 def gen_pollinations(prompt, w, h, samanta):
@@ -256,8 +276,11 @@ def la_marime(im, w, h):
     return mare
 
 
-def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=print):
-    """Generează pozele cadrelor. Întoarce lista de poze bune (dict) și lista de probleme."""
+def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=print, buget=1500):
+    """Generează pozele cadrelor. Întoarce lista de poze bune (dict) și lista de probleme.
+    Un generator care dă erori de 3 ori la rând e scos; după `buget` secunde se oprește (fabrica nu stă ore)."""
+    start = time.monotonic()
+    erori_la_rand = {}
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     gen = generatoare(generator)
@@ -267,14 +290,26 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
     # generatorul lucrează la cel mult ~1920 px; mărim după
     gw, gh = (1920, 1080) if w >= h else (1080, 1920)
     for c in cadre:
+        if time.monotonic() - start > buget:
+            probleme.append(f"timpul de {buget} s s-a terminat; restul cadrelor nu s-au generat")
+            break
+        gen = [g for g in gen if erori_la_rand.get(g[0], 0) < 3]
+        if not gen:
+            probleme.append("toate generatoarele au dat erori de 3 ori la rând; mă opresc")
+            break
         f = dest / f"ai_{c['nr']:02d}.jpg"
+        if f.exists():
+            continue                           # același cadru de două ori: nu-l refacem
         ok = False
         for nume, fn in gen:
             for incercare in range(2):
                 try:
                     date = fn(c["prompt"], gw, gh, c["samanta"] + incercare)
                 except Exception as e:
+                    erori_la_rand[nume] = erori_la_rand.get(nume, 0) + 1
                     probleme.append(f"cadrul {c['nr']} · {nume}: {str(e)[:160]}")
+                    if erori_la_rand[nume] >= 3:
+                        break
                     time.sleep(pauza * 2)
                     continue
                 bun, motiv, im = controleaza(date)
@@ -285,6 +320,7 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
                 if not bun:
                     probleme.append(f"cadrul {c['nr']} · {nume}: respinsă, {motiv}")
                     continue
+                erori_la_rand[nume] = 0
                 vazute.append(a)
                 la_marime(im, w, h).save(f, quality=93, subsampling=0)
                 bune.append({"fisier": f, "cadru": c["nr"], "coduri": c["coduri"], "generator": nume,
@@ -344,7 +380,7 @@ def exporta_pentru_site(iesire=REPO / "fabrica" / "robot-foto.json"):
     folosite = set(UNGHIURI) | {o for v in UNGHIURI.values() for o in v} | set(COMPOZITII) | set(LUMINI_ZI) \
         | set(LUMINI_NOAPTE)
     date = {"unghiuri": UNGHIURI, "compozitii": COMPOZITII, "lumini_zi": LUMINI_ZI, "lumini_noapte": LUMINI_NOAPTE,
-            "detalii": DETALII_VII, "noapte": NOAPTE.pattern, "ceata": CEATA.pattern, "apa": APA.pattern,
+            "detalii": DETALII_VII, "noapte": NOAPTE.pattern, "ceata": CEATA.pattern.replace("[^\\W\\d_]", "\\p{L}"), "apa": APA.pattern,
             "texte": {c: cp.CODURI[c][1] for c in sorted(folosite)},
             "ro": {c: cp.CODURI[c][2].replace(" ★", "") for c in sorted(folosite)},
             "calitate": cp.CALITATE_POZA,
@@ -383,6 +419,23 @@ def test():
     assert x == "a calm mountain lake with snowy peaks", x
     assert fara_ceata("misty pine forest at dawn") == "pine forest at dawn", fara_ceata("misty pine forest at dawn")
     assert fara_ceata("a river with fog") == "a river", fara_ceata("a river with fog")
+    def stricat(prompt, w, h, samanta):
+        stricat.n += 1
+        raise RuntimeError("generator căzut")
+    stricat.n = 0
+    import tempfile
+    global generatoare
+    vechi = generatoare
+    generatoare = lambda ales="auto": [("stricat", stricat)]  # noqa: E731
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            b, pr = genereaza_set(a[:5], d, 640, 360, pauza=0, log=lambda *x: None)
+        assert not b and stricat.n == 3 and "3 ori" in pr[-1], (stricat.n, pr)
+    finally:
+        generatoare = vechi
+    x = fara_ceata("lac de munte cu ceață și brazi")
+    assert x == "lac de munte cu brazi", x
+    assert "fog" not in plan_cadre("fog", 1, "x")[0]["prompt"].lower()
     assert "mist" not in plan_cadre("a lake with light morning mist and snowy peaks", 1, "x")[0]["prompt"]
     assert all("single continuous shot" in c["video"] and c["miscare"] in MISCARI_LINE for c in a)
     assert len({c["miscare"] for c in a}) >= 6, "mișcările video trebuie să varieze"
@@ -396,7 +449,6 @@ def test():
     # generator fals: verifică controlul, mărirea la 4K și dublurile, fără internet
     from PIL import Image
     import numpy as np
-    global generatoare
     original = generatoare
 
     def fals(prompt, w, h, samanta):

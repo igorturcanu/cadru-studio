@@ -653,7 +653,7 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     else:
         poze = poze_robot(plan, brute, min(a.poze_ai, n), vertical=True, calitate=a.rezolutie) if a.poze_ai else []
         poze += poze_fotograf(plan, brute, n - len(poze), vertical=True, calitate=a.rezolutie, clipuri=False)
-        if len(poze) < n:
+        if len(poze) < n and a.poze_ai:       # rezerva AI doar când Igor a pornit pozele AI (FABRICA_POZE_AI)
             poze += poze_robot(plan, brute, n - len(poze) + 1, vertical=True, calitate=a.rezolutie)
         if len(poze) < n:
             log("Pozele verticale găsite nu ajung; generez cu Gemini.")
@@ -782,7 +782,8 @@ def main():
                     help="4k = 3840x2160 la 8M (regula lui Igor); 1080p = 1920x1080 la 5M")
     ap.add_argument("--maxrate", default="", help="gol = după rezoluție (8M la 4K, 5M la 1080p)")
     ap.add_argument("--stil", default="", help="stil de culoare al agentului Colorist (tools/coloreaza.py --lista)")
-    ap.add_argument("--poze-ai", dest="poze_ai", type=int, default=int(os.environ.get("FABRICA_POZE_AI") or 0),
+    ap.add_argument("--poze-ai", dest="poze_ai", type=int, default=int(os.environ.get("FABRICA_POZE_AI", "0").strip() or 0)
+                    if os.environ.get("FABRICA_POZE_AI", "0").strip().isdigit() else 0,
                     help="câte poze generează singur robotul foto (gratuit, FLUX) în fiecare clip; restul sunt reale")
     ap.add_argument("--lumina", default="", help="efecte de lumină ale Iluminatorului pe poze: auto, o rețetă "
                     "sau efecte cu virgulă (tools/lumini.py --lista)")
@@ -861,7 +862,7 @@ def main():
     else:
         poze = poze_robot(plan, brute, a.poze_ai, calitate=a.rezolutie) if a.poze_ai else []
         poze += poze_fotograf(plan, brute, a.poze - len(poze), calitate=a.rezolutie)
-        if len(poze) < a.poze:
+        if len(poze) < a.poze and a.poze_ai:  # rezerva AI doar când Igor a pornit pozele AI (FABRICA_POZE_AI)
             log("Pozele și clipurile găsite nu ajung; robotul foto generează restul (gratuit).")
             poze += poze_robot(plan, brute, a.poze - len(poze) + 2, calitate=a.rezolutie)
         if len(poze) < a.poze:
