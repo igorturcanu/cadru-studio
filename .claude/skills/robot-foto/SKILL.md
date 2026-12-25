@@ -1,0 +1,33 @@
+---
+name: robot-foto
+description: Use when making or improving photos, thumbnails or frames for Igor's videos with light effects (sun rays, starburst, light leak, rainbow prism, bokeh, reflections, motion) or camera codes like /godrays /lowangle /dronepullaway, either on real photos (tools/lumini.py) or as prompts for AI image/video generators (tools/coduri_prompt.py).
+---
+
+# Robotul foto: lumini, efecte și coduri de cameră
+
+Învățat din cele 20 de capturi Pinterest trimise de Igor pe 25 dec 2026 (coduri /godrays, /lightburst, /prismflare, reflection codes, unghiuri, obiective, mișcări de cameră Flow/Gemini, 30 de stiluri, rezoluții).
+
+## Trei unelte, în ordinea asta
+1. **Fotograful** `tools/fotograf.py` găsește poze și clipuri reale 4K (Pexels, Unsplash, Pixabay…).
+2. **Coloristul** `tools/coloreaza.py --stil vii|neon|cyber|…` schimbă culorile (merge și pe clipuri).
+3. **Iluminatorul** `tools/lumini.py` adaugă lumina (doar pe poze):
+   - `--analiza` arată ce vede: luminozitate, contrast, saturație, claritate, unde e soarele, dacă e „soare” (pată mică) sau doar cer alb, verdeață, apă jos, căldură.
+   - `--auto` alege singur; `--efect raze,stea` sau coduri `--efect /godrays`; `--reteta apus_cinematic`; `--foaie` pentru comparație; `--putere 0.3…1.5`.
+   - Efecte ★ pentru video relaxante: raze, stea, scurgere, curcubeu, bokeh, vis, aurie, oglinda, ceata (ceața NU în fabrică).
+   - Restul (miscare, zoom, glitch, laser, aberatie, dubla, miniatura) sunt pentru Shorts, miniaturi, Planora, nu pentru somn.
+
+Fabrica: `python3 tools/fabrica.py --lumina auto` (sau o rețetă). Clipurile video nu se ating.
+
+## Pentru prompturi AI (poze sau video)
+`python3 tools/coduri_prompt.py "/godrays /lowangle /85mm lac de munte la răsărit"` → prompt complet în engleză, cu regulile de calitate (4K, clar, fără text, fără oameni). `--video` pentru Veo/Flow/Kling (adaugă „single continuous shot, smooth stable camera”). `--lista lumina|unghi|obiectiv|miscare|reflexie|compozitie|actiune|tranzitie|stil|culoare`.
+
+## Regulile lui Igor (nu le încălca)
+- Poze CLARE, luminoase, culori vii; fără ceață, pâclă sau cer gri în fabrică (agenti/prompturi-imagini.md).
+- 4K: poza trebuie să aibă cel puțin 3840 px lățime; `--analiza` avertizează.
+- Fără oameni, text, logo-uri, sărbători. Nimic cu plată.
+- Pozele de pe Pinterest NU se folosesc: sunt ale autorilor. Copiem doar ideea efectului, cu poze reale libere sau generate.
+- Efectele schimbă ce se vede: în descriere „light effects added digitally”, la YouTube „conținut modificat” = Da.
+
+## Cum verifici
+- `python3 tools/lumini.py --test` și `python3 tools/coduri_prompt.py --test` (fără internet, sub o secundă).
+- Uită-te mereu la rezultat: `--foaie` pe 2–3 poze reale (pădure, plajă cu soare, lac). Dacă efectul spală poza (negrele devin gri) sau razele pleacă din cerul alb, scade `--putere` sau alege alt efect.

@@ -24,6 +24,8 @@ Construiește fiecare prompt din 5 straturi, în engleză:
 - Unghiuri și ore diferite în același set, ca pozele să nu semene între ele.
 - Pentru Shorts: compoziție verticală (portret), subiectul în treimea de sus.
 - Detalii tehnice reale: "wide-angle 16mm, f/11, golden hour, sharp from front to back".
+- Variază unghiul și obiectivul în set (codurile din `tools/coduri_prompt.py`): "bird's-eye view from high above", "low-angle shot from ground level", "200mm telephoto, compressed layered mountains", "framed through an arch or between tree trunks", "strong leading lines (path, river, pier) to the horizon", "perfect mirror reflection in calm water".
+- Lumina are o formă, nu doar o oră: "sun starburst with crisp rays", "god rays streaming through the trees", "backlit rim light on leaves", "warm light leak at the edge" (raze și stea pe soare, nu ceață).
 
 ## Ce predă
 Lista de căutări scurte (pentru Unsplash/Pexels) și lista de prompturi pentru poze generate.
