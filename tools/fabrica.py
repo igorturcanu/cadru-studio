@@ -368,6 +368,26 @@ def poze_gemini(client, plan, dest, n, vertical=False):
     return poze
 
 
+def poze_robot(plan, dest, n, vertical=False, calitate="4k"):
+    """Robotul foto generează singur poze gratuite (FLUX) după cadrele Regizorului (tools/regizor_poze.py)."""
+    import regizor_poze
+    if n <= 0 or not plan.get("cadre"):
+        return []
+    marime = CALITATE[calitate]["vertical" if vertical else "size"]
+    w, h = (int(x) for x in marime.split("x"))
+    deja = sum(1 for f in Path(dest).glob("ai*/ai_*.jpg"))
+    cadre = plan["cadre"][deja % len(plan["cadre"]):] + plan["cadre"]
+    try:
+        bune, probleme = regizor_poze.genereaza_set(cadre[:n], Path(dest) / f"ai{deja}", w, h, log=log)
+    except Exception as e:
+        log(f"   Robotul foto nu a putut genera ({e})")
+        return []
+    for pr in probleme[:6]:
+        log("   robot foto:", pr)
+    return [{"fisier": p["fisier"], "credit": None, "id": f"ai-{p['generator']}-{p['fisier'].stem}",
+             "tip": "poza", "ai": True, "coduri": p["coduri"]} for p in bune]
+
+
 def claritate(f):
     """Măsoară poza (micșorată la 384 px): culoare, detaliu fin și ceață. Întoarce (ok, motiv)."""
     # Aceleași praguri sunt și în Cadru Studio (index.html, qcImage), la agenții de scenă și la Controlorul de calitate.
@@ -631,7 +651,10 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
         poze = fals(work, n, 75)
         bune, respinse = poze[:n], []
     else:
-        poze = poze_fotograf(plan, brute, n, vertical=True, calitate=a.rezolutie, clipuri=False)
+        poze = poze_robot(plan, brute, min(a.poze_ai, n), vertical=True, calitate=a.rezolutie) if a.poze_ai else []
+        poze += poze_fotograf(plan, brute, n - len(poze), vertical=True, calitate=a.rezolutie, clipuri=False)
+        if len(poze) < n:
+            poze += poze_robot(plan, brute, n - len(poze) + 1, vertical=True, calitate=a.rezolutie)
         if len(poze) < n:
             log("Pozele verticale găsite nu ajung; generez cu Gemini.")
             poze += poze_gemini(client, plan, brute, n - len(poze), vertical=True)
@@ -714,8 +737,11 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
              " ".join((plan.get("hashtaguri", [])[:3]) + ["#shorts"])]
     if plan.get("descriere_ro"):
         descr += ["", "🇷🇴 RO: " + plan["descriere_ro"].strip()]
-    descr += ["", ("📷 Photos: Unsplash — " + "; ".join(credite)) if credite else "🖼️ Images: created with AI for Sounds and Dreamscapes",
-              linie_muzica()]
+    nr_ai = sum(1 for p in bune if p.get("ai"))
+    descr += ["", ("📷 Photos: Unsplash — " + "; ".join(credite)) if credite else "🖼️ Images: created with AI for Sounds and Dreamscapes"]
+    if credite and nr_ai:
+        descr += [f"🖼️ {nr_ai} of the images were created with AI (FLUX) for Sounds and Dreamscapes."]
+    descr += [linie_muzica()]
     etichete = list(dict.fromkeys([e.strip() for e in plan.get("etichete", []) if e.strip()] + [CANAL, "shorts"]))[:30]
     titlu = plan["titlu"] if "#shorts" in plan["titlu"].lower() else (plan["titlu"][:90] + " #shorts")
     texte = (f"TITLU:\n{titlu}\n\n" + (f"TITLUL ÎN ROMÂNĂ (doar pentru tine):\n{plan['titlu_ro']}\n\n" if plan.get("titlu_ro") else "") +
@@ -756,6 +782,8 @@ def main():
                     help="4k = 3840x2160 la 8M (regula lui Igor); 1080p = 1920x1080 la 5M")
     ap.add_argument("--maxrate", default="", help="gol = după rezoluție (8M la 4K, 5M la 1080p)")
     ap.add_argument("--stil", default="", help="stil de culoare al agentului Colorist (tools/coloreaza.py --lista)")
+    ap.add_argument("--poze-ai", dest="poze_ai", type=int, default=int(os.environ.get("FABRICA_POZE_AI") or 0),
+                    help="câte poze generează singur robotul foto (gratuit, FLUX) în fiecare clip; restul sunt reale")
     ap.add_argument("--lumina", default="", help="efecte de lumină ale Iluminatorului pe poze: auto, o rețetă "
                     "sau efecte cu virgulă (tools/lumini.py --lista)")
     ap.add_argument("--test", action="store_true", help="fără chei și fără internet")
@@ -809,6 +837,12 @@ def main():
     else:
         client = gemini()
         plan = fa_planul(client, tema, a.schimbari, "; ".join(deja[-30:]), program=rand, short=a.format == "short")
+        # Regizorul de cadre: fiecare poză alt unghi, obiectiv, lumină și compoziție (codurile din tools/coduri_prompt.py)
+        import regizor_poze
+        nr_cadre = max(a.poze, 8) + 4
+        plan["cadre"] = regizor_poze.plan_cadre(plan["tema_en"], nr_cadre, zi, a.format == "short",
+                                                descrieri=plan.get("prompturi_poze") or None)
+        plan["prompturi_poze"] = [c["prompt"] for c in plan["cadre"]]
     plan["titlu"] = re.sub(r"\s*\b4K\b", "", plan["titlu"]).strip() if a.rezolutie != "4k" else plan["titlu"]
     if a.rezolutie == "4k" and a.format == "lung" and "4K" not in plan["titlu"] and len(plan["titlu"]) <= 96:
         plan["titlu"] += " 4K"
@@ -825,9 +859,13 @@ def main():
         poze = fals(work, a.poze, a.secunde_piesa)
         bune, respinse = poze[: a.poze], []
     else:
-        poze = poze_fotograf(plan, brute, a.poze, calitate=a.rezolutie)
+        poze = poze_robot(plan, brute, a.poze_ai, calitate=a.rezolutie) if a.poze_ai else []
+        poze += poze_fotograf(plan, brute, a.poze - len(poze), calitate=a.rezolutie)
         if len(poze) < a.poze:
-            log("Pozele și clipurile găsite nu ajung; generez cu Gemini.")
+            log("Pozele și clipurile găsite nu ajung; robotul foto generează restul (gratuit).")
+            poze += poze_robot(plan, brute, a.poze - len(poze) + 2, calitate=a.rezolutie)
+        if len(poze) < a.poze:
+            log("Tot nu ajung; încerc și Gemini.")
             poze += poze_gemini(client, plan, brute, a.poze - len(poze))
         bune, respinse = controleaza_poze(client, poze, plan["tema_en"], a.poze)
     verifica("Pozele", len(bune) >= max(min(12, a.poze), int(a.poze * 0.7)),
@@ -975,8 +1013,12 @@ def main():
     if credite:
         surse_txt = ", ".join(sorted({c.split(" / ")[1].split(" (")[0] for c in credite if " / " in c})) or "Unsplash"
         descr += [f"📷 Photos{' and video clips' if nr_clipuri else ''}: {surse_txt} ({len(credite)} credits below)"]
+        nr_ai = sum(1 for p in bune if p.get("ai"))
+        if nr_ai:
+            descr += [f"🖼️ {nr_ai} of the images were created with AI (FLUX) for Sounds and Dreamscapes."]
     else:
-        descr += ["🖼️ Images: created with AI (Google Gemini) for Sounds and Dreamscapes"]
+        gen = "FLUX" if any(p.get("ai") for p in bune) else "Google Gemini"
+        descr += [f"🖼️ Images: created with AI ({gen}) for Sounds and Dreamscapes"]
     descr += [linie_muzica(), "", CTA, "",
               " ".join(plan.get("hashtaguri", [])[:3])]
     if plan.get("descriere_ro"):

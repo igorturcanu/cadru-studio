@@ -164,8 +164,19 @@ Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc
 
 - `--analiza` arată ce vede robotul (soare, claritate, 4K, culori) și ce recomandă; `--auto` aplică singur; `--foaie` face foaia de comparație.
 - Fabrica: `python3 tools/fabrica.py --lumina auto …` (doar pe poze, nu pe clipuri; fără ceață, ca pozele să rămână clare). Descrierea spune că lumina e adăugată digital.
-- `tools/coduri_prompt.py` are 116 coduri (unghiuri, obiective, lumini, reflexii, compoziție, mișcări de cameră pentru Veo/Flow, tranziții, stiluri) și face din ele promptul complet în engleză: `python3 tools/coduri_prompt.py "/godrays /lowangle lac de munte" [--video]`.
+- `tools/coduri_prompt.py` are 139 de coduri (toate cele 30 de stiluri din captura „30 secret codes”), ghidul tehnic din capturile 17–20 (`unghi_vedere(mm)`, `rezolutie(w, h)`, `senzor_info()`) și manualul celor 20 de capturi (`CAPTURI`). Coduri (unghiuri, obiective, lumini, reflexii, compoziție, mișcări de cameră pentru Veo/Flow, tranziții, stiluri) și face din ele promptul complet în engleză: `python3 tools/coduri_prompt.py "/godrays /lowangle lac de munte" [--video]`.
 - Ghidul pentru agenți: `.claude/skills/robot-foto/SKILL.md`. Teste: `python3 tools/lumini.py --test`, `python3 tools/coduri_prompt.py --test`.
+
+### Robotul foto singur: poze pe orice subiect, gata făcute (`tools/regizor_poze.py`)
+
+Regizorul de cadre face singur un set de poze pe o temă (sau pe tema unei zile din `program-fabrica.json`): fiecare poză are alt unghi, alt obiectiv potrivit unghiului, altă lumină și altă compoziție, plus un detaliu viu mic; ceața din temă se scoate (Igor vrea poze clare), fără oameni și fără text. Aceeași temă + aceeași zi dau aceleași cadre. Pentru fiecare cadru scrie și un prompt video cu o mișcare lină și buclă (`/dronepullaway`, `/dollyin`… + `/seamlessloop`).
+
+- Generatoare gratuite, în ordine: Cloudflare Workers AI FLUX (dacă există `CF_ACCOUNT_ID` + `CF_API_TOKEN`), Hugging Face FLUX schnell (`HF_TOKEN`), Pollinations FLUX (fără cheie). Fiecare poză e controlată (luminozitate, claritate, culori, fără dubluri) și mărită la 4K. Dacă generatoarele nu merg, completează cu poze reale (Fotograful) + lumina cadrului (Iluminatorul).
+- `python3 tools/regizor_poze.py --zi 2026-12-13 --plan` arată cadrele; `--tema "turquoise lagoon" --n 8 --genereaza [--vertical] [--stil /papercraft] [--iluminator]` le face (în `poze_robot/`: pozele, `cadre.json`, `foaie.jpg`); `--capturi` arată manualul celor 20 de capturi; `--exporta` scrie `fabrica/robot-foto.json` (pentru Cadru Studio și Kitty); `--test` merge fără internet.
+- **La cerere, gata făcute:** issue cu titlul „Generează poze: SUBIECT” (în text: „8 poze”, „vertical”, „stil /papercraft”, „efecte”) sau Actions → Robot foto. `.github/workflows/robot-foto.yml` răspunde în issue cu un Release: pozele 4K, `poze.zip`, foaia de contact și prompturile video.
+- **În Cadru Studio:** fila Galerie → „📷 Robot foto”: subiect sau ziua din program, câte, format, stil → poze FLUX direct în browser, cu ＋ Montaj, Descarcă, Alta, Prompt video și „🚀 4K, gata făcute (GitHub)”.
+- **În fabrică:** `--poze-ai N` (sau variabila de depozit `FABRICA_POZE_AI`, implicit 0) pune N poze AI ale regizorului în clip, restul poze reale; planul clipului primește oricum cadrele variate ale regizorului. Descrierea spune câte imagini sunt AI.
+- **Kitty:** skill-ul `kitty-robot-foto-regizor` (aceeași metodă, plus cum cere pozele 4K prin issue).
 
 ## Fabrica automată (clipuri de 3 ore, singure)
 

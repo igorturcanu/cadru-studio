@@ -1,0 +1,142 @@
+# Robotul foto la comandă: îi ceri poze pe un subiect, el le generează singur (gratuit, FLUX) cu unghiuri și lumini
+# variate (tools/regizor_poze.py) și ți le trimite gata: Release cu pozele 4K, arhivă zip și foaia de contact.
+# Pornești: un „issue” cu titlul „Generează poze: lagună tropicală la apus” (în text poți scrie „8 poze”, „vertical”),
+# „stil /papercraft” (unul din cele 30 de stiluri, pentru miniaturi), „efecte” (lumini locale pe poze),
+# sau Actions → Robot foto → Run workflow. Merge și din Cadru Studio (fila Robot foto) și din Kitty.
+name: Robot foto
+
+on:
+  workflow_dispatch:
+    inputs:
+      tema:
+        description: "Ce poze vrei (ex. lagună tropicală la apus)"
+        required: true
+      n:
+        description: "Câte poze (1–16)"
+        required: false
+        default: "8"
+      vertical:
+        description: "da = 9:16 pentru Shorts"
+        required: false
+        default: "nu"
+      stil:
+        description: "Opțional: un cod de stil (ex. /papercraft, /isometric)"
+        required: false
+        default: ""
+  issues:
+    types: [opened]
+
+concurrency:
+  group: robot-foto
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  genereaza:
+    if: >-
+      github.event_name != 'issues' ||
+      (github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Generează poze'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Ce poze vrei
+        id: c
+        env:
+          TITLU: ${{ github.event.issue.title }}
+          CORP: ${{ github.event.issue.body }}
+          TEMA_IN: ${{ github.event.inputs.tema }}
+          N_IN: ${{ github.event.inputs.n }}
+          V_IN: ${{ github.event.inputs.vertical }}
+          S_IN: ${{ github.event.inputs.stil }}
+        run: |
+          python3 - <<'PY'
+          import os, re, time
+          titlu, corp = os.environ.get("TITLU") or "", os.environ.get("CORP") or ""
+          tema = (os.environ.get("TEMA_IN") or re.sub(r"^Generează poze\s*:?\s*", "", titlu)).strip()
+          m = re.search(r"(\d+)\s*poze", corp)
+          n = int(os.environ.get("N_IN") or (m.group(1) if m else 8))
+          vertical = (os.environ.get("V_IN") or "").lower() == "da" or bool(re.search(r"\bvertical|short", corp, re.I))
+          ms = re.search(r"(/[a-z]{3,20})\b", os.environ.get("S_IN") or "") or re.search(r"\bstil\s*:?\s*(/[a-z]{3,20})\b", corp, re.I)
+          stil = ms.group(1).lower() if ms else ""
+          efecte = "da" if re.search(r"\befecte|\biluminator", corp, re.I) else "nu"
+          slug = re.sub(r"[^a-z0-9]+", "-", tema.lower())[:40].strip("-") or "poze"
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"tema<<X\n{tema[:200]}\nX\nn={max(1, min(n, 16))}\nvertical={'da' if vertical else 'nu'}\n"
+                      f"stil={stil}\nefecte={efecte}\ntag=poze-{time.strftime('%Y%m%d-%H%M')}-{slug}\n")
+          PY
+      - name: Unelte
+        run: python -m pip install -q pillow numpy
+      - name: Generează pozele
+        env:
+          TEMA: ${{ steps.c.outputs.tema }}
+          N: ${{ steps.c.outputs.n }}
+          VERTICAL: ${{ steps.c.outputs.vertical }}
+          STIL: ${{ steps.c.outputs.stil }}
+          EFECTE: ${{ steps.c.outputs.efecte }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          POLLINATIONS_TOKEN: ${{ secrets.POLLINATIONS_TOKEN }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: |
+          ARGS=(--tema "$TEMA" --n "$N" --genereaza --dir poze_robot)
+          [ "$VERTICAL" = "da" ] && ARGS+=(--vertical)
+          [ -n "$STIL" ] && ARGS+=(--stil "$STIL")
+          [ "$EFECTE" = "da" ] && ARGS+=(--iluminator)
+          python tools/regizor_poze.py "${ARGS[@]}"
+      - name: Trimite pozele (Release)
+        id: r
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.c.outputs.tag }}
+          TEMA: ${{ steps.c.outputs.tema }}
+        run: |
+          cd poze_robot
+          zip -q -9 poze.zip *.jpg -x foaie.jpg
+          python3 - <<'PY'
+          import json, os
+          d = json.load(open("cadre.json"))
+          ai = sum(1 for p in d["poze"] if p.get("ai"))
+          rand = [f"| {os.path.basename(p['fisier'])} | {' '.join(p.get('coduri', []))} | {'AI (' + p.get('generator', '') + ')' if p.get('ai') else 'reală: ' + str(p.get('credit') or '')} |"
+                  for p in d["poze"]]
+          open("note.md", "w").write(
+              f"Robotul foto: {len(d['poze'])} poze pentru „{os.environ['TEMA']}” ({ai} generate cu AI, gratuit).\n\n"
+              "| Poza | Cadrul (unghi, obiectiv, lumină, compoziție) | Sursa |\n|---|---|---|\n" + "\n".join(rand)
+              + "\n\n<details><summary>🎬 Prompturi video pentru aceleași cadre (mișcări line, buclă)</summary>\n\n"
+              + "\n".join(f"{v['cadru']}. `{v['miscare']}` {v['prompt']}" for v in d.get("video", []))
+              + "\n</details>\n\nPozele generate cu AI: la YouTube bifezi „conținut modificat sau sintetic” = Da.")
+          PY
+          gh release create "$TAG" --title "📷 Poze: $TEMA" --notes-file note.md *.jpg poze.zip
+          echo "url=https://github.com/${{ github.repository }}/releases/tag/$TAG" >> "$GITHUB_OUTPUT"
+      - name: Răspuns pe issue
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.r.outputs.url }}
+          TAG: ${{ steps.c.outputs.tag }}
+        run: |
+          {
+            echo "📷 Gata! Pozele sunt aici: $URL (toate odată: poze.zip)"
+            echo
+            echo "![foaia de contact](https://github.com/${{ github.repository }}/releases/download/$TAG/foaie.jpg)"
+            echo
+            cat poze_robot/note.md
+          } > mesaj.md
+          gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments -F body=@mesaj.md
+          gh api -X PATCH repos/${{ github.repository }}/issues/${{ github.event.issue.number }} -f state=closed
+      - name: Dacă n-a mers
+        if: failure() && github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments \
+            -f body="⚠️ Robotul foto nu a reușit de data asta (vezi jurnalul în Actions → Robot foto). Încearcă din nou peste câteva minute."
