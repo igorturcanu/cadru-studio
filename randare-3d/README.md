@@ -56,6 +56,15 @@ Sait de prezentare + editor web pentru randări 3D de case, construit după mode
 - **Plan din poză (📐):** fotografiezi un plan (și unul desenat de mână) și Planora construiește pereții, camerele, ușile, ferestrele și mobila. Recunoașterea se face cu Gemini (cheia gratuită a utilizatorului, ținută doar în browser și trimisă doar la Google) sau fără cheie: instrucțiunea se copiază în Claude sau Kitty împreună cu poza, iar răspunsul JSON se lipește înapoi. Marginile apropiate se aliniază singure, camerele în L nu primesc perete între bucăți, pereții de pe contur se fac de 30 cm, iar lățimea casei, dacă o știi, corectează scara. Poza poate rămâne sub planul 2D (butonul „Poza planului”) ca să compari sau să desenezi peste ea. Dacă pe schiță lipsește o dimensiune (un perete, lățimea sau sensul unei uși), Planora întâi te întreabă: scrii răspunsul și Gemini citește din nou planul, sau apeși „Construiește oricum”. În varianta cu Claude / Kitty, instrucțiunea copiată le cere să te întrebe în chat înainte să dea JSON-ul.
 - **Proiecte:** salvare automată în browser, anulare/refacere, export/import `.json`, galerie „Randările mele” (IndexedDB).
 
+## Casa mea inteligentă (panou)
+
+- **🏡 Casa inteligentă** (butonul din colțul vederii 3D) deschide un panou întunecat, ca un tablou de comandă: sus numele proiectului, ceasul, data și vremea orașului ales la costuri (Open-Meteo, gratuit, fără cheie; fără internet scrie clar că vremea lipsește).
+- În mijloc, **casa din proiect se rotește într-un glob luminos** pe un piedestal (36 de cadre randate rapid în jurul casei, `planora.orbitFrames()`).
+- Un card pentru fiecare cameră din plan (iconiță după tipul camerei, suprafață, nivel, temperatură și umiditate de exemplu); apăsat, aprinde sau stinge lumina camerei (exemplu).
+- **Clima** (țintă cu −/+, moduri răcire/automat/ventilație/încălzire), **Energie** (consum estimat pe oră, zi, săptămână, lună; panourile solare din instalații, dacă sunt), **Siguranță** (alarmă, uși blocate de mobilă din verificarea ușilor, uși, ferestre și senzori propuși).
+- **Scene:** Acasă, Dimineață, Noapte, Plec de acasă, Film: schimbă ora și luminile din scena 3D (și globul se randează din nou); „Plec” pornește alarma și stinge luminile.
+- ⛶ Ecran întreg, bun pe tabletă. Senzorii nu sunt conectați: valorile sunt de exemplu și scrie asta pe ecran. Setările panoului stau în browser (`planora-casa-smart`). Codul: `js/casa-smart.js`.
+
 ## Instalațiile casei și verificarea ușilor
 
 - **🔌 Instalații** (butonul din colțul vederii 3D): din plan se calculează automat electricitatea (tablou lângă intrare, puncte de lumină, întrerupătoare lângă uși, prize pe pereții liberi, prize de blat în bucătărie, circuite separate pentru aragaz/cuptor, frigider, hotă, mașina de spălat, priză IP44 în baie), internetul (RJ45) și TV-ul (coaxial), apa rece și caldă (racord, boiler, câte o țeavă la fiecare obiect sanitar) și canalizarea (Ø50 / Ø110, cu pantă de 2%). Pe etaje: tablou de etaj și coloane.

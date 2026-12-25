@@ -14,6 +14,7 @@ import { skyTexture as natureSky, treeLine, grassField } from './nature.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
 import { M, sbox, cylinder, ball } from './realism.js';
 import * as INST from './instalatii.js';
+import { initCasaSmart } from './casa-smart.js';
 
 const { t, LANG } = window.I18N;
 const $ = (s) => document.querySelector(s);
@@ -4655,10 +4656,40 @@ else loadTemplate('apartament');
 setTimeout(() => { resize2D(); resize3D(); zoomFit(); }, 0);
 loop();
 
+// ================= Panoul „Casa mea inteligentă” =================
+// cadre mici cu casa privită de jur împrejur, pentru globul din panou (randare rapidă, fără umbre fine)
+async function orbitFrames(n = 36, w = 560, h = 420) {
+  rendering = true; updateCeiling(true);
+  const prevPR = renderer.getPixelRatio(), prevSize = renderer.getSize(new THREE.Vector2()), keepAll = P.env.allLevels;
+  if (!P.env.allLevels && P.levels.length > 1) { P.env.allLevels = true; rebuild3D(); }
+  const hb = houseBounds(), hx = (hb.x1 + hb.x2) / 2, hz = (hb.y1 + hb.y2) / 2, R = Math.max(hb.x2 - hb.x1, hb.y2 - hb.y1, 4);
+  const top = Math.max(2.7, ...P.levels.map((L, i) => levelElev(i) + levelTop(L)));
+  const cam = new THREE.PerspectiveCamera(38, w / h, 0.1, 4000), frames = [];
+  renderer.setPixelRatio(1); renderer.setSize(w, h, false);
+  try {
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * 0.75 + (i / n) * Math.PI * 2, D = R * 1.6 + top * 0.9 + 6;
+      cam.position.set(hx + Math.cos(a) * D, top * 0.6 + R * 0.45 + 2, hz + Math.sin(a) * D); cam.lookAt(hx, top * 0.38, hz);
+      renderer.render(scene, cam);
+      const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(renderer.domElement, 0, 0); frames.push(c);
+      if (i % 4 === 3) await new Promise((r) => setTimeout(r, 0));
+    }
+  } finally {
+    renderer.setPixelRatio(prevPR); renderer.setSize(prevSize.x, prevSize.y, false);
+    if (P.env.allLevels !== keepAll) { P.env.allLevels = keepAll; syncLevelUI(); rebuild3D(); }
+    rendering = false; invalidate();
+  }
+  return frames;
+}
+const casaSmart = initCasaSmart({
+  project: () => P, polyArea, orbitFrames, openModal, toast, instalatii: () => INST.planHouse(P.levels, instOpts()), region: () => costState.region,
+  setScene(hour, lights) { if (hour != null) P.env.hour = hour; P.env.lights = lights; rebuild3D(); applyEnv(); renderProps(); commit(); },
+});
+
 // Interfață pentru automatizare și teste (capturi pentru galerie)
 window.planora = {
   get project() { return P; }, costData, scene, loadTemplate, setCam, renderPhoto, renderPanorama, recordTour, tourPlan, tourSet, isoSet, isoReset, setLevel, addLevel, setWalk, get walk() { return walk; },
   setEnv(o) { Object.assign(P.env, o); rebuild3D(); applyEnv(); renderProps(); },
   instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, sectoareUsi: () => INST.swingSectors(P.levels[P.cur]), incape: (id) => { const it = P.levels[P.cur].items.find((x) => x.id === id); return it ? INST.fitCheck(P.levels[P.cur], it) : null; }, setInst, separaBucataria, comanda: (text) => runVoice(text), aplica: (acts) => applyVoice(acts), select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
-  camera, controls, presentationBoard, plan3D, frontView, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
+  camera, controls, presentationBoard, plan3D, frontView, casaSmart, orbitFrames, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
 };
