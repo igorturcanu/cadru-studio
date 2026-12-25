@@ -4266,7 +4266,9 @@ const uiSave = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(uiState
 function setTray(id, open) {
   const tr = $(id); tr.classList.toggle('open', open);
   tr.querySelector('.tray-btn').setAttribute('aria-expanded', String(open));
-  $('#v3d').classList.toggle('picking', !WIDE() && $('#camTray').classList.contains('open'));
+  // cât alegi dintr-o bară pe un ecran strâmt, modul persoană (și pe telefon bara cealaltă) se dau la o parte
+  $('#v3d').classList.toggle('picking', !roomy() && $('#camTray').classList.contains('open'));
+  $('#v3d').classList.toggle('picking-tools', !roomy() && $('#toolsTray').classList.contains('open'));
   placeWalk();
 }
 // modul persoană stă sub bara de cameră când s-ar suprapune, dar nu iese din vederea 3D și nu coboară peste bara Instrumente
@@ -4291,7 +4293,10 @@ trayDefaults();
 matchMedia('(min-width: 1001px)').addEventListener('change', trayDefaults);
 let roomyWas = roomy();
 new ResizeObserver(() => { const r = roomy(); if (r !== roomyWas) { roomyWas = r; trayDefaults(); } else placeWalk(); }).observe($('#v3d'));
-$('#toolsTrayBtn').addEventListener('click', () => { const o = !$('#toolsTray').classList.contains('open'); setTray('#toolsTray', o); if (o && !roomy()) setTray('#camTray', false); if (WIDE()) { uiState.tools = o; uiSave(); } });
+$('#toolsTrayBtn').addEventListener('click', () => { const o = !$('#toolsTray').classList.contains('open');
+  // vederea 3D prea scundă pentru instrumente (telefon culcat în 2D + 3D): trecem pe 3D, ca bara să încapă
+  if (o && $('#v3d').offsetHeight < 240) { const b3 = $('#viewBtns [data-view="only3d"]'); if (b3 && !b3.classList.contains('on')) b3.click(); }
+  setTray('#toolsTray', o); if (o && !roomy()) setTray('#camTray', false); if (WIDE()) { uiState.tools = o; uiSave(); } });
 $('#camTrayBtn').addEventListener('click', () => { const o = !$('#camTray').classList.contains('open'); setTray('#camTray', o); if (o && !roomy()) setTray('#toolsTray', false); if (WIDE()) { uiState.cam = o; uiSave(); } });
 // pe telefon (și când vederea 3D e strâmtă) e deschisă o singură bară; după ce alegi o cameră sau un instrument, bara se închide singură
 $('#camBtns').addEventListener('click', (e) => { if (e.target.closest('[data-cam]') && !roomy()) setTray('#camTray', false); });
@@ -4315,7 +4320,7 @@ function setFocus(on) {
 $('#focusBtn').addEventListener('click', () => setFocus(!$('.app').classList.contains('focus')));
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || !$('.app').classList.contains('focus') || $('.modal.open')) return;
-  if (e.target.closest && e.target.closest('input, select, textarea') || wallChain || pathDraft || roomDraft || measure) return; // Esc termină întâi desenul
+  if (e.target.closest && e.target.closest('input, select, textarea') || wallChain || pathDraft || roomDraft || (measure && measure.active)) return; // Esc termină întâi desenul
   setFocus(false);
 });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && $('.app').classList.contains('focus') && !$('.modal.open')) setFocus(false); });

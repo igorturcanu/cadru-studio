@@ -370,8 +370,9 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
   .tray-body.cam { flex-direction: row; flex-wrap: nowrap; max-width: 100%; min-width: 0; overflow-x: auto; overscroll-behavior: contain; }
   .tray-body.cam .chip { flex: 0 0 auto; white-space: nowrap; }
   /* cât alegi camera, restul butoanelor din 3D se dau la o parte; bara se închide singură după alegere */
-  #v3d.picking .walkhint, #v3d.picking #viewBtns, #v3d.picking #toolsTray { visibility: hidden; }
+  #v3d.picking #toolsTray { visibility: hidden; }
 }
+#v3d.picking .walkhint, #v3d.picking-tools .walkhint { visibility: hidden; }
 /* vedere 3D scundă (telefon culcat): modul persoană strâns pe un rând */
 @media (max-height: 520px) and (max-width: 1000px) {
   .walkhint .txt, .walkhint > span:first-child { display: none; }

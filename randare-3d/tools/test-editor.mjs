@@ -267,10 +267,19 @@ for (const tpl of TEMPLATES) {
       if (y > v.bottom || x > v.right) return { walkDoor: 'în afară' };
       const top = document.elementFromPoint(x, y); return top === el || el.contains(top) ? {} : { walkDoor: 'acoperit de ' + (top && (top.id || top.className)) };
     }));
+    // bara Instrumente: fiecare buton se poate apăsa (pe ecran scund trece singură pe 3D)
+    Object.assign(r, await page.evaluate(async () => {
+      const tr = document.querySelector('#toolsTray'); if (!tr.classList.contains('open')) document.querySelector('#toolsTrayBtn').click();
+      await new Promise((ok) => setTimeout(ok, 300));
+      const out = {}; document.querySelectorAll('#toolsTrayBody button').forEach((b) => { if (b.offsetParent === null) return; b.scrollIntoView({ block: 'nearest' }); const q = b.getBoundingClientRect(); const top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (q.height < 20 || !(top === b || b.contains(top))) out['unealta ' + b.id] = 'acoperit de ' + (top && (top.id || top.className)) + ' h' + Math.round(q.height); });
+      if (tr.classList.contains('open')) document.querySelector('#toolsTrayBtn').click();
+      const v2 = document.querySelector('#viewBtns [data-view="split"]'); if (!v2.classList.contains('on')) v2.click();
+      return out;
+    }));
     if (Object.keys(r).length) bad.push(`${w}x${h}: ${JSON.stringify(r)}`);
   }
   if (bad.length || errors.length) fail('grilă ecrane', JSON.stringify({ bad, errors: errors.slice(0, 2) }));
-  console.log(`${bad.length || errors.length ? '✗' : '✓'} grilă de ecrane (360x640, 740x360, 412x880, 1024x600, 1400x850): camerele și „Intră în casă” se pot apăsa`);
+  console.log(`${bad.length || errors.length ? '✗' : '✓'} grilă de ecrane (360x640, 740x360, 412x880, 1024x600, 1400x850): camerele, instrumentele și „Intră în casă” se pot apăsa`);
   await page.close();
 }
 // vremea: orașul după fusul orar al telefonului, apoi 📍 locația exactă (2 zecimale), apoi ↺ înapoi la fusul orar
