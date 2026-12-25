@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compune piese calme de handpan din note înregistrate pe un handpan real (muzica/samples/handpan, CC0).
 
-Fiecare piesă își alege, după `seed`, tempoul și melodia (pași mici, pauze, fraze care se încheie pe Re/La),
+Fiecare piesă își alege, după `seed`, melodia; tempoul vine din --bpm (cu --n, tempourile sunt 46, 48 … 56 bpm, pe rând) (pași mici, pauze, fraze care se încheie pe Re/La),
 cu „ding”-ul grav la fiecare două măsuri și ecou de sală mare. Folosit din 25 dec 2026 în locul pianului,
 după ce Igor a spus că pianul sintetic sună tare și în bucăți.
 
@@ -52,6 +52,8 @@ def compune(out, secunde=360, seed=1, bpm=52):
 
     mel = [n for n in toate if 57 <= n <= 72]
     jos = [n for n in toate if n < 60]
+    if len(mel) < 3 or len(jos) < 2:
+        raise ValueError(f"prea puține note de handpan în {SAMPLES} (trebuie note între 50 și 72)")
     cur = rnd.choice(mel)
     ritmuri = [[1, 1, 2], [2, 2], [1.5, 0.5, 2], [1, 1, 1, 1], [3, 1], [2, 1, 1], [4]]
     t, masura = 2.0, 0
