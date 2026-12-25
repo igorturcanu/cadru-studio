@@ -57,6 +57,24 @@ h2{font-size:1.35rem;margin:0 0 14px}
 .empty a{color:var(--gold)}
 .end{text-align:center;padding:34px 0 50px;color:var(--mut);font-size:.88rem}
 .end .sub{margin-bottom:18px}
+/* glob de cristal: videoul ales într-un glob luminos (auriu-mov sau albastru) */
+.vitrina{--g1:#f2b45c;--g2:#b06bff;--gl:rgba(242,180,92,.45);position:relative;display:flex;flex-direction:column;align-items:center;padding:6px 0 4px}
+body.albastru .vitrina{--g1:#43d3ff;--g2:#2f7bff;--gl:rgba(67,211,255,.45)}
+.v-clock{text-align:center;margin-bottom:8px}.v-clock span{display:block;color:var(--mut);font-size:.85rem}.v-clock b{font-size:2.1rem;font-weight:300;text-shadow:0 0 16px var(--gl)}
+.v-stage{position:relative;height:290px;width:100%;display:flex;align-items:center;justify-content:center}
+.v-globe{--gs:240px;position:relative;z-index:2;width:var(--gs);height:var(--gs);border-radius:50%;overflow:hidden;cursor:pointer;border:0;padding:0;background:#000;
+  box-shadow:0 0 0 6px rgba(20,14,30,.9),0 0 0 9px var(--g1),0 0 44px 8px var(--gl),inset 0 0 40px rgba(0,0,0,.6)}
+.v-globe img{position:absolute;top:0;left:0;height:100%;width:auto;max-width:none;animation:vPan 28s ease-in-out infinite alternate}
+@keyframes vPan{from{transform:translateX(0)}to{transform:translateX(calc(-100% + var(--gs)))}}
+.v-globe::after{content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(60% 40% at 35% 18%,rgba(255,255,255,.3),transparent 60%),radial-gradient(circle,transparent 60%,rgba(10,6,16,.55) 100%)}
+.v-globe i{position:absolute;inset:-2px;border-radius:50%;border:2px solid transparent;border-top-color:var(--g1);border-right-color:var(--gl);animation:vSpin 6s linear infinite;pointer-events:none;z-index:2}
+.v-globe i.r2{inset:12px;border-top-color:var(--g2);border-right-color:transparent;border-left-color:var(--g2);opacity:.7;animation-duration:10s;animation-direction:reverse}
+@keyframes vSpin{to{transform:rotate(360deg)}}
+.v-ped{position:absolute;bottom:4px;width:min(460px,92%);height:60px;border-radius:50%;z-index:1;background:radial-gradient(50% 50% at 50% 50%,var(--gl),rgba(20,24,40,.95) 55%,rgba(8,10,18,.9) 70%);box-shadow:0 0 0 2px var(--gl),0 0 30px var(--gl)}
+.v-title{margin-top:10px;font-weight:600;text-align:center;max-width:640px}
+.v-cul{position:absolute;right:0;top:0}
+@media (prefers-reduced-motion:reduce){.v-globe img,.v-globe i{animation:none}}
+@media (max-width:600px){.v-globe{--gs:200px}.v-stage{height:250px}}
 </style>
 </head>
 <body>
@@ -73,6 +91,13 @@ h2{font-size:1.35rem;margin:0 0 14px}
   <p data-t="lead">Gentle piano, soft water and nature scenery. Press play, set the sleep timer, and let the music fade out on its own.</p>
   <a class="sub" id="subTop" target="_blank" rel="noopener" data-t="subscribe">Subscribe on YouTube · free</a>
   <div class="stats" id="stats"></div>
+</div>
+
+<div class="vitrina">
+  <button class="lang v-cul" id="vCul" type="button" title="Gold / blue">◐</button>
+  <div class="v-clock"><span id="vDate"></span><b id="vTime"></b></div>
+  <div class="v-stage"><button class="v-globe" id="vGlobe" type="button" aria-label="Play"><img id="vImg" alt=""><i></i><i class="r2"></i></button><div class="v-ped"></div></div>
+  <div class="v-title" id="vTitle"></div>
 </div>
 
 <section>
@@ -127,13 +152,13 @@ const T = {
     play: "▶ Ascultă aici", watch: "YouTube", views: "vizionări", subs: "abonați", vids: "videoclipuri", more: "Arată mai multe",
     left: "Se oprește în", stopped: "Noapte bună 🌙",
     empty: 'Încă nu sunt comentarii aici. Fii primul: spune-ne <a id="emptyLink" target="_blank" rel="noopener">de unde asculți în seara asta</a>. Comentariile frumoase apar automat pe această pagină.',
-    upd: "Actualizat", all: "Toate", sleep: "Somn", study: "Studiu", med: "Meditație", water: "Apă și ploaie", long: "3 ore"
+    upd: "Actualizat", globe: "Ascultă videoul din glob", color: "Auriu / albastru", all: "Toate", sleep: "Somn", study: "Studiu", med: "Meditație", water: "Apă și ploaie", long: "3 ore"
   }
 };
 const EN = {play: "▶ Play here", watch: "YouTube", views: "views", subs: "subscribers", vids: "videos", more: "Show more",
   left: "Stops in", stopped: "Good night 🌙",
   empty: 'No comments here yet. Be the first: tell us <a id="emptyLink" target="_blank" rel="noopener">where you are listening from tonight</a>. Kind comments appear on this page automatically.',
-  upd: "Updated", all: "All", sleep: "Sleep", study: "Study & focus", med: "Meditation", water: "Water & rain", long: "3 hours"};
+  upd: "Updated", globe: "Play the video in the globe", color: "Gold / blue", all: "All", sleep: "Sleep", study: "Study & focus", med: "Meditation", water: "Water & rain", long: "3 hours"};
 const FILTERS = [["all", /./], ["sleep", /sleep|night|dream|rest/i], ["study", /study|focus/i],
   ["med", /meditat|peace|stress/i], ["water", /water|rain|ocean|wave|stream|river|waterfall|lagoon/i], ["long", /3 hours/i]];
 let lang = localStorage.getItem("sd-lang") || ((navigator.language || "").startsWith("ro") ? "ro" : "en");
@@ -154,6 +179,7 @@ function applyLang() {
 }
 
 function render() {
+  document.getElementById("vGlobe").setAttribute("aria-label", tr("globe")); document.getElementById("vCul").title = tr("color"); document.getElementById("vCul").setAttribute("aria-label", tr("color"));
   document.getElementById("stats").textContent = D.abonati ? `${fmt(D.abonati)} ${tr("subs")} · ${D.videoclipuri.length} ${tr("vids")}` : "";
   document.getElementById("upd").textContent = D.actualizat ? `${tr("upd")}: ${D.actualizat}` : "";
   document.getElementById("filters").innerHTML = FILTERS.map(([k]) =>
@@ -183,8 +209,24 @@ function render() {
   }
 }
 
+// glob de cristal: arată videoul care e în player
+function setGlobe(id) {
+  const v = D.videoclipuri.find(x => x.id === id); if (!v) return;
+  const img = document.getElementById("vImg"); img.src = `https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/hqdefault.jpg`; img.alt = v.titlu;
+  document.getElementById("vTitle").textContent = v.titlu;
+}
+function clockTick() {
+  const d = new Date(), L = lang === "ro" ? "ro-RO" : "en-GB";
+  document.getElementById("vDate").textContent = d.toLocaleDateString(L, {weekday: "long", day: "numeric", month: "long"});
+  document.getElementById("vTime").textContent = d.toLocaleTimeString(L, {hour: "2-digit", minute: "2-digit"});
+}
+clockTick(); setInterval(clockTick, 15000);
+document.getElementById("vGlobe").onclick = () => { if (current) { play(current); if (player && player.playVideo) player.playVideo(); } };
+if (localStorage.getItem("sd-glob") === "albastru") document.body.classList.add("albastru");
+document.getElementById("vCul").onclick = () => { const on = document.body.classList.toggle("albastru"); try { localStorage.setItem("sd-glob", on ? "albastru" : ""); } catch (e) { console.warn(e); } };
+
 function play(id) {
-  current = id;
+  current = id; setGlobe(id);
   if (player && player.loadVideoById) { player.loadVideoById(id); player.setVolume(100); }
   document.querySelector(".player").scrollIntoView({behavior: "smooth", block: "center"});
 }
@@ -225,7 +267,7 @@ document.addEventListener("click", e => {
   else setTimer(+t.dataset.min);
 });
 document.getElementById("more").onclick = () => { shown += 12; render(); };
-document.getElementById("lang").onclick = () => { lang = lang === "ro" ? "en" : "ro"; localStorage.setItem("sd-lang", lang); applyLang(); };
+document.getElementById("lang").onclick = () => { lang = lang === "ro" ? "en" : "ro"; localStorage.setItem("sd-lang", lang); applyLang(); clockTick(); };
 document.getElementById("subTop").href = document.getElementById("subEnd").href = SUB;
 
 fetch("date.json", {cache: "no-cache"})
@@ -237,6 +279,7 @@ fetch("date.json", {cache: "no-cache"})
     const longOnes = D.videoclipuri.filter(v => /3 hours/i.test(v.titlu));
     current = (longOnes[0] || D.videoclipuri[0] || {}).id || null;
     if (player && player.cueVideoById && current) player.cueVideoById(current);
+    if (current) setGlobe(current);
     applyLang();
   })
   .catch(err => { console.error(err); applyLang(); });

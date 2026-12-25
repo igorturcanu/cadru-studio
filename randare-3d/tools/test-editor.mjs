@@ -182,6 +182,30 @@ for (const tpl of TEMPLATES) {
   console.log(`${bad ? '✗' : '✓'} casă modulară: perete ${(r.tot * 100).toFixed(1)} cm, U ${r.u.toFixed(2)}, planșeu din casete ${(r.slabT * 100).toFixed(1)} cm, panouri și casete în costuri`);
   await page.close();
 }
+// panoul „Casa mea inteligentă”: casa se rotește în glob, camerele din plan, scenele schimbă ora și luminile
+{
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.route('https://api.open-meteo.com/**', (r) => r.abort());
+  await page.goto(`${base}/editor.html?lang=ro&sablon=casa_etaj`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  // clic din pagină: randarea globului ține pagina ocupată pe mașinile GitHub (randare software)
+  const tap = (sel) => page.evaluate((q) => document.querySelector(q).click(), sel);
+  await tap('#casaBtn');
+  await page.waitForFunction(() => window.planora.casaSmart.frames > 0, null, { timeout: 90000 });
+  await page.waitForFunction(() => /nu s-a putut/.test(document.querySelector('#csWeather').textContent), null, { timeout: 15000 });
+  const a = await page.evaluate(() => ({ rooms: document.querySelectorAll('#casaBody .cs-room').length, inPlan: window.planora.project.levels.reduce((s, L) => s + L.rooms.length, 0), bars: document.querySelectorAll('#casaBody .cs-bars i').length, time: document.querySelector('#csTime').textContent }));
+  const c0 = await page.evaluate(() => window.planora.casaSmart.captures);
+  await tap('[data-scene="noapte"]'); await tap('[data-scene="film"]'); await tap('[data-scene="noapte"]');
+  await page.waitForFunction((c) => window.planora.casaSmart.captures >= c + 2 && !window.planora.casaSmart.busy, c0, { timeout: 180000 });
+  const night = await page.evaluate(() => ({ h: window.planora.project.env.hour, l: window.planora.project.env.lights }));
+  await tap('[data-scene="plec"]');
+  const away = await page.evaluate(() => ({ armed: window.planora.casaSmart.state.armed, lit: document.querySelectorAll('#casaBody .cs-room.lit').length, l: window.planora.project.env.lights }));
+  await page.screenshot({ path: join(OUT, 'casa-inteligenta.png'), timeout: 120000 });
+  const bad = errors.length || !a.rooms || a.rooms > a.inPlan || a.bars !== 24 || !/\d\d:\d\d/.test(a.time) || night.h !== 22 || night.l !== 'on' || !away.armed || away.lit || away.l !== 'off';
+  if (bad) fail('casa inteligentă', JSON.stringify({ errors: errors.slice(0, 2), a, night, away }));
+  console.log(`${bad ? '✗' : '✓'} casa inteligentă: ${a.rooms} camere, casa în glob, vremea lipsă afișată clar, Noapte (ora 22, lumini aprinse), Plec (alarmă, lumini stinse)`);
+  await page.close();
+}
 await browser.close(); server.close();
 console.log(failed ? `\n${failed} probleme găsite.` : '\nToate testele au trecut.');
 process.exit(failed ? 1 : 0);
