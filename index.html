@@ -3578,9 +3578,9 @@ function rfUrmatoarea(){
   const i = RF.coada.shift(), c = RF.rez[i], im = document.querySelector(`[data-rfimg="${i}"]`);
   if (!c || !im){ rfUrmatoarea(); return; }
   RF.curent = i; rfStare(i, '⏳ se face…');
-  const gata = pauza => { im.onload = im.onerror = null; setTimeout(() => { if (lot === RF.lot) rfUrmatoarea(); }, pauza); };
-  im.onload = () => { rfStare(i, ''); gata(1500); };
-  im.onerror = () => {
+  const gata = pauza => { im.onload = im.onerror = null; RF.curent = null; setTimeout(() => { if (lot === RF.lot) rfUrmatoarea(); }, pauza); };
+  im.onload = () => { if (lot !== RF.lot) return; rfStare(i, ''); gata(1500); };
+  im.onerror = () => { if (lot !== RF.lot) return;
     if ((c.reincercari = (c.reincercari || 0) + 1) <= 2){ rfStare(i, '⏳ generatorul e ocupat, reîncerc…');
       c.samanta = (c.samanta + 104729) % 2147483647; c.url = rfUrl(c, c.vertical);
       const a = im.closest('.pcard').querySelector('a.btn'); if (a) a.href = c.url;
