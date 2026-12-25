@@ -13,6 +13,14 @@ const CITY = {
   md: ['Chișinău', 47.01, 28.86], ro: ['București', 44.43, 26.10], nl: ['Amsterdam', 52.37, 4.90], de: ['Berlin', 52.52, 13.40],
   fr: ['Paris', 48.86, 2.35], uk: ['Londra', 51.51, -0.13], ru: ['Moscova', 55.75, 37.62],
 };
+// orașul după fusul orar al telefonului (fără nicio permisiune); butonul 📍 folosește locația exactă
+const TZ = {
+  'Europe/Amsterdam': ['Amsterdam', 52.37, 4.90], 'Europe/Chisinau': ['Chișinău', 47.01, 28.86], 'Europe/Bucharest': ['București', 44.43, 26.10],
+  'Europe/Berlin': ['Berlin', 52.52, 13.40], 'Europe/Paris': ['Paris', 48.86, 2.35], 'Europe/London': ['Londra', 51.51, -0.13], 'Europe/Moscow': ['Moscova', 55.75, 37.62],
+  'Europe/Brussels': ['Bruxelles', 50.85, 4.35], 'Europe/Rome': ['Roma', 41.90, 12.50], 'Europe/Madrid': ['Madrid', 40.42, -3.70], 'Europe/Vienna': ['Viena', 48.21, 16.37],
+  'Europe/Kyiv': ['Kiev', 50.45, 30.52], 'Europe/Kiev': ['Kiev', 50.45, 30.52], 'Europe/Warsaw': ['Varșovia', 52.23, 21.01], 'Europe/Dublin': ['Dublin', 53.35, -6.26], 'Europe/Lisbon': ['Lisabona', 38.72, -9.14],
+};
+const LOC_KEY = 'planora-casa-loc';
 const ICON = { living: '🛋', dormitor: '🛏', bucatarie: '🍳', baie: '🛁', wc: '🚽', hol: '🚪', birou: '💻', garaj: '🚗', balcon: '🌿', debara: '📦', altul: '▫' };
 // cât consumă o casă pe oră (din consumul zilei): dimineața și seara mai mult
 const PROFILE = [0.022, 0.018, 0.016, 0.016, 0.017, 0.022, 0.038, 0.055, 0.05, 0.038, 0.034, 0.036, 0.042, 0.04, 0.035, 0.034, 0.038, 0.05, 0.064, 0.072, 0.07, 0.062, 0.048, 0.033];
@@ -142,16 +150,32 @@ export function initCasaSmart(api) {
   }
   // vremea se cere o dată la deschidere (și cel mult o dată la 15 minute); eșecul se ține minte 2 minute
   let wx = null, wxErr = 0, wxBusy = false;
-  const cityNow = () => CITY[api.region()] || CITY.md;
+  const cityNow = () => {
+    try { const g = JSON.parse(localStorage.getItem(LOC_KEY) || 'null'); if (g && Number.isFinite(g.lat) && Number.isFinite(g.lon)) return [t('Locația ta'), g.lat, g.lon]; } catch (e) { console.warn('Panou casă: locația salvată', e); }
+    let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { /* browser fără fus orar */ }
+    return TZ[tz] || CITY[api.region()] || CITY.md;
+  };
+  function useGps() {
+    if (!navigator.geolocation) return api.toast(t('Telefonul nu dă locația în această pagină.'));
+    api.toast(t('Caut locația telefonului…'));
+    navigator.geolocation.getCurrentPosition((pos) => {
+      // păstrăm doar 2 zecimale (~1 km): destul pentru vreme
+      const g = { lat: Math.round(pos.coords.latitude * 100) / 100, lon: Math.round(pos.coords.longitude * 100) / 100 };
+      try { localStorage.setItem(LOC_KEY, JSON.stringify(g)); } catch (e) { console.warn(e); }
+      wx = null; wxErr = 0; weather();
+    }, (err) => { console.warn('Panou casă: locația', err); api.toast(t('Locația nu e permisă; arăt vremea după fusul orar.')); }, { timeout: 15000, maximumAge: 3600000 });
+  }
   function showWeather() {
     const box = $('#csWeather'); if (!box) return;
     const [city] = cityNow();
-    if (wx && wx.city === city) box.innerHTML = `<div class="cs-w1"><span class="cs-wi">${WEATHER(wx.code)[0]}</span><div><b>${esc(t(city))}</b><span>${t(WEATHER(wx.code)[1])}</span></div><span class="cs-wt">${Math.round(wx.temp)}°</span></div><div class="cs-w2">↑ ${Math.round(wx.max)}° · ↓ ${Math.round(wx.min)}°</div>`;
-    else if (wxErr && !wxBusy) box.innerHTML = `<b>${esc(t(city))}</b> <span class="hint">${t('Vremea nu s-a putut încărca (fără internet?).')}</span>`;
+    if (wx && wx.city === city) box.innerHTML = `<div class="cs-w1"><span class="cs-wi">${WEATHER(wx.code)[0]}</span><div><b>${esc(t(city))}</b><span>${t(WEATHER(wx.code)[1])}</span></div><span class="cs-wt">${Math.round(wx.temp)}°</span></div><div class="cs-w2"><button class="cs-gps" id="csGps" title="${t('Vremea după locația telefonului')}">📍</button> ↑ ${Math.round(wx.max)}° · ↓ ${Math.round(wx.min)}°</div>`;
+    else if (wxErr && !wxBusy) box.innerHTML = `<b>${esc(t(city))}</b> <span class="hint">${t('Vremea nu s-a putut încărca (fără internet?).')}</span> <button class="cs-gps" id="csGps" title="${t('Vremea după locația telefonului')}">📍</button>`;
   }
+  // butonul 📍 din cardul vremii (cardul se rescrie, așa că ascultăm pe tot panoul)
+  body.addEventListener('click', (e) => { if (e.target.closest('#csGps')) useGps(); });
   async function weather() {
     const [city, lat, lon] = cityNow();
-    if (wxBusy || (wx && wx.city === city && Date.now() - wx.at < 15 * 60000) || Date.now() - wxErr < 120000) return showWeather();
+    if (wxBusy || (wx && wx.city === city && wx.lat === lat && wx.lon === lon && Date.now() - wx.at < 15 * 60000) || Date.now() - wxErr < 120000) return showWeather();
     wxBusy = true;
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 8000);
     try {
@@ -159,7 +183,7 @@ export function initCasaSmart(api) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       if (!j.current || !j.daily) throw new Error('răspuns fără date');
-      wx = { city, at: Date.now(), temp: j.current.temperature_2m, code: j.current.weather_code, max: j.daily.temperature_2m_max[0], min: j.daily.temperature_2m_min[0] }; wxErr = 0;
+      wx = { city, lat, lon, at: Date.now(), temp: j.current.temperature_2m, code: j.current.weather_code, max: j.daily.temperature_2m_max[0], min: j.daily.temperature_2m_min[0] }; wxErr = 0;
     } catch (e) {
       console.warn('Panou casă: vremea', e); wxErr = Date.now();
     } finally { clearTimeout(to); wxBusy = false; showWeather(); }

@@ -206,6 +206,25 @@ for (const tpl of TEMPLATES) {
   console.log(`${bad ? '✗' : '✓'} casa inteligentă: ${a.rooms} camere, casa în glob, vremea lipsă afișată clar, Noapte (ora 22, lumini aprinse), Plec (alarmă, lumini stinse)`);
   await page.close();
 }
+// butoanele aranjate: pe telefon barele stau închise și se deschid la cerere; ⛶ lasă doar proiectul pe ecran
+{
+  const page = await browser.newPage({ viewport: { width: 412, height: 880 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/editor.html?lang=ru&sablon=casa`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  const vis = (q) => page.evaluate((s) => { const e = document.querySelector(s); return !!e && e.offsetParent !== null; }, q);
+  const closed = !(await vis('#instBtn')) && !(await vis('[data-cam="top"]'));
+  await page.click('#toolsTrayBtn'); const toolsOpen = await vis('#instBtn');
+  await page.click('#camTrayBtn'); const camOpen = await vis('[data-cam="top"]'), toolsAuto = !(await vis('#instBtn'));
+  await page.click('[data-cam="top"]'); const camLbl = await page.textContent('#camTrayLbl'), camShut = !(await vis('[data-cam="top"]'));
+  await page.click('#focusBtn'); const focus = await page.evaluate(() => ({ top: document.querySelector('header.top').offsetHeight, tabs: document.querySelector('.mobile-tabs').offsetParent === null, h: document.querySelector('#stage').offsetHeight }));
+  await page.screenshot({ path: join(OUT, 'butoane-telefon.png') });
+  await page.click('#focusBtn'); const back = await page.evaluate(() => document.querySelector('header.top').offsetHeight);
+  const ru = await page.textContent('#voiceBtn');
+  const bad = errors.length || !closed || !toolsOpen || !camOpen || !toolsAuto || !camShut || !/Сверху/.test(camLbl) || focus.top > 2 || !focus.tabs || focus.h < 820 || back < 40 || !/Голос/.test(ru);
+  if (bad) fail('butoane aranjate', JSON.stringify({ errors: errors.slice(0, 2), closed, toolsOpen, camOpen, toolsAuto, camShut, camLbl, focus, back, ru }));
+  console.log(`${bad ? '✗' : '✓'} butoane aranjate: pe telefon barele Instrumente și Cameră se deschid la cerere și se închid după alegere, ⛶ lasă proiectul pe ${focus.h} px, butoanele traduse`);
+  await page.close();
+}
 await browser.close(); server.close();
 console.log(failed ? `\n${failed} probleme găsite.` : '\nToate testele au trecut.');
 process.exit(failed ? 1 : 0);
