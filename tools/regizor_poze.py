@@ -323,6 +323,7 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
                     probleme.append(f"cadrul {c['nr']} · {nume}: {str(e)[:160]}")
                     if erori_la_rand[nume] >= 3:
                         break
+                    time.sleep(pauza * 2)
                     continue
                 except Exception as e:
                     erori_la_rand[nume] = erori_la_rand.get(nume, 0) + 1
