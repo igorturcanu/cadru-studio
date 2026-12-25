@@ -188,15 +188,17 @@ for (const tpl of TEMPLATES) {
   await page.route('https://api.open-meteo.com/**', (r) => r.abort());
   await page.goto(`${base}/editor.html?lang=ro&sablon=casa_etaj`, { waitUntil: 'networkidle', timeout: 60000 });
   await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
-  await page.click('#casaBtn');
+  // clic din pagină: randarea globului ține pagina ocupată pe mașinile GitHub (randare software)
+  const tap = (sel) => page.evaluate((q) => document.querySelector(q).click(), sel);
+  await tap('#casaBtn');
   await page.waitForFunction(() => window.planora.casaSmart.frames > 0, null, { timeout: 90000 });
   await page.waitForFunction(() => /nu s-a putut/.test(document.querySelector('#csWeather').textContent), null, { timeout: 15000 });
   const a = await page.evaluate(() => ({ rooms: document.querySelectorAll('#casaBody .cs-room').length, inPlan: window.planora.project.levels.reduce((s, L) => s + L.rooms.length, 0), bars: document.querySelectorAll('#casaBody .cs-bars i').length, time: document.querySelector('#csTime').textContent }));
   const c0 = await page.evaluate(() => window.planora.casaSmart.captures);
-  await page.click('[data-scene="noapte"]'); await page.click('[data-scene="film"]'); await page.click('[data-scene="noapte"]');
+  await tap('[data-scene="noapte"]'); await tap('[data-scene="film"]'); await tap('[data-scene="noapte"]');
   await page.waitForFunction((c) => window.planora.casaSmart.captures >= c + 2 && !window.planora.casaSmart.busy, c0, { timeout: 180000 });
   const night = await page.evaluate(() => ({ h: window.planora.project.env.hour, l: window.planora.project.env.lights }));
-  await page.click('[data-scene="plec"]');
+  await tap('[data-scene="plec"]');
   const away = await page.evaluate(() => ({ armed: window.planora.casaSmart.state.armed, lit: document.querySelectorAll('#casaBody .cs-room.lit').length, l: window.planora.project.env.lights }));
   await page.screenshot({ path: join(OUT, 'casa-inteligenta.png'), timeout: 120000 });
   const bad = errors.length || !a.rooms || a.rooms > a.inPlan || a.bars !== 24 || !/\d\d:\d\d/.test(a.time) || night.h !== 22 || night.l !== 'on' || !away.armed || away.lit || away.l !== 'off';
