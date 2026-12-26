@@ -24,6 +24,7 @@ Fabrica: `python3 tools/fabrica.py --lumina auto` (sau o rețetă). Clipurile vi
 ## Poze generate singur, pe o temă (regizorul de cadre)
 `tools/regizor_poze.py` planifică un set: alt unghi, obiectiv, lumină și compoziție la fiecare poză, ceața scoasă din temă, prompt video lin pentru fiecare cadru. Generează gratuit (Cloudflare FLUX → Hugging Face → Pollinations), controlează și mărește la 4K; rezervă: poze reale + Iluminator.
 - `--zi AAAA-LL-ZZ` ia tema din `program-fabrica.json`; `--tema "…" --n 8 --genereaza [--vertical] [--stil /cod] [--iluminator]`; `--capturi` = ce s-a învățat din fiecare din cele 20 de capturi.
+- Lumi fantastice de noapte (capturile din 26 dec): `--stil /cosmicnight|/floatingworlds|/spacevista|/lavaocean|/lanternforest|/worldinside|/sacredglow|/povride`; fiecare cadru vine cu `sunet` (tools/natura.py) și `muzica` (modul robotului muzician), vezi `LUMI_FANTASTICE` în coduri_prompt.py și tabelul din agenti/prompturi-imagini.md.
 - Igor cere poze gata făcute cu un issue „Generează poze: …” (workflow `robot-foto.yml` → Release) sau din Cadru Studio › Galerie › Robot foto.
 - Fabrica: `--poze-ai N` / variabila `FABRICA_POZE_AI`.
 - Ghidul tehnic (capturile 17–20): `coduri_prompt.unghi_vedere(mm)`, `rezolutie(w, h)`, `senzor_info(nume)`.
