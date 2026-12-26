@@ -108,7 +108,7 @@ TRADUCERI = {"lagun": "lagoon", "tropical": "tropical", "munt": "mountain", "lac
              "pestera": "cave", "corali": "coral reef", "gradin": "garden", "zen": "zen", "cires": "cherry blossoms",
              "turcoaz": "turquoise", "auri": "golden", "verde": "green", "albastr": "blue", "ceai": "tea plantation",
              "fiord": "fjord", "foc": "campfire", "tabar": "camp", "semineu": "fireplace", "cabana": "cabin",
-             "sticl": "glass bottles", "alearg": "running", "zbor": "flying", "oras": "city", "far": "lighthouse", "vale": "valley", "deal": "hills", "nuferi": "water lilies", "orez": "rice terraces"}
+             "sticl": "glass bottles", "alearg": "running", "zbor": "flying", "oras": "city", "farul": "lighthouse", "faruri": "lighthouse", "vale": "valley", "deal": "hills", "nuferi": "water lilies", "orez": "rice terraces"}
 CUVINTE_UMPLUTURA = r"\b(f[aă]|fa-mi|f[aă]-mi|vreau|te rog|un|o|cu|si|și|de|din|la|pe|in|în|pentru|mi|imi|îmi|" \
                     r"short(ul)?|shorts|video|clip(ul)?|poze?|imagini|vertical[eă]?|orizontal[eă]?|muzic[aă]|" \
                     r"pian|stil(ul)?|culori|lumini?|efecte|miniatur[aă]|trei|3|formate|sunet|natur[aă]|gata|" \
@@ -121,7 +121,7 @@ def tema_engleza(cerere):
     brut = (m.group(1) if m else cerere).lower()
     text = fara_diacritice(brut)
     if not re.search(r"[ăâîșşțţ]", brut) and re.fullmatch(r"[a-z0-9 ,.&'-]+", text) \
-            and not re.search(r"\b(si|cu|de|la|fa|vreau|in|care|un|o|pe|din|ore|poze|muzica|printre|cineva)\b", text):
+            and not re.search(r"\b(si|cu|de|la|fa|vreau|care|pe|din|ore|poze|muzica|printre|cineva|vreau)\b", text):
         return " ".join(text.split())[:120].lstrip("-")       # e deja în engleză
     cuvinte = []
     for cuv in re.findall(r"[a-z]+", text):
@@ -661,7 +661,7 @@ def executa(pasi, a, iesire):
             try:
                 probleme = VERIFICA[unealta](p["param"], ctx, a) if unealta in VERIFICA else []
             except Exception as e:                           # verificatorul căzut = problemă găsită
-                probleme = [f"verificatorul nu a putut verifica ({type(e).__name__}: {str(e)[:120]})"]
+                probleme = [f"verificatorul nu a putut verifica ({type(e).__name__}: {ascunde(str(e))[:120]})"]
             if not probleme:
                 ok = True
                 verdict = "✔ verificat" + (f" după {len(incercari)} reîncercări" if incercari else "")
@@ -759,6 +759,8 @@ def verifica():
     assert curata_plan([{"unealta": "mixaj"}, {"unealta": "trei_formate"}]) == []
     assert tema_engleza("„misty pine forest” te rog") == "misty pine forest"
     assert tema_engleza("Short în care cineva aleargă printre sticle") == "running glass bottles"
+    assert tema_engleza("poze cu lac fără oameni") == "lake", tema_engleza("poze cu lac fără oameni")
+    assert tema_engleza("misty forest in the morning") == "misty forest in the morning"
     assert curata_plan(planifica_reguli("20 de poze cu lac"))[0]["param"]["n"] == 16
     assert curata_plan(planifica_reguli("muzică de somn 10 de minute"))[0]["param"]["secunde"] == 600
     assert [x["unealta"] for x in curata_plan(planifica_reguli("miniatură pentru clipul cu cascadă"))] == \
