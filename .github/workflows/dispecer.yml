@@ -67,7 +67,7 @@ jobs:
             echo "plan=nu" >> "$GITHUB_OUTPUT"; exit 0         # motivul e în iesire/raport.md (ex. temă de sărbători)
           fi
           echo "plan=da" >> "$GITHUB_OUTPUT"
-          python3 -c "import json;p=json.load(open('iesire/plan.json'));print('fabrica=' + ('da' if p['pasi'] and p['pasi'][0]['unealta']=='fabrica' else 'nu'))" >> "$GITHUB_OUTPUT"
+          python3 -c "import json;p=json.load(open('iesire/plan.json'));print('fabrica=' + ('da' if p['pasi'] and p['pasi'][0]['unealta']=='fabrica' else 'nu'));print('unelte=' + ','.join(x['unealta'] for x in p['pasi']))" >> "$GITHUB_OUTPUT"
       - name: Clip lung → linia Fabrica
         if: steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica == 'da'
         env:
@@ -78,10 +78,26 @@ jobs:
           gh workflow run fabrica.yml -f tema="$TEMA" -f schimbari="$SCH" -f format=lung
           printf '🏭 Cererea e un clip lung: am dat-o liniei **Fabrica** (tema: %s). Îl primești ca de obicei, gata de urcat, în 1–2 ore: %s\n' \
             "$TEMA" "${{ github.server_url }}/${{ github.repository }}/actions/workflows/fabrica.yml" > iesire/raport.md
+      - name: Comentariul de progres
+        id: pr
+        if: github.event_name == 'issues' && steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica != 'da'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ID=$(gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments \
+                 -f body="🤖 Dispecerul pornește… (aici vezi etapa la care a ajuns)" --jq .id || true)
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+      - name: Separatorul are nevoie de Demucs
+        if: steps.p.outputs.plan == 'da' && contains(steps.p.outputs.unelte, 'separa')
+        continue-on-error: true            # dacă nu se instalează, separatorul cade singur în raport, restul merge
+        run: python -m pip install -q "demucs==4.0.1" "torchaudio<2.9"
       - name: Agenții lucrează
         if: steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica != 'da'
         env:
           CERERE: ${{ steps.c.outputs.cerere }}
+          DISPECER_GH_TOKEN: ${{ github.token }}      # doar pentru comentariul de progres; uneltele nu-l primesc
+          DISPECER_COMENTARIU: ${{ steps.pr.outputs.id }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -99,10 +115,12 @@ jobs:
           TAG: ${{ steps.c.outputs.tag }}
         run: |
           cd iesire
-          FIS=$(ls *.mp4 *.jpg *.mp3 2>/dev/null || true)
+          FIS=$(ls *.mp4 *.jpg *.mp3 texte.txt 2>/dev/null || true)
           if [ -d poze ] && ls poze/*.jpg >/dev/null 2>&1; then zip -q -j poze.zip poze/*.jpg; FIS="$FIS poze.zip"; fi
+          if [ -d instrumente ] && ls instrumente/*.mp3 >/dev/null 2>&1; then zip -q -j instrumente.zip instrumente/*.mp3; FIS="$FIS instrumente.zip"; fi
           [ -n "$FIS" ] || { echo "Nu a ieșit niciun fișier."; exit 0; }
-          gh release create "$TAG" --title "🤖 Dispecer: ${TAG#dispecer-}" --notes-file raport.md $FIS
+          cp raport.md raport_release.md
+          gh release create "$TAG" --title "🤖 Dispecer: ${TAG#dispecer-}" --notes-file raport_release.md $FIS raport.md
           echo "url=https://github.com/${{ github.repository }}/releases/tag/$TAG" >> "$GITHUB_OUTPUT"
       - name: Ține minte cererea
         if: always() && steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica != 'da'
@@ -113,9 +131,15 @@ jobs:
           git config http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH"
           git config user.name "fabrica-bot"
           git config user.email "fabrica-bot@users.noreply.github.com"
-          git add fabrica/dispecer-istoric.json 2>/dev/null || exit 0
+          # Short-ul ajunge în Cadru Studio la „De aprobat” (✅ Aprob = urcă pe YouTube, ↻ Refă = îl face din nou)
+          if [ -n "${{ steps.r.outputs.url }}" ]; then python tools/dispecer.py --livreaza "${{ steps.c.outputs.tag }}" --out iesire || true; fi
+          git add fabrica/dispecer-istoric.json 2>/dev/null || true
+          git add videos.json 2>/dev/null || true
           git commit -m "Dispecer: cererea ${{ github.event.issue.number || github.run_id }}" || exit 0
-          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+          for i in 1 2 3 4 5; do
+            if git pull --rebase -q; then git push -q && break; else git rebase --abort || true; fi
+            sleep $((i * 5))
+          done
       - name: Răspuns pe issue
         if: always() && github.event_name == 'issues'
         env:
@@ -124,6 +148,7 @@ jobs:
         run: |
           {
             [ -n "$URL" ] && echo "🤖 Gata! Fișierele sunt aici: $URL" && echo
+            [ -f iesire/short.mp4 ] && echo "👉 Îl găsești și în Cadru Studio › Videoclipuri › De aprobat: ✅ Aprob îl urcă pe YouTube, ↻ Refă îl face din nou cu ce scrii." && echo
             cat iesire/raport.md 2>/dev/null || echo "⚠️ Dispecerul nu a reușit (jurnalul: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
           } > mesaj.md
           gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments -F body=@mesaj.md

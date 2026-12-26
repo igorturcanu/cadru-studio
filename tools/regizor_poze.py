@@ -109,7 +109,15 @@ def rand_program(zi):
     sys.exit(f"Ziua {zi} nu e în program ({rows[0]['zi']} … {rows[-1]['zi']}).")
 
 
-def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
+# Modul „personaje în mișcare” (miniaturi, Shorts, clipuri cu povești; NU pentru clipurile de relaxare ale canalului):
+# fiecare cadru primește alt cod de acțiune, iar regula „fără oameni” se schimbă în „personajul cerut, clar, în mișcare”.
+ACTIUNI = ["/freezeaction", "/motionblur", "/speedtrail", "/bulletfreeze", "/multifreeze", "/ghostmotion"]
+POZE_PERSONAJE = ["mid-stride running pose", "jumping in mid-air", "turning around with hair and clothes in motion",
+                  "dynamic low crouch, about to sprint", "reaching forward, full body in action",
+                  "spinning with fabric swirling", "leaping over an obstacle", "walking fast, looking back over the shoulder"]
+
+
+def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil="", personaje=False):
     """Lista de cadre. Aceeași temă + aceeași sămânță dau aceleași cadre (se poate reface la fel).
     descrieri: descrieri de poze deja scrise (ex. de planul Gemini al fabricii); regizorul le „îmbracă”.
     stil: un cod de stil (/papercraft, /isometric…) pentru miniaturi sau Shorts; fabrica nu-l folosește."""
@@ -144,10 +152,14 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
         if (u, lum) in vazute:                 # nu două poze cu același unghi și aceeași lumină
             lum = lumini[(i + 1) % len(lumini)]
         vazute.add((u, lum))
-        coduri = [u, o, lum, c]
+        coduri = [u, o, lum, c] + ([ACTIUNI[i % len(ACTIUNI)]] if personaje else [])
         subiect = fara_ceata((descrieri[i % len(descrieri)] if descrieri else tema).strip().rstrip(".")) \
             or "a clear sunny landscape"
         detaliu = detalii[i % len(detalii)] if u != "/birdseye" else ""
+        if personaje:                          # personajul e subiectul: în fiecare cadru altă mișcare
+            actiune_data = re.search(r"\b(running|jumping|dancing|walking|flying|swimming|leaping|spinning)\b", subiect)
+            detaliu = "" if actiune_data and i % 2 == 0 else \
+                POZE_PERSONAJE[(i + rng.randrange(len(POZE_PERSONAJE))) % len(POZE_PERSONAJE)]
         text = f"{subiect}, {detaliu}" if detaliu else subiect
         prompt, _ = cp.construieste(text + " " + " ".join(coduri + ([stil] if stil else [])))
         alte = [x for x in miscari if not fantezie or x != fantezie[2]]
@@ -158,6 +170,10 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
             prompt = (f"{stil_text}, bright luminous glowing scene, " + prompt.replace(", " + stil_text, "")
                       .replace("natural realistic colors", "vivid saturated dreamlike colors"))
             video = f"{stil_text}, " + video.replace(", photorealistic", ", cinematic fantasy")
+        if personaje:
+            prompt = prompt.replace("no people unless asked", "the character clearly visible and sharp, natural anatomy, "
+                                    "expressive dynamic pose, one moment of motion")
+            video = video.replace("no people unless asked", "the character moving naturally")
         prompt += ", " + ("9:16 vertical composition, subject in the upper third" if vertical else "16:9 landscape")
         cautare = " ".join(dict.fromkeys(w for w in [CAUTARE.get(u, ""), CAUTARE.get(lum, "")] if w))
         nucleu = re.split(r"\s+(?:with|surrounded|full of)\s+|,", fara_ceata(tema) or "landscape", maxsplit=1)[0]
@@ -482,6 +498,10 @@ def test():
             assert c["sunet"] == sunet and c["muzica"] == muzica and cp.CODURI[cod][1] in c["video"], cod
             assert sunet is None or sunet in natura_sunete(), (cod, sunet)
             assert c["coduri"][0] == "/birdseye" or any(d in c["prompt"] for d in detalii), cod
+    pers = plan_cadre("a woman running between giant glass bottles", 6, "x", vertical=True, personaje=True)
+    assert all("no people" not in c["prompt"] and "character clearly visible" in c["prompt"] for c in pers), pers[0]
+    assert len({c["coduri"][4] for c in pers}) == 6, "fiecare cadru altă acțiune"
+    assert len({c["prompt"].split(", ")[1] for c in pers}) >= 3, "mișcările personajului trebuie să varieze"
     fz = plan_cadre("mountain lake", 3, "x", stil="/cosmicnight")    # lume fantastică: noapte, culori vii, sunet + muzică
     assert all(c["coduri"][2] in LUMINI_NOAPTE and c["sunet"] == "lac" and c["muzica"] == "terapeutic" for c in fz), fz
     assert "vivid saturated" in fz[0]["prompt"] and "natural realistic" not in fz[0]["prompt"]
@@ -561,6 +581,8 @@ def main():
     ap.add_argument("--dir", default="poze_robot")
     ap.add_argument("--exporta", action="store_true", help="scrie fabrica/robot-foto.json pentru Cadru Studio și Kitty")
     ap.add_argument("--stil", default="", help="cod de stil pentru miniaturi/Shorts, ex. /papercraft (nu în fabrică)")
+    ap.add_argument("--personaje", action="store_true",
+                    help="personaje în mișcare (aleargă, sar, se întorc), fiecare cadru altă acțiune; pentru miniaturi/Shorts")
     ap.add_argument("--iluminator", action="store_true",
                     help="pune și efectul local de lumină al cadrului (lumini.py) pe pozele AI")
     ap.add_argument("--capturi", action="store_true", help="manualul: ce a învățat robotul din cele 20 de capturi")
@@ -589,7 +611,7 @@ def main():
     if not tema:
         sys.exit("Spune --tema \"…\" sau --zi AAAA-LL-ZZ (vezi --help).")
     try:
-        cadre = plan_cadre(tema, a.n, samanta or time.strftime("%Y-%m-%d"), a.vertical, stil=a.stil)
+        cadre = plan_cadre(tema, a.n, samanta or time.strftime("%Y-%m-%d"), a.vertical, stil=a.stil, personaje=a.personaje)
     except ValueError as e:
         sys.exit(str(e))
     if a.plan or not a.genereaza:

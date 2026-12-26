@@ -655,9 +655,18 @@ td.w{color:var(--muted);white-space:nowrap}
     <div class="vt-cats" id="vtCats"></div>
     <div class="vt-grid"><div class="vt-card" id="vtPlayer"></div><div class="vt-card" id="vtStats"></div><div class="vt-card" id="vtCheck"></div><div class="vt-card" id="vtTexte"></div></div>
   </section>
+  <section id="faBox" style="margin-top:16px">
+    <h3 style="margin:0 0 4px">🤖 Fă (toți agenții, dintr-un mesaj)</h3>
+    <p class="note" style="margin:0 0 8px">Scrii ce vrei, iar Dispecerul pune la lucru Fotograful, Coloristul, Iluminatorul, Muzicianul, Sunetistul, Editorul și Specialistul YouTube. După fiecare etapă: verificator și reparator. Rezultatul vine aici, la „De aprobat”.</p>
+    <textarea id="faCerere" rows="2" maxlength="480" placeholder="ex. Short cu o lagună tropicală, culori vii, pian și valuri" style="width:100%"></textarea>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="primary" id="faTrimite">🚀 Fă</button>
+      <button data-faex="Short cu o lagună tropicală, culori vii, lumini, pian și valuri">Lagună</button>
+      <button data-faex="Short cu o fată care aleargă printre sticle uriașe de sticlă, culori vii, pian">Personaj în mișcare</button>
+      <button data-faex="muzică de somn de 10 minute cu ploaie">Muzică de somn</button></div>
+  </section>
   <section id="aprobBox" hidden style="margin-top:16px">
     <h3 style="margin:0 0 4px">✅ De aprobat <span class="pill" id="aprobNr"></span></h3>
-    <p class="note" style="margin:0 0 8px">Clipurile făcute de fabrică noaptea. Te uiți la previzualizare și la raport, apoi apeși „Aprob” (primești pașii pentru YouTube) sau „Refă” (scrii ce să schimbe și fabrica îl face din nou).</p>
+    <p class="note" style="margin:0 0 8px">Clipurile făcute de fabrică noaptea. Te uiți la previzualizare și la raport, apoi apeși „Aprob” (se urcă pe YouTube dacă ai pus cheile, altfel primești pașii) sau „Refă” (scrii ce să schimbe și agenții îl fac din nou).</p>
     <div class="pgrid" id="aprobGrid"></div>
   </section>
   <h3 style="margin:16px 0 8px">Create de tine</h3>
@@ -2494,8 +2503,17 @@ $('#aprobGrid').addEventListener('click', e => { const b = e.target.closest('but
   if (b.hasAttribute('data-refanu')){ aprobRefa = null; renderAprob(); return; }
   if (b.dataset.refatrimite){ const ce = ($('#aprobCe').value || '').trim(); if (!ce){ toast('Scrie pe scurt ce să schimbe.'); return; }
     const tema = (v.fabrica || {}).tema || v.title;
+    if (v.dispecer){   // făcut de Dispecer: aceeași cerere, plus ce să schimbe
+      open(GH_ISSUE + new URLSearchParams({ title: ('Fă: ' + v.dispecer.cerere + '. Schimbări: ' + ce).slice(0, 240), body: '' }), '_blank', 'noopener');
+      aprobRefa = null; renderAprob(); toast('Apasă „Create” pe GitHub: agenții îl fac din nou (10–40 min).'); return; }
     open(GH_ISSUE + new URLSearchParams({ title: 'Refă: ' + tema, body: 'Tema: ' + tema + '\nCe să schimbe: ' + ce }), '_blank', 'noopener');
     aprobRefa = null; renderAprob(); toast('Apasă „Create” pe GitHub: fabrica începe din nou (2–4 ore).'); } });
+$('#faBox').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.faex){ $('#faCerere').value = b.dataset.faex; $('#faCerere').focus(); return; }
+  if (b.id === 'faTrimite'){ const c = ($('#faCerere').value || '').trim().replace(/\s+/g, ' ');
+    if (c.length < 5){ toast('Scrie pe scurt ce vrei să facă agenții.'); return; }
+    open(GH_ISSUE + new URLSearchParams({ title: ('Fă: ' + c).slice(0, 240), body: '' }), '_blank', 'noopener');
+    toast('Apasă „Create” pe GitHub: agenții încep (10–40 min). În issue vezi etapa la care au ajuns.'); } });
 setTimeout(() => renderStudio().catch(() => {}), 1200);  // numărul de clipuri de aprobat apare pe tab de la început
 function openPlayer(title, src){ $('#vpTitle').textContent = title; const v = $('#vpVideo'); v.src = src; $('#vidPlayer').hidden = false; v.play().catch(() => {}); }
 $('#vpClose').onclick = () => { const v = $('#vpVideo'); v.pause(); if (v.src.startsWith('blob:')) URL.revokeObjectURL(v.src); v.removeAttribute('src'); $('#vidPlayer').hidden = true; };
