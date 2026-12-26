@@ -107,7 +107,8 @@ TRADUCERI = {"lagun": "lagoon", "tropical": "tropical", "munt": "mountain", "lac
              "bambus": "bamboo", "insul": "island", "palmier": "palm trees", "gheata": "ice", "ghetar": "glacier",
              "pestera": "cave", "corali": "coral reef", "gradin": "garden", "zen": "zen", "cires": "cherry blossoms",
              "turcoaz": "turquoise", "auri": "golden", "verde": "green", "albastr": "blue", "ceai": "tea plantation",
-             "fiord": "fjord", "vale": "valley", "deal": "hills", "nuferi": "water lilies", "orez": "rice terraces"}
+             "fiord": "fjord", "foc": "campfire", "tabar": "camp", "semineu": "fireplace", "cabana": "cabin",
+             "sticl": "glass bottles", "alearg": "running", "zbor": "flying", "oras": "city", "far": "lighthouse", "vale": "valley", "deal": "hills", "nuferi": "water lilies", "orez": "rice terraces"}
 CUVINTE_UMPLUTURA = r"\b(f[aă]|fa-mi|f[aă]-mi|vreau|te rog|un|o|cu|si|și|de|din|la|pe|in|în|pentru|mi|imi|îmi|" \
                     r"short(ul)?|shorts|video|clip(ul)?|poze?|imagini|vertical[eă]?|orizontal[eă]?|muzic[aă]|" \
                     r"pian|stil(ul)?|culori|lumini?|efecte|miniatur[aă]|trei|3|formate|sunet|natur[aă]|gata|" \
@@ -117,9 +118,11 @@ CUVINTE_UMPLUTURA = r"\b(f[aă]|fa-mi|f[aă]-mi|vreau|te rog|un|o|cu|si|și|de|d
 def tema_engleza(cerere):
     """Din „lagună tropicală la apus” face „tropical lagoon sunset” (aproximativ, pentru generatorul de poze)."""
     m = re.search(r"[\"„“”']([^\"„“”']{3,120})[\"„“”']", cerere)
-    text = fara_diacritice(m.group(1) if m else cerere)
-    if re.fullmatch(r"[a-z0-9 ,.&'-]+", text) and not re.search(r"\b(si|cu|de|la|fa|vreau)\b", text):
-        return " ".join(text.split())[:120]                  # e deja în engleză
+    brut = (m.group(1) if m else cerere).lower()
+    text = fara_diacritice(brut)
+    if not re.search(r"[ăâîșşțţ]", brut) and re.fullmatch(r"[a-z0-9 ,.&'-]+", text) \
+            and not re.search(r"\b(si|cu|de|la|fa|vreau|in|care|un|o|pe|din|ore|poze|muzica|printre|cineva)\b", text):
+        return " ".join(text.split())[:120].lstrip("-")       # e deja în engleză
     cuvinte = []
     for cuv in re.findall(r"[a-z]+", text):
         for cheie, en in TRADUCERI.items():
@@ -129,11 +132,16 @@ def tema_engleza(cerere):
     return " ".join(cuvinte[:8]) or "calm nature landscape"
 
 
+def scurt(text, n):
+    """Taie la un cuvânt întreg, nu în mijlocul lui."""
+    return text if len(text) <= n else text[:n].rsplit(" ", 1)[0]
+
+
 def planifica_reguli(cerere):
     t = fara_diacritice(cerere)
     tema = tema_engleza(cerere)
     pasi = []
-    lung = bool(re.search(r"\b(3|trei) ore\b|\blung\b|video lung|3h\b|3 hours", t))
+    lung = bool(re.search(r"\b(3|trei) ore\b|video lung|clip lung|3h\b|3 hours", t))
     if lung:
         p = {"tema": tema}
         stil = next((s for s in STILURI_CULOARE if re.search(r"\b" + s + r"\b", t)), "")
@@ -142,9 +150,9 @@ def planifica_reguli(cerere):
         p["muzica"] = "somn" if "somn" in t or "sleep" in t else "terapeutic" if "terapeutic" in t else "auto"
         return [{"unealta": "fabrica", "param": p}]
     vrea_short = bool(re.search(r"\bshorts?\b|reel|tiktok|58 ?s", t))
-    doar_poze = not vrea_short and bool(re.search(r"\bpoz|imagin", t)) and not re.search(r"muzic|melodi|piesa", t)
+    doar_poze = not vrea_short and bool(re.search(r"\bpoz|imagin|miniatur|thumbnail", t)) and not re.search(r"muzic|melodi|piesa", t)
     doar_muzica = not vrea_short and bool(re.search(r"muzic|melodi|piesa", t)) and not re.search(r"\bpoz|imagin", t)
-    m = re.search(r"(\d+)\s*(poze|imagini)", t)
+    m = re.search(r"(\d+)\s*(?:de\s+)?(poze|imagini)", t)
     n = max(1, min(int(m.group(1)), 16)) if m else (6 if vrea_short else 8)
     vertical = vrea_short or bool(re.search(r"vertical|9:16|telefon", t))
     if not doar_muzica:
@@ -159,8 +167,8 @@ def planifica_reguli(cerere):
             pasi.append({"unealta": "lumini", "param": {"putere": 1.0}})
     if not doar_poze:
         stil_m = "somn" if re.search(r"somn|sleep|adormi", t) else "terapeutic" if re.search(r"terapeut|\d{3} ?hz", t) else "calm"
-        pm = {"stil": stil_m, "secunde": 70 if vrea_short else int(re.search(r"(\d+)\s*min", t).group(1)) * 60
-              if re.search(r"(\d+)\s*min", t) else 180}
+        pm = {"stil": stil_m, "secunde": 70 if vrea_short else int(re.search(r"(\d+)\s*(?:de\s+)?min", t).group(1)) * 60
+              if re.search(r"(\d+)\s*(?:de\s+)?min", t) else 180}
         f = re.search(r"(\d{3}) ?hz", t)
         if f and stil_m == "terapeutic":
             pm["frecventa"] = int(f.group(1))
@@ -172,7 +180,7 @@ def planifica_reguli(cerere):
     if vrea_short:
         pasi.append({"unealta": "short", "param": {"hook": "Need a calm moment?|Breathe with me"}})
     if not doar_muzica and (vrea_short or re.search(r"miniatur|thumbnail", t)):
-        pasi.append({"unealta": "miniatura", "param": {"text": tema.title()[:40]}})
+        pasi.append({"unealta": "miniatura", "param": {"text": scurt(tema.title(), 40)}})
     if vrea_short and re.search(r"trei formate|3 formate|instagram|1:1|toate formatele", t):
         pasi.append({"unealta": "trei_formate", "param": {}})
     return pasi
@@ -198,13 +206,13 @@ def planifica_gemini(cerere):
         r = fabrica.cere_json(fabrica.gemini(), prompt, incercari=2)
         return (r.get("pasi") if isinstance(r, dict) else None), "plan Gemini: " + str(r.get("de_ce", ""))[:200]
     except Exception as e:
-        return None, f"Gemini n-a dat plan ({str(e)[:160]}): plan din reguli locale"
+        return None, f"Gemini n-a dat plan ({ascunde(str(e))[:160]}): plan din reguli locale"
 
 
 def _num(v, lo, hi, implicit):
     try:
         return max(lo, min(hi, int(float(v))))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return implicit
 
 
@@ -225,7 +233,9 @@ def curata_plan(pasi, cerere=""):
         if u == "lumini":
             try:
                 par["putere"] = max(0.2, min(1.5, float(par.get("putere", 1.0))))
-            except (TypeError, ValueError):
+                if par["putere"] != par["putere"]:            # NaN
+                    par["putere"] = 1.0
+            except (TypeError, ValueError, OverflowError):
                 par["putere"] = 1.0
         if u == "muzica":
             par["stil"] = par.get("stil") if par.get("stil") in ("calm", "somn", "terapeutic") else "calm"
@@ -237,7 +247,9 @@ def curata_plan(pasi, cerere=""):
             par["sunet"] = "auto"
         for k in ("hook", "text", "tema"):
             if k in par:
-                par[k] = re.sub(r"[\r\n\x00]", " ", str(par[k]))[:160]
+                par[k] = re.sub(r"[\r\n\x00]", " ", str(par[k]))[:160].lstrip("-– ")
+                if INTERZIS.search(par[k]):                  # nici planul AI nu are voie la sărbători
+                    par[k] = "calm nature landscape"
         vazut.add(u)
         curat.append({"unealta": u, "param": par})
     if "fabrica" in vazut:                               # clipul lung își face singur tot restul
@@ -274,11 +286,27 @@ def planifica(cerere, fara_ai=False):
 
 # ----------------------------------------------------------------------------------------------------
 # Execuția: fiecare unealtă primește „ctx” (ce au lăsat cele dinainte) și scrie ce a produs
+TERMEN = [None]          # ora (time.time) până la care trebuie să termine tot lanțul (--buget)
+
+
+def ascunde(text):
+    """Scoate valorile cheilor din mesajele de eroare, ca raportul public să nu le arate niciodată."""
+    for k, v in os.environ.items():
+        if v and len(v) >= 8 and re.search(r"KEY|TOKEN|SECRET|PASS", k):
+            text = text.replace(v, "***")
+    return text
+
+
 def ruleaza(cmd, timp=1800, cwd=None):
-    print("   $", " ".join(str(c) for c in cmd)[:300], flush=True)
+    if TERMEN[0]:
+        ramas = TERMEN[0] - time.time()
+        if ramas < 20:
+            raise RuntimeError("s-a terminat timpul lanțului (--buget)")
+        timp = min(timp, ramas)
+    print("   $", ascunde(" ".join(str(c) for c in cmd))[:300], flush=True)
     r = subprocess.run([str(c) for c in cmd], cwd=cwd, capture_output=True, text=True, timeout=timp)
     if r.returncode != 0:
-        raise RuntimeError(f"comanda a ieșit cu {r.returncode}: {(r.stderr or r.stdout).strip()[-400:]}")
+        raise RuntimeError(ascunde(f"comanda a ieșit cu {r.returncode}: {(r.stderr or r.stdout).strip()[-400:]}"))
     return r.stdout
 
 
@@ -331,7 +359,7 @@ def u_poze_reale(p, ctx, a):
         ruleaza([PY, AICI / "fotograf.py", f"--tema={p['tema']}", "--tip", "poze", "--n", p["n"], "--descarca", d,
                  "--orientare", "portrait" if p["vertical"] else "landscape"], timp=1200)
     if not poze_din(d):
-        raise RuntimeError("nicio poză reală (lipsește cheia PEXELS_API_KEY / UNSPLASH_ACCESS_KEY?)")
+        raise RuntimeError("nicio poză reală găsită în sursele libere (cu cheile Pexels/Unsplash sunt mai multe)")
     ctx["poze"], ctx["vertical"], ctx["tema"] = d, p["vertical"], p["tema"]
     return f"{len(poze_din(d))} poze reale"
 
@@ -394,13 +422,14 @@ def u_muzica(p, ctx, a):
 def u_natura(p, ctx, a):
     sunet = p["sunet"]
     if sunet == "auto":
-        ales = ruleaza([PY, AICI / "natura.py", "--alege", ctx.get("tema") or a.cerere], timp=60).strip().split()
+        ales = ruleaza([PY, AICI / "natura.py", f"--alege={ctx.get('tema') or a.cerere}"], timp=60).strip().split()
         sunet = next((s for s in ales if s in SUNETE_NATURA), SUNETE_NATURA[0] if SUNETE_NATURA else "")
     if not sunet:
         raise RuntimeError("nu am găsit sunete de natură")
     out = ctx["work"] / "natura.wav"
     ruleaza([PY, AICI / "natura.py", sunet, durata_sec(ctx.get("muzica")) or 70, out], timp=600)
     ctx["natura"] = out
+    ctx.setdefault("audio", out)                         # cerere doar de natură: o livrăm și pe ea
     return f"sunet: {sunet}"
 
 
@@ -429,7 +458,7 @@ def u_short(p, ctx, a):
         raise RuntimeError("Short-ul are nevoie de poze și de muzică")
     out = ctx["iesire"] / "short.mp4"
     cmd = [PY, AICI / "make_short.py", "--images", ctx["poze"], "--audio", ctx["audio"], "--audio-start", 0,
-           "--hook", p.get("hook") or "Need a calm moment?", "--work", ctx["work"] / "short", "--out", out]
+           f"--hook={p.get('hook') or 'Need a calm moment?'}", "--work", ctx["work"] / "short", "--out", out]
     logo = RADACINA / "media" / "logo-canal.png"
     if logo.exists():
         cmd += ["--avatar", logo]
@@ -444,7 +473,7 @@ def u_miniatura(p, ctx, a):
     if "poze" not in ctx:
         raise RuntimeError("miniatura are nevoie de poze")
     out = ctx["iesire"] / "miniatura.jpg"
-    ruleaza([PY, AICI / "miniatura.py", "--poze", ctx["poze"], "--tema", p.get("text") or ctx.get("tema", "Relax"),
+    ruleaza([PY, AICI / "miniatura.py", "--poze", ctx["poze"], f"--tema={p.get('text') or ctx.get('tema', 'Relax')}",
              "--durata", "58 SEC" if "short" in ctx else "CALM", "--calitate", "4K", "--out", out], timp=300)
     return "miniatura.jpg"
 
@@ -459,7 +488,7 @@ def u_trei_formate(p, ctx, a):
 
 def u_fabrica(p, ctx, a):
     out = ctx["iesire"] / "fabrica"
-    cmd = [PY, AICI / "fabrica.py", "--tema", p.get("tema") or a.cerere, "--out", out]
+    cmd = [PY, AICI / "fabrica.py", f"--tema={p.get('tema') or a.cerere}", "--out", out]
     if p.get("stil"):
         cmd += ["--stil", p["stil"]]
     if p.get("muzica") in ("calm", "somn", "terapeutic"):
@@ -626,10 +655,13 @@ def executa(pasi, a, iesire):
                 shutil.copytree(ctx["copie_poze"], ctx["poze"])
             try:
                 rez = EXECUTA[unealta](p["param"], ctx, a)
-            except (RuntimeError, subprocess.TimeoutExpired, OSError) as e:
-                incercari.append(f"{unealta}: a căzut ({str(e)[:160]})")
+            except Exception as e:                           # orice greșeală a unei unelte: reîncercăm / ocolim
+                incercari.append(f"{unealta}: a căzut ({type(e).__name__}: {ascunde(str(e))[:160]})")
                 continue
-            probleme = VERIFICA[unealta](p["param"], ctx, a) if unealta in VERIFICA else []
+            try:
+                probleme = VERIFICA[unealta](p["param"], ctx, a) if unealta in VERIFICA else []
+            except Exception as e:                           # verificatorul căzut = problemă găsită
+                probleme = [f"verificatorul nu a putut verifica ({type(e).__name__}: {str(e)[:120]})"]
             if not probleme:
                 ok = True
                 verdict = "✔ verificat" + (f" după {len(incercari)} reîncercări" if incercari else "")
@@ -646,9 +678,11 @@ def executa(pasi, a, iesire):
             rez = rez or "a căzut"
             verdict = "✖ " + " | ".join(incercari)[-400:]
         ctx.pop("copie_poze", None)
-        jurnal.append({"pas": i, "agent": UNELTE[u]["agent"], "unealta": u, "ok": ok or verdict == "↩ revenit",
+        jurnal.append({"pas": i, "agent": UNELTE[u]["agent"], "unealta": u, "ok": ok, "ocolit": verdict == "↩ revenit",
                        "rezultat": rez, "verificator": verdict, "secunde": round(time.time() - t0, 1)})
         print("   →", rez, "|", verdict, flush=True)
+        if getattr(a, "la_fiecare_pas", None):
+            a.la_fiecare_pas(jurnal, ctx)                    # raportul se scrie după fiecare etapă
         if not ok and u in ESENTIALI:
             print("   pas esențial căzut și după reîncercări: mă opresc aici", flush=True)
             break
@@ -671,7 +705,7 @@ def raport(cerere, motiv, pasi, jurnal, ctx, iesire):
     l = [f"## {'✅ Gata' if ok else '⚠️ Gata pe jumătate'}: {cerere}", "", f"**Planul:** {motiv}", "",
          "| # | Agent | Unealta | Rezultat | Verificatorul | Timp |", "|---|---|---|---|---|---|"]
     for j in jurnal:
-        l.append(f"| {j['pas']} | {j['agent']} | {j['unealta']} | {'✅' if j['ok'] else '❌'} {j['rezultat']} | "
+        l.append(f"| {j['pas']} | {j['agent']} | {j['unealta']} | {'✅' if j['ok'] else '⚠️' if j.get('ocolit') else '❌'} {j['rezultat']} | "
                  f"{j.get('verificator', '')} | {j.get('secunde', '')} s |")
     sarite = [p["unealta"] for p in pasi[len([j for j in jurnal if isinstance(j["pas"], int)]):]]
     if sarite:
@@ -724,6 +758,15 @@ def verifica():
     assert rau[2]["param"] == {"hook": "x y"}, rau[2]
     assert curata_plan([{"unealta": "mixaj"}, {"unealta": "trei_formate"}]) == []
     assert tema_engleza("„misty pine forest” te rog") == "misty pine forest"
+    assert tema_engleza("Short în care cineva aleargă printre sticle") == "running glass bottles"
+    assert curata_plan(planifica_reguli("20 de poze cu lac"))[0]["param"]["n"] == 16
+    assert curata_plan(planifica_reguli("muzică de somn 10 de minute"))[0]["param"]["secunde"] == 600
+    assert [x["unealta"] for x in curata_plan(planifica_reguli("miniatură pentru clipul cu cascadă"))] == \
+        ["poze", "miniatura"]
+    assert planifica_reguli("poze cu un drum lung prin munți")[0]["unealta"] != "fabrica"
+    assert curata_plan([{"unealta": "muzica", "param": {"secunde": "1e999"}}])[0]["param"]["secunde"] == 180
+    assert curata_plan([{"unealta": "short", "param": {"hook": "--out=/etc"}}], "lac")[-1]["param"]["hook"] == "out=/etc"
+    assert curata_plan([{"unealta": "poze", "param": {"tema": "christmas tree"}}])[0]["param"]["tema"] == "calm nature landscape"
     try:
         planifica("Short cu brad de Crăciun", fara_ai=True)
         raise AssertionError("tema de sărbători trebuia oprită")
@@ -741,12 +784,16 @@ def verifica():
     def cade(p, ctx, a):
         raise RuntimeError("generator căzut")
     try:
-        EXECUTA.update({"culori": stricat_culori, "poze": cade})
+        def valoare(p, ctx, a):
+            raise ValueError("neprevăzut")
+        EXECUTA.update({"culori": stricat_culori, "poze": cade, "lumini": valoare})
         with tempfile.TemporaryDirectory() as d:
             a = SimpleNamespace(test=True, cerere="lagună")
             j, ctx = executa([{"unealta": "poze", "param": {"tema": "lagoon", "n": 3, "vertical": True}},
-                              {"unealta": "culori", "param": {"stil": STILURI_CULOARE[0] if STILURI_CULOARE else "x"}}],
+                              {"unealta": "culori", "param": {"stil": STILURI_CULOARE[0] if STILURI_CULOARE else "x"}},
+                              {"unealta": "lumini", "param": {"putere": 1.0}}],
                              a, Path(d))
+            assert len(j) == 3 and j[2]["verificator"] == "↩ revenit" and not j[2]["ok"], j[2]
             assert j[0]["ok"] and "ocolire: poze_reale" in j[0]["rezultat"], j[0]
             assert "după 2 reîncercări" in j[0]["verificator"], j[0]
             assert j[1]["verificator"] == "↩ revenit", j[1]
@@ -769,6 +816,8 @@ def main():
     ap.add_argument("--test", action="store_true", help="fără internet: poze de probă, Short mic de 12 s")
     ap.add_argument("--fara-memorie", action="store_true", help="nu scrie în fabrica/dispecer-istoric.json")
     ap.add_argument("--verifica", action="store_true", help="testele Dispecerului")
+    ap.add_argument("--plan", default="", help="execută exact planul salvat de --doar-plan (plan.json), fără alt plan")
+    ap.add_argument("--buget", type=float, default=0, help="minute pentru tot lanțul (0 = fără limită)")
     a = ap.parse_args()
     if a.verifica:
         return verifica()
@@ -782,23 +831,43 @@ def main():
     a.cerere = " ".join(a.cerere.split())[:500]
     if not a.cerere:
         ap.error("scrie ce vrei, de ex.: \"Fă un Short cu o lagună tropicală, pian și valuri\"")
-    pasi, motiv = planifica(a.cerere, a.fara_ai)
+    iesire = Path(a.out)
+    iesire.mkdir(parents=True, exist_ok=True)
+    try:
+        if a.plan:                                       # planul făcut și verificat deja: îl executăm exact
+            salvat = json.loads(Path(a.plan).read_text(encoding="utf-8"))
+            pasi, motiv = curata_plan(salvat.get("pasi"), a.cerere), salvat.get("motiv", "plan salvat")
+            if INTERZIS.search(a.cerere):
+                raise SystemExit("Fără material de sărbători (regula lui Igor). Alege o temă de natură.")
+        else:
+            pasi, motiv = planifica(a.cerere, a.fara_ai)
+    except SystemExit as e:
+        (iesire / "raport.md").write_text(f"## ⚠️ Nu am pornit: {a.cerere}\n\n{e}\n", encoding="utf-8")
+        raise
     print("Planul:", motiv)
     for i, p in enumerate(pasi, 1):
         print(f"  {i}. {UNELTE[p['unealta']]['agent']} → {p['unealta']} {json.dumps(p['param'], ensure_ascii=False)}")
     if a.doar_plan:
-        Path(a.out).mkdir(parents=True, exist_ok=True)
-        (Path(a.out) / "plan.json").write_text(json.dumps({"cerere": a.cerere, "motiv": motiv, "pasi": pasi},
-                                                          ensure_ascii=False, indent=1), encoding="utf-8")
+        (iesire / "plan.json").write_text(json.dumps({"cerere": a.cerere, "motiv": motiv, "pasi": pasi},
+                                                     ensure_ascii=False, indent=1), encoding="utf-8")
         return
-    iesire = Path(a.out)
-    jurnal, ctx = executa(pasi, a, iesire)
-    ok = raport(a.cerere, motiv, pasi, jurnal, ctx, iesire)
-    if not a.fara_memorie and not a.test:
-        tine_minte(a.cerere, pasi, ok)
+    if a.buget:
+        TERMEN[0] = time.time() + a.buget * 60
+    stare = {"jurnal": [], "ctx": {}}
+    def la_fiecare_pas(jurnal, ctx):
+        stare["jurnal"], stare["ctx"] = jurnal, ctx
+        raport(a.cerere, motiv, pasi, jurnal, ctx, iesire)
+    a.la_fiecare_pas = la_fiecare_pas
+    ok = False
+    try:
+        jurnal, ctx = executa(pasi, a, iesire)
+        stare["jurnal"], stare["ctx"] = jurnal, ctx
+    finally:                                             # orice s-ar întâmpla, raportul există
+        ok = raport(a.cerere, motiv, pasi, stare["jurnal"], stare["ctx"], iesire)
+        if not a.fara_memorie and not a.test:
+            tine_minte(a.cerere, pasi, ok)
     print(f"\n{'Gata' if ok else 'Gata pe jumătate'}: {iesire / 'raport.md'}")
     sys.exit(0 if ok else 1)
-
 
 if __name__ == "__main__":
     main()

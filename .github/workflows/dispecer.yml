@@ -32,6 +32,8 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false    # tokenul nu rămâne în .git pentru pașii cu unelte; push-ul îl primește explicit
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -61,22 +63,25 @@ jobs:
           CERERE: ${{ steps.c.outputs.cerere }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          python tools/dispecer.py "$CERERE" --doar-plan --out iesire
+          if ! python tools/dispecer.py --doar-plan --out iesire -- "$CERERE"; then
+            echo "plan=nu" >> "$GITHUB_OUTPUT"; exit 0         # motivul e în iesire/raport.md (ex. temă de sărbători)
+          fi
+          echo "plan=da" >> "$GITHUB_OUTPUT"
           python3 -c "import json;p=json.load(open('iesire/plan.json'));print('fabrica=' + ('da' if p['pasi'] and p['pasi'][0]['unealta']=='fabrica' else 'nu'))" >> "$GITHUB_OUTPUT"
       - name: Clip lung → linia Fabrica
-        if: steps.p.outputs.fabrica == 'da'
+        if: steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica == 'da'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TEMA=$(python3 -c "import json;print(json.load(open('iesire/plan.json'))['pasi'][0]['param'].get('tema',''))")
-          gh workflow run fabrica.yml -f tema="$TEMA" -f format=lung
+          SCH=$(python3 -c "import json;p=json.load(open('iesire/plan.json'))['pasi'][0]['param'];print(', '.join(x for x in [('stil de culoare ' + p['stil']) if p.get('stil') else '', ('muzică ' + p['muzica']) if p.get('muzica') not in (None, '', 'auto') else ''] if x))")
+          gh workflow run fabrica.yml -f tema="$TEMA" -f schimbari="$SCH" -f format=lung
           printf '🏭 Cererea e un clip lung: am dat-o liniei **Fabrica** (tema: %s). Îl primești ca de obicei, gata de urcat, în 1–2 ore: %s\n' \
             "$TEMA" "${{ github.server_url }}/${{ github.repository }}/actions/workflows/fabrica.yml" > iesire/raport.md
       - name: Agenții lucrează
-        if: steps.p.outputs.fabrica != 'da'
+        if: steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica != 'da'
         env:
           CERERE: ${{ steps.c.outputs.cerere }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -84,10 +89,11 @@ jobs:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-        run: python tools/dispecer.py "$CERERE" --out iesire || echo "Unii pași nu au mers; vezi raportul."
+        # execută exact planul de mai sus (nu se mai face altul); 100 de minute pentru tot lanțul, raport după fiecare pas
+        run: python tools/dispecer.py --plan iesire/plan.json --buget 100 --out iesire -- "$CERERE" || echo "Unii pași nu au mers; vezi raportul."
       - name: Trimite rezultatul (Release)
         id: r
-        if: steps.p.outputs.fabrica != 'da'
+        if: always() && steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica != 'da'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.c.outputs.tag }}
@@ -99,8 +105,12 @@ jobs:
           gh release create "$TAG" --title "🤖 Dispecer: ${TAG#dispecer-}" --notes-file raport.md $FIS
           echo "url=https://github.com/${{ github.repository }}/releases/tag/$TAG" >> "$GITHUB_OUTPUT"
       - name: Ține minte cererea
-        if: steps.p.outputs.fabrica != 'da'
+        if: always() && steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica != 'da'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git config http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH"
           git config user.name "fabrica-bot"
           git config user.email "fabrica-bot@users.noreply.github.com"
           git add fabrica/dispecer-istoric.json 2>/dev/null || exit 0
