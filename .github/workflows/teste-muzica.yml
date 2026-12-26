@@ -3,7 +3,8 @@ name: Teste robot muzician
 on:
   pull_request:
     paths: ['tools/compune_muzica.py', 'tools/urechea.py', 'tools/taie_taceri.py', 'tools/test_robot_muzician.py', 'tools/fabrica.py', 'tools/construieste_samples.py',
-            'tools/natura.py', 'tools/make_video.py', 'muzica/natura/**', 'muzica/samples/**', 'muzica/robot-muzician.json', '.github/workflows/teste-muzica.yml']
+            'tools/natura.py', 'tools/make_video.py', 'muzica/natura/**', 'muzica/samples/**', 'muzica/robot-muzician.json', '.github/workflows/teste-muzica.yml',
+            'tools/dispecer.py', 'tools/coloreaza.py', 'tools/lumini.py', 'tools/make_short.py', 'tools/miniatura.py', 'tools/trei_formate.py', 'agenti/dispecer.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,5 +18,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: pip install numpy
+      - run: sudo apt-get install -y fonts-dejavu-core
+      - run: pip install numpy pillow
       - run: python3 tools/test_robot_muzician.py
+      - name: Dispecerul (planuri, verificatori, lanțul întreg fără internet)
+        run: |
+          python3 tools/dispecer.py --verifica
+          python3 tools/dispecer.py "Short cu lagună tropicală, culori vii, lumini, pian și valuri, trei formate" --test --fara-ai --out /tmp/dispecer

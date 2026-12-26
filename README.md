@@ -168,6 +168,12 @@ Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc
 - **Apa care curge în poză** (`tools/apa_curge.py`, cinemagraf, gratuit, fără AI): găsește singur apa (albastru, turcoaz, spumă), o face să curgă în jos cu o unduire fină și sclipiri, iar stelele din cer sclipesc; restul pozei stă pe loc. Scoate o buclă video fără cusătură, bună pentru clipurile /worldinside, /cosmicnight, cascade și valuri: `python3 tools/apa_curge.py poza.jpg clip.mp4 --secunde 10` (verifică mereu cu `--masca m.png` ce a ales ca apă: poate prinde nori albi și nu găsește apa foarte întunecată; atunci `--apa-sus 0.5` sau `--masca-in zona.png`, pictată de tine, alb = apă). Test: `python3 tools/apa_curge.py --test`.
 - Ghidul pentru agenți: `.claude/skills/robot-foto/SKILL.md`. Teste: `python3 tools/lumini.py --test`, `python3 tools/coduri_prompt.py --test`.
 
+### Dispecerul: toți agenții legați, dintr-un singur mesaj (`tools/dispecer.py`)
+- Issue cu titlul „Fă: Short cu aurora boreală, stil neon, pian și vânt” (sau Actions → Dispecer): agentul-șef împarte munca
+  Fotografului, Coloristului, Iluminatorului, Muzicianului (cu Urechea), Sunetistului și Editorului; clipurile de 3 ore le dă Fabricii.
+- După fiecare etapă rulează un verificator; la greșeală pasul se reface sau se ocolește, ca lanțul să nu se oprească.
+- Schema și regulile: `agenti/README.md`, `agenti/dispecer.md`. Teste: `python3 tools/dispecer.py --verifica`.
+
 ### Robotul foto singur: poze pe orice subiect, gata făcute (`tools/regizor_poze.py`)
 
 Regizorul de cadre face singur un set de poze pe o temă (sau pe tema unei zile din `program-fabrica.json`): fiecare poză are alt unghi, alt obiectiv potrivit unghiului, altă lumină și altă compoziție, plus un detaliu viu mic; ceața din temă se scoate (Igor vrea poze clare), fără oameni și fără text. Aceeași temă + aceeași zi dau aceleași cadre. Pentru fiecare cadru scrie și un prompt video cu o mișcare lină și buclă (`/dronepullaway`, `/dollyin`… + `/seamlessloop`).
