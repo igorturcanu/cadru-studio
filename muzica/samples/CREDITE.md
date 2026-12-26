@@ -1,6 +1,6 @@
 # Instrumentele robotului muzician
 
-Toate notele sunt înregistrări reale, gratuite și permise în clipuri comerciale (YouTube). Se refac oricând cu `tools/construieste_samples.py`, care descarcă bibliotecile originale de pe GitHub și verifică înălțimea fiecărei note.
+Toate notele sunt înregistrări reale (în afară de `pad_cald`, sintetizat de noi), gratuite și permise în clipuri comerciale (YouTube). Se refac oricând cu `tools/construieste_samples.py`, care descarcă bibliotecile originale de pe GitHub și verifică înălțimea fiecărei note.
 
 | Dosar | Instrument | Sursa | Licența |
 |---|---|---|---|

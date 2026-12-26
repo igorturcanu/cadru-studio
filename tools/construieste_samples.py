@@ -136,7 +136,7 @@ def scrie(x, dest, secunde, filtru=None):
     x[len(x) - f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None] ** 2
     x *= 0.891 / max(1e-6, float(np.abs(x).max()))   # vârf la −1 dBFS
     dest.parent.mkdir(parents=True, exist_ok=True)
-    if filtru:                                # filtrul se aplică înainte de normalizare, ca vârful să rămână −1 dBFS
+    if filtru:                                # după filtru normalizăm din nou, ca vârful să rămână −1 dBFS
         y = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-af", filtru,
                             "-f", "f32le", "-"], input=x.tobytes(), capture_output=True, check=True).stdout
         x = np.frombuffer(y, np.float32).reshape(-1, 2).copy()
@@ -238,6 +238,9 @@ def main():
     ap.add_argument("--doar", default="", help="doar aceste instrumente VSCO, despărțite prin virgulă (ex. viola,clarinet)")
     a = ap.parse_args()
     if a.doar:
+        necunoscute = [k for k in a.doar.split(",") if k not in VSCO]
+        if necunoscute:
+            ap.error(f"instrumente necunoscute în --doar: {', '.join(necunoscute)} (sunt: {', '.join(VSCO)})")
         for k in [k for k in VSCO if k not in a.doar.split(",")]:
             del VSCO[k]
     if a.pad:

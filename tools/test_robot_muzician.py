@@ -161,6 +161,32 @@ class Somn(unittest.TestCase):
             self.assertEqual(info["stil"], "somn")
 
 
+class FabricaSomn(unittest.TestCase):
+    def test_alegerea_modului(self):
+        import fabrica
+        self.assertEqual(fabrica.stil_muzica("auto", "Rain on a Cabin 🌧 Sleep Music with Gentle Piano"), "somn")
+        self.assertEqual(fabrica.stil_muzica("auto", "Relaxing Piano • 3 Hours"), "calm")
+        self.assertEqual(fabrica.stil_muzica("calm", "Sleep Music"), "calm")
+        self.assertEqual(fabrica.stil_muzica("somn", ""), "somn")
+
+    def test_limite_si_credite(self):
+        import fabrica
+        vechi = dict(fabrica.MUZICA_STIL), dict(fabrica.MUZICA_SURSA)
+        try:
+            fabrica.MUZICA_STIL["stil"] = "somn"
+            self.assertEqual(fabrica.limite_urechea()["note_pe_secunda_min"], urechea.LIMITE_SOMN["note_pe_secunda_min"])
+            fabrica.MUZICA_STIL["stil"] = "calm"
+            self.assertEqual(fabrica.limite_urechea(), urechea.LIMITE_FABRICA)
+            fabrica.MUZICA_SURSA.update({"sursa": "compozitor", "piese": [{"instrumente": ["pian_pasla", "pad_cald"]}]})
+            linie = fabrica.linie_muzica()
+            self.assertIn("soft felt piano", linie)
+            self.assertIn("VSCO 2", linie)
+        finally:
+            fabrica.MUZICA_STIL.update(vechi[0])
+            fabrica.MUZICA_SURSA.clear()
+            fabrica.MUZICA_SURSA.update(vechi[1])
+
+
 class Urechea(unittest.TestCase):
     def test_respinge_note_rare(self):
         with tempfile.TemporaryDirectory() as d:

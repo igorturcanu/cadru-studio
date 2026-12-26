@@ -520,6 +520,8 @@ def limite_urechea():
     if MUZICA_STIL["stil"] == "somn":
         return {**urechea.LIMITE_SOMN, **urechea.LIMITE_FABRICA}
     return urechea.LIMITE_FABRICA
+
+
 SAMPLES_DIR = Path(__file__).resolve().parent.parent / "muzica" / "samples"
 PENTATONIC = [0, 2, 4, 7, 9]               # do major pentatonic: calm, fără disonanțe
 
@@ -1001,7 +1003,7 @@ def main():
     for p in bune_p:                     # aceeași tărie la toate piesele, ca să nu sară volumul
         f = work / "muzica" / p["fisier"]
         tmp = f.with_name("norm_" + f.stem + ".wav")
-        run(["ffmpeg", "-y", "-v", "error", "-i", f, "-af", f"loudnorm=I={tinta}:TP=-3:LRA=11", "-ar", "48000", "-ac", "2", tmp])
+        run(["ffmpeg", "-y", "-v", "error", "-i", f, "-af", f"loudnorm=I={tinta}:TP={-3 if tinta == -21 else -2}:LRA=11", "-ar", "48000", "-ac", "2", tmp])
         f.unlink()
         tmp.rename(f.with_suffix(".wav"))
         p["fisier"] = f.with_suffix(".wav").name

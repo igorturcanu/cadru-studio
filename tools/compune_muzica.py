@@ -470,7 +470,7 @@ class Compozitor:
             ton -= 12
         fin_i = ("pian_pasla" if "pian_pasla" in (mel_i, acomp_i) else "pian") if somn else "pian"
         for j, m in enumerate([ton, ton + 7, ton + 12, ton + 12 + self.scara_mod[2], ton + 19, ton + 24]):
-            self.scrie(t + j * (0.32 if somn else 0.22), fin_i, m, (0.24 if somn else 0.36) - j * 0.02,
+            self.scrie(t + j * (0.32 if somn else 0.22), fin_i, m, (0.24 - j * 0.02) if somn else (0.36 - j * 0.03),
                        -0.3 + j * 0.12, lungime=8.0 if somn else 7.0)
         if pad_i:
             self.scrie(t, pad_i, ton + 12 + self.scara_mod[2], 0.12, 0.3, lungime=7.5 if somn else 5.5, atac=0.8)
