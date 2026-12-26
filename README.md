@@ -86,7 +86,7 @@ Fila **Voce** (și separat la `/voce/`) este un studio audio original, cu instru
 Fila **Muzică** (și separat la `/muzica/`, instalabilă pe telefon ca aplicație) compune muzică direct în browser, fără cont:
 
 - 119 stiluri și 62 de instrumente pe 6 piste (acum și chitările, harpa, clavecinul, koto, sitar, țambal, care lipseau din liste), plus 9 seturi de tobe; tempo, tonalitate, 15 scări, energie, volum pe pistă, reverb, fade.
-- **8 instrumente reale înregistrate** (★): pian de concert, chitară, harpă, vioară, violoncel, contrabas, flaut, corn. Sample-urile sunt în `muzica/samples/` (CC BY 3.0, vezi `CREDITE.md`).
+- **8 instrumente reale înregistrate** (★): pian de concert (Salamander, stereo), chitară, harpă, vioară, violoncel, contrabas, flaut, corn (VSCO 2, CC0). Sample-urile sunt în `muzica/samples/` (vezi `CREDITE.md`).
 - 17 sunete de natură și frecvențe 174–963 Hz plus binaurale.
 - **Mastering automat** la −14 LUFS (standardul YouTube) sau −18 LUFS pentru somn.
 - **Buclă perfectă** (se reia fără cusătură) și buclă repetată până la **10 ore**.
@@ -121,6 +121,12 @@ aplicația îți propune să ștergi cele mai vechi filmări, în afară de cele
 mai departe prin WhatsApp, e-mail etc. Se poate instala pe ecranul principal (Chrome → „Adaugă pe ecranul de pornire”).
 Atenție: dacă ștergi datele site-ului din Chrome, se șterg și filmările.
 
+## Site-ul canalului (canal/)
+Pagina publică a canalului „Sounds and Dreamscapes”: https://igorturcanu.github.io/cadru-studio/canal/
+- Un singur buton mare de abonare, playerul de somn cu temporizator (muzica se stinge singură în ultimul minut), videoclipurile pe nevoi (somn, studiu, meditație, apă, 3 ore), engleză/română.
+- „Ce spun ascultătorii”: doar comentarii **reale** de pe YouTube, alese de robot (fără linkuri, reclame sau critici, nu ale canalului). Nimic inventat. Un comentariu nedorit se ascunde punând id-ul lui în `canal/ascunse.txt`.
+- Robotul `tools/canal_site.py` (workflow „Site canal”, lunea) ia videoclipurile noi din RSS (fără cheie). Pentru comentarii și abonați are nevoie de secretul `YT_API_KEY` (cheie gratuită YouTube Data API v3). Fără material de sărbători.
+
 ## Pași următori
 
 - Server mic pentru import din linkuri care nu permit descărcarea directă
@@ -152,16 +158,49 @@ Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc
 - `python3 tools/coloreaza.py poza.jpg --toate --out foaie.jpg` face o foaie cu originalul și toate stilurile; `--stil termic --out x.jpg` aplică unul; merge și pe `.mp4`.
 - Fabrica: `python3 tools/fabrica.py --stil vii …` colorează toate pozele și clipurile clipului; descrierea spune că e un efect de montaj, nu o cameră specială.
 
+## Agentul Iluminator (efecte de lumină pe poze reale) și codurile de cameră
+
+`tools/lumini.py` adaugă lumina din pozele-model de pe Pinterest, local, gratuit, fără AI (Pillow + numpy, orice rezoluție, sub o secundă pe poză): `raze` (/godrays), `stea` (/lightburst), `scurgere` (/lightleak), `curcubeu` (/prismflare), `ceata`, `bokeh`, `vis` (/dreamcore), `aurie` (/goldenhour), `oglinda` (/waterreflection), `miniatura` (tilt-shift), `dubla` (/doubleexposure), `miscare`, `zoom`, `aberatie`, `glitch`, `laser`, plus 7 rețete (`dimineata_in_padure`, `apus_cinematic`…).
+
+- `--analiza` arată ce vede robotul (soare, claritate, 4K, culori) și ce recomandă; `--auto` aplică singur; `--foaie` face foaia de comparație.
+- Fabrica: `python3 tools/fabrica.py --lumina auto …` (doar pe poze, nu pe clipuri; fără ceață, ca pozele să rămână clare). Descrierea spune că lumina e adăugată digital.
+- `tools/coduri_prompt.py` are 139 de coduri (toate cele 30 de stiluri din captura „30 secret codes”), ghidul tehnic din capturile 17–20 (`unghi_vedere(mm)`, `rezolutie(w, h)`, `senzor_info()`) și manualul celor 20 de capturi (`CAPTURI`). Coduri (unghiuri, obiective, lumini, reflexii, compoziție, mișcări de cameră pentru Veo/Flow, tranziții, stiluri) și face din ele promptul complet în engleză: `python3 tools/coduri_prompt.py "/godrays /lowangle lac de munte" [--video]`.
+- Ghidul pentru agenți: `.claude/skills/robot-foto/SKILL.md`. Teste: `python3 tools/lumini.py --test`, `python3 tools/coduri_prompt.py --test`.
+
+### Robotul foto singur: poze pe orice subiect, gata făcute (`tools/regizor_poze.py`)
+
+Regizorul de cadre face singur un set de poze pe o temă (sau pe tema unei zile din `program-fabrica.json`): fiecare poză are alt unghi, alt obiectiv potrivit unghiului, altă lumină și altă compoziție, plus un detaliu viu mic; ceața din temă se scoate (Igor vrea poze clare), fără oameni și fără text. Aceeași temă + aceeași zi dau aceleași cadre. Pentru fiecare cadru scrie și un prompt video cu o mișcare lină și buclă (`/dronepullaway`, `/dollyin`… + `/seamlessloop`).
+
+- Generatoare gratuite, în ordine: Cloudflare Workers AI FLUX (dacă există `CF_ACCOUNT_ID` + `CF_API_TOKEN`), Hugging Face FLUX schnell (`HF_TOKEN`), Pollinations FLUX (fără cheie). Fiecare poză e controlată (luminozitate, claritate, culori, fără dubluri) și mărită la 4K. Dacă generatoarele nu merg, completează cu poze reale (Fotograful) + lumina cadrului (Iluminatorul).
+- `python3 tools/regizor_poze.py --zi 2026-12-13 --plan` arată cadrele; `--tema "turquoise lagoon" --n 8 --genereaza [--vertical] [--stil /papercraft] [--iluminator]` le face (în `poze_robot/`: pozele, `cadre.json`, `foaie.jpg`); `--capturi` arată manualul celor 20 de capturi; `--exporta` scrie `fabrica/robot-foto.json` (pentru Cadru Studio și Kitty); `--test` merge fără internet.
+- **La cerere, gata făcute:** issue cu titlul „Generează poze: SUBIECT” (în text: „8 poze”, „vertical”, „stil /papercraft”, „efecte”) sau Actions → Robot foto. `.github/workflows/robot-foto.yml` răspunde în issue cu un Release: pozele 4K, `poze.zip`, foaia de contact și prompturile video.
+- **În Cadru Studio:** fila Galerie → „📷 Robot foto”: subiect sau ziua din program, câte, format, stil → poze FLUX direct în browser, cu ＋ Montaj, Descarcă, Alta, Prompt video și „🚀 4K, gata făcute (GitHub)”.
+- **În fabrică:** `--poze-ai N` (sau variabila de depozit `FABRICA_POZE_AI`, implicit 0) pune N poze AI ale regizorului în clip, restul poze reale; planul clipului primește oricum cadrele variate ale regizorului. Descrierea spune câte imagini sunt AI.
+- **Kitty:** skill-ul `kitty-robot-foto-regizor` (aceeași metodă, plus cum cere pozele 4K prin issue).
+
 ## Fabrica automată (clipuri de 3 ore, singure)
 
 `.github/workflows/fabrica.yml` + `tools/fabrica.py` fac un clip întreg fără om: plan (Gemini) → poze și clipuri (agentul Fotograf: Pexels, Unsplash, Pixabay, apoi Wikimedia/Openverse; sar peste ce s-a folosit deja) → controlul pozelor (fără oameni, text, sărbători) → muzică nouă (Lyria; dacă nu merge, compozitorul propriu `tools/compune_muzica.py`) egalizată la -18 LUFS → montaj cu `make_video.py` (treceri, sunet de natură, butoanele canalului) → control final (durată, volum la început/mijloc/sfârșit, tăceri, ecran negru, mărime) → texte YouTube → GitHub Release (clipul, previzualizare de 2 min, toate pozele, miniatura, texte, raport) → `videos.json`.
 
-**Compozitorul fabricii (`tools/compune_muzica.py`, gratuit):** când Lyria nu merge, fabrica compune singură ~8 piese de ~6,5 minute (aproape o oră de muzică unică pe clip, în loc de un ciclu de 12 minute repetat). Fiecare piesă are altă tonalitate, alt mod (major, minor, doric, lidian, mixolidian), alt tempo și alte instrumente reale (pian, harpă, chitară, vioară, violoncel, contrabas, flaut, corn din `muzica/samples/`), cu formă intro–A–B–A–C–A–final, motiv care revine, bas, pad și reverb. Seed-urile vin din temă + data zilei, deci fiecare clip are muzică nouă; piesele vecine nu repetă tonalitatea sau instrumentele. Raportul arată tonalitatea și instrumentele fiecărei piese, iar descrierea YouTube creditează sample-urile (CC BY 3.0). Încercare: `python3 tools/compune_muzica.py --plan "Misty Lake" --n 4 --secunde 120 --dir /tmp/m`.
+**Echipa de roluri (`agenti/`):** șase roluri scrise în română (Regizorul muzicii relaxante, Specialistul YouTube, Editorul de Shorts, Inginerul de prompturi pentru poze, Povestitorul vizual, Controlorul), adaptate după [Agency Agents](https://github.com/msitarzewski/agency-agents) (MIT). Fabrica pune secțiunea „Reguli pentru fabrică” din fiecare în cererea pentru plan, iar la final Controlorul citește titlul, descrierea și etichetele și scrie un verdict (GATA / MAI E DE LUCRU) în `raport.md`. E doar o a doua părere: nu oprește fabrica. Regulile se schimbă editând fișierele, fără cod. Kitty are aceeași echipă în skill-ul `kitty-echipa-agenti`.
+
+**Robotul muzician (`tools/compune_muzica.py`, gratuit):** când Lyria nu merge, fabrica compune singură ~8 piese de ~6,5 minute, fiecare în altă tonalitate, alt mod, alt tempo și cu alte instrumente reale (pian de concert Salamander în 3 straturi de forță, harpă, vioară, violoncel, contrabas, flaut, corn și corzi din VSCO 2, vezi `muzica/samples/CREDITE.md`). Cântă legat și natural: acompaniament curgător în optimi cu pedală (notele sună până la schimbarea acordului), melodie în fraze „întrebare–răspuns” cu un vârf la mijloc, temă care se ține minte și revine cu variații, acorduri legate, dinamică pe frază și ritenuto la final. Își verifică singur partitura: nicio pauză între note mai lungă de 1,2 s. Regulile (tempo, pauza maximă, tărie, sală, moduri, palete nedorite) se schimbă fără cod în `muzica/robot-muzician.json`. Masteringul e în două treceri (−18 LUFS, vârf −1,5 dB). Seed-urile vin din temă + data zilei, deci fiecare clip are muzică nouă. Încercare: `python3 tools/compune_muzica.py --plan "Misty Lake" --n 4 --secunde 120 --dir /tmp/m`. Teste: `python3 tools/test_robot_muzician.py`.
+
+**Urechea (`tools/urechea.py`):** agentul care ascultă fiecare piesă (de la compozitor, Lyria sau ACE-Step) și o respinge dacă are note rare (pauză de peste 1,6 s între note noi sau sub 1,8 note noi pe secundă), liniște, vârfuri, stereo ciudat sau e prea scurtă. Fabrica reface singură piesa respinsă cu alt seed (de 3 ori). `python3 tools/urechea.py piesa.wav`.
+
+**Instrumentele:** `tools/construieste_samples.py` refă notele din `muzica/samples/` din bibliotecile originale gratuite (Salamander de pe GitHub sfzinstruments, VSCO 2 CE de pe GitHub sgossner) și verifică înălțimea fiecărei note prin măsurare.
+
+**Unelte cu idei din Luna** (proiectul [Luna](https://github.com/miqdadbadjuber/luna), AGPL-3.0: am luat doar ideile, codul e scris de noi; descărcarea de pe YouTube/TikTok nu se preia):
+- `tools/taie_taceri.py voce.wav curata.wav`: scurtează pauzele lungi din voce (audio sau video), lăsând respirații de 0,3 s.
+- `tools/cel_mai_bun_moment.py clip.mp4 --short short.mp4`: găsește local, fără chei API, cele mai frumoase 58 s dintr-un clip lung (claritate, culori, lumină, mișcare blândă) și le taie ca Short vertical.
+- `tools/trei_formate.py clip.mp4`: același clip în 16:9, 9:16 și 1:1, cu fundal estompat în loc de tăiere.
+- Shortul fabricii pornește muzica de la începutul unei fraze, ca să se termine pe un final de frază (`bucata_pentru_clip`).
 
 - **Când:** luni, miercuri și vineri dimineața; la cerere din Actions; sau când proprietarul deschide un issue „Clip nou: …” ori „Refă: …” (butoanele din panou).
 - **Secrete (Settings → Secrets → Actions):** `GEMINI_API_KEY` (obligatoriu), `UNSPLASH_ACCESS_KEY`, `PEXELS_API_KEY` (poze 4K și clipuri video, gratuit), `PIXABAY_API_KEY` (opțional).
 - **Test fără chei:** `python3 tools/fabrica.py --test --hours 0.1 --poze 10 --secunde-piesa 70 --out /tmp/t`
 - **Calitate:** implicit 4K (3840×2160, maxrate 8M; Short 2160×3840). Cu `--rezolutie 1080p` iese 1920×1080 la 5M și titlul nu mai spune „4K”. Controlul final verifică rezoluția și bitrate-ul.
 - **Livrare:** clipul 4K de 3 ore are 5–11 GB, deci nu încape în Releases (max 2 GB): se urcă pe gofile.io și linkul ajunge în `videos.json`; dacă gofile nu merge, clipul e tăiat în părți redabile sub 2 GB. Pozele folosite se notează în `fabrica/media-folosite.json`, ca să nu se repete.
+- **Vitrina „Glob de cristal”** (Cadru Studio › Videoclipuri, sus): videoul ales într-un glob luminos, categorii (Somn, Relaxare, Studiu, Natură, Pian), player, cifrele canalului, „Gata pentru YouTube?” (titlu, miniatură, Short, link, fișă, autorii pozelor) și butoane care copiază titlul, o ciornă de descriere și etichetele. ◐ schimbă culoarea: auriu-mov sau albastru. Același glob e și pe pagina canalului (`canal/`).
 - **De aprobat:** fiecare clip nou al fabricii intră în `videos.json` cu `"stare": "de_aprobat"` și apare în Cadru Studio › Videoclipuri › De aprobat (cu numărul pe tab). „✅ Aprob” deschide issue-ul „Aprob: TAG”; `.github/workflows/aprobare.yml` + `tools/aprobare.py` îl trec în „aprobat” și răspund cu pașii pentru YouTube. „↻ Refă” cere ce să schimbe și deschide „Refă: …” pentru fabrică.
 - YouTube nu permite urcarea automată ca public fără auditul Google, deci urcarea o faci tu.

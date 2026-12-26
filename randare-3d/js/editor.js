@@ -1,7 +1,7 @@
 // Planora 3D: editor de plan 2D + vizualizare 3D + randare foto și 360°, totul în browser.
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { shade, CATALOG, BY_TYPE, buildItem, FLOORS, floorTexture, grassTexture, WALL_COLORS, mat, WALL_FINISHES, finishTexture, roofTexture, STRUCTURES, PARTITIONS, KITCHEN_PALETTES, PATH_MATS, ZONE_TYPES, gardenTexture, FAMILIES, familyOf } from './catalog.js';
+import { shade, CATALOG, BY_TYPE, buildItem, FLOORS, floorTexture, grassTexture, WALL_COLORS, mat, WALL_FINISHES, finishTexture, roofTexture, STRUCTURES, PARTITIONS, INSULATIONS, INSUL_THICK, LAYER_MATS, defaultLayers, layerInfo, layersU, uRating, SLABS, slabLayers, KITCHEN_PALETTES, PATH_MATS, ZONE_TYPES, gardenTexture, FAMILIES, familyOf } from './catalog.js';
 import { KIT_HANDLES, KIT_FRONTS } from './furniture.js';
 import { KITCHENS, BATHS, KITCHEN_TYPES, BATH_TYPES, GARDENS, gardenFromText, BEDROOMS, BEDROOM_TYPES } from './layouts.js';
 import { entranceDoor, interiorDoor, garageDoor, windowExtras, windowCurtain, ENTRANCE_STYLES, INTERIOR_NEW, GARAGE_STYLES, WINDOW_NEW, CURTAINS, isGarage, ROLE_STYLES } from './openings.js';
@@ -14,6 +14,7 @@ import { skyTexture as natureSky, treeLine, grassField } from './nature.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
 import { M, sbox, cylinder, ball } from './realism.js';
 import * as INST from './instalatii.js';
+import { initCasaSmart } from './casa-smart.js';
 
 const { t, LANG } = window.I18N;
 const $ = (s) => document.querySelector(s);
@@ -39,7 +40,7 @@ function linkLevels(p) {
 function defaultEnv() {
   return {
     hour: 15, north: 20, lights: 'auto', cutaway: false, ceiling: false, wallColor: '#f4f1ea', finish: 'vopsea', exposure: 1,
-    structure: 'caramida', partition: 'bca10', roof: 'fara', roofColor: '#a4553a', hq: false,
+    structure: 'caramida', partition: 'bca10', insul: 'eps', insulT: 0.1, slab: 'beton', roof: 'fara', roofColor: '#a4553a', hq: false,
     gutters: true, gutterColor: '#6b6e72', allLevels: false,
   };
 }
@@ -1046,14 +1047,14 @@ function commit() {
   history = history.slice(0, hIndex + 1); history.push(s);
   if (history.length > 120) history.shift();
   hIndex = history.length - 1;
-  try { localStorage.setItem(STORE_KEY, s); } catch (e) { /* stocare indisponibilă */ }
+  if (!lsSet(STORE_KEY, s)) lsOk(false);
   scheduleStore();
   updateUndo();
 }
 function restore(s) { P = normalize(JSON.parse(s)); sel = null; refreshAll(); }
 function undo() { if (hIndex > 0) { hIndex--; restore(history[hIndex]); updateUndo(); saveLocal(); } }
 function redo() { if (hIndex < history.length - 1) { hIndex++; restore(history[hIndex]); updateUndo(); saveLocal(); } }
-function saveLocal() { try { localStorage.setItem(STORE_KEY, snapshot()); } catch (e) { } }
+function saveLocal() { if (!lsSet(STORE_KEY, snapshot())) lsOk(false); }
 function updateUndo() { $('#undo').disabled = hIndex <= 0; $('#redo').disabled = hIndex >= history.length - 1; }
 
 function changed(rebuild = true) {
@@ -2258,14 +2259,13 @@ const glassOf = (o) => (o.glazing === 'mat' ? GLASS_MAT : o.glazing === 'triplu'
 const OCTX = { FRAME_COLORS, GLASS, mat };
 // produsele din magazin (magazin.json): culori de bucătărie, faianță, uși/ferestre, pereți; se pot schimba fără cod
 const SHOP = { faianta: [], pereti: [], magazine: [] };
-fetch('magazin.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((j) => {
-  if (!j) return;
+fetch('magazin.json', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((j) => {
   for (const f of j.fatade_bucatarie || []) if (!KITCHEN_PALETTES.some((p) => p[2] === f[2])) KITCHEN_PALETTES.push(f);
   for (const [id, n, hx] of j.culori_usi_ferestre || []) FRAME_COLORS[id] = [n, hx];
   for (const c of j.culori_pereti || []) if (!WALL_COLORS.some((w) => w[1] === c[1])) WALL_COLORS.push(c);
   SHOP.magazine = j.magazine || []; SHOP.faianta = j.faianta || []; SHOP.pereti = j.culori_pereti || [];
   renderProps();
-}).catch(() => {});
+}).catch((e) => { console.warn('magazin.json', e); toast(t('Produsele magazinului nu s-au încărcat; se folosesc culorile de bază.'), 5000); });
 const GLAF_TYPES = { antracit: ['Aluminiu antracit', '#3a3d42'], alb: ['Aluminiu alb', '#eeeeec'], maro: ['Aluminiu maro', '#5b4030'], piatra: ['Piatră (travertin)', '#d2c9b8'], tabla: ['Tablă zincată', '#a9adb1'], fara: ['Fără glaf', ''] };
 // soclu din piatră, ancadramente albe în jurul ferestrelor și brâu sub streașină, doar pe fața de afară
 function facadeDecor(grp, w, ops, L, t, H, s, li) {
@@ -2569,7 +2569,8 @@ function loadPP() {
   if (!ppLoading) ppLoading = Promise.all([
     import('../vendor/jsm/postprocessing/EffectComposer.js'), import('../vendor/jsm/postprocessing/RenderPass.js'),
     import('../vendor/jsm/postprocessing/GTAOPass.js'), import('../vendor/jsm/postprocessing/OutputPass.js'),
-  ]).then(([a, b, c, d]) => { PP = { ...a, ...b, ...c, ...d }; invalidate(); return PP; });
+  ]).then(([a, b, c, d]) => { PP = { ...a, ...b, ...c, ...d }; invalidate(); return PP; })
+    .catch((e) => { ppLoading = null; console.warn('umbre de contact', e); toast(t('Umbrele de contact nu s-au încărcat; randez fără ele.')); throw e; });
   return ppLoading;
 }
 // randare cu umbre de contact (ambient occlusion)
@@ -2611,7 +2612,7 @@ function loop() {
   if (controls.update()) invalidate();
   if (instGroups.length && instState().flow) { const dt = Math.min(0.05, (now - (loop.t || now)) / 1000); for (const g of instGroups) INST.animate(g, dt); if (instGroups.some((g) => g.userData.anim.length)) invalidate(); }
   loop.t = now;
-  if (P.env.hq && !PP) loadPP();
+  if (P.env.hq && !PP && !ppLoading) loadPP().catch(() => { P.env.hq = false; $('#hqBtn').classList.remove('on'); });
   const wantAO = P.env.hq && PP && !aoDone && now - lastChange > 160;
   if (!dirty && !wantAO && now - lastDraw < 2000) return;
   if (host3.offsetWidth <= 2) return;
@@ -2947,10 +2948,11 @@ async function aiVoice(text) {
   let key = null, model = 'gemini-flash-latest';
   try { key = localStorage.getItem(PF_KEY); model = localStorage.getItem(PF_MODEL) || model; } catch (e) { }
   if (!key) return null;
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 60000);
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({ contents: [{ parts: [{ text: VOCE.aiPrompt(text, voiceCtx()) }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }),
-  });
+    body: JSON.stringify({ contents: [{ parts: [{ text: VOCE.aiPrompt(text, voiceCtx()) }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }), signal: ac.signal,
+  }).catch((e) => { throw e.name === 'AbortError' ? new Error(t('Gemini nu a răspuns în 60 de secunde.')) : e; }).finally(() => clearTimeout(to));
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
   const out = (((j.candidates || [])[0] || {}).content || {}).parts?.map((p) => p.text || '').join('') || '[]';
   const arr = JSON.parse(out.replace(/^```json|```$/g, '').trim()); return Array.isArray(arr) ? arr : [arr];
@@ -3211,7 +3213,18 @@ function isExterior(w) {
   const nx = -(w.y2 - w.y1) / L, ny = (w.x2 - w.x1) / L, mx = (w.x1 + w.x2) / 2, my = (w.y1 + w.y2) / 2, o = w.t / 2 + 0.2;
   return !(inAnyRoom(mx + nx * o, my + ny * o) && inAnyRoom(mx - nx * o, my - ny * o));
 }
+// straturile peretelui exterior, de la interior spre exterior: cele modificate de om sau cele propuse din structură + izolație
+function insulThickSel() { const e = P.env; return (INSULATIONS[e.insul] || INSULATIONS.fara).l ? (parseFloat(e.insulT) || 0) : 0; }
+function curLayers() {
+  const L = P.env.layers;
+  if (Array.isArray(L) && L.length && L.some((x) => x.m === 'core') && L.every((x) => (x.m === 'core' || LAYER_MATS[x.m]) && x.t > 0)) return L;
+  return defaultLayers(P.env.structure, P.env.insul, insulThickSel());
+}
+const layersT = (L) => L.reduce((s2, x) => s2 + x.t, 0);
+// grosimea izolațiilor din secțiune (tot ce e în afara zidului de bază nu se numără la zidărie)
+function insulThick() { return curLayers().filter((x) => LAYER_MATS[x.m] && LAYER_MATS[x.m].ins).reduce((s2, x) => s2 + x.t, 0); }
 function quantities() {
+  const lay = curLayers(), ins = insulThick(), coreT = (lay.find((x) => x.m === 'core') || { t: 0.25 }).t, extra = layersT(lay) - coreT;
   const res = { ext: { len: 0, area: 0, vol: 0 }, int: { len: 0, area: 0, vol: 0 }, paint: 0, floors: {}, paths: {}, zones: {}, windows: { n: 0, area: 0, sills: 0 }, doors: 0, slab: 0, extGround: 0 };
   eachLevel((Lv, li) => {
   for (const o of P.openings) { if (o.type === 'window' && o.style !== 'balcon') { res.windows.n++; res.windows.area += o.w * o.h; const w = getWall(o.wall); if (w && isExterior(w)) res.windows.sills += o.w + 0.06; } else if (o.type === 'window') { res.windows.n++; res.windows.area += o.w * o.h; } else res.doors++; }
@@ -3221,7 +3234,9 @@ function quantities() {
   for (const w of P.walls) {
     const L = wallLen(w), ops = P.openings.filter((o) => o.wall === w.id).reduce((s2, o) => s2 + o.w * Math.min(o.h, w.h - o.sill), 0);
     const area = Math.max(0, L * w.h - ops), k = isExterior(w) ? res.ext : res.int;
-    k.len += L; k.area += area; k.vol += area * w.t;
+    // la peretele exterior izolația nu e zidărie: volumul se ia doar din zidul de bază
+    const core = k === res.ext && extra > 0.001 ? Math.max(w.t - extra, Math.min(w.t, coreT)) : w.t;
+    k.len += L; k.area += area; k.vol += area * core;
     if (li === 0 && k === res.ext) res.extGround += L;
     const fin = w.finish || P.env.finish;
     if (fin === 'vopsea') res.paint += area * (isExterior(w) ? 1 : 2);
@@ -3236,6 +3251,7 @@ function quantities() {
     res.gutter = 2 * A + (P.env.roof !== 'doua_ape' ? 2 * B : 0); res.downpipes = 4; res.pipeLen = levelElev(P.levels.length - 1) + levelTop(P.levels[P.levels.length - 1]);
   }
   res.roofArea = roofAreaOf();
+  res.insul = { t: ins, vol: res.ext.area * ins, layers: lay.filter((x) => x.m !== 'core').map((x) => ({ m: x.m, t: x.t, area: res.ext.area, vol: res.ext.area * x.t })) };
   return res;
 }
 function qty(def, part) {
@@ -3246,11 +3262,70 @@ function materialsHTML() {
   const e = P.env;
   return `<div class="sec"><h3>${t('Din ce se construiește casa')}</h3>
     <div class="field"><label>${t('Pereți exteriori')}</label><select data-env="structure">${Object.entries(STRUCTURES).map(([id, d]) => `<option value="${id}" ${e.structure === id ? 'selected' : ''}>${t(d.name)} · ${Math.round(d.t * 100)} cm</option>`).join('')}</select></div>
+    <div class="field"><label>${t('Izolație exterioară')}</label><select data-env="insul">${Object.entries(INSULATIONS).map(([id, d]) => `<option value="${id}" ${e.insul === id ? 'selected' : ''}>${t(d.name)}${d.l ? ` · λ ${String(d.l).replace('.', ',')}` : ''}</option>`).join('')}</select></div>
+    ${(INSULATIONS[e.insul] || INSULATIONS.fara).l ? `<div class="field"><label>${t('Grosimea izolației')}</label><select data-env="insulT">${INSUL_THICK.map((v) => `<option value="${v}" ${Math.abs(parseFloat(e.insulT) - v) < 0.001 ? 'selected' : ''}>${Math.round(v * 100)} cm</option>`).join('')}</select></div>
+    <p class="hint">${t((INSULATIONS[e.insul]).note)}</p>` : ''}
+    ${uBox()}
+    ${layersHTML()}
+    ${slabHTML()}
     <div class="field"><label>${t('Pereți interiori')}</label><select data-env="partition">${Object.entries(PARTITIONS).map(([id, d]) => `<option value="${id}" ${e.partition === id ? 'selected' : ''}>${t(d.name)}</option>`).join('')}</select></div>
     <div class="row" style="margin-top:2px"><button class="btn primary" data-act="applyT">${t('Aplică grosimile pe plan')}</button></div>
     ${qtyTable('qty')}
     <p class="hint">${t('Cantitățile sunt estimative, fără pierderi și fără fundație. Golurile ușilor și ferestrelor sunt scăzute.')}</p>
   </div>`;
+}
+// „Secțiune de perete”: desenul straturilor (interior → exterior) și lista lor, de modificat
+function layerSVG(L, st, ends = ['interior', 'exterior']) {
+  const W = 300, H = 120, tot = layersT(L), min = 3, free = W - 20 - L.length * min;
+  let x = 10, defs = '', body = '';
+  defs += `<pattern id="pt-brick" width="14" height="8" patternUnits="userSpaceOnUse"><path d="M0 0H14M0 4H14M7 0V4M0 4V8M14 4V8" stroke="rgba(255,255,255,.45)" stroke-width="0.8" fill="none"/></pattern>`;
+  defs += `<pattern id="pt-dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="0.9" fill="rgba(0,0,0,.22)"/></pattern>`;
+  defs += `<pattern id="pt-wool" width="8" height="6" patternUnits="userSpaceOnUse"><path d="M0 3Q2 0 4 3T8 3" stroke="rgba(0,0,0,.25)" stroke-width="0.8" fill="none"/></pattern>`;
+  defs += `<pattern id="pt-fibre" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="rgba(0,0,0,.2)" stroke-width="0.7"/></pattern>`;
+  L.forEach((ly, i) => {
+    const d = layerInfo(ly, st), w = min + free * ly.t / tot;
+    body += `<g data-li="${i}"><title>${i + 1}. ${esc(t(d.name))} · ${fmt(ly.t * 1000, ly.t < 0.001 ? 1 : 0)} mm</title><rect x="${x.toFixed(1)}" y="12" width="${w.toFixed(1)}" height="${H - 30}" fill="${d.color}" stroke="rgba(0,0,0,.25)" stroke-width="0.5"/>${d.pat ? `<rect x="${x.toFixed(1)}" y="12" width="${w.toFixed(1)}" height="${H - 30}" fill="url(#pt-${d.pat})"/>` : ''}${w > 11 ? `<text x="${(x + w / 2).toFixed(1)}" y="${H - 9}" font-size="9" text-anchor="middle" fill="#555">${i + 1}</text>` : ''}</g>`;
+    x += w;
+  });
+  return `<svg class="laysvg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;background:#fafaf8;border:1px solid #e6e3dc;border-radius:8px"><defs>${defs}</defs>
+    <text x="10" y="9" font-size="8.5" fill="#777">${esc(t(ends[0]))}</text><text x="${W - 10}" y="9" font-size="8.5" fill="#777" text-anchor="end">${esc(t(ends[1]))}</text>${body}</svg>`;
+}
+// planșeul dintre niveluri: tipul și straturile lui, de sus în jos
+function slabHTML() {
+  const e = P.env, id = SLABS[e.slab] ? e.slab : 'beton', L = slabLayers(id), tot = layersT(L);
+  return `<div class="field"><label>${t('Planșeu între niveluri')}</label><select data-env="slab">${Object.entries(SLABS).map(([k, d]) => `<option value="${k}" ${id === k ? 'selected' : ''}>${esc(t(d.name))}</option>`).join('')}</select></div>
+    <div class="slabsec" style="margin:4px 0 10px">${layerSVG(L, e.structure, ['sus', 'jos'])}
+    <div style="font-size:11.5px;color:#666;margin-top:4px">${L.map((x, i) => `${i + 1}. ${esc(t(layerInfo(x, e.structure).name))} ${fmt(x.t * 1000, 0)} mm`).join(' · ')}</div>
+    <div class="stat"><span>${t('Grosime planșeu')}</span><b data-slabt="${tot.toFixed(4)}">${fmt(tot * 100, 1)} cm</b></div>
+    <p class="hint">${esc(t(SLABS[id].note))}</p></div>`;
+}
+function layersHTML() {
+  const e = P.env, L = curLayers(), st = e.structure, custom = Array.isArray(e.layers);
+  const opts = (cur) => Object.entries(LAYER_MATS).filter(([k, d]) => !d.slab || k === cur).map(([k, d]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${esc(t(d.name))}</option>`).join('');
+  const rows = L.map((ly, i) => {
+    const d = layerInfo(ly, st), mm = +(ly.t * 1000).toFixed(1);
+    return `<div class="layrow" style="display:grid;grid-template-columns:12px 12px minmax(0,1fr) 52px auto;gap:4px;align-items:center;margin:3px 0">
+      <span style="width:12px;height:12px;border-radius:3px;background:${d.color};border:1px solid rgba(0,0,0,.2)"></span><small>${i + 1}</small>
+      ${d.core ? `<span style="font-size:12.5px"><b>${esc(t(d.name))}</b> <small class="hint">(${esc(t('structura'))})</small></span>` : `<select data-laym="${i}" style="min-width:0">${opts(ly.m)}</select>`}
+      <input type="number" data-layt="${i}" value="${mm}" min="0.1" max="600" step="${mm < 1 ? 0.1 : 1}" title="mm" style="width:52px;padding:4px">
+      <span style="white-space:nowrap;display:flex;gap:2px">${[['◀', `data-laymv="${i}:-1"`, t('Mută spre interior'), !i], ['▶', `data-laymv="${i}:1"`, t('Mută spre exterior'), i === L.length - 1], ['✕', `data-laydel="${i}"`, t('Șterge stratul'), d.core]].map(([s2, at, ti, off]) => `<button class="btn" ${at} title="${ti}" ${off ? 'disabled style="visibility:hidden;padding:2px 5px;font-size:11px;min-width:0"' : 'style="padding:2px 5px;font-size:11px;min-width:0"'}>${s2}</button>`).join('')}</span>
+    </div>`;
+  }).join('');
+  return `<div class="laysec" style="margin:8px 0 10px">
+    <div style="font-weight:600;font-size:13px;margin:6px 0 4px">${t('Secțiune de perete')}</div>
+    ${layerSVG(L, st)}
+    <div style="font-size:11px;color:#777;margin:4px 0 2px">${t('Straturi, de la interior spre exterior (grosimea în mm)')}</div>
+    ${rows}
+    <div class="row" style="margin-top:4px;gap:6px;flex-wrap:wrap"><select data-layadd style="flex:1;min-width:0"><option value="">+ ${t('Adaugă strat')}…</option>${opts('')}</select>${custom ? `<button class="btn" data-act="layReset">${t('Straturile propuse')}</button>` : ''}</div>
+  </div>`;
+}
+// coeficientul U al peretelui exterior, cu nota orientativă
+function uBox() {
+  const e = P.env, L = curLayers(), u = layersU(L, e.structure), [lbl, col] = uRating(u);
+  const tot = layersT(L);
+  return `<div class="stat" data-u="${u.toFixed(3)}"><span>${t('Coeficient U perete exterior')}</span><b style="color:${col}">${fmt(u, 2)} W/m²K · ${t(lbl)}</b></div>
+    <div class="stat"><span>${t('Grosime perete exterior')}</span><b data-tot="${tot.toFixed(4)}">${fmt(tot * 100, 1)} cm</b></div>
+    <p class="hint">${t('U arată câtă căldură trece prin 1 m² de perete: cu cât e mai mic, cu atât casa e mai caldă. Nota e orientativă, pentru case noi: până la 0,25 e bine, până la 0,15 foarte bine. Calculul exact îl face proiectantul.')}</p>`;
 }
 function roofAreaOf() {
   const e = P.env, top = P.levels.length - 1;
@@ -3268,6 +3343,8 @@ function qtyTable(cls) {
       <tr><td>${t('Lungime / suprafață')}</td><td>${fmt(q.ext.len)} m · ${fmt(q.ext.area)} m²</td></tr>
       <tr><td>${t('Volum zidărie')}</td><td>${fmt(q.ext.vol, 2)} m³</td></tr>
       <tr><td>${t('Necesar')} <small>(${t(S.note)})</small></td><td><b>${qty(S, q.ext)}</b></td></tr>
+      ${q.insul.layers.filter((x) => LAYER_MATS[x.m].ins).map((x) => `<tr><td>${t(LAYER_MATS[x.m].name)} <small>(${fmt(x.t * 100, 1)} cm)</small></td><td><b>${fmt(x.area)} m² · ${fmt(x.vol, 2)} m³</b></td></tr>`).join('')}
+      <tr><td>${t('Coeficient U')}</td><td>${fmt(layersU(curLayers(), e.structure), 2)} W/m²K</td></tr>
       <tr><th colspan="2">${t('Pereți interiori')} · ${t(Pt.name)}</th></tr>
       <tr><td>${t('Lungime / suprafață')}</td><td>${fmt(q.int.len)} m · ${fmt(q.int.area)} m²</td></tr>
       <tr><td>${t('Necesar')}</td><td><b>${qty(Pt, q.int)}</b></td></tr>
@@ -3275,7 +3352,7 @@ function qtyTable(cls) {
       ${Object.entries(q.floors).map(([f, a]) => `<tr><td>${t(FLOORS[f] ? FLOORS[f].name : f)}</td><td>${fmt(a)} m² <small>(+10%: ${fmt(a * 1.1)})</small></td></tr>`).join('')}
       <tr><td>${t('Vopsea lavabilă')} <small>(${t('2 straturi')})</small></td><td>~${Math.ceil(q.paint * 2 * 0.12)} L</td></tr>
       ${roofArea ? `<tr><td>${t('Acoperiș')}</td><td>${fmt(roofArea)} m²</td></tr>` : ''}
-      ${q.slab ? `<tr><td>${t('Planșeu între niveluri')}</td><td>${fmt(q.slab)} m² · ${fmt(q.slab * 0.18, 1)} m³ ${t('beton')}</td></tr>` : ''}
+      ${q.slab ? `<tr><td>${t('Planșeu între niveluri')} <small>(${esc(t((SLABS[e.slab] || SLABS.beton).name))})</small></td><td>${fmt(q.slab)} m²${(e.slab || 'beton') === 'beton' ? ` · ${fmt(q.slab * 0.18, 1)} m³ ${t('beton')}` : ''}</td></tr>` : ''}
       <tr><th colspan="2">${t('Tâmplărie și scurgerea apei')}</th></tr>
       <tr><td>${t('Ferestre')}</td><td>${q.windows.n} ${t('buc')} · ${fmt(q.windows.area)} m² ${t('geam')}</td></tr>
       <tr><td>${t('Uși')}</td><td>${q.doors} ${t('buc')}</td></tr>
@@ -3398,6 +3475,19 @@ function bindProps(obj) {
     for (const i of targets) { i.color = f; if (BY_TYPE[i.type].c2) i.color2 = top; }
     changed();
   }));
+  // secțiunea de perete: orice schimbare salvează straturile proprii în P.env.layers
+  const layEdit = (fn) => { const L = curLayers().map((x) => ({ ...x })); fn(L); P.env.layers = L; renderProps(); commit(); };
+  props.querySelectorAll('[data-laym]').forEach((sl) => sl.addEventListener('change', () => layEdit((L) => { L[+sl.dataset.laym].m = sl.value; })));
+  props.querySelectorAll('[data-layt]').forEach((inp) => inp.addEventListener('change', () => { const v = parseFloat(inp.value); if (v > 0) layEdit((L) => { L[+inp.dataset.layt].t = Math.min(0.6, v / 1000); }); }));
+  props.querySelectorAll('[data-laymv]').forEach((b) => b.addEventListener('click', () => { const [i, d] = b.dataset.laymv.split(':').map(Number); layEdit((L) => { const j = i + d; if (j >= 0 && j < L.length) [L[i], L[j]] = [L[j], L[i]]; }); }));
+  props.querySelectorAll('[data-laydel]').forEach((b) => b.addEventListener('click', () => layEdit((L) => { L.splice(+b.dataset.laydel, 1); })));
+  props.querySelectorAll('[data-layadd]').forEach((sl) => sl.addEventListener('change', () => { const m = sl.value; if (!LAYER_MATS[m]) return; layEdit((L) => {
+    // un finisaj de fațadă nou îl înlocuiește pe cel de afară; izolațiile și membrana intră sub finisaj
+    const FIN = ['tencuiala_dec', 'clincher', 'lambriu'], last = L.length - 1, iDec = L.findIndex((x) => FIN.includes(x.m));
+    if (FIN.includes(m) && FIN.includes(L[last].m)) { L[last] = { m, t: LAYER_MATS[m].t }; return; }
+    // plăcile de interior intră chiar înaintea zidului de bază, restul sub finisajul de afară
+    const at = LAYER_MATS[m].side === 'in' ? L.findIndex((x) => x.m === 'core') : iDec >= 0 ? iDec : L.length; L.splice(at, 0, { m, t: LAYER_MATS[m].t });
+  }); }));
   props.querySelectorAll('[data-env]').forEach((inp) => {
     const k = inp.dataset.env;
     const apply = (final) => {
@@ -3405,7 +3495,11 @@ function bindProps(obj) {
       if (k === 'hour') { const hh = Math.floor(P.env.hour), mm = Math.round((P.env.hour - hh) * 60); const l = $('#hourLbl'); if (l) l.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
       if (['ceiling', 'roof', 'gutters', 'grass3d', 'roofCover', 'soclu', 'ancadrament', 'brau', 'cornisa'].includes(k)) rebuild3D();
       if (k === 'gutters') renderProps();
-      if (k === 'structure' || k === 'partition') renderProps();
+      if (k === 'insulT') P.env.insulT = parseFloat(inp.value);
+      if (k === 'structure' || k === 'insul' || k === 'insulT') delete P.env.layers; // alegerea nouă propune iar straturile
+      // casa modulară vine cu fibră de lemn de 10 cm și planșeu din casete (peretele de ~35 cm din clip)
+      if (k === 'structure' && P.env.structure === 'modular') Object.assign(P.env, { insul: 'fibra_lemn', insulT: 0.1, slab: 'modular' });
+      if (k === 'structure' || k === 'partition' || k === 'insul' || k === 'insulT' || k === 'slab') renderProps();
       applyEnv(); draw2D();
       if (final) commit();
     };
@@ -3446,10 +3540,12 @@ function act(a, obj) {
   else if (a === 'wallreset') { obj.color = null; delete obj.finish; changed(); }
   else if (a === 'lvlAdd') addLevel();
   else if (a === 'lvlDel') deleteLevel();
+  else if (a === 'layReset') { delete P.env.layers; renderProps(); commit(); }
   else if (a === 'applyT') {
     const S = STRUCTURES[P.env.structure], Pt = PARTITIONS[P.env.partition];
     const ext = P.walls.map(isExterior);
-    P.walls.forEach((w, i) => { w.t = ext[i] ? S.t : Pt.t; });
+    const T = Math.round(layersT(curLayers()) * 1000) / 1000;
+    P.walls.forEach((w, i) => { w.t = ext[i] ? T : Pt.t; });
     changed(); toast(t('Grosimile au fost aplicate.'));
   }
   else if (OPENING_TOOLS[a]) {
@@ -3576,7 +3672,7 @@ async function renderPhoto(width, height, samples, onProgress, ao = true) {
   const acc = new Float32Array(width * height * 4);
   const basePos = sun.position.clone();
   const { el } = sunState(); const jitterR = sceneRadius * 0.06 * (el > 0 ? 1 : 0);
-  if (ao) await loadPP();
+  if (ao && !(await loadPP().then(() => true, () => false))) ao = false;
   const comp = ao ? makeComposer(cam, width, height) : null;
   if (comp) comp.setPixelRatio(1);
   try {
@@ -3689,14 +3785,15 @@ async function galleryAdd(canvas, kind) {
     const th = document.createElement('canvas'); th.width = 480; th.height = Math.round(480 * canvas.height / canvas.width);
     th.getContext('2d').drawImage(canvas, 0, 0, th.width, th.height);
     const d = await db();
-    await new Promise((res, rej) => { const tx = d.transaction('randari', 'readwrite'); tx.objectStore('randari').put({ id: Date.now() + '', date: new Date().toISOString(), name: P.name, kind, blob, thumb: th.toDataURL('image/jpeg', 0.8), w: canvas.width, h: canvas.height }); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
-  } catch (e) { console.warn('Galeria nu e disponibilă', e); }
+    await new Promise((res, rej) => { const tx = d.transaction('randari', 'readwrite'); tx.objectStore('randari').put({ id: Date.now() + '', date: new Date().toISOString(), name: P.name, kind, blob, thumb: th.toDataURL('image/jpeg', 0.8), w: canvas.width, h: canvas.height }); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); });
+    return true;
+  } catch (e) { console.warn('Galeria nu e disponibilă', e); toast(t('Imaginea nu s-a putut păstra în Galerie (memoria browserului e plină sau e mod privat). Descarc-o acum.'), 7000); return false; }
 }
 async function galleryList() {
   try { const d = await db(); return await new Promise((res) => { const q = d.transaction('randari').objectStore('randari').getAll(); q.onsuccess = () => res(q.result.reverse()); q.onerror = () => res([]); }); }
   catch (e) { return []; }
 }
-async function galleryDel(id) { const d = await db(); await new Promise((res) => { const tx = d.transaction('randari', 'readwrite'); tx.objectStore('randari').delete(id); tx.oncomplete = res; }); }
+async function galleryDel(id) { const d = await db(); await new Promise((res, rej) => { const tx = d.transaction('randari', 'readwrite'); tx.objectStore('randari').delete(id); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); }); }
 async function renderGallery() {
   const list = await galleryList();
   $('#galEmpty').hidden = list.length > 0;
@@ -3705,7 +3802,7 @@ async function renderGallery() {
   const dl = (g) => { const a = document.createElement('a'); a.href = URL.createObjectURL(g.blob); a.download = fileName(g.kind === '360' ? 'panorama-360' : 'randare', 'png'); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
   $$('#galList [data-dl]').forEach((b) => b.addEventListener('click', () => dl(byId[b.dataset.dl])));
   $$('#galList [data-open]').forEach((b) => b.addEventListener('click', () => window.open(URL.createObjectURL(byId[b.dataset.open].blob), '_blank')));
-  $$('#galList [data-rm]').forEach((b) => b.addEventListener('click', async () => { await galleryDel(b.dataset.rm); renderGallery(); }));
+  $$('#galList [data-rm]').forEach((b) => b.addEventListener('click', async () => { try { await galleryDel(b.dataset.rm); } catch (e) { toast(t('Nu am putut șterge randarea.')); } renderGallery(); }));
 }
 
 // ---------- video tur ----------
@@ -4058,7 +4155,7 @@ $('#pfGo').addEventListener('click', async () => {
   if (!pfPhoto) { pfStatus(t('Alege întâi poza planului.')); return; }
   const key = $('#pfKey').value.trim(), model = ($('#pfModel').value.trim() || 'gemini-flash-latest').replace(/^models\//, '');
   if (!key) { pfStatus(t('Lipește cheia Gemini sau folosește varianta cu Claude / Kitty de mai jos.')); return; }
-  try { localStorage.setItem(PF_KEY, key); localStorage.setItem(PF_MODEL, model); } catch (e) { }
+  if (!(lsSet(PF_KEY, key) && lsSet(PF_MODEL, model))) toast(t('Cheia nu s-a putut păstra în browser; va trebui lipită din nou data viitoare.'), 6000);
   pfQa = [];
   await pfGemini(key, model);
 });
@@ -4067,11 +4164,12 @@ let pfQa = [], pfLast = null;
 async function pfGemini(key, model) {
   $('#pfGo').disabled = true; $('#pfAskSend').disabled = true; pfStatus(t('Gemini citește planul… (10–40 de secunde)'));
   try {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 60000);
     const qa = pfQa.length ? '\nAnswers from the user:\n' + pfQa.map(([q, a]) => `- ${q} → ${a}`).join('\n') : '';
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({ contents: [{ parts: [{ text: PF_PROMPT + '\n' + pfLangLine() + qa }, { inline_data: { mime_type: 'image/jpeg', data: pfPhoto.b64 } }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }),
-    });
+      body: JSON.stringify({ contents: [{ parts: [{ text: PF_PROMPT + '\n' + pfLangLine() + qa }, { inline_data: { mime_type: 'image/jpeg', data: pfPhoto.b64 } }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }), signal: ac.signal,
+    }).catch((e) => { throw e.name === 'AbortError' ? new Error(t('Gemini nu a răspuns în 60 de secunde.')) : e; }).finally(() => clearTimeout(to));
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
     const text = (((j.candidates || [])[0] || {}).content || {}).parts?.map((p) => p.text || '').join('') || '';
@@ -4095,7 +4193,7 @@ $('#pfAskSend').addEventListener('click', async () => {
   const key = $('#pfKey').value.trim(), model = ($('#pfModel').value.trim() || 'gemini-flash-latest').replace(/^models\//, '');
   if (!key || !pfPhoto) {
     const txt = ans.map(([q, a]) => `${q} → ${a}`).join('\n');
-    try { await navigator.clipboard.writeText(txt); } catch (e) { }
+    try { await navigator.clipboard.writeText(txt); } catch (e) { $('#pfJson').value = txt; $('#pfJson').select(); pfStatus(t('Copiază textul din căsuță.')); return; }
     pfStatus(t('Răspunsurile sunt copiate. Trimite-le în Claude sau Kitty și lipește aici noul JSON.')); return;
   }
   pfQa = pfQa.concat(ans); await pfGemini(key, model);
@@ -4155,11 +4253,77 @@ $('#btnPlan').addEventListener('click', () => {
   const a = document.createElement('a'); a.href = planCanvas().toDataURL('image/png'); a.download = fileName('plan-2d', 'png'); a.click();
 });
 $('#zoomFit').addEventListener('click', zoomFit);
-$$('#viewBtns .chip').forEach((b) => b.addEventListener('click', () => {
-  $$('#viewBtns .chip').forEach((x) => x.classList.toggle('on', x === b));
+$$('#viewBtns .chip[data-view]').forEach((b) => b.addEventListener('click', () => {
+  $$('#viewBtns .chip[data-view]').forEach((x) => x.classList.toggle('on', x === b));
   const st = $('#stage'); st.classList.remove('split', 'only2d', 'only3d'); st.classList.add(b.dataset.view);
   setTimeout(() => { resize2D(); resize3D(); }, 0);
 }));
+// ---------- bare de instrumente (se deschid și se închid) și proiectul pe tot ecranul ----------
+const WIDE = () => matchMedia('(min-width: 1001px)').matches;
+const UI_KEY = 'planora-ui';
+const uiState = (() => { try { const v = JSON.parse(localStorage.getItem(UI_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } })();
+const uiSave = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(uiState)); } catch (e) { console.warn('Planora: aranjarea panourilor nu s-a putut păstra', e); } };
+function setTray(id, open) {
+  const tr = $(id); tr.classList.toggle('open', open);
+  tr.querySelector('.tray-btn').setAttribute('aria-expanded', String(open));
+  // cât alegi dintr-o bară pe un ecran strâmt, modul persoană (și pe telefon bara cealaltă) se dau la o parte
+  $('#v3d').classList.toggle('picking', !roomy() && $('#camTray').classList.contains('open'));
+  $('#v3d').classList.toggle('picking-tools', !roomy() && $('#toolsTray').classList.contains('open'));
+  placeWalk();
+}
+// modul persoană stă sub bara de cameră când s-ar suprapune, dar nu iese din vederea 3D și nu coboară peste bara Instrumente
+function placeWalk() {
+  const wh = $('#walkHint'), ct = $('#camTray'), v = $('#v3d'); if (!wh || !ct || !v) return;
+  wh.style.top = '';
+  if (wh.hidden || !ct.classList.contains('open')) return;
+  const a = wh.getBoundingClientRect(), b = ct.getBoundingClientRect(), vr = v.getBoundingClientRect();
+  if (a.right <= b.left || b.right <= a.left || a.top >= b.bottom) return;
+  let limit = vr.height - a.height - 56;
+  const tb = $('#toolsTray.open #toolsTrayBody');
+  if (tb) { const r = tb.getBoundingClientRect(); if (!(a.right <= r.left || r.right <= a.left)) limit = Math.min(limit, r.top - vr.top - a.height - 6); }
+  wh.style.top = Math.max(40, Math.min(b.bottom - vr.top + 6, limit)) + 'px';
+}
+new MutationObserver(placeWalk).observe($('#walkHint'), { attributes: true, attributeFilter: ['hidden'] });
+// pe calculator barele stau deschise (dacă nu le-ai închis tu), dar nu când vederea 3D e prea îngustă; pe telefon și tabletă stau închise
+const roomy = () => WIDE() && $('#v3d').offsetWidth >= 480;
+// ce ai deschis tu de mână pe calculator rămâne deschis; altfel barele stau deschise doar când e loc
+const trayOpen = (k) => WIDE() && (uiState[k] === true || (roomy() && uiState[k] !== false));
+function trayDefaults() { setTray('#toolsTray', trayOpen('tools')); setTray('#camTray', trayOpen('cam')); }
+trayDefaults();
+matchMedia('(min-width: 1001px)').addEventListener('change', trayDefaults);
+let roomyWas = roomy();
+new ResizeObserver(() => { const r = roomy(); if (r !== roomyWas) { roomyWas = r; trayDefaults(); } else placeWalk(); }).observe($('#v3d'));
+$('#toolsTrayBtn').addEventListener('click', () => { const o = !$('#toolsTray').classList.contains('open');
+  // vederea 3D prea scundă pentru instrumente (telefon culcat în 2D + 3D): trecem pe 3D, ca bara să încapă
+  if (o && $('#v3d').offsetHeight < 240) { const b3 = $('#viewBtns [data-view="only3d"]'); if (b3 && !b3.classList.contains('on')) b3.click(); }
+  setTray('#toolsTray', o); if (o && !roomy()) setTray('#camTray', false); if (WIDE()) { uiState.tools = o; uiSave(); } });
+$('#camTrayBtn').addEventListener('click', () => { const o = !$('#camTray').classList.contains('open'); setTray('#camTray', o); if (o && !roomy()) setTray('#toolsTray', false); if (WIDE()) { uiState.cam = o; uiSave(); } });
+// pe telefon (și când vederea 3D e strâmtă) e deschisă o singură bară; după ce alegi o cameră sau un instrument, bara se închide singură
+$('#camBtns').addEventListener('click', (e) => { if (e.target.closest('[data-cam]') && !roomy()) setTray('#camTray', false); });
+$('#toolsTrayBody').addEventListener('click', (e) => { if (e.target.closest('button') && !roomy()) setTray('#toolsTray', false); });
+// eticheta barei de cameră arată camera aleasă
+new MutationObserver(() => { const on = $('#camBtns .chip.on'); $('#camTrayLbl').textContent = on ? on.textContent : t('Unghi de vedere'); }).observe($('#camBtns'), { subtree: true, attributes: true, attributeFilter: ['class'] });
+// panourile din părți: pe calculator se ascund cu ‹ ›, pe telefon se închid și când atingi proiectul
+function sides() { $('.main').classList.toggle('no-left', !!uiState.noLeft); $('.main').classList.toggle('no-right', !!uiState.noRight); $('#edgeL').textContent = uiState.noLeft ? '›' : '‹'; $('#edgeR').textContent = uiState.noRight ? '‹' : '›'; }
+sides();
+$('#edgeL').addEventListener('click', () => { uiState.noLeft = !uiState.noLeft; uiSave(); sides(); });
+$('#edgeR').addEventListener('click', () => { uiState.noRight = !uiState.noRight; uiSave(); sides(); });
+$('#stage').addEventListener('pointerdown', () => { if (!WIDE()) { $('#left').classList.remove('show'); $('#right').classList.remove('show'); } });
+// ⛶ proiectul pe tot ecranul: fără bara de sus și fără panouri; încă o apăsare le aduce înapoi
+function setFocus(on) {
+  $('.app').classList.toggle('focus', on); $('#focusBtn').classList.toggle('on', on);
+  const el = document.documentElement;
+  if (on && !document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => { /* fără ecran întreg al browserului: rămâne modul fără panouri */ });
+  if (!on && document.fullscreenElement) document.exitFullscreen().catch((e) => console.warn(e));
+  setTimeout(() => { resize2D(); resize3D(); }, 50);
+}
+$('#focusBtn').addEventListener('click', () => setFocus(!$('.app').classList.contains('focus')));
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !$('.app').classList.contains('focus') || $('.modal.open')) return;
+  if (e.target.closest && e.target.closest('input, select, textarea') || wallChain || pathDraft || roomDraft || (measure && measure.active)) return; // Esc termină întâi desenul
+  setFocus(false);
+});
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && $('.app').classList.contains('focus') && !$('.modal.open')) setFocus(false); });
 $('#mLeft').addEventListener('click', () => { $('#left').classList.toggle('show'); $('#right').classList.remove('show'); });
 $('#mRight').addEventListener('click', () => { $('#right').classList.toggle('show'); $('#left').classList.remove('show'); });
 
@@ -4183,7 +4347,14 @@ new ResizeObserver(() => { resize2D(); resize3D(); }).observe($('#stage'));
 // Fiecare proiect se păstrează separat în browser; lista ține numele, data și o miniatură.
 const LIST_KEY = 'planora-proiecte-v1', PKEY = (id) => 'planora-p-' + id;
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+// când memoria browserului e plină, omul află o dată (până la prima salvare reușită) că proiectul NU s-a salvat
+let quotaWarned = false;
+function lsOk(ok) {
+  if (ok) { quotaWarned = false; return true; }
+  if (!quotaWarned) { quotaWarned = true; toast(t('Memoria browserului e plină: proiectul NU s-a salvat. Apasă Export ca să nu-l pierzi.'), 9000); }
+  return false;
+}
 const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) { } };
 function projList() { try { return JSON.parse(lsGet(LIST_KEY) || '[]'); } catch (e) { return []; } }
 let storeT = 0, freshLoad = false;
@@ -4204,7 +4375,8 @@ function storeProject(withThumb) {
   clearTimeout(storeT);
   if (!P.levels.some((L) => L.walls.length || L.items.length) && !P.id) return;
   if (!P.id) P.id = uid('p');
-  lsSet(PKEY(P.id), snapshot()); lsSet(STORE_KEY, snapshot());
+  const okP = lsSet(PKEY(P.id), snapshot()), okS = lsSet(STORE_KEY, snapshot());
+  lsOk(okP && okS);
   const list = projList(), old = list.find((x) => x.id === P.id);
   const entry = { id: P.id, name: P.name, updated: Date.now(), area: allRooms().reduce((a, r) => a + polyArea(r.pts), 0), thumb: (withThumb && thumb3D()) || (old && old.thumb) || null };
   const next = [entry, ...list.filter((x) => x.id !== P.id)];
@@ -4212,8 +4384,9 @@ function storeProject(withThumb) {
 }
 function openProject(id) {
   const raw = lsGet(PKEY(id)); if (!raw) return;
+  let d; try { d = normalize(JSON.parse(raw)); } catch (e) { toast(t('Proiectul e deteriorat și nu se poate deschide.')); return; }
   storeProject(true);
-  P = normalize(JSON.parse(raw)); P.id = id; history = []; hIndex = -1;
+  P = d; P.id = id; history = []; hIndex = -1;
   sel = null; refreshAll(); zoomFit(); setCam('persp'); commit(); lsSet(STORE_KEY, snapshot());
   $('#mProj').classList.remove('open'); toast(t('Proiect deschis.'));
 }
@@ -4233,7 +4406,9 @@ $('#pjList').addEventListener('click', (e) => {
   if (b.dataset.open) { if (b.dataset.open !== P.id) openProject(b.dataset.open); return; }
   if (b.dataset.dup) {
     const raw = lsGet(PKEY(b.dataset.dup)); if (!raw) return;
-    const d = JSON.parse(raw), id = uid('p'), src = projList().find((x) => x.id === b.dataset.dup) || {};
+    let d; try { d = JSON.parse(raw); } catch (e) { d = null; }
+    if (!d || typeof d !== 'object') { toast(t('Proiectul e deteriorat și nu se poate deschide.')); return; }
+    const id = uid('p'), src = projList().find((x) => x.id === b.dataset.dup) || {};
     d.id = id; d.name = (d.name || t('Proiect')) + ' · ' + t('Copie');
     lsSet(PKEY(id), JSON.stringify(d));
     lsSet(LIST_KEY, JSON.stringify([{ ...src, id, name: d.name, updated: Date.now() }, ...projList()]));
@@ -4263,9 +4438,9 @@ const costState = (() => { const d = { region: LANG_REGION[LANG] || 'md', roof: 
 // prețurile actualizate: preturi.json se citește la fiecare deschidere a paginii (fără cache vechi)
 let priceFileP = null;
 function loadPriceFile() {
-  return priceFileP || (priceFileP = fetch('preturi.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((d) => applyPriceFile(d)).catch(() => false));
+  return priceFileP || (priceFileP = fetch('preturi.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((d) => applyPriceFile(d)).catch(() => { priceFileP = null; return false; }));
 }
-function saveCost() { try { localStorage.setItem(PRICE_KEY, JSON.stringify(costState)); } catch (e) { } }
+function saveCost() { lsOk(lsSet(PRICE_KEY, JSON.stringify(costState))); }
 const money = (v, R) => { const dec = Math.abs(v) < 20 && v % 1 ? 2 : R.dec; return `${v.toLocaleString(LANG, { minimumFractionDigits: dec, maximumFractionDigits: dec })} ${R.cur}`; };
 function costData() {
   const R = REGIONS[costState.region] || REGIONS.md, rk = REGIONS[costState.region] ? costState.region : 'md';
@@ -4542,15 +4717,53 @@ try { saved = localStorage.getItem(STORE_KEY); } catch (e) { }
 if (saved && !projList().length) { try { const d = JSON.parse(saved); if (!d.id) { d.id = uid('p'); saved = JSON.stringify(d); } lsSet(PKEY(d.id), saved); lsSet(LIST_KEY, JSON.stringify([{ id: d.id, name: d.name, updated: Date.now(), area: 0, thumb: null }])); } catch (e) { } }
 const qp = new URLSearchParams(location.search).get('sablon');
 if (qp) loadTemplate(qp);
-else if (saved) { try { P = normalize(JSON.parse(saved)); refreshAll(); setTimeout(() => { zoomFit(); setCam('persp'); }, 0); commit(); } catch (e) { loadTemplate('apartament'); } }
+else if (saved) { try { P = normalize(JSON.parse(saved)); refreshAll(); setTimeout(() => { zoomFit(); setCam('persp'); }, 0); commit(); } catch (e) { console.error(e); const kept = lsSet('planora-backup-stricat', saved); loadTemplate('apartament'); toast(kept ? t('Proiectul salvat nu s-a putut citi; o copie e păstrată în browser. Am deschis un șablon.') : t('Proiectul salvat nu s-a putut citi și nici copia nu a încăput în memorie. Am deschis un șablon.'), 9000); } }
 else loadTemplate('apartament');
 setTimeout(() => { resize2D(); resize3D(); zoomFit(); }, 0);
 loop();
+
+// ================= Panoul „Casa mea inteligentă” =================
+// cadre mici cu casa privită de jur împrejur, pentru globul din panou (randare rapidă, fără umbre fine)
+async function orbitFrames(n = 36, w = 560, h = 420) {
+  rendering = true;
+  const prevPR = renderer.getPixelRatio(), prevSize = renderer.getSize(new THREE.Vector2()), keepAll = P.env.allLevels, keepCut = P.env.cutaway, frames = [];
+  // globul arată casa curată, din afară: fără instalații, fără cutia obiectului selectat și fără pereți tăiați
+  const hidden = [...instGroups, selBox].filter((o) => o && o.visible);
+  try {
+    let rb = false;
+    if (!P.env.allLevels && P.levels.length > 1) { P.env.allLevels = true; rb = true; }
+    if (P.env.cutaway) { P.env.cutaway = false; rb = true; }
+    if (rb) rebuild3D();
+    hidden.forEach((o) => { o.visible = false; });
+    updateCeiling(true);
+    const hb = houseBounds(), hx = (hb.x1 + hb.x2) / 2, hz = (hb.y1 + hb.y2) / 2, R = Math.max(hb.x2 - hb.x1, hb.y2 - hb.y1, 4);
+    const top = Math.max(2.7, ...P.levels.map((L, i) => levelElev(i) + levelTop(L)));
+    const cam = new THREE.PerspectiveCamera(38, w / h, 0.1, 4000);
+    renderer.setPixelRatio(1); renderer.setSize(w, h, false);
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * 0.75 + (i / n) * Math.PI * 2, D = R * 1.6 + top * 0.9 + 6;
+      cam.position.set(hx + Math.cos(a) * D, top * 0.6 + R * 0.45 + 2, hz + Math.sin(a) * D); cam.lookAt(hx, top * 0.38, hz);
+      renderer.render(scene, cam);
+      const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(renderer.domElement, 0, 0); frames.push(c);
+      if (i % 4 === 3) await new Promise((r) => setTimeout(r, 0));
+    }
+  } finally {
+    renderer.setPixelRatio(prevPR); renderer.setSize(prevSize.x, prevSize.y, false);
+    hidden.forEach((o) => { o.visible = true; });
+    if (P.env.allLevels !== keepAll || P.env.cutaway !== keepCut) { P.env.allLevels = keepAll; P.env.cutaway = keepCut; syncLevelUI(); rebuild3D(); }
+    rendering = false; invalidate();
+  }
+  return frames;
+}
+const casaSmart = initCasaSmart({
+  project: () => P, polyArea, orbitFrames, openModal, toast, instalatii: () => INST.planHouse(P.levels, instOpts()), region: () => costState.region,
+  setScene(hour, lights) { if (hour != null) P.env.hour = hour; P.env.lights = lights; rebuild3D(); applyEnv(); renderProps(); commit(); },
+});
 
 // Interfață pentru automatizare și teste (capturi pentru galerie)
 window.planora = {
   get project() { return P; }, costData, scene, loadTemplate, setCam, renderPhoto, renderPanorama, recordTour, tourPlan, tourSet, isoSet, isoReset, setLevel, addLevel, setWalk, get walk() { return walk; },
   setEnv(o) { Object.assign(P.env, o); rebuild3D(); applyEnv(); renderProps(); },
   instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, sectoareUsi: () => INST.swingSectors(P.levels[P.cur]), incape: (id) => { const it = P.levels[P.cur].items.find((x) => x.id === id); return it ? INST.fitCheck(P.levels[P.cur], it) : null; }, setInst, separaBucataria, comanda: (text) => runVoice(text), aplica: (acts) => applyVoice(acts), select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
-  camera, controls, presentationBoard, plan3D, frontView, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
+  camera, controls, presentationBoard, plan3D, frontView, casaSmart, orbitFrames, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
 };

@@ -1,8 +1,19 @@
-# Sample-uri de instrumente
+# Instrumentele robotului muzician
 
-Toate sunt sub licența Creative Commons Attribution 3.0 (CC BY 3.0), care permite folosirea comercială cu menționarea autorului. Pachetul YouTube din aplicație adaugă automat mențiunea în descriere.
+Toate notele sunt înregistrări reale, gratuite și permise în clipuri comerciale (YouTube). Se refac oricând cu `tools/construieste_samples.py`, care descarcă bibliotecile originale de pe GitHub și verifică înălțimea fiecărei note.
 
-- `pian/`: Salamander Grand Piano V3, de Alexander Holm (CC BY 3.0), prin pachetul npm `@audio-samples/piano-mp3-velocity8`.
-- `chitara/`, `harpa/`, `vioara/`, `violoncel/`, `contrabas/`, `flaut/`, `corn/`: tonejs-instruments, de Nicholaus Brosowsky (CC BY 3.0), prin pachetele npm `tonejs-instrument-*-mp3`.
+| Dosar | Instrument | Sursa | Licența |
+|---|---|---|---|
+| `pian/`, `pian_moale/`, `pian_tare/` | pian de concert Yamaha C5, 3 straturi de forță (5, 9, 13 din 16), stereo | Salamander Grand Piano V3, de Alexander Holm | CC BY 3.0 (cere menționarea autorului) |
+| `vioara/` | vioară solo, arcuș cu vibrato | VSCO 2 Community Edition, Versilian Studios / Sam Gossner | CC0 |
+| `violoncel/` | secție de violoncele, susținut | VSCO 2 CE | CC0 |
+| `contrabas/` | contrabas solo, susținut | VSCO 2 CE | CC0 |
+| `harpa/` | harpă | VSCO 2 CE | CC0 |
+| `flaut/` | flaut, susținut cu vibrato | VSCO 2 CE | CC0 |
+| `corn/` | corn francez, susținut | VSCO 2 CE | CC0 |
+| `corzi/` | secție de viori, susținut (pad de orchestră) | VSCO 2 CE | CC0 |
+| `chitara/` | chitară | tonejs-instruments, de Nicholaus Brosowsky | CC BY 3.0 |
 
-Fișierele au fost scurtate (4–8 s, cu fade), aduse la același vârf (−1 dBFS) și convertite în MP3 mono 64 kb/s. Numele fișierului e nota MIDI (60 = Do central).
+Versilian Studios roagă să fie menționați (Versilian Studios / Sam Gossner, https://versilian-studios.com/vsco-community/) și să nu fie vândute sample-urile ca atare. Descrierea YouTube făcută de fabrică pune automat aceste mențiuni.
+
+Format: MP3 stereo, 48 kHz, 128 kb/s, vârf la −1 dBFS, tăcerea de la început tăiată. Numele fișierului e nota MIDI (60 = Do central).

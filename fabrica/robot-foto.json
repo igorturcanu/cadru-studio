@@ -1,0 +1,443 @@
+{
+ "unghiuri": {
+  "/wideangle": [
+   "/14mm",
+   "/24mm",
+   "/deepfocus"
+  ],
+  "/birdseye": [
+   "/24mm",
+   "/deepfocus"
+  ],
+  "/lowangle": [
+   "/14mm",
+   "/24mm"
+  ],
+  "/eyelevel": [
+   "/35mm",
+   "/50mm",
+   "/200mm",
+   "/anamorphic"
+  ],
+  "/closeup": [
+   "/85mm",
+   "/macro",
+   "/shallowdof"
+  ],
+  "/overhead": [
+   "/24mm",
+   "/35mm"
+  ],
+  "/wormsview": [
+   "/14mm"
+  ]
+ },
+ "compozitii": [
+  "/leadinglines",
+  "/framewithinframe",
+  "/foregroundframe",
+  "/depthshot",
+  "/ruleofthirds",
+  "/symmetrymirror",
+  "/vanishingpoint",
+  "/negativespace"
+ ],
+ "lumini_zi": [
+  "/goldenhour",
+  "/sunrise",
+  "/lightburst",
+  "/godrays",
+  "/backlit",
+  "/clearday",
+  "/softlight",
+  "/rainbowrefraction"
+ ],
+ "lumini_noapte": [
+  "/starrysky",
+  "/moonlight",
+  "/bluehour",
+  "/bokeh"
+ ],
+ "detalii": [
+  "a few butterflies",
+  "bees over the flowers",
+  "birds flying far away",
+  "gentle ripples on the water",
+  "a dragonfly",
+  "small fish under clear water",
+  "a deer far in the distance",
+  "fireflies"
+ ],
+ "noapte": "night|aurora|northern lights|star|milky|moon|noapte|stele|înstelat|lun[aă]|auror",
+ "ceata": "(?:\\b(?:light|soft|thin|gentle|morning|early|rolling|low)\\s+)*\\b(?:mist|fog|haze)\\b(?:\\s+and\\b)?|\\b(?:misty|foggy|hazy)\\s+|(?<!\\p{L})(?:ceață|ceața|ceata|negură|negura)(?!\\p{L})",
+ "apa": "lake|sea|ocean|lagoon|river|stream|waterfall|pond|lac|mare|lagun|râu|pârâu|cascad",
+ "texte": {
+  "/14mm": "shot on 14mm ultra-wide lens, vast sense of space",
+  "/200mm": "shot on 200mm telephoto, compressed layered distance, far mountains look close",
+  "/24mm": "shot on 24mm wide lens, environmental view",
+  "/35mm": "shot on 35mm lens, natural documentary perspective",
+  "/50mm": "shot on 50mm lens, true-to-eye perspective",
+  "/85mm": "shot on 85mm portrait lens, creamy background compression",
+  "/anamorphic": "anamorphic lens look, oval bokeh, horizontal blue lens flares, 2.39:1 feel",
+  "/backlit": "backlit rim light outlining the subject",
+  "/birdseye": "bird's-eye view from very high above, subject small in a wide scene",
+  "/bluehour": "blue hour twilight, deep blue sky and warm city lights",
+  "/bokeh": "dreamy bokeh circles of light in the background",
+  "/clearday": "bright clear daylight, deep blue sky, crisp clean air",
+  "/closeup": "intimate close-up filling the frame, fine texture detail",
+  "/deepfocus": "deep focus f/11, sharp from foreground to horizon",
+  "/depthshot": "layered foreground, middle ground and background",
+  "/eyelevel": "natural eye-level shot",
+  "/foregroundframe": "out-of-focus leaves in the foreground framing the scene",
+  "/framewithinframe": "framed through an arch, window or doorway",
+  "/godrays": "volumetric god rays streaming through trees and mist",
+  "/goldenhour": "golden hour, low warm sun, long soft shadows",
+  "/leadinglines": "strong leading lines guiding the eye to the subject",
+  "/lightburst": "sun starburst with crisp rays and subtle lens ghosts",
+  "/lowangle": "low-angle shot from below looking up, subject looks tall and powerful",
+  "/macro": "macro lens, extreme close-up of tiny details, dew drops in focus",
+  "/moonlight": "soft silver moonlight on the landscape, clear night",
+  "/negativespace": "minimal composition with large negative space",
+  "/overhead": "overhead shot, camera directly above the subject",
+  "/rainbowrefraction": "rainbow light refraction falling on a surface",
+  "/ruleofthirds": "subject on the rule-of-thirds line, balanced horizon",
+  "/shallowdof": "shallow depth of field f/1.4, soft bokeh background",
+  "/softlight": "soft diffused overcast light, no harsh shadows",
+  "/starrysky": "clear night sky full of sharp stars and the Milky Way",
+  "/sunrise": "first light of sunrise, pink and gold sky, crystal clear air",
+  "/symmetrymirror": "perfectly symmetrical mirrored composition",
+  "/vanishingpoint": "one-point perspective to a central vanishing point",
+  "/wideangle": "wide establishing shot showing the whole environment",
+  "/wormsview": "extreme worm's-eye view from ground level, dramatic upward perspective"
+ },
+ "ro": {
+  "/14mm": "ultra-larg 14 mm",
+  "/200mm": "teleobiectiv 200 mm",
+  "/24mm": "larg 24 mm",
+  "/35mm": "35 mm natural",
+  "/50mm": "50 mm ca ochiul",
+  "/85mm": "portret 85 mm",
+  "/anamorphic": "anamorfic, de cinema",
+  "/backlit": "contra-lumină",
+  "/birdseye": "din zbor de pasăre",
+  "/bluehour": "ora albastră",
+  "/bokeh": "cercuri de lumină",
+  "/clearday": "zi senină",
+  "/closeup": "prim-plan",
+  "/deepfocus": "totul clar",
+  "/depthshot": "adâncime în straturi",
+  "/eyelevel": "la nivelul ochilor",
+  "/foregroundframe": "ramă din frunze",
+  "/framewithinframe": "ramă în ramă",
+  "/godrays": "raze de soare",
+  "/goldenhour": "ora de aur",
+  "/leadinglines": "linii care conduc",
+  "/lightburst": "stea de lumină",
+  "/lowangle": "de jos în sus",
+  "/macro": "macro",
+  "/moonlight": "lumina lunii",
+  "/negativespace": "mult spațiu gol",
+  "/overhead": "deasupra subiectului",
+  "/rainbowrefraction": "curcubeu pe perete",
+  "/ruleofthirds": "regula treimilor",
+  "/shallowdof": "fundal neclar",
+  "/softlight": "lumină moale",
+  "/starrysky": "cer înstelat",
+  "/sunrise": "răsărit limpede",
+  "/symmetrymirror": "simetrie",
+  "/vanishingpoint": "punct de fugă",
+  "/wideangle": "plan larg",
+  "/wormsview": "de la firul ierbii"
+ },
+ "calitate": "ultra-detailed, sharp focus, high dynamic range, natural realistic colors, 4K, no text, no watermark, no people unless asked",
+ "miscari": [
+  "/dronepullaway",
+  "/dollyin",
+  "/aerialorbit",
+  "/panright",
+  "/tiltup",
+  "/pedestalup",
+  "/truckleft",
+  "/steadicam"
+ ],
+ "stiluri": [
+  "/actionfigure",
+  "/aging",
+  "/blueprint",
+  "/candyversion",
+  "/chromaticshift",
+  "/clay",
+  "/crystal",
+  "/cutaway",
+  "/cyberpunk",
+  "/dollhouse",
+  "/dreamcore",
+  "/explodedview",
+  "/futureversion",
+  "/giantmode",
+  "/glass",
+  "/glassart",
+  "/glitch",
+  "/gold",
+  "/holographic",
+  "/iceversion",
+  "/isometric",
+  "/legoify",
+  "/lowpoly",
+  "/miniatureworld",
+  "/neon",
+  "/papercraft",
+  "/pixelart",
+  "/postapocalypse",
+  "/sketch",
+  "/timetravel",
+  "/tinyhumans",
+  "/toyversion",
+  "/underwater",
+  "/weatherchange",
+  "/wireframe"
+ ],
+ "texte_extra": {
+  "/dronepullaway": "drone pull-away rising backwards to reveal the vast landscape",
+  "/dollyin": "slow dolly-in pushing towards the subject",
+  "/aerialorbit": "aerial drone orbit high above the landscape",
+  "/panright": "smooth pan to the right",
+  "/tiltup": "slow tilt up from ground to sky",
+  "/pedestalup": "pedestal up, camera rises vertically",
+  "/truckleft": "lateral truck move to the left",
+  "/steadicam": "stable smooth steadicam glide",
+  "/actionfigure": "realistic boxed action figure",
+  "/aging": "the same subject shown across decades",
+  "/blueprint": "technical blueprint drawing, white lines on blue",
+  "/candyversion": "everything rebuilt from colorful candy and sweets",
+  "/chromaticshift": "chromatic aberration fringes",
+  "/clay": "soft clay sculpture look",
+  "/crystal": "translucent crystal version",
+  "/cutaway": "cutaway view revealing the inside",
+  "/cyberpunk": "cyberpunk city mood, neon reflections",
+  "/dollhouse": "miniature dollhouse cutaway",
+  "/dreamcore": "surreal dreamlike pastel atmosphere, floating islands",
+  "/explodedview": "exploded view with parts separated",
+  "/futureversion": "the same place in a clean green future",
+  "/giantmode": "one ordinary object made enormous in the landscape",
+  "/glass": "rebuilt entirely from clear glass",
+  "/glassart": "transparent glass sculpture",
+  "/glitch": "digital glitch, RGB split, scanlines",
+  "/gold": "luxury polished gold version",
+  "/holographic": "iridescent holographic material",
+  "/iceversion": "everything frozen into crystal ice",
+  "/isometric": "clean isometric 3D diorama",
+  "/legoify": "rebuilt from colorful plastic toy bricks",
+  "/lowpoly": "low-poly geometric 3D",
+  "/miniatureworld": "detailed miniature diorama world",
+  "/neon": "glowing neon light aesthetic",
+  "/papercraft": "layered paper-cut art",
+  "/pixelart": "retro 16-bit pixel art",
+  "/postapocalypse": "abandoned overgrown world reclaimed by nature",
+  "/sketch": "hand-drawn pencil sketch",
+  "/timetravel": "same place in another era",
+  "/tinyhumans": "tiny people on giant everyday objects",
+  "/toyversion": "turned into a cute collectible toy",
+  "/underwater": "scene submerged underwater with light caustics",
+  "/weatherchange": "same scene across four seasons",
+  "/wireframe": "glowing 3D wireframe model",
+  "/seamlessloop": "seamless loop, first and last frame match perfectly"
+ },
+ "ro_extra": {
+  "/dronepullaway": "drona se ridică și se depărtează",
+  "/dollyin": "camera se apropie lin",
+  "/aerialorbit": "orbită din dronă",
+  "/panright": "panoramare spre dreapta",
+  "/tiltup": "înclinare în sus",
+  "/pedestalup": "camera urcă vertical",
+  "/truckleft": "alunecare spre stânga",
+  "/steadicam": "steadicam lin",
+  "/actionfigure": "figurină",
+  "/aging": "trecerea anilor",
+  "/blueprint": "plan tehnic",
+  "/candyversion": "din bomboane",
+  "/chromaticshift": "aberație",
+  "/clay": "din lut",
+  "/crystal": "din cristal",
+  "/cutaway": "secțiune",
+  "/cyberpunk": "cyberpunk",
+  "/dollhouse": "casă de păpuși",
+  "/dreamcore": "vis",
+  "/explodedview": "piese desfăcute",
+  "/futureversion": "în viitor",
+  "/giantmode": "obiect uriaș",
+  "/glass": "din sticlă clară",
+  "/glassart": "din sticlă",
+  "/glitch": "glitch",
+  "/gold": "din aur",
+  "/holographic": "holografic",
+  "/iceversion": "totul de gheață",
+  "/isometric": "izometric",
+  "/legoify": "din cărămizi de jucărie",
+  "/lowpoly": "low poly",
+  "/miniatureworld": "lume în miniatură",
+  "/neon": "neon",
+  "/papercraft": "din hârtie",
+  "/pixelart": "pixel art",
+  "/postapocalypse": "lume părăsită",
+  "/sketch": "schiță",
+  "/timetravel": "altă epocă",
+  "/tinyhumans": "oameni mici",
+  "/toyversion": "jucărie",
+  "/underwater": "sub apă",
+  "/weatherchange": "anotimpuri",
+  "/wireframe": "wireframe 3D"
+ },
+ "calitate_video": "single continuous shot, smooth stable camera, no shaking, photorealistic, 4K, no text, no graphics, no people unless asked",
+ "capturi": [
+  {
+   "nr": 1,
+   "titlu": "Coduri de acțiune (/bulletfreeze, /motiontrail, /speedtrail, /ghostmotion…)",
+   "categorii": "actiune",
+   "cum": "lumini.py „miscare” și „zoom” pentru Shorts și miniaturi; restul în bibliotecă (canalul e fără oameni)"
+  },
+  {
+   "nr": 2,
+   "titlu": "Coduri de lumină (/lightburst, /prismflare, /godrays, /lightleak, /lasergrid…)",
+   "categorii": "lumina",
+   "cum": "promptul AI primește lumina cadrului; pe poze reale lumini.py pune raze, stea, scurgere, curcubeu, laser"
+  },
+  {
+   "nr": 3,
+   "titlu": "Coduri de reflexie (/puddleframe, /waterreflection, /mirrorclone…)",
+   "categorii": "reflexie",
+   "cum": "coduri de reflexie în bibliotecă; lumini.py „oglinda” doar pentru miniaturi"
+  },
+  {
+   "nr": 4,
+   "titlu": "Foi amestecate: adâncime, compoziție, low angle, comenzi Flow",
+   "categorii": "compozitie",
+   "cum": "regizorul pune altă compoziție la fiecare cadru (/leadinglines, /framewithinframe, /depthshot…)"
+  },
+  {
+   "nr": 5,
+   "titlu": "Coduri ChatGPT pe personaj (/forcedperspective, /fisheyepov, /throughobject…)",
+   "categorii": "unghi,compozitie",
+   "cum": "/forcedperspective, /fisheyepov, /framewithinframe în bibliotecă"
+  },
+  {
+   "nr": 6,
+   "titlu": "Unghiuri de cameră (/topangle… /dutchangle) + Lens & Depth (14 mm… anamorphic)",
+   "categorii": "unghi,obiectiv",
+   "cum": "regizor_poze.py alege alt unghi și un obiectiv potrivit unghiului la fiecare cadru"
+  },
+  {
+   "nr": 7,
+   "titlu": "Gemini Video Codes (15 mișcări de cameră)",
+   "categorii": "miscare",
+   "cum": "regizorul scrie pentru fiecare cadru și un prompt video cu o mișcare lină"
+  },
+  {
+   "nr": 8,
+   "titlu": "Google Flow: un singur drum FPV",
+   "categorii": "miscare",
+   "cum": "/fpvdrone + „single continuous shot”: drumul camerei descris de la început la sfârșit"
+  },
+  {
+   "nr": 9,
+   "titlu": "Flow 50 Video Commands",
+   "categorii": "miscare",
+   "cum": "22 de mișcări în bibliotecă; /seamlessloop pentru bucle de 3 ore"
+  },
+  {
+   "nr": 10,
+   "titlu": "7 Faceless YouTube Ideas",
+   "categorii": "-",
+   "cum": "„Peaceful forest walk & calm narration” confirmă direcția canalului"
+  },
+  {
+   "nr": 11,
+   "titlu": "5 Faceless AI Video Ideas",
+   "categorii": "-",
+   "cum": "natură relaxantă = ce face fabrica; prim-plan + peisaj în spate pentru adâncime (/foregroundframe)"
+  },
+  {
+   "nr": 12,
+   "titlu": "15 AI Visual Effects Prompt Pack",
+   "categorii": "lumina,stil",
+   "cum": "rețetele gata făcute din lumini.py (apus_cinematic, munte_cu_soare…)"
+  },
+  {
+   "nr": 13,
+   "titlu": "Effects & Reality Bends (/glassart, /doubleexposure, /dreamcore, /glitch…)",
+   "categorii": "stil,actiune",
+   "cum": "coduri de stil + efecte locale lumini.py: dubla, vis, glitch (ceața nu în fabrică)"
+  },
+  {
+   "nr": 14,
+   "titlu": "30 ChatGPT Secret Codes (/tinyhumans… /aging)",
+   "categorii": "stil",
+   "cum": "toate 30 în bibliotecă; regizorul primește --stil pentru miniaturi și Shorts"
+  },
+  {
+   "nr": 15,
+   "titlu": "Google Flow Transitions (/whiptransition, /matchcut, /lightleak…)",
+   "categorii": "tranzitie",
+   "cum": "coduri de tranziție pentru clipuri AI"
+  },
+  {
+   "nr": 16,
+   "titlu": "Reflection Codes (a doua foaie)",
+   "categorii": "reflexie",
+   "cum": "aceleași coduri ca la captura 3"
+  },
+  {
+   "nr": 17,
+   "titlu": "Sensor Size Comparison",
+   "categorii": "-",
+   "cum": "senzor_info(): senzor mare = poză curată în lumină slabă; robotul măsoară claritatea fiecărei poze"
+  },
+  {
+   "nr": 18,
+   "titlu": "Camera sensors, focal lengths, resolution",
+   "categorii": "obiectiv",
+   "cum": "unghi_vedere(mm): 14 mm = 114°, 200 mm = 12°; de aici obiectivul potrivit fiecărui unghi"
+  },
+  {
+   "nr": 19,
+   "titlu": "Video Resolution 1080p / 4K / 6K / 8K",
+   "categorii": "-",
+   "cum": "rezolutie(w, h): robotul generează la 1920 și mărește la 3840 (4K); avertizează sub 4K"
+  },
+  {
+   "nr": 20,
+   "titlu": "Video Resolution 2026 Guide",
+   "categorii": "-",
+   "cum": "4K rămâne standardul, 8K e prea mare; pozele uriașe se micșorează"
+  }
+ ],
+ "unghi_vedere": {
+  "14": 114,
+  "24": 84,
+  "35": 63,
+  "50": 46,
+  "85": 28,
+  "135": 18,
+  "200": 12,
+  "400": 6,
+  "600": 4
+ },
+ "rezolutii": {
+  "1080p": [
+   1920,
+   1080
+  ],
+  "4K": [
+   3840,
+   2160
+  ],
+  "6K": [
+   6144,
+   3240
+  ],
+  "8K": [
+   7680,
+   4320
+  ]
+ }
+}

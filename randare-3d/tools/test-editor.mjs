@@ -52,7 +52,8 @@ for (const tpl of TEMPLATES) {
       return { levels: P.levels.length, walls, rooms, items, prize: n.priza || 0, lumini: n.lumina || 0, tablou: n.tablou || 0, cabluLumina: Math.round(m.lumina || 0), cabluPrize: Math.round(m.priza || 0), robinete: (n.baterie || 0) + (n.baterie_perete || 0) + (n.racord_wc || 0) + (n.racord_masina || 0), apartamente: inst.total.apartamente || 0, plite: n.plita || 0, gaz: Math.round(m.gaz || 0), calorifere: n.calorifer || 0, pardoseala: Math.round(m.pardoseala || 0), panouri: n.panou_solar || 0, kwp: inst.total.solar ? inst.total.solar.kwp : 0, voce, usiBlocate: before, ramase: left };
     });
     await page.waitForTimeout(1200);
-    await page.screenshot({ path: join(OUT, `${tpl}.png`) });
+    // pe mașinile GitHub (randare software) blocul cu 4 niveluri și instalațiile depășește 30 s la o captură
+    await page.screenshot({ path: join(OUT, `${tpl}.png`), timeout: 120000 });
     if (errors.length) fail(tpl, `erori JavaScript: ${errors.slice(0, 3).join(' | ')}`);
     if (!r.walls || !r.rooms) fail(tpl, 'modelul nu are pereți sau camere');
     if (!r.tablou) fail(tpl, 'lipsește tabloul electric');
@@ -122,6 +123,183 @@ for (const tpl of TEMPLATES) {
   if (built !== 1) fail('Short', '„Construiește oricum” nu a construit planul');
   console.log(`${errors.length || r.err || !r.lovita || ask !== 1 ? '✗' : '✓'} Short: sectorul ușii se face roșu, „Încape?” verifică ușa camerei, „Plan din poză” întreabă ce lipsește`);
   await page.close();
+}
+// izolația exterioară: coeficientul U, grosimea aplicată pe plan și costul ei
+{
+  const page = await browser.newPage({ viewport: { width: 1400, height: 850 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/editor.html?lang=ro&sablon=casa`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  const uOf = () => page.evaluate(() => parseFloat(document.querySelector('[data-u]').dataset.u));
+  await page.evaluate(() => { window.planora.select(null, null); window.planora.setEnv({ structure: 'caramida', insul: 'fara' }); });
+  const uFara = await uOf();
+  await page.selectOption('select[data-env="insul"]', 'eps_grafit');
+  await page.selectOption('select[data-env="insulT"]', '0.15');
+  const uGrafit = await uOf();
+  const tot = await page.evaluate(() => parseFloat(document.querySelector('[data-tot]').dataset.tot));
+  await page.evaluate(() => document.querySelector('[data-act="applyT"]').click());
+  const r = await page.evaluate(() => {
+    const P = window.planora.project, t = P.levels[0].walls.map((w) => w.t);
+    const lines = window.planora.costData().lines, izo = lines.find((l) => l.key === 'izo_eps_grafit'), vechi = lines.some((l) => l.key === 'izo_fatada');
+    return { maxT: Math.max(...t), izo: izo ? izo.qty : 0, vechi, sistem: lines.some((l) => l.key === 'sistem_fatada') };
+  });
+  await page.screenshot({ path: join(OUT, 'izolatie-u.png') });
+  // secțiunea de perete: plăcuțe de clincher adăugate, apoi un strat de vată ușoară scos
+  const nStr = await page.evaluate(() => document.querySelectorAll('.layrow').length);
+  await page.selectOption('select[data-layadd]', 'clincher');
+  await page.selectOption('select[data-layadd]', 'vata_usoara');
+  const lay = await page.evaluate(() => ({ n: document.querySelectorAll('.layrow').length, svg: document.querySelectorAll('.laysec .laysvg [data-li]').length, m: window.planora.project.env.layers.map((x) => x.m) }));
+  const uCuVata = await uOf();
+  await page.click(`[data-laydel="${lay.m.indexOf('vata_usoara')}"]`);
+  const c2 = await page.evaluate(() => { const L = window.planora.costData().lines; return { clincher: L.some((l) => l.key === 'placute_clincher'), vata: L.some((l) => l.key === 'izo_vata_usoara') }; });
+  await page.evaluate(() => document.querySelector('[data-act="layReset"]').click());
+  const reset = await page.evaluate(() => !window.planora.project.env.layers && document.querySelectorAll('.layrow').length);
+  const layBad = lay.n !== nStr + 1 || lay.svg !== lay.n || lay.m[lay.m.length - 1] !== 'clincher' || !(uCuVata < uGrafit) || !c2.clincher || c2.vata || reset !== nStr;
+  if (layBad) fail('secțiune de perete', JSON.stringify({ nStr, lay, uCuVata, uGrafit, c2, reset }));
+  console.log(`${layBad ? '✗' : '✓'} secțiune de perete: ${nStr} straturi, + clincher în locul tencuielii, + vată (U ${uGrafit.toFixed(2)} → ${uCuVata.toFixed(2)}), ștergere, costuri, revenire la straturile propuse`);
+  const bad = errors.length || !(uFara > 1.5 && uGrafit < 0.25) || Math.abs(r.maxT - tot) > 0.001 || !r.izo || r.vechi || !r.sistem;
+  if (errors.length) fail('izolație', `erori JavaScript: ${errors.slice(0, 3).join(' | ')}`);
+  if (!(uFara > 1.5 && uGrafit < 0.25)) fail('izolație', `U greșit: fără izolație ${uFara}, cu 15 cm grafitat ${uGrafit}`);
+  if (Math.abs(r.maxT - tot) > 0.001) fail('izolație', `peretele exterior ar trebui să aibă ${tot} m, are ${r.maxT}`);
+  if (!r.izo || !r.sistem || r.vechi) fail('izolație', 'costul izolației nu urmează alegerea');
+  console.log(`${bad ? '✗' : '✓'} izolație: U ${uFara.toFixed(2)} → ${uGrafit.toFixed(2)} W/m²K, perete ${Math.round(r.maxT * 100)} cm, ${r.izo.toFixed(2)} m³ polistiren grafitat în costuri`);
+  await page.close();
+}
+// casa modulară: peretele de ~35 cm din clip și planșeul din casete
+{
+  const page = await browser.newPage({ viewport: { width: 1400, height: 850 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/editor.html?lang=ro&sablon=casa_etaj`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  await page.evaluate(() => window.planora.select(null, null));
+  await page.selectOption('select[data-env="structure"]', 'modular');
+  const r = await page.evaluate(() => {
+    const e = window.planora.project.env, L = window.planora.costData().lines;
+    return { u: parseFloat(document.querySelector('[data-u]').dataset.u), tot: parseFloat(document.querySelector('[data-tot]').dataset.tot), slabT: parseFloat(document.querySelector('[data-slabt]').dataset.slabt), insul: e.insul, slab: e.slab, keys: L.map((l) => l.key), dup: L.length !== new Set(L.map((l) => l.key)).size };
+  });
+  await page.selectOption('select[data-env="slab"]', 'beton');
+  const beton = await page.evaluate(() => window.planora.costData().lines.some((l) => l.key === 'planseu'));
+  const bad = errors.length || !(r.u < 0.15) || Math.abs(r.tot - 0.347) > 0.005 || r.insul !== 'fibra_lemn' || r.slab !== 'modular' || !r.keys.includes('modular') || !r.keys.includes('planseu_modular') || !r.keys.includes('izo_fibra_lemn') || r.dup || !beton || !(r.slabT > 0.25);
+  if (bad) fail('casă modulară', JSON.stringify({ errors: errors.slice(0, 2), ...r, beton }));
+  console.log(`${bad ? '✗' : '✓'} casă modulară: perete ${(r.tot * 100).toFixed(1)} cm, U ${r.u.toFixed(2)}, planșeu din casete ${(r.slabT * 100).toFixed(1)} cm, panouri și casete în costuri`);
+  await page.close();
+}
+// panoul „Casa mea inteligentă”: casa se rotește în glob, camerele din plan, scenele schimbă ora și luminile
+{
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.route('https://api.open-meteo.com/**', (r) => r.abort());
+  await page.goto(`${base}/editor.html?lang=ro&sablon=casa_etaj`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  // clic din pagină: randarea globului ține pagina ocupată pe mașinile GitHub (randare software)
+  const tap = (sel) => page.evaluate((q) => document.querySelector(q).click(), sel);
+  await tap('#casaBtn');
+  await page.waitForFunction(() => window.planora.casaSmart.frames > 0, null, { timeout: 90000 });
+  await page.waitForFunction(() => /nu s-a putut/.test(document.querySelector('#csWeather').textContent), null, { timeout: 15000 });
+  const a = await page.evaluate(() => ({ rooms: document.querySelectorAll('#casaBody .cs-room').length, inPlan: window.planora.project.levels.reduce((s, L) => s + L.rooms.length, 0), bars: document.querySelectorAll('#casaBody .cs-bars i').length, time: document.querySelector('#csTime').textContent }));
+  const c0 = await page.evaluate(() => window.planora.casaSmart.captures);
+  await tap('[data-scene="noapte"]'); await tap('[data-scene="film"]'); await tap('[data-scene="noapte"]');
+  await page.waitForFunction((c) => window.planora.casaSmart.captures >= c + 2 && !window.planora.casaSmart.busy, c0, { timeout: 180000 });
+  const night = await page.evaluate(() => ({ h: window.planora.project.env.hour, l: window.planora.project.env.lights }));
+  await tap('[data-scene="plec"]');
+  const away = await page.evaluate(() => ({ armed: window.planora.casaSmart.state.armed, lit: document.querySelectorAll('#casaBody .cs-room.lit').length, l: window.planora.project.env.lights }));
+  await page.screenshot({ path: join(OUT, 'casa-inteligenta.png'), timeout: 120000 });
+  const bad = errors.length || !a.rooms || a.rooms > a.inPlan || a.bars !== 24 || !/\d\d:\d\d/.test(a.time) || night.h !== 22 || night.l !== 'on' || !away.armed || away.lit || away.l !== 'off';
+  if (bad) fail('casa inteligentă', JSON.stringify({ errors: errors.slice(0, 2), a, night, away }));
+  console.log(`${bad ? '✗' : '✓'} casa inteligentă: ${a.rooms} camere, casa în glob, vremea lipsă afișată clar, Noapte (ora 22, lumini aprinse), Plec (alarmă, lumini stinse)`);
+  await page.close();
+}
+// butoanele aranjate: pe telefon barele stau închise și se deschid la cerere; ⛶ lasă doar proiectul pe ecran
+{
+  const page = await browser.newPage({ viewport: { width: 412, height: 880 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/editor.html?lang=ru&sablon=casa`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  const vis = (q) => page.evaluate((s) => { const e = document.querySelector(s); return !!e && e.offsetParent !== null; }, q);
+  const closed = !(await vis('#instBtn')) && !(await vis('[data-cam="top"]'));
+  await page.click('#toolsTrayBtn'); const toolsOpen = await vis('#instBtn');
+  await page.click('#camTrayBtn'); const camOpen = await vis('[data-cam="top"]'), toolsAuto = !(await vis('#instBtn'));
+  await page.click('[data-cam="top"]'); const camLbl = await page.textContent('#camTrayLbl'), camShut = !(await vis('[data-cam="top"]'));
+  await page.click('#focusBtn'); const focus = await page.evaluate(() => ({ top: document.querySelector('header.top').offsetHeight, tabs: document.querySelector('.mobile-tabs').offsetParent === null, h: document.querySelector('#stage').offsetHeight }));
+  await page.screenshot({ path: join(OUT, 'butoane-telefon.png') });
+  await page.click('#focusBtn'); const back = await page.evaluate(() => document.querySelector('header.top').offsetHeight);
+  const ru = await page.textContent('#voiceBtn');
+  const bad = errors.length || !closed || !toolsOpen || !camOpen || !toolsAuto || !camShut || !/Сверху/.test(camLbl) || focus.top > 2 || !focus.tabs || focus.h < 820 || back < 40 || !/Голос/.test(ru);
+  if (bad) fail('butoane aranjate', JSON.stringify({ errors: errors.slice(0, 2), closed, toolsOpen, camOpen, toolsAuto, camShut, camLbl, focus, back, ru }));
+  console.log(`${bad ? '✗' : '✓'} butoane aranjate: pe telefon barele Instrumente și Cameră se deschid la cerere și se închid după alegere, ⛶ lasă proiectul pe ${focus.h} px, butoanele traduse`);
+  await page.close();
+}
+// telefon îngust (360 px): butoanele de jos nu se suprapun; pe calculator modul persoană nu e acoperit de bara de cameră
+{
+  const page = await browser.newPage({ viewport: { width: 360, height: 740 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/editor.html?lang=ro&sablon=casa`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  const over = (a, b) => page.evaluate(([x, y]) => { const r = document.querySelector(x).getBoundingClientRect(), q = document.querySelector(y).getBoundingClientRect(); return !(r.right <= q.left || q.right <= r.left || r.bottom <= q.top || q.bottom <= r.top); }, [a, b]);
+  const r360 = { views: await over('#viewBtns', '#toolsTrayBtn'), rows: await page.evaluate(() => document.querySelector('#viewBtns').offsetHeight) };
+  await page.setViewportSize({ width: 1400, height: 850 }); await page.waitForTimeout(400);
+  await page.evaluate(() => window.planora.setCam('exterior')); await page.waitForTimeout(400);
+  const walkOpen = await page.evaluate(() => !document.querySelector('#walkHint').hidden);
+  const camOpen = await page.evaluate(() => document.querySelector('#camTray').classList.contains('open'));
+  const covered = walkOpen && camOpen ? await over('#camBtns', '#walkDoor') : false;
+  const bad = errors.length || r360.views || r360.rows > 44 || covered;
+  if (bad) fail('butoane 360 px', JSON.stringify({ errors: errors.slice(0, 2), r360, walkOpen, camOpen, covered }));
+  console.log(`${bad ? '✗' : '✓'} butoane la 360 px: rândul 2D/3D/⛶ pe un rând, fără suprapuneri; pe calculator modul persoană stă sub bara de cameră`);
+  await page.close();
+}
+// grilă de ecrane: cu bara de cameră deschisă, fiecare cameră și butonul „Intră în casă” se pot apăsa (nimic acoperit sau tăiat)
+{
+  const page = await browser.newPage({ viewport: { width: 360, height: 640 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/editor.html?lang=ro&sablon=casa`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  await page.evaluate(() => window.planora.setCam('exterior'));
+  const bad = [];
+  for (const [w, h] of [[360, 640], [740, 360], [412, 880], [1024, 600], [1400, 850]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350);
+    await page.evaluate(() => { for (const id of ['#camTray', '#toolsTray']) { const t = document.querySelector(id); if (!t.classList.contains('open')) t.querySelector('.tray-btn').click(); } if (!document.querySelector('#camTray').classList.contains('open')) document.querySelector('#camTrayBtn').click(); });
+    await page.waitForTimeout(250);
+    const r = await page.evaluate(() => {
+      const hit = (el) => { if (!el || el.offsetParent === null) return 'ascuns'; el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const q = el.getBoundingClientRect(); const x = q.left + q.width / 2, y = q.top + q.height / 2; const v = document.querySelector('#v3d').getBoundingClientRect(); if (x < v.left || x > v.right || y < v.top || y > v.bottom) return 'în afară'; const top = document.elementFromPoint(x, y); return top && (top === el || el.contains(top)) ? '' : 'acoperit de ' + (top && (top.id || top.className)); };
+      const out = {}; document.querySelectorAll('#camBtns [data-cam]').forEach((b) => { const m = hit(b); if (m) out[b.dataset.cam] = m; });
+      // pe ecran strâmt bara se închide după alegere; „Intră în casă” trebuie să se poată apăsa după aceea
+      if (!document.querySelector('#v3d').classList.contains('picking') && !document.querySelector('#walkHint').hidden) { const m = hit(document.querySelector('#walkDoor')); if (m) out.walkDoor = m; }
+      return out;
+    });
+    if (await page.evaluate(() => document.querySelector('#v3d').classList.contains('picking'))) Object.assign(r, await page.evaluate(() => {
+      document.querySelector('#camBtns [data-cam="exterior"]').click();
+      const el = document.querySelector('#walkDoor'); if (document.querySelector('#walkHint').hidden) return {};
+      const q = el.getBoundingClientRect(), v = document.querySelector('#v3d').getBoundingClientRect(); const x = q.left + q.width / 2, y = q.top + q.height / 2;
+      if (y > v.bottom || x > v.right) return { walkDoor: 'în afară' };
+      const top = document.elementFromPoint(x, y); return top === el || el.contains(top) ? {} : { walkDoor: 'acoperit de ' + (top && (top.id || top.className)) };
+    }));
+    // bara Instrumente: fiecare buton se poate apăsa (pe ecran scund trece singură pe 3D)
+    Object.assign(r, await page.evaluate(async () => {
+      const tr = document.querySelector('#toolsTray'); if (!tr.classList.contains('open')) document.querySelector('#toolsTrayBtn').click();
+      await new Promise((ok) => setTimeout(ok, 300));
+      const out = {}; document.querySelectorAll('#toolsTrayBody button').forEach((b) => { if (b.offsetParent === null) return; b.scrollIntoView({ block: 'nearest' }); const q = b.getBoundingClientRect(); const top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (q.height < 20 || !(top === b || b.contains(top))) out['unealta ' + b.id] = 'acoperit de ' + (top && (top.id || top.className)) + ' h' + Math.round(q.height); });
+      if (tr.classList.contains('open')) document.querySelector('#toolsTrayBtn').click();
+      const v2 = document.querySelector('#viewBtns [data-view="split"]'); if (!v2.classList.contains('on')) v2.click();
+      return out;
+    }));
+    if (Object.keys(r).length) bad.push(`${w}x${h}: ${JSON.stringify(r)}`);
+  }
+  if (bad.length || errors.length) fail('grilă ecrane', JSON.stringify({ bad, errors: errors.slice(0, 2) }));
+  console.log(`${bad.length || errors.length ? '✗' : '✓'} grilă de ecrane (360x640, 740x360, 412x880, 1024x600, 1400x850): camerele, instrumentele și „Intră în casă” se pot apăsa`);
+  await page.close();
+}
+// vremea: orașul după fusul orar al telefonului, apoi 📍 locația exactă (2 zecimale), apoi ↺ înapoi la fusul orar
+{
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 880 }, timezoneId: 'Europe/Amsterdam', geolocation: { latitude: 51.9244, longitude: 4.4777 }, permissions: ['geolocation'] });
+  const page = await ctx.newPage(); const errors = [], asked = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.route('https://api.open-meteo.com/**', (r) => { asked.push((r.request().url().match(/latitude=([^&]+)&longitude=([^&]+)/) || []).slice(1).join(',')); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ current: { temperature_2m: 6.2, weather_code: 61 }, daily: { temperature_2m_max: [8], temperature_2m_min: [3] } }) }); });
+  await page.goto(`${base}/editor.html?lang=ro&sablon=casa`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.project, null, { timeout: 30000 });
+  await page.evaluate(() => window.planora.casaSmart.open());
+  await page.waitForFunction(() => /Amsterdam/.test(document.querySelector('#csWeather').textContent), null, { timeout: 60000 });
+  await page.evaluate(() => document.querySelector('#csGps').click());
+  await page.waitForFunction(() => /Locația ta/.test(document.querySelector('#csWeather').textContent), null, { timeout: 60000 });
+  const saved = await page.evaluate(() => localStorage.getItem('planora-casa-loc'));
+  await page.evaluate(() => document.querySelector('#csTz').click());
+  await page.waitForFunction(() => /Amsterdam/.test(document.querySelector('#csWeather').textContent), null, { timeout: 60000 });
+  const bad = errors.length || asked[0] !== '52.37,4.9' || !asked.includes('51.92,4.48') || saved !== '{"lat":51.92,"lon":4.48}';
+  if (bad) fail('vremea după locație', JSON.stringify({ errors: errors.slice(0, 2), asked, saved }));
+  console.log(`${bad ? '✗' : '✓'} vremea după locație: Amsterdam după fusul orar, 📍 locația telefonului rotunjită (${saved}), ↺ înapoi`);
+  await ctx.close();
 }
 await browser.close(); server.close();
 console.log(failed ? `\n${failed} probleme găsite.` : '\nToate testele au trecut.');

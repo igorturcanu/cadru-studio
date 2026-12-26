@@ -1,0 +1,12 @@
+{
+  "_ce_este": "Regulile robotului muzician (tools/compune_muzica.py). Le poți schimba fără cod; robotul le citește la fiecare piesă.",
+  "bpm_min": 62,
+  "bpm_max": 78,
+  "pauza_max_sec": 1.2,
+  "lufs": -18,
+  "varf_db": -1.5,
+  "reverb": 0.3,
+  "stralucire_db": 1.5,
+  "moduri": ["major", "major", "lidian", "mixolidian", "minor", "doric"],
+  "palete_interzise": []
+}

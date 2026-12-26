@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Testele robotului muzician, ale Urechii și ale uneltelor luate ca idee din Luna.
+
+  python3 tools/test_robot_muzician.py
+"""
+import random
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import compune_muzica as cm  # noqa: E402
+import taie_taceri as tt  # noqa: E402
+import urechea  # noqa: E402
+
+
+def partitura(seed, secunde=240):
+    p = cm.parametri(seed)
+    c = cm.Compozitor(p, random.Random(seed * 7919 + 1))
+    fraze = c.compune(secunde)
+    return p, c, fraze
+
+
+def note_wav(cale, distanta, secunde=70):
+    """Un fișier de test: note scurte de pian sintetic la fiecare `distanta` secunde."""
+    sr = 22050
+    x = np.zeros(int(secunde * sr), np.float32)
+    t = np.arange(int(1.2 * sr)) / sr
+    ton = (np.sin(2 * np.pi * 330 * t) * np.exp(-t * 3)).astype(np.float32)
+    for k, s in enumerate(np.arange(0.5, secunde - 1.5, distanta)):
+        i = int(s * sr)
+        x[i:i + len(ton)] += ton * (0.25 + 0.05 * (k % 3))
+    y = np.stack([x, np.roll(x, 40)], 1) * 0.3
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "2", "-i", "-",
+                    "-af", "loudnorm=I=-18:TP=-2", str(cale)], input=y.tobytes(), check=True)
+
+
+class Robot(unittest.TestCase):
+    def test_fara_note_rare(self):
+        """Regula lui Igor: nicio pauză lungă între note, la nicio combinație de instrumente."""
+        for seed in range(1, 25):
+            _, c, _ = partitura(seed)
+            self.assertLess(cm.pauza_maxima(c.note), cm.REGULI_IMPLICITE["pauza_max_sec"], f"seed {seed}")
+
+    def test_note_pe_secunda(self):
+        for seed in (3, 7, 59):
+            _, c, _ = partitura(seed)
+            dens = len(c.note) / max(n[0] for n in c.note)
+            self.assertGreater(dens, 2.0, f"seed {seed}: prea puține note ({dens:.2f}/s)")
+
+    def test_tema_revine(self):
+        """Tema A se ține minte: melodia de la început apare din nou mai târziu."""
+        p, c, _ = partitura(59, 300)
+        mel = cm.PALETE[p["paleta"]][0]
+        note = [m for t, i, m, v, *_ in sorted(c.note) if i == mel and v > 0.35]
+        inceput = tuple(note[:6])
+        aparitii = sum(tuple(note[k:k + 6]) == inceput for k in range(1, len(note) - 6))
+        self.assertGreaterEqual(aparitii, 1)
+
+    def test_melodie_fara_salturi_mari(self):
+        salturi = total = 0
+        for seed in range(1, 15):
+            p, c, _ = partitura(seed)
+            pal = cm.PALETE[p["paleta"]]
+            m = [n[2] for n in sorted(c.note) if n[3] > 0.35 and n[1] in (pal[0], pal[4])]
+            d = np.abs(np.diff(m))
+            salturi += int((d > 7).sum())
+            total += len(d)
+        self.assertLess(salturi / total, 0.03)
+
+    def test_final_pe_tonica(self):
+        for seed in (2, 11, 40):
+            p, c, _ = partitura(seed)
+            ultima = sorted(c.note)[-1]
+            self.assertEqual(ultima[2] % 12, p["tonica"] % 12)
+
+    def test_reguli_gresite_nu_blocheaza(self):
+        """Un singur mod, o singură paletă sau valori greșite în JSON: robotul merge mai departe."""
+        import json as js
+        vechi = cm.REGULI_FISIER
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "r.json"
+            f.write_text(js.dumps({"moduri": ["minor", "frigian"], "palete_interzise": list(range(1, 12)),
+                                   "lufs": "-18,ametadata", "bpm_min": 90, "bpm_max": 70}))
+            cm.REGULI_FISIER = f
+            try:
+                r = cm.reguli()
+                self.assertEqual(r["moduri"], ["minor"])
+                self.assertEqual(r["lufs"], -18)
+                self.assertLessEqual(r["bpm_min"], r["bpm_max"])
+                self.assertEqual(len(cm.plan_piese("o temă", 5)), 5)
+            finally:
+                cm.REGULI_FISIER = vechi
+
+    def test_bucata_pentru_clip(self):
+        info = {"secunde": 300, "fraze_sec": [20, 40, 60, 80, 100, 120]}
+        a, b = cm.bucata_pentru_clip(info, 58)
+        self.assertEqual((a, b), (0.0, 60))
+        a, b = cm.bucata_pentru_clip(info, 41)
+        self.assertAlmostEqual(b - a, 40)
+
+    def test_reguli_din_fisier(self):
+        r = cm.reguli()
+        self.assertEqual(r["pauza_max_sec"], 1.2)
+        self.assertIn("major", r["moduri"])
+
+    def test_piesa_reala_trece_de_urechea(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "p.wav"
+            info = cm.compune(out, 59, secunde=75)
+            v = urechea.asculta(out)
+            self.assertTrue(v["ok"], v["probleme"])
+            self.assertAlmostEqual(v["lufs"], -18, delta=1.0)
+            self.assertLess(v["varf_db"], -1.0)
+            self.assertTrue(info["fraze_sec"])
+            self.assertIn("pian", info["instrumente"])
+
+
+class Urechea(unittest.TestCase):
+    def test_respinge_note_rare(self):
+        with tempfile.TemporaryDirectory() as d:
+            rar, des = Path(d) / "rar.wav", Path(d) / "des.wav"
+            note_wav(rar, 4.0)
+            note_wav(des, 0.5)
+            v_rar, v_des = urechea.asculta(rar), urechea.asculta(des)
+            self.assertFalse(v_rar["ok"])
+            self.assertTrue(any("note rare" in p for p in v_rar["probleme"]))
+            self.assertLess(v_des["pauza_note_max"], 1.6, v_des)
+
+
+class TaieTaceri(unittest.TestCase):
+    def test_bucati(self):
+        b = tt.bucati_pastrate(10.0, [(2.0, 5.0), (8.0, None)], 0.3)
+        self.assertEqual(b, [(0.0, 2.15), (4.85, 8.15), (9.85, 10.0)])   # la final rămâne o coadă scurtă
+
+    def test_pauze_scurte_raman(self):
+        self.assertEqual(tt.bucati_pastrate(5.0, [(1.0, 1.2)], 0.3), [(0.0, 5.0)])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -108,6 +108,13 @@ jobs:
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          # Robotul foto (tools/regizor_poze.py): câte poze generează singur, gratuit (variabila de repo FABRICA_POZE_AI);
+          # cheile gratuite opționale îl fac mai rapid, fără ele merge FLUX prin Pollinations
+          FABRICA_POZE_AI: ${{ vars.FABRICA_POZE_AI }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          POLLINATIONS_TOKEN: ${{ secrets.POLLINATIONS_TOKEN }}
           TEMA: ${{ github.event.inputs.tema }}
           SCHIMBARI: ${{ github.event.inputs.schimbari }}
           ZI: ${{ needs.program.outputs.zi }}
@@ -181,6 +188,13 @@ jobs:
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          # Robotul foto (tools/regizor_poze.py): câte poze generează singur, gratuit (variabila de repo FABRICA_POZE_AI);
+          # cheile gratuite opționale îl fac mai rapid, fără ele merge FLUX prin Pollinations
+          FABRICA_POZE_AI: ${{ vars.FABRICA_POZE_AI }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          POLLINATIONS_TOKEN: ${{ secrets.POLLINATIONS_TOKEN }}
           TEMA: ${{ steps.cerere.outputs.tema }}
           SCHIMBARI: ${{ steps.cerere.outputs.schimbari }}
           ZI: ${{ needs.program.outputs.zi }}

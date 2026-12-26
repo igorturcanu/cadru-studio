@@ -7,7 +7,8 @@ Face TOT, de la temă la fișierul gata de urcat, și verifică rezultatul:
   2. Pozele: Unsplash (gratuit, cu numele fotografilor) sau, fără cheie Unsplash, generate cu Gemini.
   3. Controlul pozelor (Gemini vede fiecare poză): fără oameni, fără text, fără sărbători, clare.
   4. Muzica: piese noi de pian cu Lyria (Gemini); dacă Lyria nu merge, compozitorul propriu
-     (tools/compune_muzica.py, ~8 piese diferite de ~7 min). Controlul pieselor: durată, volum, fără tăceri.
+     (tools/compune_muzica.py, ~8 piese diferite de ~7 min). Controlul pieselor: durată, volum, fără tăceri,
+     plus agentul Urechea (tools/urechea.py): note rare, vârf, stereo.
   5. Montajul (tools/make_video.py): treceri lente, sunetul de natură sub pian, butoanele canalului.
   6. Controlul final: durata, volumul (LUFS) la început/mijloc/sfârșit, cadre negre, mărimea.
   7. Livrabile: video.mp4, previzualizare.mp4 (2 min), poze.jpg (toate pozele), miniatura.jpg,
@@ -204,6 +205,57 @@ def alege_tema(istoric):
     return (libere or teme)[0] if libere else random.choice(teme)
 
 
+# ----------------------------------------------------------------------------
+# Agenții (agenti/*.md): rolurile scrise în română, cu regulile lor.
+# Fabrica ia secțiunea „Reguli pentru fabrică” din fiecare; Igor le poate edita fără cod.
+# ----------------------------------------------------------------------------
+AGENTI = REPO / "agenti"
+
+
+def rol(nume):
+    """Titlul rolului și regulile lui pentru fabrică (gol dacă fișierul lipsește)."""
+    try:
+        text = (AGENTI / f"{nume}.md").read_text()
+    except OSError:
+        return ""
+    titlu = re.search(r"^# (.+)$", text, re.M)
+    reguli = re.search(r"^## Reguli pentru fabrică\s*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if not reguli:
+        return ""
+    return f"{titlu.group(1).strip() if titlu else nume}:\n{reguli.group(1).strip()}"
+
+
+def reguli_agenti(short=False):
+    roluri = ["muzica-relaxanta", "optimizare-youtube", "prompturi-imagini"] + (["editor-shorts"] if short else [])
+    bucati = [r for r in (rol(n) for n in roluri) if r]
+    return ("Echipa ta are aceste roluri; respectă regulile fiecăruia:\n\n" + "\n\n".join(bucati)) if bucati else ""
+
+
+def parerea_controlorului(client, texte, durata_ore=None, rezolutie=None):
+    """A doua părere (agenti/controlor.md) despre titlu, descriere și etichete. Nu oprește fabrica."""
+    reguli = rol("controlor")
+    if not client or not reguli:
+        return ["## Controlorul (a doua părere)", "", "Nu s-a cerut (test sau fără agenti/controlor.md).", ""]
+    fapte = []
+    if durata_ore is not None:
+        fapte.append(f"durata reală: {durata_ore:.2f} ore")
+    if rezolutie:
+        fapte.append(f"rezoluția reală: {rezolutie}")
+    prompt = (f"Ești {reguli}\n\nFapte măsurate de fabrică: {', '.join(fapte) or '-'}.\n\n"
+              f"Textele de verificat:\n{texte[:6000]}\n\n"
+              'Răspunde DOAR cu JSON: {"verdict": "GATA" sau "MAI E DE LUCRU", '
+              '"probleme": ["în română: ce, unde, cum se repară"], "bune": ["1-3 lucruri bune"]}')
+    try:
+        p = cere_json(client, prompt, incercari=2)
+    except Exception as e:
+        return ["## Controlorul (a doua părere)", "", f"Nu a răspuns ({str(e)[:200]}).", ""]
+    verdict = "GATA" if str(p.get("verdict", "")).strip().upper() == "GATA" else "MAI E DE LUCRU"
+    r = ["## Controlorul (a doua părere)", "", f"**Verdict:** {verdict}", ""]
+    r += [f"- ⚠️ {x}" for x in p.get("probleme", []) if str(x).strip()]
+    r += [f"- 👍 {x}" for x in p.get("bune", []) if str(x).strip()]
+    return r + ["", "_E doar o a doua părere, după agenti/controlor.md; nu oprește fabrica._", ""]
+
+
 def fa_planul(client, tema, schimbari, deja, program=None, short=False):
     din_program = ""
     if program:
@@ -224,6 +276,8 @@ Tema clipului (în română): {tema}
 {din_program}
 {('Schimbări cerute de Igor față de varianta trecută: ' + schimbari) if schimbari else ''}
 Clipuri deja făcute (nu repeta titlurile): {deja}
+
+{reguli_agenti(short)}
 
 Reguli: doar natură, culori vii, liniștit; poze CLARE și luminoase, cu aer limpede: FĂRĂ ceață, abur, pâclă, cer gri înnorat sau culori spălăcite (nu folosi cuvintele fog, mist, misty, haze în căutări); fără oameni, fără animale mari în prim-plan, fără text; scene cu ADÂNCIME (prim-plan, plan mijlociu, fundal), ca omul să simtă că e în mijlocul peisajului; în fiecare scenă ține mici viețuitoare naturale, vii și clare (albine pe flori, fluturi, păsări în depărtare, pești sau valuri pe apă, libelule) unde se potrivește; dacă tema e despre ceață sau burniță, poza rămâne totuși CLARĂ și LUMINOASĂ (ceața doar ca nori joși, văzuți de departe, nu peste prim-plan); FĂRĂ sărbători
 (Crăciun, Anul Nou, Halloween, Paște etc.); fără promisiuni medicale (nu „vindecă”, „tratează”); nimic inventat.
@@ -315,6 +369,26 @@ def poze_gemini(client, plan, dest, n, vertical=False):
     return poze
 
 
+def poze_robot(plan, dest, n, vertical=False, calitate="4k"):
+    """Robotul foto generează singur poze gratuite (FLUX) după cadrele Regizorului (tools/regizor_poze.py)."""
+    import regizor_poze
+    if n <= 0 or not plan.get("cadre"):
+        return []
+    marime = CALITATE[calitate]["vertical" if vertical else "size"]
+    w, h = (int(x) for x in marime.split("x"))
+    deja = sum(1 for f in Path(dest).glob("ai*/ai_*.jpg"))
+    cadre = plan["cadre"][deja % len(plan["cadre"]):] + plan["cadre"]
+    try:
+        bune, probleme = regizor_poze.genereaza_set(cadre[:n], Path(dest) / f"ai{deja}", w, h, log=log)
+    except Exception as e:
+        log(f"   Robotul foto nu a putut genera ({e})")
+        return []
+    for pr in probleme[:6]:
+        log("   robot foto:", pr)
+    return [{"fisier": p["fisier"], "credit": None, "id": f"ai-{p['generator']}-{p['fisier'].stem}",
+             "tip": "poza", "ai": True, "coduri": p["coduri"]} for p in bune]
+
+
 def claritate(f):
     """Măsoară poza (micșorată la 384 px): culoare, detaliu fin și ceață. Întoarce (ok, motiv)."""
     # Aceleași praguri sunt și în Cadru Studio (index.html, qcImage), la agenții de scenă și la Controlorul de calitate.
@@ -394,14 +468,28 @@ def volum_mediu(path):
     return float(m.group(1)) if m else -99.0
 
 
-def controleaza_piese(folder):
+def controleaza_piese(folder, ureche=True):
+    """Durată, volum, tăceri; apoi agentul Urechea (tools/urechea.py): note rare, tărie, vârf, stereo."""
     piese = []
     for f in sorted(folder.iterdir()):
         if f.suffix.lower() not in (".wav", ".mp3", ".m4a", ".flac", ".ogg"):
             continue
         d, vol, tac = durata(f), volum_mediu(f), tacere(f)
         ok = d >= 60 and vol > -45 and tac == 0
-        piese.append({"fisier": f.name, "durata": round(d), "volum_db": vol, "taceri": tac, "ok": ok})
+        p = {"fisier": f.name, "durata": round(d), "volum_db": vol, "taceri": tac, "ok": ok}
+        if ok and ureche:
+            try:
+                import urechea
+                # tăria și vârful se egalizează oricum după control; aici contează notele rare și stereo-ul ciudat
+                v = urechea.asculta(f, urechea.LIMITE_FABRICA)
+                p["urechea"] = v["probleme"]
+                if not v["ok"]:
+                    p["ok"] = False
+                    log(f"   Urechea respinge {f.name}: {'; '.join(v['probleme'])}")
+            except Exception as e:                      # Urechea nu poate asculta: nu blocăm fabrica
+                log(f"   Urechea indisponibilă pentru {f.name}: {str(e)[:150]}")
+        piese.append(p)
+        ok = p["ok"]
         if not ok:
             f.rename(f.with_suffix(f.suffix + ".respinsa"))
     return piese
@@ -409,7 +497,7 @@ def controleaza_piese(folder):
 
 # ----------------------------------------------------------------------------
 # Rezerva muzicală: când Lyria nu dă piese bune (credite epuizate, eroare, lipsă de model),
-# compunem piese din notele de pian din muzica/samples/pian (CC BY 3.0, vezi CREDITE.md).
+# compunem piese cu robotul muzician (tools/compune_muzica.py, instrumentele din muzica/samples, vezi CREDITE.md).
 # Piesele trec aceleași verificări ca cele de la Lyria.
 # ----------------------------------------------------------------------------
 MUZICA_SURSA = {"sursa": "lyria", "piese": []}   # "compozitor" sau "samples" când se folosește rezerva
@@ -466,13 +554,37 @@ def rezerva_muzicala(folder, n, secunde, bpm, tema=""):
     facute = 0
     try:
         import compune_muzica as cm
-        seeds = cm.plan_piese(f"{tema}|{datetime.now(timezone.utc):%Y-%m-%d}", n)
-        for i, seed in enumerate(seeds):
+        seeds = cm.plan_piese(f"{tema}|{datetime.now(timezone.utc):%Y-%m-%d}", n + 6)
+        rezerve = seeds[n:]                                   # seed-uri de schimb, dacă Urechea respinge o piesă
+        for i, seed in enumerate(seeds[:n]):
             dest = folder / f"rezerva_{i:02d}.wav"
-            info = cm.compune(dest, seed, secunde=secunde)
+            for incercare in range(3):
+                try:
+                    info = cm.compune(dest, seed, secunde=secunde)
+                except RuntimeError as e:                     # partitura n-a trecut propria verificare
+                    log(f"   compozitor: seed {seed} refăcut ({e})")
+                    info = None
+                if info:
+                    try:
+                        import urechea
+                        v = urechea.asculta(dest, urechea.LIMITE_FABRICA)
+                    except Exception as e:                # Urechea nu poate asculta: piesa rămâne, dar se notează
+                        log(f"   Urechea indisponibilă pentru {dest.name}: {str(e)[:150]}")
+                        v = {"ok": True, "probleme": []}
+                    if v["ok"]:
+                        break
+                    log(f"   Urechea: {dest.name} refăcută ({'; '.join(v['probleme'])})")
+                    info = None
+                if not rezerve:
+                    break
+                seed = rezerve.pop(0)
+            if not info:                                  # nicio variantă bună: nu lăsăm pe disc o piesă fără credite
+                dest.unlink(missing_ok=True)
+                continue
             MUZICA_SURSA["piese"].append({"fisier": dest.name, "tonalitate": info["tonalitate"],
                                           "instrumente": list(dict.fromkeys(info["instrumente"])),
-                                          "bpm": info["bpm"], "secunde": info["secunde"]})
+                                          "bpm": info["bpm"], "secunde": info["secunde"],
+                                          "fraze_sec": info.get("fraze_sec", [])})
             log(f"   compozitor: {dest.name} · {info['tonalitate']} · {', '.join(dict.fromkeys(info['instrumente']))}")
             facute += 1
         if facute:
@@ -494,11 +606,15 @@ def linie_muzica():
     if MUZICA_SURSA["sursa"] == "compozitor":
         instr = sorted({i for p in MUZICA_SURSA["piese"] for i in p["instrumente"]})
         nume = {"pian": "piano", "harpa": "harp", "chitara": "guitar", "vioara": "violin", "violoncel": "cello",
-                "contrabas": "double bass", "flaut": "flute", "corn": "French horn"}
+                "contrabas": "double bass", "flaut": "flute", "corn": "French horn", "corzi": "string ensemble"}
         lista = ", ".join(nume.get(i, i) for i in instr)
-        return ("🎵 Music: original compositions for Sounds and Dreamscapes (" + lista + "), arranged from "
-                "Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0) and tonejs-instruments samples "
-                "by Nicholaus Brosowsky (CC BY 3.0)")
+        surse = ["Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0, creativecommons.org/licenses/by/3.0, samples edited)"]
+        if set(instr) - {"pian", "chitara"}:
+            surse.append("VSCO 2 Community Edition by Versilian Studios (CC0, versilian-studios.com/vsco-community)")
+        if "chitara" in instr:
+            surse.append("tonejs-instruments guitar by Nicholaus Brosowsky (CC BY 3.0, samples edited)")
+        return ("🎵 Music: original compositions for Sounds and Dreamscapes (" + lista + "), played with samples from "
+                + ", ".join(surse))
     if MUZICA_SURSA["sursa"] == "samples":
         return "🎵 Music: piano notes from Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0), arranged for Sounds and Dreamscapes"
     return "🎵 Music: original piano created with Google Lyria (AI) for Sounds and Dreamscapes"
@@ -540,6 +656,35 @@ def fals(work, n, secunde_piesa):
     return poze
 
 
+def ordine_frumoasa(bune):
+    """Cea mai frumoasă poză prima, apoi în ordinea frumuseții (culori, claritate, lumină — tools/miniatura.py),
+    ca primele secunde să-l atragă pe cel care deschide clipul."""
+    sys.path.insert(0, str(AICI))
+    import miniatura as mn
+    note = []
+    for p in bune:
+        try:
+            note.append(mn.scor(mn.deschide(p["fisier"])))
+        except Exception as e:
+            log("   scor poză:", e)
+            note.append(-1e9)
+    ordine = sorted(range(len(bune)), key=lambda i: -note[i])
+    log("   ordinea pozelor (cea mai frumoasă prima):", [Path(bune[i]["fisier"]).name for i in ordine][:5], "…")
+    return [bune[i] for i in ordine]
+
+
+def miniatura(imagini, plan, durata, rezolutie, dest, vertical=False, rezerva=()):
+    """Miniatura YouTube: cea mai frumoasă poză din clip, culori vii, tema mare, durata și calitatea pe etichete
+    (tools/miniatura.py). Dacă nu merge, rămâne vechiul cadru simplu, ca livrarea să nu se oprească."""
+    tema = re.sub(r"\s+", " ", str(plan.get("tema_en") or plan.get("slug", "").replace("-", " "))).strip().title()
+    try:
+        run([sys.executable, AICI / "miniatura.py", "--poze", imagini, "--tema", tema, "--durata", durata,
+             "--calitate", "4K" if rezolutie == "4k" else "HD", "--out", dest] + (["--vertical"] if vertical else []))
+    except Exception as e:
+        log("miniatura nouă n-a mers, folosesc cadrul simplu:", e)
+        run(["ffmpeg", "-y", "-v", "error", *rezerva, "-frames:v", "1", "-q:v", "2", dest])
+
+
 def main_short(a, out, work, plan, raport, verifica, client, tema):
     """Shortul zilei: 58 s, 4K vertical (2160x3840; 1080x1920 cu --rezolutie 1080p), 6 poze verticale, o piesă de pian nouă, butoanele canalului la început."""
     n = max(4, min(a.poze, 7))
@@ -549,7 +694,10 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
         poze = fals(work, n, 75)
         bune, respinse = poze[:n], []
     else:
-        poze = poze_fotograf(plan, brute, n, vertical=True, calitate=a.rezolutie, clipuri=False)
+        poze = poze_robot(plan, brute, min(a.poze_ai, n), vertical=True, calitate=a.rezolutie) if a.poze_ai else []
+        poze += poze_fotograf(plan, brute, n - len(poze), vertical=True, calitate=a.rezolutie, clipuri=False)
+        if len(poze) < n and a.poze_ai:       # rezerva AI doar când Igor a pornit pozele AI (FABRICA_POZE_AI)
+            poze += poze_robot(plan, brute, n - len(poze) + 1, vertical=True, calitate=a.rezolutie)
         if len(poze) < n:
             log("Pozele verticale găsite nu ajung; generez cu Gemini.")
             poze += poze_gemini(client, plan, brute, n - len(poze), vertical=True)
@@ -562,6 +710,7 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     imagini = work / "imagini"
     shutil.rmtree(imagini, ignore_errors=True)
     imagini.mkdir()
+    bune = ordine_frumoasa(bune)
     for i, p in enumerate(bune):
         run(["ffmpeg", "-y", "-v", "error", "-i", p["fisier"], "-q:v", "2", imagini / f"img_{i:02d}.jpg"])
     raport["media"] = [{"id": p["id"], "amprenta": p.get("amprenta")} for p in bune if p.get("id")]
@@ -576,10 +725,10 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
             mv.MUSIC_MODEL = MODEL_BUN["lyria"]
         mv.MUSIC_BPM = plan["bpm"]
         mv.make_music(Namespace(music_dir=None, tracks=2, track_seconds=75))
-    piese = [p for p in controleaza_piese(work / "muzica") if p["ok"]]
+    piese = [p for p in controleaza_piese(work / "muzica", ureche=not a.test) if p["ok"]]
     if not piese and not a.test:
         if rezerva_muzicala(work / "muzica", 2, 75, plan["bpm"], tema=plan["tema_en"] + " short"):
-            piese = [p for p in controleaza_piese(work / "muzica") if p["ok"]]
+            piese = [p for p in controleaza_piese(work / "muzica", ureche=not a.test) if p["ok"]]
     verifica("Muzica", bool(piese), f"{len(piese)} piese bune (durată, volum, fără tăceri), sursa: {MUZICA_SURSA['sursa']}")
     if not piese:
         raport["eroare"] = "Lyria nu a dat nicio piesă bună pentru Short."
@@ -588,6 +737,16 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     piesa = work / "piesa.wav"
     run(["ffmpeg", "-y", "-v", "error", "-i", work / "muzica" / piese[0]["fisier"],
          "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000", "-ac", "2", piesa])
+    # de unde pornește muzica în Short: la începutul unei fraze, ca cele 58 s să se încheie pe un final de frază
+    # (idee din „music slice picker” al proiectului Luna); piesele Lyria n-au fraze cunoscute: de la 0
+    start_muzica = 0
+    info_piesa = next((m for m in MUZICA_SURSA["piese"] if m["fisier"] == piese[0]["fisier"] and m.get("fraze_sec")), None)
+    if info_piesa:
+        import compune_muzica as cm
+        _, capat = cm.bucata_pentru_clip(info_piesa, 58)
+        start_muzica = max(0.0, capat - 58)              # cele 58 s se încheie exact pe finalul frazei
+        if start_muzica + 58 > info_piesa["secunde"]:
+            start_muzica = 0
 
     # montajul: butoanele canalului în primele 10 s, cadrul cu logo la final
     cta = work / "cta.png"
@@ -596,7 +755,7 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     run([sys.executable, AICI / "make_overlay.py", *avatar, "--size", vert, "--out", cta])
     final = REPO / "media" / "short-final.jpg"           # poza de final a lui Igor, dacă o pune în repo
     video = out / "short.mp4"
-    run([sys.executable, AICI / "make_short.py", "--images", imagini, "--audio", piesa, "--audio-start", 0,
+    run([sys.executable, AICI / "make_short.py", "--images", imagini, "--audio", piesa, "--audio-start", start_muzica,
          *avatar, "--hook", "", "--end-text", "Subscribe for more calm music", "--size", vert,
          "--fps", 30, "--seconds", 58, "--zoom", 0.04, "--cta", cta, "--cta-start", 0.5, "--cta-seconds", 10,
          *(["--final", final] if final.exists() else []), "--work", work / "short", "--out", video])
@@ -613,8 +772,8 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     mar = video.stat().st_size
 
     # livrabile
-    run(["ffmpeg", "-y", "-v", "error", "-ss", 2, "-i", video, "-frames:v", "1", "-vf", "scale=720:1280", "-q:v", "2",
-         out / "miniatura.jpg"])
+    miniatura(imagini, plan, "58 SEC", a.rezolutie, out / "miniatura.jpg", vertical=True,
+              rezerva=["-ss", 2, "-i", video, "-frames:v", "1", "-vf", "scale=720:1280"])
     lst = sorted(imagini.iterdir())
     ins = []
     for f in lst:
@@ -631,8 +790,11 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
              " ".join((plan.get("hashtaguri", [])[:3]) + ["#shorts"])]
     if plan.get("descriere_ro"):
         descr += ["", "🇷🇴 RO: " + plan["descriere_ro"].strip()]
-    descr += ["", ("📷 Photos: Unsplash — " + "; ".join(credite)) if credite else "🖼️ Images: created with AI for Sounds and Dreamscapes",
-              linie_muzica()]
+    nr_ai = sum(1 for p in bune if p.get("ai"))
+    descr += ["", ("📷 Photos: Unsplash — " + "; ".join(credite)) if credite else "🖼️ Images: created with AI for Sounds and Dreamscapes"]
+    if credite and nr_ai:
+        descr += [f"🖼️ {nr_ai} of the images were created with AI (FLUX) for Sounds and Dreamscapes."]
+    descr += [linie_muzica()]
     etichete = list(dict.fromkeys([e.strip() for e in plan.get("etichete", []) if e.strip()] + [CANAL, "shorts"]))[:30]
     titlu = plan["titlu"] if "#shorts" in plan["titlu"].lower() else (plan["titlu"][:90] + " #shorts")
     texte = (f"TITLU:\n{titlu}\n\n" + (f"TITLUL ÎN ROMÂNĂ (doar pentru tine):\n{plan['titlu_ro']}\n\n" if plan.get("titlu_ro") else "") +
@@ -649,6 +811,7 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
          + (" Ultima poză: poza ta de final (media/short-final.jpg)." if final.exists() else ""), ""]
     if respinse:
         r += ["Respinse la control:", ""] + [f"- {Path(p['fisier']).name}: {p.get('motiv', '')}" for p in respinse] + [""]
+    r += parerea_controlorului(client, texte, rezolutie="x".join(wh[:2]))
     (out / "raport.md").write_text("\n".join(r) + "\n")
     raport["ok"] = all(v["ok"] for v in raport["verificari"])
     raport.update({"titlu": titlu, "slug": plan.get("slug", "short"), "durata": round(d), "marime": mar,
@@ -672,10 +835,18 @@ def main():
                     help="4k = 3840x2160 la 8M (regula lui Igor); 1080p = 1920x1080 la 5M")
     ap.add_argument("--maxrate", default="", help="gol = după rezoluție (8M la 4K, 5M la 1080p)")
     ap.add_argument("--stil", default="", help="stil de culoare al agentului Colorist (tools/coloreaza.py --lista)")
+    ap.add_argument("--poze-ai", dest="poze_ai", type=int, default=int(os.environ.get("FABRICA_POZE_AI", "0").strip() or 0)
+                    if os.environ.get("FABRICA_POZE_AI", "0").strip().isdigit() else 0,
+                    help="câte poze generează singur robotul foto (gratuit, FLUX) în fiecare clip; restul sunt reale")
+    ap.add_argument("--lumina", default="", help="efecte de lumină ale Iluminatorului pe poze: auto, o rețetă "
+                    "sau efecte cu virgulă (tools/lumini.py --lista)")
     ap.add_argument("--test", action="store_true", help="fără chei și fără internet")
     ap.add_argument("--format", choices=["lung", "short"], default="lung", help="lung = 3 ore 16:9; short = 58 s 9:16")
     ap.add_argument("--zi", default="", help="ziua din programul pe 60 de zile (AAAA-LL-ZZ); gol = azi")
     a = ap.parse_args()
+    if a.lumina:   # o greșeală de scriere se vede acum, nu după descărcarea pozelor
+        import lumini
+        lumini.verifica_pentru_fabrica(a.lumina)
     a.calitate = CALITATE[a.rezolutie]
     a.maxrate = a.maxrate or a.calitate["maxrate"]
     if float(a.maxrate.rstrip("Mm")) < float(a.calitate["maxrate"].rstrip("M")):
@@ -720,6 +891,12 @@ def main():
     else:
         client = gemini()
         plan = fa_planul(client, tema, a.schimbari, "; ".join(deja[-30:]), program=rand, short=a.format == "short")
+        # Regizorul de cadre: fiecare poză alt unghi, obiectiv, lumină și compoziție (codurile din tools/coduri_prompt.py)
+        import regizor_poze
+        nr_cadre = max(a.poze, 8) + 4
+        plan["cadre"] = regizor_poze.plan_cadre(plan["tema_en"], nr_cadre, zi, a.format == "short",
+                                                descrieri=plan.get("prompturi_poze") or None)
+        plan["prompturi_poze"] = [c["prompt"] for c in plan["cadre"]]
     plan["titlu"] = re.sub(r"\s*\b4K\b", "", plan["titlu"]).strip() if a.rezolutie != "4k" else plan["titlu"]
     if a.rezolutie == "4k" and a.format == "lung" and "4K" not in plan["titlu"] and len(plan["titlu"]) <= 96:
         plan["titlu"] += " 4K"
@@ -736,9 +913,13 @@ def main():
         poze = fals(work, a.poze, a.secunde_piesa)
         bune, respinse = poze[: a.poze], []
     else:
-        poze = poze_fotograf(plan, brute, a.poze, calitate=a.rezolutie)
+        poze = poze_robot(plan, brute, a.poze_ai, calitate=a.rezolutie) if a.poze_ai else []
+        poze += poze_fotograf(plan, brute, a.poze - len(poze), calitate=a.rezolutie)
+        if len(poze) < a.poze and a.poze_ai:  # rezerva AI doar când Igor a pornit pozele AI (FABRICA_POZE_AI)
+            log("Pozele și clipurile găsite nu ajung; robotul foto generează restul (gratuit).")
+            poze += poze_robot(plan, brute, a.poze - len(poze) + 2, calitate=a.rezolutie)
         if len(poze) < a.poze:
-            log("Pozele și clipurile găsite nu ajung; generez cu Gemini.")
+            log("Tot nu ajung; încerc și Gemini.")
             poze += poze_gemini(client, plan, brute, a.poze - len(poze))
         bune, respinse = controleaza_poze(client, poze, plan["tema_en"], a.poze)
     verifica("Pozele", len(bune) >= max(min(12, a.poze), int(a.poze * 0.7)),
@@ -750,7 +931,7 @@ def main():
     imagini = work / "imagini"
     shutil.rmtree(imagini, ignore_errors=True)
     imagini.mkdir()
-    random.Random(len(bune)).shuffle(bune)        # clipurile și pozele amestecate în ciclu
+    bune = ordine_frumoasa(bune)
     for i, p in enumerate(bune):
         tinta = imagini / f"img_{i:02d}{p['fisier'].suffix.lower()}"
         if a.stil:   # agentul Colorist: aceleași poze, alte culori
@@ -758,6 +939,15 @@ def main():
             coloreaza.coloreaza(p["fisier"], tinta, a.stil)
         else:
             shutil.copy(p["fisier"], tinta)
+        if a.lumina and p.get("tip") != "clip":   # agentul Iluminator: raze, stea, auriu… doar pe poze
+            import lumini
+            try:
+                pasi = lumini.aplica_fisier(tinta, tinta, a.lumina)
+            except Exception as e:   # o poză ciudată nu oprește toată fabrica; rămâne fără efecte
+                log(f"   Iluminator: {tinta.name} rămâne fără efecte ({e})")
+                pasi = []
+            if pasi:
+                raport.setdefault("lumini", []).append({"poza": tinta.name, "efecte": pasi})
     if a.stil:
         raport["stil"] = a.stil
     nr_clipuri = sum(1 for p in bune if p.get("tip") == "clip")
@@ -776,7 +966,7 @@ def main():
             log("   muzica cu", mv.MUSIC_MODEL)
         mv.MUSIC_BPM = plan["bpm"]
         mv.make_music(Namespace(music_dir=None, tracks=a.piese, track_seconds=a.secunde_piesa))
-    piese = controleaza_piese(work / "muzica")
+    piese = controleaza_piese(work / "muzica", ureche=not a.test)
     bune_p = [p for p in piese if p["ok"]]
     for p in bune_p:                     # aceeași tărie la toate piesele (-18 LUFS), ca să nu sară volumul
         f = work / "muzica" / p["fisier"]
@@ -787,10 +977,10 @@ def main():
         p["fisier"] = f.with_suffix(".wav").name
     if len(bune_p) < 2 and not a.test:
         if rezerva_muzicala(work / "muzica", max(8, a.piese), max(400, a.secunde_piesa), plan["bpm"], tema=plan["tema_en"]):
-            piese = controleaza_piese(work / "muzica")
+            piese = controleaza_piese(work / "muzica", ureche=not a.test)
             bune_p = [p for p in piese if p["ok"]]
     verifica("Muzica", len(bune_p) >= min(3, a.piese),
-             f"{len(bune_p)} piese bune din {len(piese)} (durată, volum, fără tăceri), sursa: {MUZICA_SURSA['sursa']}")
+             f"{len(bune_p)} piese bune din {len(piese)} (durată, volum, fără tăceri, Urechea), sursa: {MUZICA_SURSA['sursa']}")
     if MUZICA_SURSA["piese"]:                # doar piesele care au trecut controlul
         MUZICA_SURSA["piese"] = [m for m in MUZICA_SURSA["piese"] if m["fisier"] in {p["fisier"] for p in bune_p}]
         raport["muzica"] = MUZICA_SURSA["piese"]
@@ -860,23 +1050,29 @@ def main():
     run(["ffmpeg", "-y", "-v", "error", *ins, "-filter_complex",
          flt + ";" + "".join(f"[s{i}]" for i in range(len(lst))) + f"xstack=inputs={len(lst)}:layout={lay}:fill=black[o]",
          "-map", "[o]", "-frames:v", "1", "-q:v", "3", out / "poze.jpg"])
-    run(["ffmpeg", "-y", "-v", "error", "-i", first, "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720",
-         "-q:v", "2", out / "miniatura.jpg"])
+    ore = f"{a.hours:g} HOUR" + ("" if a.hours == 1 else "S") if a.hours >= 1 else f"{round(a.hours * 60)} MIN"
+    miniatura(imagini, plan, ore, a.rezolutie, out / "miniatura.jpg",
+              rezerva=["-i", first, "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720"])
 
     credite = [p["credit"] for p in bune if p.get("credit")]
     sunete = {"water": "the soft sound of water", "rain": "gentle rain", "wind": "a light breeze"}
     descr = [plan["descriere_inceput"].strip(), "",
              f"🌿 What you see: {plan['tema_en']} in {len(bune) - nr_clipuri} calm photographs"
              + (f" and {nr_clipuri} real nature video clips" if nr_clipuri else "") + ", with slow, gentle transitions."
-             + (f" Colours are an artistic \"{a.stil}\" grade made in editing, not a special camera." if a.stil else ""),
+             + (f" Colours are an artistic \"{a.stil}\" grade made in editing, not a special camera." if a.stil else "")
+             + (" Soft light effects (sun rays, sun glow, warm light) were added digitally in editing." if raport.get("lumini") else ""),
              "🎹 What you hear: slow, gentle original piano (" + str(len(bune_p)) + " pieces)" +
              (f" with {sunete[plan['sunet']]} softly in the background." if plan["sunet"] else "."), "",
              "Good for:"] + [f"• {x}" for x in plan.get("pentru_ce", [])] + [""]
     if credite:
         surse_txt = ", ".join(sorted({c.split(" / ")[1].split(" (")[0] for c in credite if " / " in c})) or "Unsplash"
         descr += [f"📷 Photos{' and video clips' if nr_clipuri else ''}: {surse_txt} ({len(credite)} credits below)"]
+        nr_ai = sum(1 for p in bune if p.get("ai"))
+        if nr_ai:
+            descr += [f"🖼️ {nr_ai} of the images were created with AI (FLUX) for Sounds and Dreamscapes."]
     else:
-        descr += ["🖼️ Images: created with AI (Google Gemini) for Sounds and Dreamscapes"]
+        gen = "FLUX" if any(p.get("ai") for p in bune) else "Google Gemini"
+        descr += [f"🖼️ Images: created with AI ({gen}) for Sounds and Dreamscapes"]
     descr += [linie_muzica(), "", CTA, "",
               " ".join(plan.get("hashtaguri", [])[:3])]
     if plan.get("descriere_ro"):
@@ -911,7 +1107,8 @@ def main():
     if respinse:
         r += ["Respinse la control:", ""] + [f"- {Path(p['fisier']).name}: {p.get('motiv', '')}" for p in respinse] + [""]
     if credite:
-        r += ["Fotografi:", ""] + [f"- {c}" for c in credite]
+        r += ["Fotografi:", ""] + [f"- {c}" for c in credite] + [""]
+    r += parerea_controlorului(client, texte, durata_ore=d / 3600, rezolutie="x".join(wh[:2]))
     (out / "raport.md").write_text("\n".join(r) + "\n")
 
     raport["ok"] = all(v["ok"] for v in raport["verificari"])

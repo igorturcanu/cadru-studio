@@ -1,0 +1,53 @@
+# Robotul de linkuri: verifică în fiecare zi (și după fiecare rulare a Fabricii) dacă linkurile clipurilor
+# din ultimele 21 de zile se deschid: previzualizare, descărcare (GitHub sau gofile), miniatură, texte.
+# Dacă unul nu merge, deschide (sau completează) issue-ul „🔗 Linkuri care nu se deschid” — GitHub îl anunță pe Igor.
+name: Verifică linkurile
+
+on:
+  schedule:
+    - cron: "40 11 * * *"
+  workflow_run:
+    workflows: ["Fabrica"]
+    types: [completed]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "tools/verifica_linkuri.py"
+      - ".github/workflows/verifica-linkuri.yml"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  verifica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+      - name: Verifică fiecare link
+        id: v
+        env:
+          EXTRA: ""
+        run: |
+          python3 tools/verifica_linkuri.py --zile 21 --raport raport-linkuri.md $EXTRA && echo "rele=0" >> "$GITHUB_OUTPUT" || echo "rele=1" >> "$GITHUB_OUTPUT"
+          cat raport-linkuri.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Anunță-l pe Igor
+        if: steps.v.outputs.rele == '1' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLU="🔗 Linkuri care nu se deschid"
+          { echo "Robotul a găsit linkuri de clipuri care nu se deschid. Claude le poate repara (sau fabrica poate reface clipul)."; echo; cat raport-linkuri.md; } > corp.md
+          NR=$(gh api "repos/${{ github.repository }}/issues?state=open&per_page=100" --jq ".[] | select(.title == \"$TITLU\") | .number" | head -1)
+          if [ -n "$NR" ]; then
+            gh api repos/${{ github.repository }}/issues/$NR/comments -F body=@corp.md
+          else
+            gh api repos/${{ github.repository }}/issues -f title="$TITLU" -F body=@corp.md
+          fi
+      - name: Rezultatul
+        # pe un PR doar arătăm raportul (linkurile moarte nu țin de codul din PR); zilnic, roșu = ceva de reparat
+        if: steps.v.outputs.rele == '1' && github.event_name != 'pull_request'
+        run: exit 1
