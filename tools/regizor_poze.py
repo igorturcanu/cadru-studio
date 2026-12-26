@@ -153,9 +153,11 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
         alte = [x for x in miscari if not fantezie or x != fantezie[2]]
         m = fantezie[2] if fantezie and i % 2 == 0 else alte[i % len(alte)]   # lumile fantastice: lent, înainte
         video, _ = cp.construieste(f"{text} {lum} {m} /seamlessloop", video=True)
-        if fantezie:                           # lumile fantastice: culori vii de vis, nu „realiste”
-            prompt = prompt.replace("natural realistic colors", "vivid saturated dreamlike colors")
-            video = video.replace(", photorealistic", ", " + cp.CODURI[stil][1] + ", cinematic fantasy")
+        if fantezie:                           # lumile fantastice: stilul întâi (generatorul ascultă mai mult de început),
+            stil_text = cp.CODURI[stil][1]     # culori vii și luminoase de vis, nu „realiste” și întunecate
+            prompt = (f"{stil_text}, bright luminous glowing scene, " + prompt.replace(", " + stil_text, "")
+                      .replace("natural realistic colors", "vivid saturated dreamlike colors"))
+            video = f"{stil_text}, " + video.replace(", photorealistic", ", cinematic fantasy")
         prompt += ", " + ("9:16 vertical composition, subject in the upper third" if vertical else "16:9 landscape")
         cautare = " ".join(dict.fromkeys(w for w in [CAUTARE.get(u, ""), CAUTARE.get(lum, "")] if w))
         nucleu = re.split(r"\s+(?:with|surrounded|full of)\s+|,", fara_ceata(tema) or "landscape", maxsplit=1)[0]
@@ -301,7 +303,7 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
     gw, gh = (1920, 1080) if w >= h else (1080, 1920)
     for c in cadre:
         if time.monotonic() - start > buget:
-            probleme.append(f"timpul de {buget} s s-a terminat; restul cadrelor nu s-au generat")
+            probleme.append(f"timpul de {buget:.0f} s s-a terminat; restul cadrelor nu s-au generat")
             break
         gen = [g for g in gen if erori_la_rand.get(g[0], 0) < 3]
         if not gen:
@@ -483,6 +485,7 @@ def test():
     fz = plan_cadre("mountain lake", 3, "x", stil="/cosmicnight")    # lume fantastică: noapte, culori vii, sunet + muzică
     assert all(c["coduri"][2] in LUMINI_NOAPTE and c["sunet"] == "lac" and c["muzica"] == "terapeutic" for c in fz), fz
     assert "vivid saturated" in fz[0]["prompt"] and "natural realistic" not in fz[0]["prompt"]
+    assert fz[0]["prompt"].startswith(cp.CODURI["/cosmicnight"][1]) and fz[0]["prompt"].count("sapphire") == 1
     assert fz[0]["miscare"] == "/dollyin" and "sapphire" in fz[0]["video"]
     st = plan_cadre(t, 2, "x", stil="/papercraft")
     assert "paper-cut" in st[0]["prompt"] and "paper-cut" not in a[0]["prompt"]
@@ -596,7 +599,18 @@ def main():
     if a.vertical:
         w, h = h, w
     print(f"Tema: {tema} · {len(cadre)} cadre · generatoare: {[g[0] for g in generatoare(a.generator)] or 'niciunul'}")
+    t0 = time.monotonic()
     bune, probleme = genereaza_set(cadre, a.dir, w, h, a.generator)
+    rest = 1500 - (time.monotonic() - t0)              # tot jobul încape în cele 45 de minute de pe GitHub
+    oprit = any(p.startswith(("niciun generator", "toate generatoarele")) for p in probleme)
+    if len(bune) < len(cadre) and a.stil in cp.LUMI_FANTASTICE and rest > 120 and not oprit:
+        # o lume fantastică nu se poate înlocui cu o poză reală: mai încerc o dată cadrele lipsă, cu altă sămânță
+        facute = {p["cadru"] for p in bune}
+        lipsa = [{**c, "samanta": c["samanta"] + 7} for c in cadre if c["nr"] not in facute]
+        print(f"Generatorul a dat {len(bune)} din {len(cadre)}; mai încerc {len(lipsa)} cadre în {rest:.0f} s "
+              f"(fără poze reale la stilul {a.stil}).")
+        b2, p2 = genereaza_set(lipsa, a.dir, w, h, a.generator, buget=rest)
+        bune, probleme = sorted(bune + b2, key=lambda p: p["cadru"]), probleme + p2
     if a.iluminator:
         import lumini
         dupa_nr = {c["nr"]: c for c in cadre}
@@ -608,7 +622,9 @@ def main():
                     p["efect"] = ef
                 except Exception as e:
                     probleme.append(f"Iluminator pe {Path(p['fisier']).name}: {e}")
-    if len(bune) < len(cadre) and not a.fara_rezerva:
+    if len(bune) < len(cadre) and a.stil in cp.LUMI_FANTASTICE:
+        probleme.append(f"stilul {a.stil}: {len(cadre) - len(bune)} cadre fără poză (nu punem poze reale în locul unei lumi fantastice)")
+    elif len(bune) < len(cadre) and not a.fara_rezerva:
         print(f"Generatorul a dat {len(bune)} din {len(cadre)}; completez cu poze reale + Iluminator.")
         try:
             bune += rezerva_reale(cadre[len(bune):], a.dir, len(cadre) - len(bune), a.calitate, a.vertical)

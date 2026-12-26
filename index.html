@@ -3642,11 +3642,11 @@ function rfCadre(tema, n, vertical, samanta, stil){
     const u = ung[i % ung.length], o = D.unghiuri[u][Math.floor(i / ung.length) % D.unghiuri[u].length], l = lum[i % lum.length], c = comp[i % comp.length];
     const coduri = [u, o, l, c], detaliu = u === '/birdseye' ? '' : det[i % det.length];
     const calitate = fz ? D.calitate.replace('natural realistic colors', 'vivid saturated dreamlike colors') : D.calitate;
-    const prompt = [tema + (detaliu ? ', ' + detaliu : ''), ...coduri.map(k => T[k]), ...(stil && T[stil] ? [T[stil]] : []), calitate, vertical ? '9:16 vertical composition, subject in the upper third' : '16:9 landscape'].join(', ');
+    const prompt = [...(fz ? [T[stil], 'bright luminous glowing scene'] : []), tema + (detaliu ? ', ' + detaliu : ''), ...coduri.map(k => T[k]), ...(!fz && stil && T[stil] ? [T[stil]] : []), calitate, vertical ? '9:16 vertical composition, subject in the upper third' : '16:9 landscape'].join(', ');
     const alte = fz ? mis.filter(x => x !== fz.miscare) : mis;
     const m = fz && i % 2 === 0 ? fz.miscare : (alte.length ? alte[i % alte.length] : '');
-    const calVideo = fz ? D.calitate_video.replace(', photorealistic', ', ' + T[stil] + ', cinematic fantasy') : D.calitate_video;
-    const video = m ? [tema + (detaliu ? ', ' + detaliu : ''), T[l], T[m], T['/seamlessloop'], calVideo].filter(Boolean).join(', ') : '';
+    const calVideo = fz ? D.calitate_video.replace(', photorealistic', ', cinematic fantasy') : D.calitate_video;
+    const video = m ? [...(fz ? [T[stil]] : []), tema + (detaliu ? ', ' + detaliu : ''), T[l], T[m], T['/seamlessloop'], calVideo].filter(Boolean).join(', ') : '';
     return {nr: i + 1, coduri, prompt, video, miscare: m, ro: coduri.map(k => D.ro[k]).join(' · '), samanta: Math.floor(rnd() * 2147483647),
             ...(fz ? {sunet: fz.sunet, muzica: fz.muzica} : {})};
   });
