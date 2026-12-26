@@ -86,7 +86,7 @@ Fila **Voce** (și separat la `/voce/`) este un studio audio original, cu instru
 Fila **Muzică** (și separat la `/muzica/`, instalabilă pe telefon ca aplicație) compune muzică direct în browser, fără cont:
 
 - 119 stiluri și 62 de instrumente pe 6 piste (acum și chitările, harpa, clavecinul, koto, sitar, țambal, care lipseau din liste), plus 9 seturi de tobe; tempo, tonalitate, 15 scări, energie, volum pe pistă, reverb, fade.
-- **8 instrumente reale înregistrate** (★): pian de concert, chitară, harpă, vioară, violoncel, contrabas, flaut, corn. Sample-urile sunt în `muzica/samples/` (CC BY 3.0, vezi `CREDITE.md`).
+- **8 instrumente reale înregistrate** (★): pian de concert (Salamander, stereo), chitară, harpă, vioară, violoncel, contrabas, flaut, corn (VSCO 2, CC0). Sample-urile sunt în `muzica/samples/` (vezi `CREDITE.md`).
 - 17 sunete de natură și frecvențe 174–963 Hz plus binaurale.
 - **Mastering automat** la −14 LUFS (standardul YouTube) sau −18 LUFS pentru somn.
 - **Buclă perfectă** (se reia fără cusătură) și buclă repetată până la **10 ore**.
@@ -184,7 +184,17 @@ Regizorul de cadre face singur un set de poze pe o temă (sau pe tema unei zile 
 
 **Echipa de roluri (`agenti/`):** șase roluri scrise în română (Regizorul muzicii relaxante, Specialistul YouTube, Editorul de Shorts, Inginerul de prompturi pentru poze, Povestitorul vizual, Controlorul), adaptate după [Agency Agents](https://github.com/msitarzewski/agency-agents) (MIT). Fabrica pune secțiunea „Reguli pentru fabrică” din fiecare în cererea pentru plan, iar la final Controlorul citește titlul, descrierea și etichetele și scrie un verdict (GATA / MAI E DE LUCRU) în `raport.md`. E doar o a doua părere: nu oprește fabrica. Regulile se schimbă editând fișierele, fără cod. Kitty are aceeași echipă în skill-ul `kitty-echipa-agenti`.
 
-**Compozitorul fabricii (`tools/compune_muzica.py`, gratuit):** când Lyria nu merge, fabrica compune singură ~8 piese de ~6,5 minute (aproape o oră de muzică unică pe clip, în loc de un ciclu de 12 minute repetat). Fiecare piesă are altă tonalitate, alt mod (major, minor, doric, lidian, mixolidian), alt tempo și alte instrumente reale (pian, harpă, chitară, vioară, violoncel, contrabas, flaut, corn din `muzica/samples/`), cu formă intro–A–B–A–C–A–final, motiv care revine, bas, pad și reverb. Seed-urile vin din temă + data zilei, deci fiecare clip are muzică nouă; piesele vecine nu repetă tonalitatea sau instrumentele. Raportul arată tonalitatea și instrumentele fiecărei piese, iar descrierea YouTube creditează sample-urile (CC BY 3.0). Încercare: `python3 tools/compune_muzica.py --plan "Misty Lake" --n 4 --secunde 120 --dir /tmp/m`.
+**Robotul muzician (`tools/compune_muzica.py`, gratuit):** când Lyria nu merge, fabrica compune singură ~8 piese de ~6,5 minute, fiecare în altă tonalitate, alt mod, alt tempo și cu alte instrumente reale (pian de concert Salamander în 3 straturi de forță, harpă, vioară, violoncel, contrabas, flaut, corn și corzi din VSCO 2, vezi `muzica/samples/CREDITE.md`). Cântă legat și natural: acompaniament curgător în optimi cu pedală (notele sună până la schimbarea acordului), melodie în fraze „întrebare–răspuns” cu un vârf la mijloc, temă care se ține minte și revine cu variații, acorduri legate, dinamică pe frază și ritenuto la final. Își verifică singur partitura: nicio pauză între note mai lungă de 1,2 s. Regulile (tempo, pauza maximă, tărie, sală, moduri, palete nedorite) se schimbă fără cod în `muzica/robot-muzician.json`. Masteringul e în două treceri (−18 LUFS, vârf −1,5 dB). Seed-urile vin din temă + data zilei, deci fiecare clip are muzică nouă. Încercare: `python3 tools/compune_muzica.py --plan "Misty Lake" --n 4 --secunde 120 --dir /tmp/m`. Teste: `python3 tools/test_robot_muzician.py`.
+
+**Urechea (`tools/urechea.py`):** agentul care ascultă fiecare piesă (de la compozitor, Lyria sau ACE-Step) și o respinge dacă are note rare (pauză de peste 1,6 s între note noi sau sub 1,8 note noi pe secundă), liniște, vârfuri, stereo ciudat sau e prea scurtă. Fabrica reface singură piesa respinsă cu alt seed (de 3 ori). `python3 tools/urechea.py piesa.wav`.
+
+**Instrumentele:** `tools/construieste_samples.py` refă notele din `muzica/samples/` din bibliotecile originale gratuite (Salamander de pe GitHub sfzinstruments, VSCO 2 CE de pe GitHub sgossner) și verifică înălțimea fiecărei note prin măsurare.
+
+**Unelte cu idei din Luna** (proiectul [Luna](https://github.com/miqdadbadjuber/luna), AGPL-3.0: am luat doar ideile, codul e scris de noi; descărcarea de pe YouTube/TikTok nu se preia):
+- `tools/taie_taceri.py voce.wav curata.wav`: scurtează pauzele lungi din voce (audio sau video), lăsând respirații de 0,3 s.
+- `tools/cel_mai_bun_moment.py clip.mp4 --short short.mp4`: găsește local, fără chei API, cele mai frumoase 58 s dintr-un clip lung (claritate, culori, lumină, mișcare blândă) și le taie ca Short vertical.
+- `tools/trei_formate.py clip.mp4`: același clip în 16:9, 9:16 și 1:1, cu fundal estompat în loc de tăiere.
+- Shortul fabricii pornește muzica de la începutul unei fraze, ca să se termine pe un final de frază (`bucata_pentru_clip`).
 
 - **Când:** luni, miercuri și vineri dimineața; la cerere din Actions; sau când proprietarul deschide un issue „Clip nou: …” ori „Refă: …” (butoanele din panou).
 - **Secrete (Settings → Secrets → Actions):** `GEMINI_API_KEY` (obligatoriu), `UNSPLASH_ACCESS_KEY`, `PEXELS_API_KEY` (poze 4K și clipuri video, gratuit), `PIXABAY_API_KEY` (opțional).

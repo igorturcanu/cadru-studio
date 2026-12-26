@@ -1,0 +1,21 @@
+# Testele robotului muzician și ale Urechii: rulează la fiecare pull request care le schimbă.
+name: Teste robot muzician
+on:
+  pull_request:
+    paths: ['tools/compune_muzica.py', 'tools/urechea.py', 'tools/taie_taceri.py', 'tools/test_robot_muzician.py',
+            'muzica/samples/**', 'muzica/robot-muzician.json', '.github/workflows/teste-muzica.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install numpy
+      - run: python3 tools/test_robot_muzician.py
