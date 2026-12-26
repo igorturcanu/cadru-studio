@@ -2,7 +2,7 @@
 name: Teste robot muzician
 on:
   pull_request:
-    paths: ['tools/compune_muzica.py', 'tools/urechea.py', 'tools/taie_taceri.py', 'tools/test_robot_muzician.py',
+    paths: ['tools/compune_muzica.py', 'tools/urechea.py', 'tools/taie_taceri.py', 'tools/test_robot_muzician.py', 'tools/fabrica.py', 'tools/construieste_samples.py',
             'muzica/samples/**', 'muzica/robot-muzician.json', '.github/workflows/teste-muzica.yml']
   workflow_dispatch:
 permissions:

@@ -1,6 +1,6 @@
 # Instrumentele robotului muzician
 
-Toate notele sunt înregistrări reale, gratuite și permise în clipuri comerciale (YouTube). Se refac oricând cu `tools/construieste_samples.py`, care descarcă bibliotecile originale de pe GitHub și verifică înălțimea fiecărei note.
+Toate notele sunt înregistrări reale (în afară de `pad_cald`, sintetizat de noi), gratuite și permise în clipuri comerciale (YouTube). Se refac oricând cu `tools/construieste_samples.py`, care descarcă bibliotecile originale de pe GitHub și verifică înălțimea fiecărei note.
 
 | Dosar | Instrument | Sursa | Licența |
 |---|---|---|---|
@@ -12,6 +12,12 @@ Toate notele sunt înregistrări reale, gratuite și permise în clipuri comerci
 | `flaut/` | flaut, susținut cu vibrato | VSCO 2 CE | CC0 |
 | `corn/` | corn francez, susținut | VSCO 2 CE | CC0 |
 | `corzi/` | secție de viori, susținut (pad de orchestră) | VSCO 2 CE | CC0 |
+| `pian_pasla/` | pian vertical „Upright Nr1”, cântat pp, cu sunetul înalt îndulcit („felt piano”) | VSCO 2 CE | CC0 |
+| `viola/` | secție de viole, susținut cu vibrato | VSCO 2 CE | CC0 |
+| `clarinet/` | clarinet, note lungi | VSCO 2 CE | CC0 |
+| `marimba/` | marimbă, cu sunetul înalt îndulcit | VSCO 2 CE | CC0 |
+| `clopotei/` | glockenspiel, îndulcit | VSCO 2 CE | CC0 |
+| `pad_cald/` | fundal cald sintetizat de `tools/construieste_samples.py --pad` | propriu (fără sursă externă) | — |
 | `chitara/` | chitară | tonejs-instruments, de Nicholaus Brosowsky | CC BY 3.0 |
 
 Versilian Studios roagă să fie menționați (Versilian Studios / Sam Gossner, https://versilian-studios.com/vsco-community/) și să nu fie vândute sample-urile ca atare. Descrierea YouTube făcută de fabrică pune automat aceste mențiuni.

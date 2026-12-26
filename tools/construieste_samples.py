@@ -18,12 +18,21 @@ Ce iese, în muzica/samples/<instrument>/<nota MIDI>.mp3 (stereo, 48 kHz, 128 kb
   flaut/       VSCO, flaut, susținut cu vibrato
   corn/        VSCO, corn francez, susținut
   corzi/       VSCO, secție de viori, susținut (pad cald de orchestră)
+  pentru modul „Somn” (muzică foarte lină):
+  pian_pasla/  VSCO, pianul vertical „Upright Nr1” cântat foarte încet (pp), cu sunetul înalt îndulcit:
+               culoare de „felt piano” (pian cu pâslă), caldă și fără atac tăios
+  viola/       VSCO, secție de viole, susținut cu vibrato (mai caldă decât vioara)
+  clarinet/    VSCO, clarinet, note lungi, cântat încet
+  marimba/     VSCO, marimbă, cu sunetul înalt îndulcit (lovituri moi de lemn)
+  clopotei/    VSCO, glockenspiel îndulcit (sclipiri rare, ca o cutie muzicală)
+  pad_cald/    sintetizat aici (nu din arhivă): un fundal cald și moale, ca o pătură de sunet
   chitara/     rămâne cea din tonejs-instruments (VSCO nu are chitară)
 
 Înălțimea fiecărei note e verificată prin măsurare (nu doar din nume): dacă o bibliotecă numerotează
 octavele altfel, nota e mutată la octava corectă.
 
-  python3 tools/construieste_samples.py --salamander sal.zip --vsco vsco.zip
+  python3 tools/construieste_samples.py --salamander sal.zip --vsco vsco.zip --pad
+  python3 tools/construieste_samples.py --vsco vsco.zip --doar viola,clarinet     # doar unele instrumente
 """
 import argparse
 import re
@@ -49,7 +58,16 @@ VSCO = {
     "flaut": ("Woodwinds/Flute/susvib/", r"_(?P<n>[A-G]#?\d)_(?P<s>v\d)_1", ["v1"], 7),
     "corn": ("Brass/F Horn/sus/", r"_(?P<n>[A-G]#?\d)_(?P<s>v\d)", ["v1", "v2", "v3"], 7),
     "corzi": ("Strings/Violin Section/susVib/", r"_(?P<n>[A-G]#?\d)_(?P<s>v\d)", ["v1", "v2"], 7),
+    "pian_pasla": ("Keys/Upright Nr1/", r"UR1_(?P<n>[A-G]#?\d)_(?P<s>pp|mf)_RR1", ["pp", "mf"], 11),
+    "viola": ("Strings/Viola Section/susvib/", r"_(?P<n>[A-G]#?\d)_(?P<s>v\d)", ["v1", "v2", "v3"], 7),
+    "clarinet": ("Woodwinds/Clarinet/susLong/", r"_(?P<n>[A-G]#?\d)_(?P<s>v\d)_rr1", ["v1", "v2"], 7),
+    "marimba": ("Percussion/Marimba/", r"_(?P<n>[A-G]#?\d)_(?P<s>loud)_01", ["loud"], 5),
+    "clopotei": ("Percussion/Glock/", r"glock_(?P<s>medium)_(?P<n>[A-G]#?\d)", ["medium"], 5),
 }
+# sunetul înalt îndulcit (filtre ffmpeg): pianul „cu pâslă”, marimba și clopoțeii nu trebuie să înțepe în somn
+# glockenspielul sună peste ce poate măsura autocorelația (peste 2 kHz): octava e verificată o dată, cu spectrul
+OCTAVA_FIXA = {"clopotei": 12}
+FILTRE = {"pian_pasla": "lowpass=f=3600,lowpass=f=6000", "marimba": "lowpass=f=2600", "clopotei": "lowpass=f=6500"}
 PIAN = {"pian": 9, "pian_moale": 5, "pian_tare": 13}
 MAX_FISIER = 200 * 1024 * 1024        # o notă nu are peste 200 MB: altfel arhiva e stricată sau capcană
 
@@ -89,8 +107,26 @@ def octava_corecta(midi_nume, f0):
     return best if abs(reala - (midi_nume + best)) < 0.6 else None
 
 
-def scrie(x, dest, secunde):
-    x = x[: int(secunde * SR)].copy()
+def stereo_sigur(x):
+    """Unele înregistrări au canalele în contratimp (corelație sub 0): pe un telefon mono nota aproape dispare.
+    Întoarcem canalul drept dacă e inversat și strângem lărgimea până la o corelație de cel puțin 0,5."""
+    st, dr = x[:, 0], x[:, 1]
+    c = float(np.corrcoef(st, dr)[0, 1]) if st.std() > 0 and dr.std() > 0 else 1.0
+    if c < -0.3:
+        x = x.copy()
+        x[:, 1] *= -1
+        c = -c
+    k = 1.0
+    while c < 0.5 and k > 0.2:
+        k -= 0.15
+        m, d = (x[:, 0] + x[:, 1]) / 2, (x[:, 0] - x[:, 1]) / 2 * k
+        y = np.stack([m + d, m - d], 1)
+        c = float(np.corrcoef(y[:, 0], y[:, 1])[0, 1])
+    return y.astype(np.float32) if k < 1.0 else x
+
+
+def scrie(x, dest, secunde, filtru=None):
+    x = stereo_sigur(x[: int(secunde * SR)].copy())
     # tăiem tăcerea de la început (atacul pornește imediat) și închidem cu un fade natural
     vf = np.abs(x).max(1)
     prag = vf.max() * 0.02
@@ -100,6 +136,11 @@ def scrie(x, dest, secunde):
     x[len(x) - f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None] ** 2
     x *= 0.891 / max(1e-6, float(np.abs(x).max()))   # vârf la −1 dBFS
     dest.parent.mkdir(parents=True, exist_ok=True)
+    if filtru:                                # după filtru normalizăm din nou, ca vârful să rămână −1 dBFS
+        y = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-af", filtru,
+                            "-f", "f32le", "-"], input=x.tobytes(), capture_output=True, check=True).stdout
+        x = np.frombuffer(y, np.float32).reshape(-1, 2).copy()
+        x *= 0.891 / max(1e-6, float(np.abs(x).max()))
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-",
                     "-c:a", "libmp3lame", "-b:a", "128k", str(dest)], input=x.tobytes(), check=True)
 
@@ -152,21 +193,58 @@ def vsco(arhiva, tmp):
         if not sunete:                        # arhivă greșită: notele vechi rămân
             print(instr, ": nicio notă în arhivă, rămân cele vechi")
             continue
-        mutare = voturi.most_common(1)[0][0] if voturi else 0
+        mutare = OCTAVA_FIXA.get(instr, voturi.most_common(1)[0][0] if voturi else 0)
         d = DEST / instr
         for f in d.glob("*.mp3"):
             f.unlink()
         for midi, x in sunete.items():
-            scrie(x, d / f"{midi + mutare}.mp3", secunde)
+            scrie(x, d / f"{midi + mutare}.mp3", secunde, FILTRE.get(instr))
         note = sorted(m + mutare for m in sunete)
         print(instr, len(note), "note", f"(octava mutată cu {mutare:+d})" if mutare else "", note)
+
+
+def pad_cald():
+    """Fundalul cald al modului „Somn”, sintetizat: voci ușor dezacordate (în centru, cu puțină lărgime), armonice
+    moi care scad repede, o respirație foarte lentă a volumului și filtru de sunet înalt. Note din 3 în 3 semitonuri."""
+    d = DEST / "pad_cald"
+    d.mkdir(parents=True, exist_ok=True)
+    for f in d.glob("*.mp3"):
+        f.unlink()
+    t = np.arange(int(12 * SR)) / SR
+    for midi in range(36, 88, 3):
+        f0 = 440 * 2 ** ((midi - 69) / 12)
+        def voce(centi, faza):
+            f, s = f0 * 2 ** (centi / 1200), np.zeros_like(t)
+            for k in range(1, 9):
+                if k * f < 5000:
+                    s += np.sin(2 * np.pi * k * f * t + k * faza) / k ** 1.8
+            return s
+        mijloc = voce(0, 0) + 0.6 * (voce(-7, 1) + voce(7, 2))      # partea comună: sunetul stă în centru
+        st, dr = voce(-4, 3), voce(4, 4)                              # puțină lărgime pe fiecare parte
+        canale = [(mijloc + 0.35 * st) * (1 + 0.08 * np.sin(2 * np.pi * 0.11 * t)),
+                  (mijloc + 0.35 * dr) * (1 + 0.08 * np.sin(2 * np.pi * 0.13 * t))]
+        x = np.stack(canale, 1).astype(np.float32)
+        a = int(0.4 * SR)
+        x[:a] *= np.linspace(0, 1, a, dtype=np.float32)[:, None]
+        scrie(x, d / f"{midi}.mp3", 12, "lowpass=f=1400,lowpass=f=2400")
+    print("pad_cald", len(list(d.glob("*.mp3"))), "note")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--salamander", help="arhiva zip SalamanderGrandPiano (sfzinstruments)")
     ap.add_argument("--vsco", help="arhiva zip VSCO-2-CE")
+    ap.add_argument("--pad", action="store_true", help="sintetizează fundalul cald pad_cald (nu are nevoie de arhivă)")
+    ap.add_argument("--doar", default="", help="doar aceste instrumente VSCO, despărțite prin virgulă (ex. viola,clarinet)")
     a = ap.parse_args()
+    if a.doar:
+        necunoscute = [k for k in a.doar.split(",") if k not in VSCO]
+        if necunoscute:
+            ap.error(f"instrumente necunoscute în --doar: {', '.join(necunoscute)} (sunt: {', '.join(VSCO)})")
+        for k in [k for k in VSCO if k not in a.doar.split(",")]:
+            del VSCO[k]
+    if a.pad:
+        pad_cald()
     with tempfile.TemporaryDirectory() as tmp:
         if a.salamander:
             pian(a.salamander, tmp)

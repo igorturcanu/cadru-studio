@@ -120,6 +120,73 @@ class Robot(unittest.TestCase):
             self.assertIn("pian", info["instrumente"])
 
 
+class Somn(unittest.TestCase):
+    """Modul „Somn”: mai lent, mai încet, mai jos, fără accente, dar tot fără goluri între note."""
+
+    def partitura(self, seed, secunde=200):
+        p = cm.parametri(seed, None, "somn")
+        c = cm.Compozitor(p, random.Random(seed * 7919 + 1))
+        c.compune(secunde)
+        return p, c
+
+    def test_lin_si_fara_goluri(self):
+        r = cm.reguli("somn")
+        for seed in range(1, 21):
+            p, c = self.partitura(seed)
+            self.assertTrue(50 <= p["bpm"] <= 56, p["bpm"])
+            self.assertLessEqual(cm.pauza_maxima(c.note), r["pauza_max_sec"], f"seed {seed}")
+            mel = [n for n in c.note if n[1] not in ("pad_cald", "corzi", "contrabas")]
+            self.assertLess(max(n[3] for n in mel), 0.36, f"seed {seed}: o notă prea tare")
+            self.assertLess(max(n[2] for n in c.note if n[1] != "clopotei"), 92, f"seed {seed}: notă prea înaltă")
+
+    def test_instrumentele_noi_exista(self):
+        for instr in {i for pal in cm.PALETE_SOMN for i in pal if i} | {"clopotei"}:
+            self.assertTrue(list((cm.SAMPLES / instr).glob("*.mp3")), instr)
+
+    def test_reguli_somn_din_fisier(self):
+        r = cm.reguli("somn")
+        self.assertLessEqual(r["lufs"], -20)
+        self.assertLessEqual(r["bpm_max"], 60)
+        with self.assertRaises(ValueError):
+            cm.reguli("rock")
+
+    def test_piesa_somn_trece_de_urechea(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "s.wav"
+            info = cm.compune(out, 30, secunde=90, stil="somn")
+            v = urechea.asculta(out, urechea.LIMITE_SOMN)
+            self.assertTrue(v["ok"], v["probleme"])
+            self.assertAlmostEqual(v["lufs"], -21, delta=1.0)
+            self.assertLess(v["varf_db"], -2.0)
+            self.assertEqual(info["stil"], "somn")
+
+
+class FabricaSomn(unittest.TestCase):
+    def test_alegerea_modului(self):
+        import fabrica
+        self.assertEqual(fabrica.stil_muzica("auto", "Rain on a Cabin 🌧 Sleep Music with Gentle Piano"), "somn")
+        self.assertEqual(fabrica.stil_muzica("auto", "Relaxing Piano • 3 Hours"), "calm")
+        self.assertEqual(fabrica.stil_muzica("calm", "Sleep Music"), "calm")
+        self.assertEqual(fabrica.stil_muzica("somn", ""), "somn")
+
+    def test_limite_si_credite(self):
+        import fabrica
+        vechi = dict(fabrica.MUZICA_STIL), dict(fabrica.MUZICA_SURSA)
+        try:
+            fabrica.MUZICA_STIL["stil"] = "somn"
+            self.assertEqual(fabrica.limite_urechea()["note_pe_secunda_min"], urechea.LIMITE_SOMN["note_pe_secunda_min"])
+            fabrica.MUZICA_STIL["stil"] = "calm"
+            self.assertEqual(fabrica.limite_urechea(), urechea.LIMITE_FABRICA)
+            fabrica.MUZICA_SURSA.update({"sursa": "compozitor", "piese": [{"instrumente": ["pian_pasla", "pad_cald"]}]})
+            linie = fabrica.linie_muzica()
+            self.assertIn("soft felt piano", linie)
+            self.assertIn("VSCO 2", linie)
+        finally:
+            fabrica.MUZICA_STIL.update(vechi[0])
+            fabrica.MUZICA_SURSA.clear()
+            fabrica.MUZICA_SURSA.update(vechi[1])
+
+
 class Urechea(unittest.TestCase):
     def test_respinge_note_rare(self):
         with tempfile.TemporaryDirectory() as d:

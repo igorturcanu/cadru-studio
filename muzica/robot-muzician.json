@@ -7,6 +7,33 @@
   "varf_db": -1.5,
   "reverb": 0.3,
   "stralucire_db": 1.5,
-  "moduri": ["major", "major", "lidian", "mixolidian", "minor", "doric"],
-  "palete_interzise": []
+  "taiere_sus_hz": 17500,
+  "moduri": [
+    "major",
+    "major",
+    "lidian",
+    "mixolidian",
+    "minor",
+    "doric"
+  ],
+  "palete_interzise": [],
+  "somn": {
+    "_ce_este": "Modul „Somn” (fabrica --muzica somn sau automat când titlul vorbește de somn): muzică foarte lină pentru adormit. palete_interzise se referă la PALETE_SOMN.",
+    "bpm_min": 50,
+    "bpm_max": 56,
+    "pauza_max_sec": 1.5,
+    "lufs": -21,
+    "varf_db": -3,
+    "reverb": 0.42,
+    "stralucire_db": -1.5,
+    "taiere_sus_hz": 7500,
+    "moduri": [
+      "major",
+      "lidian",
+      "major",
+      "mixolidian",
+      "doric"
+    ],
+    "palete_interzise": []
+  }
 }
