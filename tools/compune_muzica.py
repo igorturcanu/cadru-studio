@@ -84,11 +84,16 @@ def reguli():
     except (ValueError, OSError) as e:
         print(f"robot-muzician.json nu se poate citi ({e}); folosesc regulile implicite")
         return r
+    if not isinstance(brut, dict):
+        print("robot-muzician.json trebuie să fie un obiect {…}; folosesc regulile implicite")
+        return r
     numere = {"bpm_min": (40, 140), "bpm_max": (40, 140), "pauza_max_sec": (0.3, 5), "lufs": (-30, -10),
               "varf_db": (-6, 0), "reverb": (0, 1), "stralucire_db": (0, 6)}
     for k, (lo, hi) in numere.items():
         if k in brut:
             try:
+                if isinstance(brut[k], bool):
+                    raise ValueError
                 v = float(brut[k])
                 if not lo <= v <= hi:
                     raise ValueError
@@ -99,12 +104,12 @@ def reguli():
         print("robot-muzician.json: bpm_min e mai mare decât bpm_max; folosesc tempo-ul implicit")
         r["bpm_min"], r["bpm_max"] = REGULI_IMPLICITE["bpm_min"], REGULI_IMPLICITE["bpm_max"]
     moduri = brut.get("moduri", r["moduri"])
-    moduri = [m for m in moduri if m in MODURI] if isinstance(moduri, list) else []
+    moduri = [m for m in moduri if isinstance(m, str) and m in MODURI] if isinstance(moduri, list) else []
     if not moduri:
         print(f"robot-muzician.json: „moduri” trebuie să fie o listă din {list(MODURI)}; folosesc cele implicite")
     r["moduri"] = moduri or list(REGULI_IMPLICITE["moduri"])
     interzise = brut.get("palete_interzise", [])
-    r["palete_interzise"] = [i for i in interzise if isinstance(i, int) and 0 <= i < len(PALETE)] \
+    r["palete_interzise"] = [i for i in interzise if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(PALETE)] \
         if isinstance(interzise, list) else []
     return r
 
