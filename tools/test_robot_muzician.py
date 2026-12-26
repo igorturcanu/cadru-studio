@@ -78,6 +78,24 @@ class Robot(unittest.TestCase):
             ultima = sorted(c.note)[-1]
             self.assertEqual(ultima[2] % 12, p["tonica"] % 12)
 
+    def test_reguli_gresite_nu_blocheaza(self):
+        """Un singur mod, o singură paletă sau valori greșite în JSON: robotul merge mai departe."""
+        import json as js
+        vechi = cm.REGULI_FISIER
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "r.json"
+            f.write_text(js.dumps({"moduri": ["minor", "frigian"], "palete_interzise": list(range(1, 12)),
+                                   "lufs": "-18,ametadata", "bpm_min": 90, "bpm_max": 70}))
+            cm.REGULI_FISIER = f
+            try:
+                r = cm.reguli()
+                self.assertEqual(r["moduri"], ["minor"])
+                self.assertEqual(r["lufs"], -18)
+                self.assertLessEqual(r["bpm_min"], r["bpm_max"])
+                self.assertEqual(len(cm.plan_piese("o temă", 5)), 5)
+            finally:
+                cm.REGULI_FISIER = vechi
+
     def test_bucata_pentru_clip(self):
         info = {"secunde": 300, "fraze_sec": [20, 40, 60, 80, 100, 120]}
         a, b = cm.bucata_pentru_clip(info, 58)

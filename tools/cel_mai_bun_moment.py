@@ -25,25 +25,45 @@ def durata(cale):
 
 
 def cadre(cale, pas):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(cale), "-vf", f"fps=1/{pas},scale={W}:{H}",
-                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
-    return np.frombuffer(raw, np.uint8).reshape(-1, H, W, 3)
+    """Cadrele mici, câte unul la `pas` secunde, în loturi (un clip de 3 ore nu încape deodată în memorie)."""
+    proc = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(cale), "-vf", f"fps=1/{pas},scale={W}:{H}",
+                             "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+    marime = W * H * 3
+    while True:
+        bloc = proc.stdout.read(marime * 300)
+        if len(bloc) < marime:
+            break
+        yield np.frombuffer(bloc[: len(bloc) // marime * marime], np.uint8).reshape(-1, H, W, 3)
+    if proc.wait() != 0:
+        raise RuntimeError(f"ffmpeg nu a putut citi {cale}")
 
 
-def note_cadre(fr):
+def masuri(fr, prec=None):
+    """Măsurile brute ale unui lot de cadre: claritate, culoare, lumină, mișcare (față de cadrul dinainte)."""
     f = fr.astype(np.float32) / 255
     gri = f.mean(3)
     lap = np.abs(4 * gri[:, 1:-1, 1:-1] - gri[:, :-2, 1:-1] - gri[:, 2:, 1:-1] - gri[:, 1:-1, :-2] - gri[:, 1:-1, 2:])
-    claritate = lap.mean((1, 2))
     rg, yb = f[..., 0] - f[..., 1], (f[..., 0] + f[..., 1]) / 2 - f[..., 2]
     culoare = np.sqrt(rg.std((1, 2)) ** 2 + yb.std((1, 2)) ** 2) + 0.3 * np.sqrt(rg.mean((1, 2)) ** 2 + yb.mean((1, 2)) ** 2)
-    lumina = 1 - np.abs(gri.mean((1, 2)) - 0.5) * 2                    # nici prea întunecat, nici ars
-    misc = np.concatenate([[0], np.abs(np.diff(gri, axis=0)).mean((1, 2))])
-    blanda = np.exp(-((misc - 0.02) / 0.03) ** 2)                      # mișcare mică, liniștită
+    anterior = gri[:1] if prec is None else prec[None]
+    misc = np.abs(np.diff(np.concatenate([anterior, gri]), axis=0)).mean((1, 2))
+    return np.stack([lap.mean((1, 2)), culoare, gri.mean((1, 2)), misc], 1), gri[-1]
+
+
+def note_cadre(loturi):
+    rez, prec = [], None
+    for fr in loturi:
+        m, prec = masuri(fr, prec)
+        rez.append(m)
+    if not rez:
+        raise RuntimeError("clipul nu are cadre video")
+    m = np.concatenate(rez)
+    claritate, culoare, luminozitate, misc = m.T
+    lumina = 1 - np.abs(luminozitate - 0.5) * 2                     # nici prea întunecat, nici ars
+    blanda = np.exp(-((misc - 0.02) / 0.03) ** 2)                  # mișcare mică, liniștită
     norm = lambda v: (v - v.min()) / (np.ptp(v) + 1e-9)
-    negru = gri.mean((1, 2)) < 0.06
     scor = 0.3 * norm(claritate) + 0.3 * norm(culoare) + 0.2 * lumina + 0.2 * blanda
-    scor[negru] = 0
+    scor[luminozitate < 0.06] = 0                                   # cadre negre
     return scor
 
 
@@ -68,6 +88,10 @@ def main():
     ap.add_argument("--pas", type=float, default=2)
     ap.add_argument("--short", help="taie cea mai bună fereastră ca Short vertical 1080x1920")
     a = ap.parse_args()
+    if a.pas <= 0 or a.secunde <= 0:
+        ap.error("--pas și --secunde trebuie să fie mai mari ca 0")
+    if a.short and a.short.startswith("-"):
+        a.short = "./" + a.short
     scor = note_cadre(cadre(a.clip, a.pas))
     top = cele_mai_bune(scor, a.pas, a.secunde)
     print(json.dumps([{"start": round(t, 1), "scor": round(s, 3)} for t, s in top], ensure_ascii=False))

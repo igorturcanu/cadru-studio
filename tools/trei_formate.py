@@ -26,7 +26,9 @@ def main():
     ap.add_argument("--doar", nargs="+", choices=list(FORMATE), default=list(FORMATE))
     ap.add_argument("--inaltime", type=int, default=1080, help="latura scurtă pentru 16:9/1:1 și cea lungă pentru 9:16")
     a = ap.parse_args()
-    src = Path(a.clip)
+    if not 240 <= a.inaltime <= 4320:
+        ap.error("--inaltime trebuie să fie între 240 și 4320")
+    src = Path(a.clip).resolve()
     for f in a.doar:
         x, y = FORMATE[f]
         if f == "9:16":

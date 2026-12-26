@@ -481,7 +481,7 @@ def controleaza_piese(folder, ureche=True):
             try:
                 import urechea
                 # tăria și vârful se egalizează oricum după control; aici contează notele rare și stereo-ul ciudat
-                v = urechea.asculta(f, {"lufs_min": -60, "lufs_max": 0, "varf_max": 3, "stereo_max": 1.01})
+                v = urechea.asculta(f, urechea.LIMITE_FABRICA)
                 p["urechea"] = v["probleme"]
                 if not v["ok"]:
                     p["ok"] = False
@@ -567,16 +567,19 @@ def rezerva_muzicala(folder, n, secunde, bpm, tema=""):
                 if info:
                     try:
                         import urechea
-                        v = urechea.asculta(dest)
-                    except Exception:
+                        v = urechea.asculta(dest, urechea.LIMITE_FABRICA)
+                    except Exception as e:                # Urechea nu poate asculta: piesa rămâne, dar se notează
+                        log(f"   Urechea indisponibilă pentru {dest.name}: {str(e)[:150]}")
                         v = {"ok": True, "probleme": []}
                     if v["ok"]:
                         break
                     log(f"   Urechea: {dest.name} refăcută ({'; '.join(v['probleme'])})")
+                    info = None
                 if not rezerve:
                     break
                 seed = rezerve.pop(0)
-            if not info:
+            if not info:                                  # nicio variantă bună: nu lăsăm pe disc o piesă fără credite
+                dest.unlink(missing_ok=True)
                 continue
             MUZICA_SURSA["piese"].append({"fisier": dest.name, "tonalitate": info["tonalitate"],
                                           "instrumente": list(dict.fromkeys(info["instrumente"])),
@@ -605,11 +608,11 @@ def linie_muzica():
         nume = {"pian": "piano", "harpa": "harp", "chitara": "guitar", "vioara": "violin", "violoncel": "cello",
                 "contrabas": "double bass", "flaut": "flute", "corn": "French horn", "corzi": "string ensemble"}
         lista = ", ".join(nume.get(i, i) for i in instr)
-        surse = ["Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0)"]
+        surse = ["Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0, creativecommons.org/licenses/by/3.0, samples edited)"]
         if set(instr) - {"pian", "chitara"}:
             surse.append("VSCO 2 Community Edition by Versilian Studios (CC0, versilian-studios.com/vsco-community)")
         if "chitara" in instr:
-            surse.append("tonejs-instruments guitar by Nicholaus Brosowsky (CC BY 3.0)")
+            surse.append("tonejs-instruments guitar by Nicholaus Brosowsky (CC BY 3.0, samples edited)")
         return ("🎵 Music: original compositions for Sounds and Dreamscapes (" + lista + "), played with samples from "
                 + ", ".join(surse))
     if MUZICA_SURSA["sursa"] == "samples":
@@ -740,7 +743,8 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     info_piesa = next((m for m in MUZICA_SURSA["piese"] if m["fisier"] == piese[0]["fisier"] and m.get("fraze_sec")), None)
     if info_piesa:
         import compune_muzica as cm
-        start_muzica, _ = cm.bucata_pentru_clip(info_piesa, 58)
+        _, capat = cm.bucata_pentru_clip(info_piesa, 58)
+        start_muzica = max(0.0, capat - 58)              # cele 58 s se încheie exact pe finalul frazei
         if start_muzica + 58 > info_piesa["secunde"]:
             start_muzica = 0
 

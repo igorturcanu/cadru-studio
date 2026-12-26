@@ -75,12 +75,37 @@ _cache = {}
 
 
 def reguli():
+    """Regulile din muzica/robot-muzician.json, verificate: o valoare greșită devine cea implicită (cu mesaj)."""
     r = dict(REGULI_IMPLICITE)
-    if REGULI_FISIER.exists():
-        try:
-            r.update({k: v for k, v in json.loads(REGULI_FISIER.read_text()).items() if k in REGULI_IMPLICITE})
-        except (ValueError, OSError) as e:
-            print(f"robot-muzician.json nu se poate citi ({e}); folosesc regulile implicite")
+    if not REGULI_FISIER.exists():
+        return r
+    try:
+        brut = json.loads(REGULI_FISIER.read_text())
+    except (ValueError, OSError) as e:
+        print(f"robot-muzician.json nu se poate citi ({e}); folosesc regulile implicite")
+        return r
+    numere = {"bpm_min": (40, 140), "bpm_max": (40, 140), "pauza_max_sec": (0.3, 5), "lufs": (-30, -10),
+              "varf_db": (-6, 0), "reverb": (0, 1), "stralucire_db": (0, 6)}
+    for k, (lo, hi) in numere.items():
+        if k in brut:
+            try:
+                v = float(brut[k])
+                if not lo <= v <= hi:
+                    raise ValueError
+                r[k] = int(v) if k.startswith("bpm") else v
+            except (TypeError, ValueError):
+                print(f"robot-muzician.json: „{k}” trebuie să fie un număr între {lo} și {hi}; folosesc {r[k]}")
+    if r["bpm_min"] > r["bpm_max"]:
+        print("robot-muzician.json: bpm_min e mai mare decât bpm_max; folosesc tempo-ul implicit")
+        r["bpm_min"], r["bpm_max"] = REGULI_IMPLICITE["bpm_min"], REGULI_IMPLICITE["bpm_max"]
+    moduri = brut.get("moduri", r["moduri"])
+    moduri = [m for m in moduri if m in MODURI] if isinstance(moduri, list) else []
+    if not moduri:
+        print(f"robot-muzician.json: „moduri” trebuie să fie o listă din {list(MODURI)}; folosesc cele implicite")
+    r["moduri"] = moduri or list(REGULI_IMPLICITE["moduri"])
+    interzise = brut.get("palete_interzise", [])
+    r["palete_interzise"] = [i for i in interzise if isinstance(i, int) and 0 <= i < len(PALETE)] \
+        if isinstance(interzise, list) else []
     return r
 
 
@@ -256,7 +281,7 @@ class Compozitor:
         forma = ["A", "A2", "B", "A3", "C", "B2", "A4"]
         masuri_parte = 8
         intro = 2
-        n_parti = max(3, round((secunde - (intro + 3) * masura) / (masuri_parte * masura)))
+        n_parti = max(2, round((secunde - (intro + 3) * masura) / (masuri_parte * masura)))
         parti = [forma[i % len(forma)] if i < len(forma) else ("A3" if i % 2 else "B2") for i in range(n_parti - 1)]
         parti.append("A4")                   # piesa se încheie mereu cu tema
         tema = {}                            # tema A ținută minte: {0: fraza1, 1: fraza2}
@@ -477,22 +502,27 @@ def bucata_pentru_clip(info, secunde):
 
 
 def plan_piese(tema, n):
-    """n seed-uri pentru o temă, cu tonalități, moduri și palete diferite între piese vecine."""
+    """n seed-uri pentru o temă, cu tonalități, moduri și palete diferite între piese vecine
+    (cât permit regulile: cu un singur mod sau o singură paletă, regula aceea nu se mai cere)."""
     baza = int(hashlib.sha256(tema.encode()).hexdigest()[:8], 16)
     r = reguli()
-    ales, s = [], baza
+    mai_multe_moduri = len(set(r["moduri"])) > 1
+    mai_multe_palete = len(PALETE) - len(set(r["palete_interzise"])) > 1
+    ales, s, respinse = [], baza, 0
     while len(ales) < n:
         s += 1
         p = parametri(s, r)
-        if ales:
+        if ales and respinse < 400:                       # după 400 de încercări acceptăm ce iese, ca să nu se blocheze
             q = parametri(ales[-1], r)
-            if p["tonica"] == q["tonica"] or p["paleta"] == q["paleta"] or p["mod"] == q["mod"]:
-                continue
-            vechi = [parametri(x, r) for x in ales]           # nicio combinație tonalitate + instrumente repetată
-            if len(ales) < 12 and any((v["tonica"], v["paleta"]) == (p["tonica"], p["paleta"]) or
-                                      (v["tonica"] % 12, v["mod"]) == (p["tonica"] % 12, p["mod"]) for v in vechi):
+            vechi = [parametri(x, r) for x in ales]       # nicio combinație tonalitate + instrumente repetată
+            if (p["tonica"] == q["tonica"] or (mai_multe_palete and p["paleta"] == q["paleta"])
+                    or (mai_multe_moduri and p["mod"] == q["mod"])
+                    or (len(ales) < 12 and any((v["tonica"], v["paleta"]) == (p["tonica"], p["paleta"]) or
+                                               (v["tonica"] % 12, v["mod"]) == (p["tonica"] % 12, p["mod"]) for v in vechi))):
+                respinse += 1
                 continue
         ales.append(s)
+        respinse = 0
     return ales
 
 

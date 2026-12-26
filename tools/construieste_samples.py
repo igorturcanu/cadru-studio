@@ -51,6 +51,7 @@ VSCO = {
     "corzi": ("Strings/Violin Section/susVib/", r"_(?P<n>[A-G]#?\d)_(?P<s>v\d)", ["v1", "v2"], 7),
 }
 PIAN = {"pian": 9, "pian_moale": 5, "pian_tare": 13}
+MAX_FISIER = 200 * 1024 * 1024        # o notă nu are peste 200 MB: altfel arhiva e stricată sau capcană
 
 
 def midi_din_nume(n):
@@ -107,12 +108,15 @@ def pian(arhiva, tmp):
     z = zipfile.ZipFile(arhiva)
     for nume_dosar, strat in PIAN.items():
         d = DEST / nume_dosar
+        alese = [i for i in z.infolist() if (m := re.search(r"Samples/([A-G]#?\d)v(\d+)\.flac$", i.filename))
+                 and int(m.group(2)) == strat and i.file_size < MAX_FISIER]
+        if not alese:                         # arhivă greșită: notele vechi rămân
+            print(nume_dosar, ": nicio notă în arhivă, rămân cele vechi")
+            continue
         for f in d.glob("*.mp3"):
             f.unlink()
-        for info in z.infolist():
+        for info in alese:
             m = re.search(r"Samples/([A-G]#?\d)v(\d+)\.flac$", info.filename)
-            if not m or int(m.group(2)) != strat:
-                continue
             midi = midi_din_nume(m.group(1))
             src = Path(z.extract(info, tmp))
             secunde = 14 if midi < 60 else 11 if midi < 84 else 7
@@ -126,7 +130,7 @@ def vsco(arhiva, tmp):
     for instr, (dosar, regex, pref, secunde) in VSCO.items():
         alese = {}
         for info in z.infolist():
-            if f"/{dosar}" not in info.filename or not info.filename.lower().endswith(".wav"):
+            if f"/{dosar}" not in info.filename or not info.filename.lower().endswith(".wav") or info.file_size > MAX_FISIER:
                 continue
             m = re.search(regex, Path(info.filename).name)
             if not m:
@@ -145,6 +149,9 @@ def vsco(arhiva, tmp):
             d = octava_corecta(midi, frecventa(x))
             if d is not None:
                 voturi[d] += 1
+        if not sunete:                        # arhivă greșită: notele vechi rămân
+            print(instr, ": nicio notă în arhivă, rămân cele vechi")
+            continue
         mutare = voturi.most_common(1)[0][0] if voturi else 0
         d = DEST / instr
         for f in d.glob("*.mp3"):

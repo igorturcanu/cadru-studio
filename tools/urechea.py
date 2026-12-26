@@ -21,6 +21,8 @@ from pathlib import Path
 import numpy as np
 
 SR = 22050
+# limitele folosite de fabrică înainte de egalizare: tăria și vârful se egalizează oricum după control
+LIMITE_FABRICA = {"lufs_min": -60, "lufs_max": 0, "varf_max": 3, "stereo_min": -0.1, "stereo_max": 1.01}
 LIMITE = {"pauza_note_max": 1.6, "note_pe_secunda_min": 1.8, "tacere_max": 2.0, "lufs_min": -24.0, "lufs_max": -13.0, "varf_max": -0.8,
           "stereo_min": 0.0, "stereo_max": 0.97, "durata_min": 60.0}
 
@@ -37,11 +39,16 @@ def atacuri(m):
     n, hop = 4096, 512
     if len(m) < n * 2:
         return np.array([])
-    cadre = np.lib.stride_tricks.sliding_window_view(m, n)[::hop] * np.hanning(n)
-    X = np.abs(np.fft.rfft(cadre, axis=1))
     f = np.fft.rfftfreq(n, 1 / SR)
     semiton = np.round(69 + 12 * np.log2(np.maximum(f, 1) / 440)).astype(int)
-    B = np.stack([X[:, semiton == k].sum(1) for k in range(36, 100)], 1)
+    benzi = [np.nonzero(semiton == k)[0] for k in range(36, 100)]
+    fer = np.hanning(n).astype(np.float32)
+    toate = np.lib.stride_tricks.sliding_window_view(m.astype(np.float32), n)[::hop]
+    parti = []
+    for i in range(0, len(toate), 1500):                # pe bucăți: memorie mică și la piese de o oră
+        X = np.abs(np.fft.rfft(toate[i:i + 1500] * fer, axis=1)).astype(np.float32)
+        parti.append(np.stack([X[:, b].sum(1) for b in benzi], 1))
+    B = np.concatenate(parti)
     L = 20 * np.log10(B + 1e-6)
     L = np.maximum(L, L.max() - 60)                     # sub −60 dB nu mai contează
     flux = np.maximum(0, np.diff(L, axis=0)).sum(1)

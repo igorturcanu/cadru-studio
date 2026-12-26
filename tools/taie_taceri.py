@@ -61,6 +61,10 @@ def main():
     ap.add_argument("--pauza", type=float, default=0.7)
     ap.add_argument("--pastreaza", type=float, default=0.3)
     a = ap.parse_args()
+    if a.pauza <= 0 or a.pastreaza < 0:
+        ap.error("--pauza trebuie să fie peste 0, iar --pastreaza cel puțin 0")
+    if a.iesire.startswith("-"):
+        a.iesire = "./" + a.iesire
     dur = durata(a.intrare)
     buc = bucati_pastrate(dur, pauze(a.intrare, a.prag, a.pauza), a.pastreaza)
     if len(buc) == 1 and buc[0] == (0.0, round(dur, 3)):
