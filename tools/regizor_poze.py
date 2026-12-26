@@ -157,7 +157,7 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
             stil_text = cp.CODURI[stil][1]     # culori vii și luminoase de vis, nu „realiste” și întunecate
             prompt = (f"{stil_text}, bright luminous glowing scene, " + prompt.replace(", " + stil_text, "")
                       .replace("natural realistic colors", "vivid saturated dreamlike colors"))
-            video = video.replace(", photorealistic", ", " + cp.CODURI[stil][1] + ", cinematic fantasy")
+            video = f"{stil_text}, " + video.replace(", photorealistic", ", cinematic fantasy")
         prompt += ", " + ("9:16 vertical composition, subject in the upper third" if vertical else "16:9 landscape")
         cautare = " ".join(dict.fromkeys(w for w in [CAUTARE.get(u, ""), CAUTARE.get(lum, "")] if w))
         nucleu = re.split(r"\s+(?:with|surrounded|full of)\s+|,", fara_ceata(tema) or "landscape", maxsplit=1)[0]
@@ -611,7 +611,14 @@ def main():
                     p["efect"] = ef
                 except Exception as e:
                     probleme.append(f"Iluminator pe {Path(p['fisier']).name}: {e}")
-    if len(bune) < len(cadre) and not a.fara_rezerva:
+    if len(bune) < len(cadre) and a.stil in cp.LUMI_FANTASTICE:
+        # o lume fantastică nu se poate înlocui cu o poză reală: mai încerc o dată cadrele lipsă, cu altă sămânță
+        facute = {p["cadru"] for p in bune}
+        lipsa = [{**c, "samanta": c["samanta"] + 7} for c in cadre if c["nr"] not in facute]
+        print(f"Generatorul a dat {len(bune)} din {len(cadre)}; mai încerc {len(lipsa)} cadre (fără poze reale la stilul {a.stil}).")
+        b2, p2 = genereaza_set(lipsa, a.dir, w, h, a.generator)
+        bune, probleme = bune + b2, probleme + p2
+    elif len(bune) < len(cadre) and not a.fara_rezerva:
         print(f"Generatorul a dat {len(bune)} din {len(cadre)}; completez cu poze reale + Iluminator.")
         try:
             bune += rezerva_reale(cadre[len(bune):], a.dir, len(cadre) - len(bune), a.calitate, a.vertical)
