@@ -5,12 +5,13 @@ Verifică (pe sunet, deci merge pentru orice piesă: compozitor, Lyria, ACE-Step
   - note rare:   cea mai lungă distanță între două note noi și câte note noi pe secundă (măcar 1,8).
                  Note rare = piesa sună „întinsă” (ce a auzit Igor la compozitorul vechi).
   - taceri:      bucăți de liniște de peste 2 s.
-  - tarie:       LUFS integrat (ținta −18 pentru muzica de somn).
+  - tarie:       LUFS integrat (ținta −18 pentru muzica calmă, −21 pentru modul „Somn”: --somn).
   - varf:        vârful maxim (sub −1 dBFS, altfel distorsionează pe telefon).
   - stereo:      corelația stânga/dreapta (sub 0 = sunetul „fuge” din centru; peste 0,97 = practic mono).
   - durata:      măcar 60 s.
 
   python3 tools/urechea.py piesa.wav [alta.wav ...]       # tipărește verdictul (JSON) pentru fiecare
+  python3 tools/urechea.py --somn piesa.wav               # cu limitele modului „Somn” (mai încet, mai rar)
 """
 import json
 import re
@@ -23,6 +24,8 @@ import numpy as np
 SR = 22050
 # limitele folosite de fabrică înainte de egalizare: tăria și vârful se egalizează oricum după control
 LIMITE_FABRICA = {"lufs_min": -60, "lufs_max": 0, "varf_max": 3, "stereo_min": -0.1, "stereo_max": 1.01}
+# muzica de somn: mai încet și mai rar (dar tot fără goluri), vârf mai jos
+LIMITE_SOMN = {"pauza_note_max": 2.0, "note_pe_secunda_min": 1.2, "lufs_min": -25.0, "lufs_max": -18.0, "varf_max": -2.0}
 LIMITE = {"pauza_note_max": 1.6, "note_pe_secunda_min": 1.8, "tacere_max": 2.0, "lufs_min": -24.0, "lufs_max": -13.0, "varf_max": -0.8,
           "stereo_min": 0.0, "stereo_max": 0.97, "durata_min": 60.0}
 
@@ -109,7 +112,8 @@ def asculta(cale, limite=None):
 
 
 if __name__ == "__main__":
-    rez = [asculta(f) for f in sys.argv[1:]]
+    somn = "--somn" in sys.argv[1:]
+    rez = [asculta(f, LIMITE_SOMN if somn else None) for f in sys.argv[1:] if f != "--somn"]
     for r in rez:
         print(json.dumps(r, ensure_ascii=False))
     sys.exit(0 if all(r["ok"] for r in rez) else 1)

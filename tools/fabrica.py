@@ -19,6 +19,7 @@ Face TOT, de la temă la fișierul gata de urcat, și verifică rezultatul:
   python3 tools/fabrica.py --tema "lac de munte la răsărit" --out iesire
   python3 tools/fabrica.py --out iesire                      # alege singur tema următoare
   python3 tools/fabrica.py --tema "..." --schimbari "muzică mai lentă, fără ceață" --out iesire
+  python3 tools/fabrica.py --muzica somn --out iesire        # muzică foarte lină pentru somn (auto: când titlul spune „sleep”)
 
 Programul pe 60 de zile (program-fabrica.json): fără --tema, fabrica ia tema zilei din program.
   python3 tools/fabrica.py --format short --out iesire          # Shortul de azi: 58 s, 2160x3840 (4K vertical), 6 poze verticale
@@ -481,7 +482,7 @@ def controleaza_piese(folder, ureche=True):
             try:
                 import urechea
                 # tăria și vârful se egalizează oricum după control; aici contează notele rare și stereo-ul ciudat
-                v = urechea.asculta(f, urechea.LIMITE_FABRICA)
+                v = urechea.asculta(f, limite_urechea())
                 p["urechea"] = v["probleme"]
                 if not v["ok"]:
                     p["ok"] = False
@@ -501,6 +502,24 @@ def controleaza_piese(folder, ureche=True):
 # Piesele trec aceleași verificări ca cele de la Lyria.
 # ----------------------------------------------------------------------------
 MUZICA_SURSA = {"sursa": "lyria", "piese": []}   # "compozitor" sau "samples" când se folosește rezerva
+MUZICA_STIL = {"stil": "calm"}             # "somn" = muzică foarte lină pentru adormit (--muzica)
+PROMPT_SOMN = ", very soft and quiet sleep music, lullaby feel, gentle and slow, no accents, warm and dark tone"
+
+
+def stil_muzica(alegere, *texte):
+    """--muzica auto: modul „Somn” când titlul sau tema vorbesc de somn (sleep, somn, deep sleep…), altfel calm."""
+    if alegere in ("calm", "somn"):
+        return alegere
+    return "somn" if re.search(r"sleep|somn|lullaby|bedtime", " ".join(t or "" for t in texte), re.I) else "calm"
+
+
+def limite_urechea():
+    """Limitele Urechii în fabrică: tăria și vârful se egalizează oricum după control; în modul somn
+    se acceptă și note mai rare (dar tot fără goluri)."""
+    import urechea
+    if MUZICA_STIL["stil"] == "somn":
+        return {**urechea.LIMITE_SOMN, **urechea.LIMITE_FABRICA}
+    return urechea.LIMITE_FABRICA
 SAMPLES_DIR = Path(__file__).resolve().parent.parent / "muzica" / "samples"
 PENTATONIC = [0, 2, 4, 7, 9]               # do major pentatonic: calm, fără disonanțe
 
@@ -554,20 +573,21 @@ def rezerva_muzicala(folder, n, secunde, bpm, tema=""):
     facute = 0
     try:
         import compune_muzica as cm
-        seeds = cm.plan_piese(f"{tema}|{datetime.now(timezone.utc):%Y-%m-%d}", n + 6)
+        stil = MUZICA_STIL["stil"]
+        seeds = cm.plan_piese(f"{tema}|{datetime.now(timezone.utc):%Y-%m-%d}", n + 6, stil)
         rezerve = seeds[n:]                                   # seed-uri de schimb, dacă Urechea respinge o piesă
         for i, seed in enumerate(seeds[:n]):
             dest = folder / f"rezerva_{i:02d}.wav"
             for incercare in range(3):
                 try:
-                    info = cm.compune(dest, seed, secunde=secunde)
+                    info = cm.compune(dest, seed, secunde=secunde, stil=stil)
                 except RuntimeError as e:                     # partitura n-a trecut propria verificare
                     log(f"   compozitor: seed {seed} refăcut ({e})")
                     info = None
                 if info:
                     try:
                         import urechea
-                        v = urechea.asculta(dest, urechea.LIMITE_FABRICA)
+                        v = urechea.asculta(dest, limite_urechea())
                     except Exception as e:                # Urechea nu poate asculta: piesa rămâne, dar se notează
                         log(f"   Urechea indisponibilă pentru {dest.name}: {str(e)[:150]}")
                         v = {"ok": True, "probleme": []}
@@ -606,10 +626,12 @@ def linie_muzica():
     if MUZICA_SURSA["sursa"] == "compozitor":
         instr = sorted({i for p in MUZICA_SURSA["piese"] for i in p["instrumente"]})
         nume = {"pian": "piano", "harpa": "harp", "chitara": "guitar", "vioara": "violin", "violoncel": "cello",
-                "contrabas": "double bass", "flaut": "flute", "corn": "French horn", "corzi": "string ensemble"}
+                "contrabas": "double bass", "flaut": "flute", "corn": "French horn", "corzi": "string ensemble",
+                "pian_pasla": "soft felt piano", "viola": "viola", "clarinet": "clarinet", "marimba": "soft marimba",
+                "clopotei": "glockenspiel", "pad_cald": "warm pad"}
         lista = ", ".join(nume.get(i, i) for i in instr)
         surse = ["Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0, creativecommons.org/licenses/by/3.0, samples edited)"]
-        if set(instr) - {"pian", "chitara"}:
+        if set(instr) - {"pian", "chitara", "pad_cald"}:
             surse.append("VSCO 2 Community Edition by Versilian Studios (CC0, versilian-studios.com/vsco-community)")
         if "chitara" in instr:
             surse.append("tonejs-instruments guitar by Nicholaus Brosowsky (CC BY 3.0, samples edited)")
@@ -720,7 +742,8 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     os.chdir(work)
     mv.MUSIC_DIR = Path("muzica")
     if not a.test:
-        mv.MUSIC_PROMPT = plan["muzica"] + ", slow, calm, beautiful melody, no drums, no vocals"
+        mv.MUSIC_PROMPT = plan["muzica"] + ", slow, calm, beautiful melody, no drums, no vocals" + \
+            (PROMPT_SOMN if MUZICA_STIL["stil"] == "somn" else "")
         if MODEL_BUN.get("lyria"):
             mv.MUSIC_MODEL = MODEL_BUN["lyria"]
         mv.MUSIC_BPM = plan["bpm"]
@@ -840,6 +863,8 @@ def main():
                     help="câte poze generează singur robotul foto (gratuit, FLUX) în fiecare clip; restul sunt reale")
     ap.add_argument("--lumina", default="", help="efecte de lumină ale Iluminatorului pe poze: auto, o rețetă "
                     "sau efecte cu virgulă (tools/lumini.py --lista)")
+    ap.add_argument("--muzica", choices=["auto", "calm", "somn"], default="auto",
+                    help="stilul robotului muzician: somn = foarte lin și încet; auto = somn când titlul/tema vorbesc de somn")
     ap.add_argument("--test", action="store_true", help="fără chei și fără internet")
     ap.add_argument("--format", choices=["lung", "short"], default="lung", help="lung = 3 ore 16:9; short = 58 s 9:16")
     ap.add_argument("--zi", default="", help="ziua din programul pe 60 de zile (AAAA-LL-ZZ); gol = azi")
@@ -902,6 +927,9 @@ def main():
         plan["titlu"] += " 4K"
     raport["plan"] = plan
     raport["rezolutie"] = a.rezolutie
+    MUZICA_STIL["stil"] = stil_muzica(a.muzica, plan.get("titlu"), plan.get("tema_en"), tema)
+    raport["muzica_stil"] = MUZICA_STIL["stil"]
+    log("   muzica în modul:", MUZICA_STIL["stil"])
     verifica("Planul clipului", True, plan["titlu"])
     if a.format == "short":
         return main_short(a, out, work, plan, raport, verifica, client, tema)
@@ -960,7 +988,8 @@ def main():
     mv.IMG_DIR = mv.WORK / "images"
     mv.MUSIC_DIR = Path("muzica")
     if not a.test:
-        mv.MUSIC_PROMPT = plan["muzica"] + ", slow, calm, no drums, no vocals"
+        mv.MUSIC_PROMPT = plan["muzica"] + ", slow, calm, no drums, no vocals" + \
+            (PROMPT_SOMN if MUZICA_STIL["stil"] == "somn" else "")
         if MODEL_BUN.get("lyria"):
             mv.MUSIC_MODEL = MODEL_BUN["lyria"]
             log("   muzica cu", mv.MUSIC_MODEL)
@@ -968,10 +997,11 @@ def main():
         mv.make_music(Namespace(music_dir=None, tracks=a.piese, track_seconds=a.secunde_piesa))
     piese = controleaza_piese(work / "muzica", ureche=not a.test)
     bune_p = [p for p in piese if p["ok"]]
-    for p in bune_p:                     # aceeași tărie la toate piesele (-18 LUFS), ca să nu sară volumul
+    tinta = -21 if MUZICA_STIL["stil"] == "somn" else -18   # muzica de somn: mai încet (la fel ca robotul în modul somn)
+    for p in bune_p:                     # aceeași tărie la toate piesele, ca să nu sară volumul
         f = work / "muzica" / p["fisier"]
         tmp = f.with_name("norm_" + f.stem + ".wav")
-        run(["ffmpeg", "-y", "-v", "error", "-i", f, "-af", "loudnorm=I=-18:TP=-2:LRA=11", "-ar", "48000", "-ac", "2", tmp])
+        run(["ffmpeg", "-y", "-v", "error", "-i", f, "-af", f"loudnorm=I={tinta}:TP=-3:LRA=11", "-ar", "48000", "-ac", "2", tmp])
         f.unlink()
         tmp.rename(f.with_suffix(".wav"))
         p["fisier"] = f.with_suffix(".wav").name
@@ -1097,7 +1127,7 @@ def main():
          "## Verificări", ""] + [("✅ " if v["ok"] else "❌ ") + f"**{v['nume']}** — {v['detalii']}" for v in raport["verificari"]] + [
          "", "## Muzica (un ciclu; se repetă până la final)", "", "| Piesa | Începe la | Durata | Volum înainte de egalizare |", "|---|---|---|---|"] + pornire + [
          "", f"Între piese: dizolvare de 4 s. Sunet de natură: **{plan['sunet'] or 'fără'}**, la 12 dB sub pian. "
-         "Toate piesele egalizate la aceeași tărie (-18 LUFS). Început: muzica intră lin în 3 s; final: se stinge în 8 s.", ""] + (
+         "Toate piesele egalizate la aceeași tărie (" + ("-21 LUFS, modul Somn" if MUZICA_STIL["stil"] == "somn" else "-18 LUFS") + "). Început: muzica intră lin în 3 s; final: se stinge în 8 s.", ""] + (
         ["Piese compuse de compozitorul propriu (fiecare altă tonalitate și alte instrumente):", ""] +
         [f"- {m['fisier']}: {m['tonalitate']}, {m['bpm']} BPM, {', '.join(m['instrumente'])}" for m in MUZICA_SURSA["piese"]] + [""]
         if MUZICA_SURSA["piese"] else []) + [
