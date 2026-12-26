@@ -24,8 +24,9 @@ Nu face el nimic cu mâna lui: alege uneltele, ordinea și parametrii.
 
 ## Verificatorii (câte unul după fiecare etapă)
 Dispecerul nu are nevoie să-i pună în plan: fiecare unealtă are verificatorul ei, care se pornește singur.
-Dacă verificatorul găsește o greșeală, pasul se reface o dată; dacă nici așa nu merge, se ocolește
-(altă sursă de poze, sau se păstrează pozele de dinainte), ca fabrica să nu se oprească.
+Dacă verificatorul găsește o greșeală, i-o dă **Reparatorului** etapei: el repară (pe loc sau pornind unealta din nou
+cu alți parametri), apoi verificatorul se uită iar. De până la 3 ori. Abia apoi ocolirea (altă sursă de poze).
+Un pas esențial (poze, muzică, Short) nereparat oprește lanțul: nu se predă nimic stricat.
 
 ## Ce predă
 JSON: {"pasi": [{"unealta": "...", "param": {...}}], "de_ce": "o propoziție"}.

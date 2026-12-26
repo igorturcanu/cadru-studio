@@ -60,6 +60,7 @@ AGENTI = {
     "Urechea": "ascultă fiecare piesă nouă; dacă nu sună bine, Muzicianul compune alta (verificatorul muzicii)",
     "Editorul": "face Short-ul vertical, miniatura și cele trei formate (16:9, 9:16, 1:1)",
     "Fabrica": "clipul lung de 3 ore, cap-coadă (planul, pozele, muzica, controlul, livrarea)",
+    "Reparatorul": "primește greșeala găsită de verificator, o repară, apoi verificatorul se uită din nou (de până la 3 ori)",
 }
 
 UNELTE = {
@@ -501,8 +502,8 @@ def u_fabrica(p, ctx, a):
 
 # ----------------------------------------------------------------------------------------------------
 # Verificatorii: câte unul după FIECARE etapă, ca o greșeală să nu treacă la pasul următor.
-# Fiecare întoarce o listă de probleme (goală = bine). Dacă găsește ceva, Dispecerul reîncearcă o dată,
-# apoi ocolește (altă sursă, sau păstrează pozele de dinainte), ca fabrica să nu se oprească.
+# Fiecare întoarce o listă de probleme (goală = bine). Dacă găsește ceva, problemele merg la Reparatorul
+# etapei (mai jos), apoi verificatorul se uită din nou: de până la 3 ori, apoi ocolirea.
 def _medie_luminozitate(f):
     from PIL import Image, ImageStat
     with Image.open(f) as im:
@@ -633,6 +634,211 @@ EXECUTA = {"poze": u_poze, "poze_reale": u_poze_reale, "culori": u_culori, "lumi
 ESENTIALI = {"poze", "poze_reale", "muzica", "short", "fabrica"}
 
 
+# ----------------------------------------------------------------------------------------------------
+# Reparatorii: câte unul pentru fiecare etapă. Primesc lista de probleme a verificatorului și o repară.
+# Întorc (ce au făcut, "reverifica") când au reparat fișierul pe loc, sau (ce au schimbat, "reruleaza")
+# când unealta trebuie pornită din nou (cu parametri schimbați). Apoi verificatorul se uită iar.
+MAX_INCERCARI = 3
+
+
+def _fisier_din(problema):
+    m = re.match(r"([\w.-]+\.jpg):", problema)
+    return m.group(1) if m else ""
+
+
+def r_poze(prob, p, ctx, a):
+    from PIL import Image, ImageFilter, ImageOps
+    d, facut = ctx.get("poze", ctx["work"] / "poze"), []
+    for pr in prob:
+        nume = _fisier_din(pr)
+        f = Path(d) / nume if nume else None
+        if not f or not f.exists():
+            continue
+        if re.search(r"întunecată|albă|o singură culoare|nu se deschide", pr):
+            f.unlink()
+            facut.append(f"am scos {nume} (stricată)")
+        elif "orizontală" in pr:
+            with Image.open(f) as im:
+                w, h = im.size
+                nw = int(h * 9 / 16)
+                im.crop(((w - nw) // 2, 0, (w - nw) // 2 + nw, h)).save(f, quality=92)
+            facut.append(f"am tăiat {nume} vertical (9:16)")
+        elif "prea mică" in pr:
+            with Image.open(f) as im:
+                im = ImageOps.exif_transpose(im).convert("RGB")
+                k = 2160 / min(im.size)
+                im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+                im.filter(ImageFilter.UnsharpMask(2, 60, 2)).save(f, quality=92)
+            facut.append(f"am mărit {nume} la 4K")
+    ramase = len(poze_din(d))
+    if ramase < max(1, (p.get("n", 1) + 1) // 2) or any(pr.startswith(("doar ", "a căzut")) for pr in prob):
+        return (", ".join(facut) + "; " if facut else "") + "prea puține poze bune: le fac din nou", "reruleaza"
+    return ", ".join(facut) or "nimic de reparat pe loc: le fac din nou", "reverifica" if facut else "reruleaza"
+
+
+def r_prelucrare(prob, p, ctx, a):
+    """Coloristul/Iluminatorul a stricat unele poze: doar acelea se întorc la varianta bună de dinainte."""
+    copie, facut = ctx.get("copie_poze"), []
+    if not copie:
+        return "nu am copie de siguranță: refac pasul", "reruleaza"
+    for pr in prob:
+        nume = _fisier_din(pr)
+        if nume and (copie / nume).exists():
+            shutil.copy2(copie / nume, ctx["poze"] / nume)
+            facut.append(nume)
+    if not facut:                                        # problemă generală (unealta a căzut): de la capăt
+        shutil.rmtree(ctx["poze"], ignore_errors=True)
+        shutil.copytree(copie, ctx["poze"])
+        if "putere" in p:
+            p["putere"] = round(max(0.2, p["putere"] * 0.6), 2)
+            return f"toate pozele înapoi, refac cu putere mai mică ({p['putere']})", "reruleaza"
+        return "toate pozele înapoi, refac pasul", "reruleaza"
+    return f"am pus înapoi varianta bună la {', '.join(facut)}", "reverifica"
+
+
+def _normalizeaza(f, tinta=-18):
+    tmp = Path(f).with_name("norm_" + Path(f).name)
+    vol = _volum(f)                                      # foarte încet: întâi îl ridicăm, că loudnorm ignoră liniștea
+    castig = f"volume={min(60, -24 - vol):.1f}dB," if vol < -40 else ""
+    ruleaza(["ffmpeg", "-y", "-loglevel", "error", "-i", f, "-af", f"{castig}loudnorm=I={tinta}:TP=-2:LRA=11",
+             "-ar", "48000", tmp], 900)
+    tmp.replace(f)
+
+
+def r_audio(cheie):
+    def r(prob, p, ctx, a):
+        f, facut = ctx.get(cheie), []
+        if not f or not Path(f).exists() or any("lipsește" in x or x.startswith("a căzut") for x in prob):
+            return "fișierul lipsește: refac", "reruleaza"
+        if any("prea scurt" in x for x in prob):
+            if cheie == "muzica":
+                return "piesa e prea scurtă: Muzicianul compune alta", "reruleaza"
+            tinta = durata_sec(ctx.get("muzica")) or 70
+            tmp = Path(f).with_name("lung_" + Path(f).name)
+            ruleaza(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "-1", "-i", f, "-t", f"{tinta:.2f}", tmp], 600)
+            tmp.replace(f)
+            facut.append(f"am lungit sunetul la {tinta:.0f} s")
+        if any(re.search(r"liniște|prea tare", x) for x in prob):
+            _normalizeaza(f, -21 if cheie == "natura" else -18)
+            facut.append("am adus tăria la nivelul bun (loudnorm)")
+        return ", ".join(facut) or "refac", "reverifica" if facut else "reruleaza"
+    return r
+
+
+def r_short(prob, p, ctx, a):
+    f, facut = ctx.get("short"), []
+    if not f or not Path(f).exists() or any(x.startswith(("a căzut", "short.mp4 lipsește")) for x in prob):
+        return "Short-ul lipsește: îl fac din nou", "reruleaza"
+    if any("ecran negru" in x for x in prob):            # cea mai întunecată poză iese, apoi refacem
+        poze = poze_din(ctx["poze"])
+        if len(poze) > 2:
+            cea = min(poze, key=lambda x: _medie_luminozitate(x)[0])
+            cea.unlink()
+            return f"am scos poza întunecată {cea.name}: refac Short-ul", "reruleaza"
+        return "ecran negru: refac Short-ul", "reruleaza"
+    tmp = Path(f).with_name("rep_" + Path(f).name)
+    lat, inalt = (540, 960) if a.test else (2160, 3840)
+    vf = f"scale={lat}:{inalt}:force_original_aspect_ratio=increase,crop={lat}:{inalt},setsar=1"
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", f]
+    if any("nu are sunet" in x for x in prob) and ctx.get("audio"):
+        cmd += ["-i", ctx["audio"], "-map", "0:v", "-map", "1:a", "-shortest"]
+        facut.append("am pus muzica pe Short")
+    if any(re.search(r"nu e vertical|nu e 4K", x) for x in prob):
+        cmd += ["-vf", vf]
+        facut.append(f"am adus Short-ul la {lat}x{inalt}")
+    if any(x.startswith("durata") for x in prob):
+        d = durata_sec(f)
+        if d > 60:
+            cmd += ["-t", "58"]
+            facut.append("l-am tăiat la 58 s")
+        else:
+            return "prea scurt: îl fac din nou", "reruleaza"
+    if not facut:
+        return "refac Short-ul", "reruleaza"
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", tmp]
+    ruleaza(cmd, 1800)
+    tmp.replace(f)
+    return ", ".join(facut), "reverifica"
+
+
+def r_miniatura(prob, p, ctx, a):
+    from PIL import Image, ImageEnhance
+    f, facut = ctx["iesire"] / "miniatura.jpg", []
+    if not f.exists():
+        return "miniatura lipsește: o fac din nou", "reruleaza"
+    im = Image.open(f).convert("RGB")
+    if any("întunecată" in x for x in prob):
+        for _ in range(4):                               # luminează treptat până arată bine
+            im = ImageEnhance.Contrast(ImageEnhance.Brightness(im).enhance(1.35)).enhance(1.15)
+            from PIL import ImageStat
+            if ImageStat.Stat(im.convert("L").resize((256, 144))).mean[0] >= 45:
+                break
+        facut.append("am luminat-o")
+    calitate = 92
+    im.save(f, quality=calitate)
+    while f.stat().st_size >= 2_000_000 and calitate > 50:
+        calitate -= 8
+        im.save(f, quality=calitate, optimize=True)
+    if calitate < 92:
+        facut.append(f"am micșorat-o sub 2 MB (calitate {calitate})")
+    return ", ".join(facut) or "refac miniatura", "reverifica" if facut else "reruleaza"
+
+
+def r_refa(prob, p, ctx, a):
+    return "refac pasul", "reruleaza"
+
+
+REPARA = {"poze": r_poze, "poze_reale": r_poze, "culori": r_prelucrare, "lumini": r_prelucrare,
+          "muzica": r_audio("muzica"), "natura": r_audio("natura"), "mixaj": r_audio("audio"),
+          "short": r_short, "miniatura": r_miniatura, "trei_formate": r_refa, "fabrica": r_refa}
+
+
+def _verifica_pas(unealta, p, ctx, a):
+    try:
+        return VERIFICA[unealta](p, ctx, a) if unealta in VERIFICA else []
+    except Exception as e:                               # verificatorul căzut = problemă găsită
+        return [f"verificatorul nu a putut verifica ({type(e).__name__}: {ascunde(str(e))[:120]})"]
+
+
+def un_pas(u, param, ctx, a):
+    """Unealta → verificatorul → (dacă găsește ceva) reparatorul → verificatorul din nou … de până la 3 ori;
+    abia apoi ocolirea (altă unealtă), cu aceeași buclă. Întoarce (ok, rezultat, jurnalul reparațiilor)."""
+    jurnal, rez = [], ""
+    for unealta in [u] + ([OCOLIRI[u]] if u in OCOLIRI else []):
+        p = json.loads(json.dumps(param))                 # reparatorul poate schimba parametrii doar pe copie
+        trebuie_rulat = True
+        for incercare in range(MAX_INCERCARI + 1):
+            if trebuie_rulat:
+                if incercare and ctx.get("copie_poze"):  # o refacere pornește mereu de la pozele bune
+                    shutil.rmtree(ctx["poze"], ignore_errors=True)
+                    shutil.copytree(ctx["copie_poze"], ctx["poze"])
+                try:
+                    rez = EXECUTA[unealta](p, ctx, a)
+                    probleme = _verifica_pas(unealta, p, ctx, a)
+                except Exception as e:                   # orice greșeală a unei unelte merge la reparator
+                    probleme = [f"a căzut ({type(e).__name__}: {ascunde(str(e))[:160]})"]
+            else:
+                probleme = _verifica_pas(unealta, p, ctx, a)
+            if not probleme:
+                if unealta != u:
+                    rez += f" (ocolire: {unealta})"
+                return True, rez, jurnal
+            print(f"   ✋ verificatorul ({unealta}, încercarea {incercare + 1}):", "; ".join(probleme[:4]), flush=True)
+            jurnal.append(f"✋ {'; '.join(probleme[:3])[:220]}")
+            if incercare == MAX_INCERCARI:
+                break
+            try:
+                ce, actiune = REPARA.get(unealta, r_refa)(probleme, p, ctx, a)
+            except Exception as e:
+                ce, actiune = f"reparatorul nu a putut ({type(e).__name__}: {ascunde(str(e))[:100]}): refac", "reruleaza"
+            print(f"   🔧 reparatorul: {ce}", flush=True)
+            jurnal.append(f"🔧 {ce[:200]}")
+            trebuie_rulat = actiune == "reruleaza"
+        if unealta == u and u in OCOLIRI:
+            jurnal.append(f"↪ după {MAX_INCERCARI} reparări încerc ocolirea: {OCOLIRI[u]}")
+    return False, rez, jurnal
+
+
 def executa(pasi, a, iesire):
     iesire.mkdir(parents=True, exist_ok=True)
     ctx = {"work": iesire / "lucru", "iesire": iesire}
@@ -642,49 +848,29 @@ def executa(pasi, a, iesire):
         u = p["unealta"]
         t0 = time.time()
         print(f"[{i}/{len(pasi)}] {UNELTE[u]['agent']} → {u} {json.dumps(p['param'], ensure_ascii=False)}", flush=True)
-        rez, ok, verdict, incercari = "", False, "", []
-        if u in ("culori", "lumini") and "poze" in ctx:      # copie de siguranță: dacă iese rău, revenim
+        if u in ("culori", "lumini") and "poze" in ctx:      # copie de siguranță pentru reparator
             ctx["copie_poze"] = ctx["work"] / f"copie_{u}"
             shutil.rmtree(ctx["copie_poze"], ignore_errors=True)
             shutil.copytree(ctx["poze"], ctx["copie_poze"])
-        for k, unealta in enumerate([u, u, OCOLIRI.get(u)]):  # încercarea 1, a doua încercare, ocolirea
-            if not unealta:
-                continue
-            if k and ctx.get("copie_poze"):                  # a doua încercare pornește de la pozele bune
-                shutil.rmtree(ctx["poze"], ignore_errors=True)
-                shutil.copytree(ctx["copie_poze"], ctx["poze"])
-            try:
-                rez = EXECUTA[unealta](p["param"], ctx, a)
-            except Exception as e:                           # orice greșeală a unei unelte: reîncercăm / ocolim
-                incercari.append(f"{unealta}: a căzut ({type(e).__name__}: {ascunde(str(e))[:160]})")
-                continue
-            try:
-                probleme = VERIFICA[unealta](p["param"], ctx, a) if unealta in VERIFICA else []
-            except Exception as e:                           # verificatorul căzut = problemă găsită
-                probleme = [f"verificatorul nu a putut verifica ({type(e).__name__}: {ascunde(str(e))[:120]})"]
-            if not probleme:
-                ok = True
-                verdict = "✔ verificat" + (f" după {len(incercari)} reîncercări" if incercari else "")
-                if unealta != u:
-                    rez += f" (ocolire: {unealta})"
-                break
-            incercari.append(f"{unealta}: verificatorul a găsit: {'; '.join(probleme[:4])}")
-            print("   ✋ verificatorul:", "; ".join(probleme[:4]), flush=True)
-        if not ok and ctx.get("copie_poze") and u in ("culori", "lumini"):
+        ok, rez, reparatii = un_pas(u, p["param"], ctx, a)
+        n_rep = sum(1 for r in reparatii if r.startswith("🔧"))
+        if ok:
+            verdict = "✔ verificat" + (f" după {n_rep} reparări" if n_rep else "")
+        elif ctx.get("copie_poze") and u in ("culori", "lumini"):
             shutil.rmtree(ctx["poze"], ignore_errors=True)  # pozele bune de dinainte merg mai departe
             shutil.copytree(ctx["copie_poze"], ctx["poze"])
-            rez, verdict = "nu a ieșit bine: am păstrat pozele de dinainte", "↩ revenit"
-        elif not ok:
-            rez = rez or "a căzut"
-            verdict = "✖ " + " | ".join(incercari)[-400:]
+            rez, verdict = "nu a ieșit bine nici după reparări: am păstrat pozele de dinainte", "↩ revenit"
+        else:
+            rez, verdict = rez or "a căzut", f"✖ nereparat după {MAX_INCERCARI} încercări"
         ctx.pop("copie_poze", None)
         jurnal.append({"pas": i, "agent": UNELTE[u]["agent"], "unealta": u, "ok": ok, "ocolit": verdict == "↩ revenit",
-                       "rezultat": rez, "verificator": verdict, "secunde": round(time.time() - t0, 1)})
+                       "rezultat": rez, "verificator": verdict, "reparatii": reparatii,
+                       "secunde": round(time.time() - t0, 1)})
         print("   →", rez, "|", verdict, flush=True)
         if getattr(a, "la_fiecare_pas", None):
             a.la_fiecare_pas(jurnal, ctx)                    # raportul se scrie după fiecare etapă
         if not ok and u in ESENTIALI:
-            print("   pas esențial căzut și după reîncercări: mă opresc aici", flush=True)
+            print("   pas esențial nereparat: mă opresc aici, nu predau ceva stricat", flush=True)
             break
     if "poze" in ctx and ctx["poze"].exists():                 # pozele finale, pentru Release
         dp = iesire / "poze"
@@ -703,10 +889,16 @@ def executa(pasi, a, iesire):
 def raport(cerere, motiv, pasi, jurnal, ctx, iesire):
     ok = all(j["ok"] for j in jurnal) and len(jurnal) >= len(pasi)
     l = [f"## {'✅ Gata' if ok else '⚠️ Gata pe jumătate'}: {cerere}", "", f"**Planul:** {motiv}", "",
-         "| # | Agent | Unealta | Rezultat | Verificatorul | Timp |", "|---|---|---|---|---|---|"]
+         "| # | Agent | Unealta | Rezultat | Verificatorul și Reparatorul | Timp |", "|---|---|---|---|---|---|"]
     for j in jurnal:
         l.append(f"| {j['pas']} | {j['agent']} | {j['unealta']} | {'✅' if j['ok'] else '⚠️' if j.get('ocolit') else '❌'} {j['rezultat']} | "
                  f"{j.get('verificator', '')} | {j.get('secunde', '')} s |")
+    rep = [j for j in jurnal if j.get("reparatii")]
+    if rep:
+        l += ["", "<details><summary>🔧 Ce au găsit verificatorii și ce a reparat Reparatorul</summary>", ""]
+        for j in rep:
+            l.append(f"- **{j['pas']}. {j['unealta']}:** " + " → ".join(j["reparatii"]))
+        l += ["", "</details>"]
     sarite = [p["unealta"] for p in pasi[len([j for j in jurnal if isinstance(j["pas"], int)]):]]
     if sarite:
         l += ["", f"Pași nefăcuți (după un pas esențial căzut): {', '.join(sarite)}"]
@@ -797,15 +989,89 @@ def verifica():
                              a, Path(d))
             assert len(j) == 3 and j[2]["verificator"] == "↩ revenit" and not j[2]["ok"], j[2]
             assert j[0]["ok"] and "ocolire: poze_reale" in j[0]["rezultat"], j[0]
-            assert "după 2 reîncercări" in j[0]["verificator"], j[0]
-            assert j[1]["verificator"] == "↩ revenit", j[1]
+            assert "după 3 reparări" in j[0]["verificator"], j[0]
+            assert j[1]["ok"] and any("varianta bună" in r for r in j[1]["reparatii"]), j[1]
             assert all(_medie_luminozitate(f)[0] > 30 for f in poze_din(ctx["poze"])), "pozele bune trebuiau păstrate"
     finally:
         EXECUTA.clear()
         EXECUTA.update(vechi)
+    verifica_reparatorii()
     for u in UNELTE:
-        assert u in EXECUTA and u in ORDINE and UNELTE[u]["agent"] in AGENTI, u
+        assert u in EXECUTA and u in REPARA and u in ORDINE and UNELTE[u]["agent"] in AGENTI, u
     print("Dispecerul: toate verificările au trecut.")
+
+
+def verifica_reparatorii():
+    """Greșeli făcute înadins: fiecare reparator trebuie să le rezolve, iar verificatorul să le găsească apoi bune."""
+    import tempfile
+    from types import SimpleNamespace
+    from PIL import Image
+    import numpy as np
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        a = SimpleNamespace(test=True, cerere="lagună")
+        ctx = {"work": d, "iesire": d, "poze": d / "poze"}
+        poze_de_proba(ctx["poze"], 4, True, "x")
+        Image.new("RGB", (540, 960)).save(ctx["poze"] / "proba_01.jpg")                     # neagră
+        Image.open(ctx["poze"] / "proba_02.jpg").resize((960, 540)).save(ctx["poze"] / "proba_02.jpg")  # culcată
+        p = {"tema": "x", "n": 4, "vertical": True}
+        prob = v_poze(p, ctx, a)
+        assert len(prob) == 3, prob
+        ce, act = r_poze(prob, p, ctx, a)
+        assert act == "reverifica" and not v_poze(p, ctx, a), (ce, v_poze(p, ctx, a))
+        # Colorist care strică o poză: doar ea se întoarce la varianta bună
+        ctx["copie_poze"] = d / "copie"
+        shutil.copytree(ctx["poze"], ctx["copie_poze"])
+        Image.new("RGB", (540, 960), (255, 255, 255)).save(ctx["poze"] / "proba_03.jpg")
+        prob = v_prelucrare({}, ctx, a)
+        assert prob and r_prelucrare(prob, {}, ctx, a)[1] == "reverifica" and not v_prelucrare({}, ctx, a)
+        # muzică prea încetă -> loudnorm
+        ctx["muzica"] = d / "m.wav"
+        ruleaza(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=440:d=30", "-af", "volume=-55dB",
+                 ctx["muzica"]], 60)
+        v = v_audio("muzica", 25)
+        prob = v({}, ctx, a)
+        assert any("liniște" in x for x in prob), prob
+        assert r_audio("muzica")(prob, {}, ctx, a)[1] == "reverifica" and not v({}, ctx, a), v({}, ctx, a)
+        # natură prea scurtă -> se lungește cât muzica
+        ctx["natura"] = d / "n.wav"
+        ruleaza(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anoisesrc=d=5:a=0.1", ctx["natura"]], 60)
+        vn = v_audio("natura", 25)
+        r_audio("natura")(vn({}, ctx, a), {}, ctx, a)
+        assert not vn({}, ctx, a) and durata_sec(ctx["natura"]) >= 29, vn({}, ctx, a)
+        # Short fără sunet și culcat -> muzica pusă și adus vertical
+        ctx["short"], ctx["audio"] = d / "short.mp4", ctx["muzica"]
+        ruleaza(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=960x540:d=12:r=24",
+                 "-pix_fmt", "yuv420p", ctx["short"]], 120)
+        prob = v_short({}, ctx, a)
+        assert any("sunet" in x for x in prob) and any("vertical" in x for x in prob), prob
+        assert r_short(prob, {}, ctx, a)[1] == "reverifica" and not v_short({}, ctx, a), v_short({}, ctx, a)
+        # miniatură de peste 2 MB și întunecată -> luminată și micșorată
+        grad = np.linspace(0, 28, 3840, dtype="float32")[None, :, None]
+        zgomot = np.random.default_rng(1).random((2160, 3840, 3), dtype="float32") * 12
+        Image.fromarray((grad + zgomot).astype("uint8")).save(d / "miniatura.jpg", quality=100)
+        prob = v_miniatura({}, ctx, a)
+        assert len(prob) == 2, prob
+        assert r_miniatura(prob, {}, ctx, a)[1] == "reverifica" and not v_miniatura({}, ctx, a), v_miniatura({}, ctx, a)
+    # o unealtă care greșește de 2 ori și apoi merge: bucla verificator → reparator o duce la capăt
+    vechi = EXECUTA["miniatura"]
+    def capricioasa(p, ctx, a):
+        capricioasa.n += 1
+        if capricioasa.n < 3:
+            raise RuntimeError("generator ocupat")
+        im = Image.new("RGB", (1280, 720), (120, 160, 200))
+        im.paste((250, 220, 90), (0, 0, 640, 360))
+        im.save(ctx["iesire"] / "miniatura.jpg")
+        return "miniatura.jpg"
+    capricioasa.n = 0
+    try:
+        EXECUTA["miniatura"] = capricioasa
+        with tempfile.TemporaryDirectory() as d:
+            ok, rez, rep = un_pas("miniatura", {}, {"work": Path(d), "iesire": Path(d), "poze": Path(d)},
+                                  SimpleNamespace(test=True, cerere="x"))
+        assert ok and capricioasa.n == 3 and sum(r.startswith("🔧") for r in rep) == 2, (ok, capricioasa.n, rep)
+    finally:
+        EXECUTA["miniatura"] = vechi
 
 
 def main():

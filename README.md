@@ -171,7 +171,8 @@ Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc
 ### Dispecerul: toți agenții legați, dintr-un singur mesaj (`tools/dispecer.py`)
 - Issue cu titlul „Fă: Short cu aurora boreală, stil neon, pian și vânt” (sau Actions → Dispecer): agentul-șef împarte munca
   Fotografului, Coloristului, Iluminatorului, Muzicianului (cu Urechea), Sunetistului și Editorului; clipurile de 3 ore le dă Fabricii.
-- După fiecare etapă rulează un verificator; la greșeală pasul se reface sau se ocolește, ca lanțul să nu se oprească.
+- După fiecare etapă rulează un verificator; la greșeală, Reparatorul etapei o repară și verificatorul se uită din nou
+  (de până la 3 ori, apoi ocolire). Un pas nu trece mai departe nereparat.
 - Schema și regulile: `agenti/README.md`, `agenti/dispecer.md`. Teste: `python3 tools/dispecer.py --verifica`.
 
 ### Robotul foto singur: poze pe orice subiect, gata făcute (`tools/regizor_poze.py`)

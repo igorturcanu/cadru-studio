@@ -35,8 +35,14 @@ Ca într-un flux n8n cu agenți: **un mesaj** → **agentul-șef** → **sub-age
         ├─ Editorul     → short (4K vertical) · miniatura · trei_formate         ✔ verificator: 2160x3840, 50–60 s, sunet, fără ecran negru, <2 MB
         └─ Fabrica      → clipul de 3 ore (îl predă liniei fabrica.yml)
 ```
-- Fiecare etapă are verificatorul ei. Greșeală → se reface o dată → dacă tot nu merge, se ocolește
-  (altă sursă de poze, pozele de dinainte), ca lanțul să nu se oprească. Raportul arată ce a găsit fiecare verificator.
+- Fiecare etapă are verificatorul ei și **Reparatorul** ei. Bucla, de până la 3 ori:
+  `unealta → verificatorul → (greșeală) → Reparatorul repară → verificatorul se uită din nou`.
+  Reparatorul repară pe loc ce se poate (scoate poza neagră, taie vertical, mărește la 4K, pune înapoi doar poza stricată
+  de Colorist, aduce sunetul la tăria bună, lungește natura, pune muzica pe Short, îl aduce la 2160x3840, micșorează
+  miniatura sub 2 MB) sau pornește unealta din nou cu alți parametri (alt seed, putere mai mică, fără poza întunecată).
+- Un pas nu trece mai departe până nu e verificat. După 3 reparări nereușite: ocolirea (altă sursă de poze, cu aceeași
+  buclă); dacă nici așa, un pas esențial oprește lanțul (nu se predă ceva stricat), iar raportul spune exact ce a rămas.
+  Raportul arată, pas cu pas, ce a găsit fiecare verificator și ce a reparat Reparatorul.
 - Pornești: issue „Fă: …” (și de pe telefon) sau Actions → Dispecer. Primești un Release + raportul în issue.
 - Local: `python3 tools/dispecer.py "…" --doar-plan`, `--unelte`, `--test` (fără internet), `--verifica` (testele).
 - Memoria: ultimele 50 de cereri în `fabrica/dispecer-istoric.json` (pentru Kitty și Cadru Studio).
