@@ -526,9 +526,10 @@ def capitole(ore):
     rand = ["⏱️ Chapters:", f"{ts(0)} Begin: settle in and breathe slowly"]
     pasi = list(range(1800, total - 900, 1800)) if total >= 3600 else []
     rand += [f"{ts(x)} Deep relaxation, part {i + 1}" for i, x in enumerate(pasi)]
-    if total < 3600:                            # YouTube arată capitolele doar de la 3 în sus
-        rand.append(f"{ts(total // 2 // 60 * 60)} Deep relaxation")
-    rand.append(f"{ts(max(60, total - 600))} Gentle ending")
+    mijloc = total // 2 // 60 * 60
+    if total < 3600:                            # YouTube arată capitolele doar de la 3 în sus, la cel puțin 10 s
+        rand.append(f"{ts(mijloc)} Deep relaxation")
+    rand.append(f"{ts(max(60, mijloc + 60 if total < 3600 else 0, total - 600))} Gentle ending")
     return rand + [""]
 
 
