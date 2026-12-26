@@ -303,7 +303,7 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
     gw, gh = (1920, 1080) if w >= h else (1080, 1920)
     for c in cadre:
         if time.monotonic() - start > buget:
-            probleme.append(f"timpul de {buget} s s-a terminat; restul cadrelor nu s-au generat")
+            probleme.append(f"timpul de {buget:.0f} s s-a terminat; restul cadrelor nu s-au generat")
             break
         gen = [g for g in gen if erori_la_rand.get(g[0], 0) < 3]
         if not gen:
