@@ -7,7 +7,8 @@ Face TOT, de la temă la fișierul gata de urcat, și verifică rezultatul:
   2. Pozele: Unsplash (gratuit, cu numele fotografilor) sau, fără cheie Unsplash, generate cu Gemini.
   3. Controlul pozelor (Gemini vede fiecare poză): fără oameni, fără text, fără sărbători, clare.
   4. Muzica: piese noi de pian cu Lyria (Gemini); dacă Lyria nu merge, compozitorul propriu
-     (tools/compune_muzica.py, ~8 piese diferite de ~7 min). Controlul pieselor: durată, volum, fără tăceri.
+     (tools/compune_muzica.py, ~8 piese diferite de ~7 min). Controlul pieselor: durată, volum, fără tăceri,
+     plus agentul Urechea (tools/urechea.py): note rare, vârf, stereo.
   5. Montajul (tools/make_video.py): treceri lente, sunetul de natură sub pian, butoanele canalului.
   6. Controlul final: durata, volumul (LUFS) la început/mijloc/sfârșit, cadre negre, mărimea.
   7. Livrabile: video.mp4, previzualizare.mp4 (2 min), poze.jpg (toate pozele), miniatura.jpg,
@@ -467,14 +468,28 @@ def volum_mediu(path):
     return float(m.group(1)) if m else -99.0
 
 
-def controleaza_piese(folder):
+def controleaza_piese(folder, ureche=True):
+    """Durată, volum, tăceri; apoi agentul Urechea (tools/urechea.py): note rare, tărie, vârf, stereo."""
     piese = []
     for f in sorted(folder.iterdir()):
         if f.suffix.lower() not in (".wav", ".mp3", ".m4a", ".flac", ".ogg"):
             continue
         d, vol, tac = durata(f), volum_mediu(f), tacere(f)
         ok = d >= 60 and vol > -45 and tac == 0
-        piese.append({"fisier": f.name, "durata": round(d), "volum_db": vol, "taceri": tac, "ok": ok})
+        p = {"fisier": f.name, "durata": round(d), "volum_db": vol, "taceri": tac, "ok": ok}
+        if ok and ureche:
+            try:
+                import urechea
+                # tăria și vârful se egalizează oricum după control; aici contează notele rare și stereo-ul ciudat
+                v = urechea.asculta(f, {"lufs_min": -60, "lufs_max": 0, "varf_max": 3, "stereo_max": 1.01})
+                p["urechea"] = v["probleme"]
+                if not v["ok"]:
+                    p["ok"] = False
+                    log(f"   Urechea respinge {f.name}: {'; '.join(v['probleme'])}")
+            except Exception as e:                      # Urechea nu poate asculta: nu blocăm fabrica
+                log(f"   Urechea indisponibilă pentru {f.name}: {str(e)[:150]}")
+        piese.append(p)
+        ok = p["ok"]
         if not ok:
             f.rename(f.with_suffix(f.suffix + ".respinsa"))
     return piese
@@ -482,7 +497,7 @@ def controleaza_piese(folder):
 
 # ----------------------------------------------------------------------------
 # Rezerva muzicală: când Lyria nu dă piese bune (credite epuizate, eroare, lipsă de model),
-# compunem piese din notele de pian din muzica/samples/pian (CC BY 3.0, vezi CREDITE.md).
+# compunem piese cu robotul muzician (tools/compune_muzica.py, instrumentele din muzica/samples, vezi CREDITE.md).
 # Piesele trec aceleași verificări ca cele de la Lyria.
 # ----------------------------------------------------------------------------
 MUZICA_SURSA = {"sursa": "lyria", "piese": []}   # "compozitor" sau "samples" când se folosește rezerva
@@ -539,13 +554,34 @@ def rezerva_muzicala(folder, n, secunde, bpm, tema=""):
     facute = 0
     try:
         import compune_muzica as cm
-        seeds = cm.plan_piese(f"{tema}|{datetime.now(timezone.utc):%Y-%m-%d}", n)
-        for i, seed in enumerate(seeds):
+        seeds = cm.plan_piese(f"{tema}|{datetime.now(timezone.utc):%Y-%m-%d}", n + 6)
+        rezerve = seeds[n:]                                   # seed-uri de schimb, dacă Urechea respinge o piesă
+        for i, seed in enumerate(seeds[:n]):
             dest = folder / f"rezerva_{i:02d}.wav"
-            info = cm.compune(dest, seed, secunde=secunde)
+            for incercare in range(3):
+                try:
+                    info = cm.compune(dest, seed, secunde=secunde)
+                except RuntimeError as e:                     # partitura n-a trecut propria verificare
+                    log(f"   compozitor: seed {seed} refăcut ({e})")
+                    info = None
+                if info:
+                    try:
+                        import urechea
+                        v = urechea.asculta(dest)
+                    except Exception:
+                        v = {"ok": True, "probleme": []}
+                    if v["ok"]:
+                        break
+                    log(f"   Urechea: {dest.name} refăcută ({'; '.join(v['probleme'])})")
+                if not rezerve:
+                    break
+                seed = rezerve.pop(0)
+            if not info:
+                continue
             MUZICA_SURSA["piese"].append({"fisier": dest.name, "tonalitate": info["tonalitate"],
                                           "instrumente": list(dict.fromkeys(info["instrumente"])),
-                                          "bpm": info["bpm"], "secunde": info["secunde"]})
+                                          "bpm": info["bpm"], "secunde": info["secunde"],
+                                          "fraze_sec": info.get("fraze_sec", [])})
             log(f"   compozitor: {dest.name} · {info['tonalitate']} · {', '.join(dict.fromkeys(info['instrumente']))}")
             facute += 1
         if facute:
@@ -567,11 +603,15 @@ def linie_muzica():
     if MUZICA_SURSA["sursa"] == "compozitor":
         instr = sorted({i for p in MUZICA_SURSA["piese"] for i in p["instrumente"]})
         nume = {"pian": "piano", "harpa": "harp", "chitara": "guitar", "vioara": "violin", "violoncel": "cello",
-                "contrabas": "double bass", "flaut": "flute", "corn": "French horn"}
+                "contrabas": "double bass", "flaut": "flute", "corn": "French horn", "corzi": "string ensemble"}
         lista = ", ".join(nume.get(i, i) for i in instr)
-        return ("🎵 Music: original compositions for Sounds and Dreamscapes (" + lista + "), arranged from "
-                "Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0) and tonejs-instruments samples "
-                "by Nicholaus Brosowsky (CC BY 3.0)")
+        surse = ["Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0)"]
+        if set(instr) - {"pian", "chitara"}:
+            surse.append("VSCO 2 Community Edition by Versilian Studios (CC0, versilian-studios.com/vsco-community)")
+        if "chitara" in instr:
+            surse.append("tonejs-instruments guitar by Nicholaus Brosowsky (CC BY 3.0)")
+        return ("🎵 Music: original compositions for Sounds and Dreamscapes (" + lista + "), played with samples from "
+                + ", ".join(surse))
     if MUZICA_SURSA["sursa"] == "samples":
         return "🎵 Music: piano notes from Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0), arranged for Sounds and Dreamscapes"
     return "🎵 Music: original piano created with Google Lyria (AI) for Sounds and Dreamscapes"
@@ -682,10 +722,10 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
             mv.MUSIC_MODEL = MODEL_BUN["lyria"]
         mv.MUSIC_BPM = plan["bpm"]
         mv.make_music(Namespace(music_dir=None, tracks=2, track_seconds=75))
-    piese = [p for p in controleaza_piese(work / "muzica") if p["ok"]]
+    piese = [p for p in controleaza_piese(work / "muzica", ureche=not a.test) if p["ok"]]
     if not piese and not a.test:
         if rezerva_muzicala(work / "muzica", 2, 75, plan["bpm"], tema=plan["tema_en"] + " short"):
-            piese = [p for p in controleaza_piese(work / "muzica") if p["ok"]]
+            piese = [p for p in controleaza_piese(work / "muzica", ureche=not a.test) if p["ok"]]
     verifica("Muzica", bool(piese), f"{len(piese)} piese bune (durată, volum, fără tăceri), sursa: {MUZICA_SURSA['sursa']}")
     if not piese:
         raport["eroare"] = "Lyria nu a dat nicio piesă bună pentru Short."
@@ -694,6 +734,15 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     piesa = work / "piesa.wav"
     run(["ffmpeg", "-y", "-v", "error", "-i", work / "muzica" / piese[0]["fisier"],
          "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000", "-ac", "2", piesa])
+    # de unde pornește muzica în Short: la începutul unei fraze, ca cele 58 s să se încheie pe un final de frază
+    # (idee din „music slice picker” al proiectului Luna); piesele Lyria n-au fraze cunoscute: de la 0
+    start_muzica = 0
+    info_piesa = next((m for m in MUZICA_SURSA["piese"] if m["fisier"] == piese[0]["fisier"] and m.get("fraze_sec")), None)
+    if info_piesa:
+        import compune_muzica as cm
+        start_muzica, _ = cm.bucata_pentru_clip(info_piesa, 58)
+        if start_muzica + 58 > info_piesa["secunde"]:
+            start_muzica = 0
 
     # montajul: butoanele canalului în primele 10 s, cadrul cu logo la final
     cta = work / "cta.png"
@@ -702,7 +751,7 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     run([sys.executable, AICI / "make_overlay.py", *avatar, "--size", vert, "--out", cta])
     final = REPO / "media" / "short-final.jpg"           # poza de final a lui Igor, dacă o pune în repo
     video = out / "short.mp4"
-    run([sys.executable, AICI / "make_short.py", "--images", imagini, "--audio", piesa, "--audio-start", 0,
+    run([sys.executable, AICI / "make_short.py", "--images", imagini, "--audio", piesa, "--audio-start", start_muzica,
          *avatar, "--hook", "", "--end-text", "Subscribe for more calm music", "--size", vert,
          "--fps", 30, "--seconds", 58, "--zoom", 0.04, "--cta", cta, "--cta-start", 0.5, "--cta-seconds", 10,
          *(["--final", final] if final.exists() else []), "--work", work / "short", "--out", video])
@@ -913,7 +962,7 @@ def main():
             log("   muzica cu", mv.MUSIC_MODEL)
         mv.MUSIC_BPM = plan["bpm"]
         mv.make_music(Namespace(music_dir=None, tracks=a.piese, track_seconds=a.secunde_piesa))
-    piese = controleaza_piese(work / "muzica")
+    piese = controleaza_piese(work / "muzica", ureche=not a.test)
     bune_p = [p for p in piese if p["ok"]]
     for p in bune_p:                     # aceeași tărie la toate piesele (-18 LUFS), ca să nu sară volumul
         f = work / "muzica" / p["fisier"]
@@ -924,10 +973,10 @@ def main():
         p["fisier"] = f.with_suffix(".wav").name
     if len(bune_p) < 2 and not a.test:
         if rezerva_muzicala(work / "muzica", max(8, a.piese), max(400, a.secunde_piesa), plan["bpm"], tema=plan["tema_en"]):
-            piese = controleaza_piese(work / "muzica")
+            piese = controleaza_piese(work / "muzica", ureche=not a.test)
             bune_p = [p for p in piese if p["ok"]]
     verifica("Muzica", len(bune_p) >= min(3, a.piese),
-             f"{len(bune_p)} piese bune din {len(piese)} (durată, volum, fără tăceri), sursa: {MUZICA_SURSA['sursa']}")
+             f"{len(bune_p)} piese bune din {len(piese)} (durată, volum, fără tăceri, Urechea), sursa: {MUZICA_SURSA['sursa']}")
     if MUZICA_SURSA["piese"]:                # doar piesele care au trecut controlul
         MUZICA_SURSA["piese"] = [m for m in MUZICA_SURSA["piese"] if m["fisier"] in {p["fisier"] for p in bune_p}]
         raport["muzica"] = MUZICA_SURSA["piese"]

@@ -560,15 +560,16 @@ const PV={X:1,x:.75,o:.5,'-':.3};
 
 /* ================== INSTRUMENTE REALE (sample-uri înregistrate) ==================
    Pian: Salamander Grand Piano V3, Alexander Holm, CC BY 3.0.
-   Restul: tonejs-instruments, Nicholaus Brosowsky, CC BY 3.0.
+   Harpă, vioară, violoncel, contrabas, flaut, corn: VSCO 2 Community Edition, Versilian Studios, CC0.
+   Chitară: tonejs-instruments, Nicholaus Brosowsky, CC BY 3.0.
    Fișierele stau lângă pagină, în samples/<instrument>/<notă MIDI>.mp3 */
-const SMPM={"pian":[21,24,27,30,33,36,39,42,45,48,51,54,57,60,63,66,69,72,75,78,81,84,87,90,93,96,99,102,105,108],"chitara":[40,43,46,49,52,55,58,61,64,67,70,73],"harpa":[28,31,35,38,41,45,48,52,55,59,62,65,69,72,76,79,83,86,89,93,98],"vioara":[55,60,64,67,72,76,79,84,88,91,96],"violoncel":[36,39,43,46,49,52,55,58,61,64,67,70],"contrabas":[30,34,38,42,45,49,52,56,59],"flaut":[60,64,69,72,76,81,84,88,93,96],"corn":[33,36,39,43,50,53,57,60,74,77]};
+const SMPM={"pian":[21,24,27,30,33,36,39,42,45,48,51,54,57,60,63,66,69,72,75,78,81,84,87,90,93,96,99,102,105,108],"chitara":[40,43,46,49,52,55,58,61,64,67,70,73],"harpa":[35,38,41,45,48,52,55,59,62,65,69,72,76,79,83,86,89,93,95],"vioara":[55,57,60,64,67,69,72,76,79,81,84,88,91,93,96],"violoncel":[36,40,43,47,50,53,57,60,64,67,71,74,77],"contrabas":[30,31,34,36,38,40,42,44,45,49,52,56,59],"flaut":[60,64,69,72,76,81,84,88,93,96],"corn":[33,36,39,43,46,50,53,57,60,74,77]};
 const SMPDEF={pian:{rel:.3},chitara:{rel:.12},harpa:{rel:.5},vioara:{sus:1,rel:.3},violoncel:{sus:1,rel:.35},contrabas:{sus:1,rel:.2},flaut:{sus:1,rel:.2},corn:{sus:1,rel:.3}};
 const SMAP={piano:['pian'],feltpiano:['pian'],guitar:['chitara'],nylon:['chitara'],harp:['harpa'],violin:['vioara','violoncel'],cello:['violoncel','contrabas'],strings:['violoncel','vioara'],upright:['contrabas','violoncel'],flute:['flaut'],horn:['corn']};
 const SOPT={feltpiano:{lp:2400},nylon:{lp:3400},strings:{ens:1,atk:.35},violin:{atk:.04},cello:{atk:.05}};
 const SCAL={"piano":0.593,"feltpiano":0.573,"guitar":0.835,"nylon":0.814,"harp":0.515,"violin":0.438,"cello":0.415,"strings":0.487,"upright":0.354,"flute":0.368,"horn":0.274};
 const SMPB={}; let SMP_BASE='samples/';
-const SMP_CREDIT={pian:'Salamander Grand Piano V3 – Alexander Holm (CC BY 3.0)',_:'tonejs-instruments – Nicholaus Brosowsky (CC BY 3.0)'};
+const SMP_CREDIT={pian:'Salamander Grand Piano V3 – Alexander Holm (CC BY 3.0)',chitara:'tonejs-instruments – Nicholaus Brosowsky (CC BY 3.0)',_:'VSCO 2 Community Edition – Versilian Studios (CC0)'};
 async function loadSmp(keys){const todo=keys.filter(k=>SMPB[k]===undefined);if(!todo.length)return;
   const c=new OfflineAudioContext(1,1,SR);
   await Promise.all(todo.map(async k=>{try{const m=new Map();
