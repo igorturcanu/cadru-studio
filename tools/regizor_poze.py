@@ -153,8 +153,10 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
         alte = [x for x in miscari if not fantezie or x != fantezie[2]]
         m = fantezie[2] if fantezie and i % 2 == 0 else alte[i % len(alte)]   # lumile fantastice: lent, înainte
         video, _ = cp.construieste(f"{text} {lum} {m} /seamlessloop", video=True)
-        if fantezie:                           # lumile fantastice: culori vii de vis, nu „realiste”
-            prompt = prompt.replace("natural realistic colors", "vivid saturated dreamlike colors")
+        if fantezie:                           # lumile fantastice: stilul întâi (generatorul ascultă mai mult de început),
+            stil_text = cp.CODURI[stil][1]     # culori vii și luminoase de vis, nu „realiste” și întunecate
+            prompt = (f"{stil_text}, bright luminous glowing scene, " + prompt.replace(", " + stil_text, "")
+                      .replace("natural realistic colors", "vivid saturated dreamlike colors"))
             video = video.replace(", photorealistic", ", " + cp.CODURI[stil][1] + ", cinematic fantasy")
         prompt += ", " + ("9:16 vertical composition, subject in the upper third" if vertical else "16:9 landscape")
         cautare = " ".join(dict.fromkeys(w for w in [CAUTARE.get(u, ""), CAUTARE.get(lum, "")] if w))
@@ -483,6 +485,7 @@ def test():
     fz = plan_cadre("mountain lake", 3, "x", stil="/cosmicnight")    # lume fantastică: noapte, culori vii, sunet + muzică
     assert all(c["coduri"][2] in LUMINI_NOAPTE and c["sunet"] == "lac" and c["muzica"] == "terapeutic" for c in fz), fz
     assert "vivid saturated" in fz[0]["prompt"] and "natural realistic" not in fz[0]["prompt"]
+    assert fz[0]["prompt"].startswith(cp.CODURI["/cosmicnight"][1]) and fz[0]["prompt"].count("sapphire") == 1
     assert fz[0]["miscare"] == "/dollyin" and "sapphire" in fz[0]["video"]
     st = plan_cadre(t, 2, "x", stil="/papercraft")
     assert "paper-cut" in st[0]["prompt"] and "paper-cut" not in a[0]["prompt"]
