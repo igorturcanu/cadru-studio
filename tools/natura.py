@@ -17,6 +17,7 @@ Ce a învățat de la canalele mari de muzică terapeutică (analiză Gemini, 26
 import argparse
 import re
 import subprocess
+import tempfile
 import sys
 from pathlib import Path
 
@@ -45,9 +46,9 @@ CUVINTE = [
     ("cascada", r"waterfall|cascad"),
     ("valuri", r"ocean|sea\b|beach|wave|coast|shore|island|tropical|lagoon|bay\b|ocean|mare\b|plaj|valur|insul"),
     ("lac", r"lake|pond|lac\b|lacul|iaz"),
-    ("parau", r"stream|river|brook|creek|pârâu|parau|râu|rau\b|spring\b|izvor"),
-    ("foc", r"fire|cabin|hearth|cozy|candle|foc\b|șemineu|semineu|caban"),
-    ("greieri", r"night|moon|star|noapte|lună|luna\b|stele"),
+    ("parau", r"stream|river|brook|creek|pârâu|parau|râu|rau\b|izvor"),
+    ("foc", r"\bfire\b|fireplace|campfire|bonfire|cabin|hearth|cozy|candle|foc\b|șemineu|semineu|caban"),
+    ("greieri", r"night|moon|\bstars?\b|starry|noapte|lună|luna\b|stele"),
     ("pasari", r"forest|garden|meadow|flower|spring|morning|dawn|bird|pădure|padure|grădin|gradin|pajiște|flori|păsări|pasari|dimineaț"),
     ("vant", r"mountain|desert|snow|winter|autumn|valley|munte|zăpad|zapad|iarn|toamn|vale"),
 ]
@@ -75,17 +76,27 @@ def citeste(cale):
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
 
 
+def unitate(x, crossfade=6.0):
+    """O bucată care se poate repeta fără cusătură: finalul e topit în început (trecere egală ca putere)."""
+    cf = int(min(crossfade, len(x) / SR / 3) * SR)
+    t = np.linspace(0, np.pi / 2, cf, dtype=np.float32)[:, None]
+    u = x[:len(x) - cf].copy()
+    u[:cf] = x[:cf] * np.sin(t) + x[len(x) - cf:] * np.cos(t)
+    return u
+
+
 def bucla(x, secunde, crossfade=6.0):
-    """Repetă x până la `secunde`, cu treceri lungi egale ca putere (nu se aude unde începe din nou)."""
-    n, cf = int(secunde * SR), int(min(crossfade, len(x) / SR / 3) * SR)
+    """Repetă x până la `secunde`, fără să se audă unde începe din nou (în memorie; pentru durate scurte)."""
+    n = int(secunde * SR)
     if len(x) >= n:
         return x[:n].copy()
-    t = np.linspace(0, np.pi / 2, cf, dtype=np.float32)[:, None]
-    intra, iese = np.sin(t), np.cos(t)
-    y = x.copy()
-    while len(y) < n + cf:
-        y = np.concatenate([y[:-cf], y[-cf:] * iese + x[:cf] * intra, x[cf:]])
-    return y[:n]
+    u = unitate(x, crossfade)
+    return np.tile(u, (n // len(u) + 1, 1))[:n]
+
+
+def scrie(x, out):
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-",
+                    "-c:a", "pcm_s16le", str(out)], input=x.astype(np.float32).tobytes(), check=True)
 
 
 def strat(nume, secunde, out):
@@ -94,16 +105,23 @@ def strat(nume, secunde, out):
     f = fisier(nume)
     if not f:
         return False
-    y = bucla(citeste(f), secunde)
+    # în memorie stă doar câte o bucată de ~2 minute; repetarea până la ore o face ffmpeg (puțină memorie)
+    straturi = [unitate(citeste(f))]
     if nume in STRAT_DOI and fisier(STRAT_DOI[nume][0]):
         al_doilea, db = STRAT_DOI[nume]
-        z = bucla(citeste(fisier(al_doilea)), secunde)
-        r1 = np.sqrt(np.mean(y ** 2)) + 1e-9
+        z = unitate(citeste(fisier(al_doilea)))
+        r1 = np.sqrt(np.mean(straturi[0] ** 2)) + 1e-9
         r2 = np.sqrt(np.mean(z ** 2)) + 1e-9
-        y = y + z * (r1 / r2) * 10 ** (-db / 20)
-    y *= 0.5 / max(1e-6, float(np.abs(y).max()))
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-",
-                    "-ar", str(SR), "-c:a", "pcm_s16le", str(out)], input=y.astype(np.float32).tobytes(), check=True)
+        straturi.append(z * (r1 / r2) * 10 ** (-db / 20))
+    varf = sum(float(np.abs(s).max()) for s in straturi)      # vârful sumei nu poate trece de suma vârfurilor
+    with tempfile.TemporaryDirectory() as d:
+        intrari = []
+        for i, s in enumerate(straturi):
+            scrie(s * (0.5 / max(1e-6, varf)), Path(d) / f"s{i}.wav")
+            intrari += ["-stream_loop", "-1", "-i", str(Path(d) / f"s{i}.wav")]
+        mix = ["-filter_complex", f"amix=inputs={len(straturi)}:normalize=0"] if len(straturi) > 1 else []
+        subprocess.run(["ffmpeg", "-y", "-v", "error", *intrari, *mix, "-t", f"{secunde:.3f}",
+                        "-ar", str(SR), "-ac", "2", "-c:a", "pcm_s16le", str(out)], check=True)
     return True
 
 

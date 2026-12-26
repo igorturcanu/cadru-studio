@@ -526,6 +526,8 @@ def capitole(ore):
     rand = ["⏱️ Chapters:", f"{ts(0)} Begin: settle in and breathe slowly"]
     pasi = list(range(1800, total - 900, 1800)) if total >= 3600 else []
     rand += [f"{ts(x)} Deep relaxation, part {i + 1}" for i, x in enumerate(pasi)]
+    if total < 3600:                            # YouTube arată capitolele doar de la 3 în sus
+        rand.append(f"{ts(total // 2 // 60 * 60)} Deep relaxation")
     rand.append(f"{ts(max(60, total - 600))} Gentle ending")
     return rand + [""]
 
@@ -533,7 +535,7 @@ def capitole(ore):
 def ce_se_aude(n_piese):
     """Ce se aude, adevărat pentru stilul ales (pentru descriere)."""
     if MUZICA_STIL["stil"] == "terapeutic":
-        f = MUZICA_STIL["frecventa"]
+        f = MUZICA_STIL["frecventa"] if MUZICA_SURSA["sursa"] == "compozitor" else None   # doar ce chiar se aude
         acordaj = (" tuned to A = 432 Hz" if f == 432 else f" with a very soft {f} Hz tone underneath" if f else "")
         return f"original ambient music: warm pads, soft piano and gentle bells{acordaj} ({n_piese} pieces)"
     if MUZICA_STIL["stil"] == "somn":
@@ -973,7 +975,7 @@ def main():
     if a.test:
         client = None
         plan = {"tema_en": "test theme", "slug": "test", "cautari": [], "prompturi_poze": [], "muzica": "test",
-                "bpm": 60, "sunet": "water", "se_vede": "Poze de test.",
+                "bpm": 60, "sunet": "parau", "se_vede": "Poze de test.",
                 "titlu": "Calm Test Lake 🌊 Relaxing Piano #shorts" if a.format == "short" else "Relaxing Piano Test • 3 Hours",
                 "titlu_ro": "Lac de test 🌊 Pian relaxant", "titluri_rezerva": [],
                 "descriere_inceput": "Relaxing piano music for a calm test.\nThree hours of test.",
@@ -994,7 +996,7 @@ def main():
     raport["plan"] = plan
     raport["rezolutie"] = a.rezolutie
     MUZICA_STIL["stil"] = stil_muzica(a.muzica, plan.get("titlu"), plan.get("tema_en"), tema)
-    MUZICA_STIL["frecventa"] = frecventa_din(plan.get("titlu"), tema) if MUZICA_STIL["stil"] == "terapeutic" else None
+    MUZICA_STIL["frecventa"] = frecventa_din(plan.get("titlu"), plan.get("tema_en"), tema) if MUZICA_STIL["stil"] == "terapeutic" else None
     raport["muzica_stil"] = MUZICA_STIL["stil"]
     log("   muzica în modul:", MUZICA_STIL["stil"])
     verifica("Planul clipului", True, plan["titlu"])
@@ -1055,7 +1057,13 @@ def main():
     mv.WORK = Path("work")
     mv.IMG_DIR = mv.WORK / "images"
     mv.MUSIC_DIR = Path("muzica")
-    if not a.test:
+    # cu 432/528 Hz în titlu, muzica o face compozitorul propriu: doar el acordează exact și pune tonul,
+    # deci titlul și descrierea spun adevărul (Lyria nu știe să acordeze la o frecvență)
+    cu_frecventa = MUZICA_STIL["stil"] == "terapeutic" and bool(MUZICA_STIL["frecventa"])
+    (work / "muzica").mkdir(parents=True, exist_ok=True)
+    if cu_frecventa and not a.test:
+        log(f"   muzica: compozitorul propriu, acordat pentru {MUZICA_STIL['frecventa']} Hz")
+    if not a.test and not cu_frecventa:
         mv.MUSIC_PROMPT = plan["muzica"] + ", slow, calm, no drums, no vocals" + \
             PROMPT_STIL.get(MUZICA_STIL["stil"], "")
         if MODEL_BUN.get("lyria"):

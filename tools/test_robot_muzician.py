@@ -261,6 +261,19 @@ class Natura(unittest.TestCase):
         self.assertGreaterEqual(len(cap), 5)
         self.assertEqual(fabrica.capitole(0.1), [])
         self.assertNotIn("telegram", fabrica.AVERTISMENT.lower())
+        self.assertGreaterEqual(len([x for x in fabrica.capitole(0.5) if ":" in x[:6]]), 3)   # minim 3 pentru YouTube
+        self.assertEqual(__import__('natura').alege("Fireflies in a summer garden"), "pasari")
+        vechi = dict(fabrica.MUZICA_STIL), dict(fabrica.MUZICA_SURSA)
+        try:                                        # frecvența apare în descriere doar dacă chiar se aude
+            fabrica.MUZICA_STIL.update(stil="terapeutic", frecventa=528)
+            fabrica.MUZICA_SURSA["sursa"] = "lyria"
+            self.assertNotIn("528", fabrica.ce_se_aude(3))
+            fabrica.MUZICA_SURSA["sursa"] = "compozitor"
+            self.assertIn("528 Hz", fabrica.ce_se_aude(3))
+        finally:
+            fabrica.MUZICA_STIL.update(vechi[0])
+            fabrica.MUZICA_SURSA.clear()
+            fabrica.MUZICA_SURSA.update(vechi[1])
 
 
 class Urechea(unittest.TestCase):
