@@ -237,19 +237,22 @@ def senzor_info(nume):
     return {"mm": (w, h), "crop": round((36 ** 2 + 24 ** 2) ** 0.5 / (w ** 2 + h ** 2) ** 0.5, 2)}
 
 
-# manualul robotului: ce a învățat din fiecare din cele 20 de capturi și cu ce unealtă lucrează
-# pentru fiecare lume fantastică: sunetul de natură (tools/natura.py), modul robotului muzician și mișcarea camerei
+# pentru fiecare lume fantastică: sunetul de natură (tools/natura.py), modul robotului muzician, mișcarea camerei
+# și micile detalii vii care se potrivesc scenei
 LUMI_FANTASTICE = {
-    "/cosmicnight": ("lac", "terapeutic", "/dollyin"),
-    "/floatingworlds": ("cascada", "terapeutic", "/aerialorbit"),
-    "/spacevista": (None, "terapeutic", "/dollyin"),
-    "/lavaocean": ("valuri", "terapeutic", "/panright"),
-    "/lanternforest": ("parau", "somn", "/dollyin"),
-    "/worldinside": ("valuri", "terapeutic", "/dollyin"),
-    "/sacredglow": (None, "terapeutic", "/aerialorbit"),
-    "/povride": ("vant", "calm", "/dollyin"),
+    "/cosmicnight": ("lac", "terapeutic", "/dollyin",
+                     ["a shooting star", "a warm light in a far cabin window", "fireflies over the water"]),
+    "/floatingworlds": ("cascada", "terapeutic", "/aerialorbit",
+                        ["a shooting star", "birds gliding between the islands", "sparkling spray at the falls"]),
+    "/spacevista": (None, "terapeutic", "/dollyin", ["a shooting star", "a distant comet with a glowing tail"]),
+    "/lavaocean": ("valuri", "terapeutic", "/panright", ["glowing sparks rising in the air", "a shooting star"]),
+    "/lanternforest": ("parau", "somn", "/dollyin", ["lanterns drifting slowly upward", "fireflies"]),
+    "/worldinside": ("valuri", "terapeutic", "/dollyin", ["glowing plankton in the waves", "a shooting star"]),
+    "/sacredglow": (None, "terapeutic", "/aerialorbit", ["floating golden light particles"]),
+    "/povride": ("vant", "calm", "/dollyin", ["a shooting star", "distant warm lights on the horizon"]),
 }
 
+# manualul robotului: ce a învățat din fiecare din cele 20 de capturi și cu ce unealtă lucrează
 CAPTURI = [   # aceeași numerotare ca în darea de seamă trimisă lui Igor
     (1, "Coduri de acțiune (/bulletfreeze, /motiontrail, /speedtrail, /ghostmotion…)", "actiune",
      "lumini.py „miscare” și „zoom” pentru Shorts și miniaturi; restul în bibliotecă (canalul e fără oameni)"),
@@ -323,8 +326,9 @@ def test():
     assert unghi_vedere(14) == 114 and unghi_vedere(600) == 4 and 40 < unghi_vedere(60) < 46
     assert rezolutie(3840, 2160)["nume"] == "4K" and rezolutie(1080, 1920)["verdict"].startswith("merge")
     assert senzor_info("aps-c")["crop"] == 1.53, senzor_info("aps-c")
-    for cod, (sunet, muzica, miscare) in LUMI_FANTASTICE.items():
+    for cod, (sunet, muzica, miscare, detalii) in LUMI_FANTASTICE.items():
         assert CODURI[cod][0] == "stil" and muzica in ("calm", "somn", "terapeutic") and miscare in CODURI, cod
+        assert detalii and all(isinstance(d, str) for d in detalii), cod
     assert len(CAPTURI) == 20 and [c[0] for c in CAPTURI] == list(range(1, 21))
     for _, _, cat, _ in CAPTURI:
         assert cat == "-" or all(any(v[0] == k for v in CODURI.values()) for k in cat.split(",")), cat

@@ -3632,18 +3632,23 @@ function rfFaraCeata(t){ if (!t || !RF.date || !RF.date.ceata) return t;
   return r.replace(/\b(cu|și|si)\s+(și|si)(?!\p{L})/giu, '$1').replace(/\s+(with|and|cu|și|si)\s*(,|$)/giu, '$2').replace(/\s{2,}/g, ' ').replace(/^[ ,]+|[ ,]+$/g, '') || 'a clear sunny landscape'; }
 function rfCadre(tema, n, vertical, samanta, stil){
   tema = rfFaraCeata(tema);
-  const D = RF.date, rnd = rfRng(tema + '|' + samanta), noapte = new RegExp(D.noapte, 'i').test(tema), apa = new RegExp(D.apa, 'i').test(tema);
+  const D = RF.date, rnd = rfRng(tema + '|' + samanta), fz = (D.lumi_fantastice || {})[stil];   // lume fantastică: noapte, culori vii
+  const noapte = !!fz || new RegExp(D.noapte, 'i').test(tema), apa = new RegExp(D.apa, 'i').test(tema);
   const ung = rfAmesteca(Object.keys(D.unghiuri), rnd), lum = rfAmesteca(noapte ? D.lumini_noapte : D.lumini_zi, rnd);
   const comp = rfAmesteca(D.compozitii.filter(c => apa || c !== '/symmetrymirror'), rnd);
-  let det = noapte ? ['fireflies', 'a shooting star', 'a warm light in a far cabin window'] : D.detalii.filter(d => apa || !/water|fish/.test(d));
+  let det = fz ? fz.detalii.slice() : noapte ? ['fireflies', 'a shooting star', 'a warm light in a far cabin window'] : D.detalii.filter(d => apa || !/water|fish/.test(d));
   det = rfAmesteca(det, rnd); const mis = rfAmesteca(D.miscari || [], rnd), T = Object.assign({}, D.texte, D.texte_extra || {});
   return Array.from({length: n}, (_, i) => {
     const u = ung[i % ung.length], o = D.unghiuri[u][Math.floor(i / ung.length) % D.unghiuri[u].length], l = lum[i % lum.length], c = comp[i % comp.length];
     const coduri = [u, o, l, c], detaliu = u === '/birdseye' ? '' : det[i % det.length];
-    const prompt = [tema + (detaliu ? ', ' + detaliu : ''), ...coduri.map(k => T[k]), ...(stil && T[stil] ? [T[stil]] : []), D.calitate, vertical ? '9:16 vertical composition, subject in the upper third' : '16:9 landscape'].join(', ');
-    const m = mis.length ? mis[i % mis.length] : '';
-    const video = m ? [tema + (detaliu ? ', ' + detaliu : ''), T[l], T[m], T['/seamlessloop'], D.calitate_video].filter(Boolean).join(', ') : '';
-    return {nr: i + 1, coduri, prompt, video, miscare: m, ro: coduri.map(k => D.ro[k]).join(' · '), samanta: Math.floor(rnd() * 2147483647)};
+    const calitate = fz ? D.calitate.replace('natural realistic colors', 'vivid saturated dreamlike colors') : D.calitate;
+    const prompt = [tema + (detaliu ? ', ' + detaliu : ''), ...coduri.map(k => T[k]), ...(stil && T[stil] ? [T[stil]] : []), calitate, vertical ? '9:16 vertical composition, subject in the upper third' : '16:9 landscape'].join(', ');
+    const alte = fz ? mis.filter(x => x !== fz.miscare) : mis;
+    const m = fz && i % 2 === 0 ? fz.miscare : (alte.length ? alte[i % alte.length] : '');
+    const calVideo = fz ? D.calitate_video.replace(', photorealistic', ', ' + T[stil] + ', cinematic fantasy') : D.calitate_video;
+    const video = m ? [tema + (detaliu ? ', ' + detaliu : ''), T[l], T[m], T['/seamlessloop'], calVideo].filter(Boolean).join(', ') : '';
+    return {nr: i + 1, coduri, prompt, video, miscare: m, ro: coduri.map(k => D.ro[k]).join(' · '), samanta: Math.floor(rnd() * 2147483647),
+            ...(fz ? {sunet: fz.sunet, muzica: fz.muzica} : {})};
   });
 }
 function rfUrl(c, vertical){ const [w, h] = vertical ? [1080, 1920] : [1920, 1080];
@@ -3657,6 +3662,7 @@ async function rfGenereaza(){
   $('#rfStare').textContent = `Robotul face ${n} poze pentru „${tema}”. Generatorul gratuit le face pe rând, cam 15–40 de secunde fiecare.`;
   $('#rfRez').innerHTML = RF.rez.map((c, i) => `<div class="pcard"><div class="th"><img alt="${esc(c.ro)}" referrerpolicy="no-referrer" data-rfimg="${i}"></div><div class="bd">
     <b>Cadrul ${c.nr}</b><span class="src" title="${esc(c.coduri.join(' '))}">${esc(c.ro)}</span>
+    ${c.muzica ? `<span class="src">🎵 muzica: ${esc(c.muzica)} · 🌿 sunet: ${esc(c.sunet || 'doar muzica')}</span>` : ''}
     <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="primary" data-rfmontaj="${i}" style="padding:4px 10px;font-size:12px">＋ Montaj</button>
     <a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener" style="padding:4px 10px;font-size:12px">Descarcă ↗</a>
     <button data-rfalta="${i}" style="padding:4px 10px;font-size:12px" title="Aceeași idee, altă variantă">🔁 Alta</button>
