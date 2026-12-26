@@ -38,5 +38,6 @@ Fabrica: `python3 tools/fabrica.py --lumina auto` (sau o rețetă). Clipurile vi
 - Efectele schimbă ce se vede: în descriere „light effects added digitally”, la YouTube „conținut modificat” = Da.
 
 ## Cum verifici
+- Apa care curge (cinemagraf): `python3 tools/apa_curge.py poza.jpg clip.mp4 --secunde 10`, apoi buclezi clipul în montaj (ffmpeg `-stream_loop`) cu zoom lent. Generatorul gratuit (Pollinations) pune semnătura „pollinations.ai” jos în dreapta: taie ~4,5% de jos înainte.
 - `python3 tools/lumini.py --test`, `python3 tools/coduri_prompt.py --test` și `python3 tools/regizor_poze.py --test` (fără internet, câteva secunde).
 - Uită-te mereu la rezultat: `--foaie` pe 2–3 poze reale (pădure, plajă cu soare, lac). Dacă efectul spală poza (negrele devin gri) sau razele pleacă din cerul alb, scade `--putere` sau alege alt efect.
