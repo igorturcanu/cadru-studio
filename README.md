@@ -174,6 +174,28 @@ Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc
 - După fiecare etapă rulează un verificator; la greșeală, Reparatorul etapei o repară și verificatorul se uită din nou
   (de până la 3 ori, apoi ocolire). Un pas nu trece mai departe nereparat.
 - Schema și regulile: `agenti/README.md`, `agenti/dispecer.md`. Teste: `python3 tools/dispecer.py --verifica`.
+- **Din Cadru Studio:** Videoclipuri → „🤖 Fă”: scrii cererea și apeși „Fă” (deschide issue-ul). În issue vezi etapa la care au ajuns agenții.
+- **Gata de urcat:** Short 4K + miniatură + `texte.txt` (titlu, descriere EN+RO, etichete, comentariu fixat), verificate și reparate.
+  Short-ul apare la „De aprobat”: **✅ Aprob** îl urcă pe YouTube, **↻ Refă** trimite aceeași cerere plus ce să schimbe.
+- Personaje în mișcare (aleargă, sar, se întorc): scrie în cerere „o fată care aleargă…” (`regizor_poze.py --personaje`).
+- Melodii desfăcute pe instrumente: „separă pe instrumente https://…/piesa.mp3” sau `python3 tools/separa_muzica.py piesa.mp3`
+  (Demucs, gratuit; doar pe muzică pe care ai voie s-o prelucrezi).
+
+### Urcare directă pe YouTube (butonul „✅ Aprob”, `tools/youtube_urca.py`)
+Gratuit, o singură dată (merge și de pe tabletă, din browser):
+1. [console.cloud.google.com](https://console.cloud.google.com) → proiect nou → „APIs & Services” → activezi **YouTube Data API v3**.
+2. „OAuth consent screen”: tip External, adaugi adresa ta la „Test users”, apoi **Publish app** („In production”;
+   în „Testing” cheia expiră după 7 zile).
+3. „Credentials” → „Create credentials” → OAuth client ID → **Web application**, cu redirect
+   `https://developers.google.com/oauthplayground`.
+4. [OAuth Playground](https://developers.google.com/oauthplayground) → ⚙️ „Use your own OAuth credentials” (client ID + secret) →
+   scope `https://www.googleapis.com/auth/youtube.upload` și `https://www.googleapis.com/auth/youtube.force-ssl` → Authorize
+   (cu contul canalului) → „Exchange authorization code for tokens” → copiezi **Refresh token**.
+5. În repo: Settings → Secrets → Actions: `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN`.
+- Regula YouTube: un proiect Google neverificat poate urca **doar privat**. Clipul apare privat pe canal (îl faci Public
+  dintr-o atingere în YouTube Studio). După auditul gratuit al proiectului (formularul „YouTube API Services – Audit”)
+  pui variabila `YT_VIZIBILITATE=public` (Settings → Variables) și „Aprob” urcă direct public.
+- Miniatura personalizată cere canal verificat cu telefonul (YouTube Studio → Setări → Eligibilitate).
 
 ### Robotul foto singur: poze pe orice subiect, gata făcute (`tools/regizor_poze.py`)
 

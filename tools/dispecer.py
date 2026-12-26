@@ -59,13 +59,16 @@ AGENTI = {
     "Sunetistul": "alege sunetul de natură potrivit temei și îl pune încet sub muzică",
     "Urechea": "ascultă fiecare piesă nouă; dacă nu sună bine, Muzicianul compune alta (verificatorul muzicii)",
     "Editorul": "face Short-ul vertical, miniatura și cele trei formate (16:9, 9:16, 1:1)",
+    "Specialistul YouTube": "scrie titlul, descrierea (engleză + română) și etichetele, gata de urcat",
+    "Separatorul": "desface o melodie pe instrumente: voce, tobe, bas și restul (Demucs, gratuit)",
     "Fabrica": "clipul lung de 3 ore, cap-coadă (planul, pozele, muzica, controlul, livrarea)",
     "Reparatorul": "primește greșeala găsită de verificator, o repară, apoi verificatorul se uită din nou (de până la 3 ori)",
 }
 
 UNELTE = {
-    "poze": {"agent": "Fotograful", "descriere": "generează N poze pe temă (gratuit), orizontale sau verticale",
-             "param": {"tema": "text în engleză", "n": "1-16", "vertical": "true/false"}},
+    "poze": {"agent": "Fotograful", "descriere": "generează N poze pe temă (gratuit), orizontale sau verticale; "
+                                                 "personaje=true: oameni/personaje în mișcare (aleargă, sar), nu natură goală",
+             "param": {"tema": "text în engleză", "n": "1-16", "vertical": "true/false", "personaje": "true/false"}},
     "poze_reale": {"agent": "Fotograful", "descriere": "caută poze reale libere de drepturi (cere cheie Pexels/Unsplash)",
                    "param": {"tema": "text în engleză", "n": "1-16", "vertical": "true/false"}},
     "culori": {"agent": "Coloristul", "descriere": "aplică un stil de culoare pe toate pozele",
@@ -82,12 +85,16 @@ UNELTE = {
     "miniatura": {"agent": "Editorul", "descriere": "miniatura cu cea mai frumoasă poză și textul pe ea",
                   "param": {"text": "tema în engleză, scurt"}},
     "trei_formate": {"agent": "Editorul", "descriere": "din Short: 16:9, 9:16 și 1:1 (Instagram)", "param": {}},
+    "texte": {"agent": "Specialistul YouTube", "descriere": "titlu, descriere EN+RO, etichete și comentariul fixat (texte.txt)",
+              "param": {"tema": "tema în engleză"}},
+    "separa": {"agent": "Separatorul", "descriere": "desface melodia (piesa compusă sau un link direct .mp3/.wav) pe instrumente",
+               "param": {"link": "https://… (opțional; altfel piesa compusă acum)"}},
     "fabrica": {"agent": "Fabrica", "descriere": "clipul lung de 3 ore cap-coadă (durează 1-2 ore)",
                 "param": {"tema": "text", "stil": "stil de culoare opțional", "muzica": "auto|calm|somn|terapeutic"}},
 }
 # Ordinea în care pot merge pașii (fiecare unealtă folosește ce au lăsat cele dinainte)
-ORDINE = ["poze", "poze_reale", "culori", "lumini", "muzica", "natura", "mixaj",
-          "short", "miniatura", "trei_formate", "fabrica"]
+ORDINE = ["poze", "poze_reale", "culori", "lumini", "muzica", "separa", "natura", "mixaj",
+          "short", "miniatura", "trei_formate", "texte", "fabrica"]
 
 
 def fara_diacritice(s):
@@ -109,6 +116,8 @@ TRADUCERI = {"lagun": "lagoon", "tropical": "tropical", "munt": "mountain", "lac
              "pestera": "cave", "corali": "coral reef", "gradin": "garden", "zen": "zen", "cires": "cherry blossoms",
              "turcoaz": "turquoise", "auri": "golden", "verde": "green", "albastr": "blue", "ceai": "tea plantation",
              "fiord": "fjord", "foc": "campfire", "tabar": "camp", "semineu": "fireplace", "cabana": "cabin",
+             "fata": "girl", "fat": "girl", "femei": "woman", "barbat": "man", "baiat": "boy", "copil": "child",
+             "personaj": "character", "uria": "giant", "dans": "dancing", "sar": "jumping", "pisic": "cat", "cain": "dog",
              "sticl": "glass bottles", "alearg": "running", "zbor": "flying", "oras": "city", "farul": "lighthouse", "faruri": "lighthouse", "vale": "valley", "deal": "hills", "nuferi": "water lilies", "orez": "rice terraces"}
 CUVINTE_UMPLUTURA = r"\b(f[aă]|fa-mi|f[aă]-mi|vreau|te rog|un|o|cu|si|și|de|din|la|pe|in|în|pentru|mi|imi|îmi|" \
                     r"short(ul)?|shorts|video|clip(ul)?|poze?|imagini|vertical[eă]?|orizontal[eă]?|muzic[aă]|" \
@@ -151,14 +160,20 @@ def planifica_reguli(cerere):
         p["muzica"] = "somn" if "somn" in t or "sleep" in t else "terapeutic" if "terapeutic" in t else "auto"
         return [{"unealta": "fabrica", "param": p}]
     vrea_short = bool(re.search(r"\bshorts?\b|reel|tiktok|58 ?s", t))
+    link = re.search(r"https://[^\s\"'<>]+\.(?:mp3|wav|flac|ogg|m4a)\b", cerere)
+    if re.search(r"separ|desfac|despart|stem|pe instrumente|fara voce|karaoke", t):
+        pasi = [] if link else [{"unealta": "muzica", "param": {"stil": "calm", "secunde": 120}}]
+        return pasi + [{"unealta": "separa", "param": {"link": link.group(0)} if link else {}}]
+    personaje = bool(re.search(r"\b(persoan|om\b|oameni|fat[aă]|baiat|copil|femeie|barbat|personaj|dansato|alearg|"
+                               r"sare\b|sarind|danseaz|person|man\b|woman|girl|boy|running|character)", t))
     doar_poze = not vrea_short and bool(re.search(r"\bpoz|imagin|miniatur|thumbnail", t)) and not re.search(r"muzic|melodi|piesa", t)
     doar_muzica = not vrea_short and bool(re.search(r"muzic|melodi|piesa", t)) and not re.search(r"\bpoz|imagin", t)
     m = re.search(r"(\d+)\s*(?:de\s+)?(poze|imagini)", t)
     n = max(1, min(int(m.group(1)), 16)) if m else (6 if vrea_short else 8)
     vertical = vrea_short or bool(re.search(r"vertical|9:16|telefon", t))
     if not doar_muzica:
-        pasi.append({"unealta": "poze_reale" if re.search(r"\breal[ea]?\b|fotografii adevarate", t) else "poze",
-                     "param": {"tema": tema, "n": n, "vertical": vertical}})
+        pasi.append({"unealta": "poze_reale" if re.search(r"\breal[ea]?\b|fotografii adevarate", t) and not personaje
+                     else "poze", "param": {"tema": tema, "n": n, "vertical": vertical, "personaje": personaje}})
         stil = next((s for s in STILURI_CULOARE if re.search(r"\b" + s + r"\b", t)), "")
         if not stil and re.search(r"culori vii|vivid|saturat", t) and "vii" in STILURI_CULOARE:
             stil = "vii"
@@ -184,6 +199,8 @@ def planifica_reguli(cerere):
         pasi.append({"unealta": "miniatura", "param": {"text": scurt(tema.title(), 40)}})
     if vrea_short and re.search(r"trei formate|3 formate|instagram|1:1|toate formatele", t):
         pasi.append({"unealta": "trei_formate", "param": {}})
+    if vrea_short or re.search(r"titlu|descriere|etichete|gata de urcat", t):
+        pasi.append({"unealta": "texte", "param": {"tema": tema}})
     return pasi
 
 
@@ -229,6 +246,9 @@ def curata_plan(pasi, cerere=""):
             par["n"] = _num(par.get("n"), 1, 16, 8)
             par["vertical"] = str(par.get("vertical", "")).lower() in ("true", "1", "da", "yes")
             par["tema"] = str(par.get("tema") or tema_engleza(cerere))[:160]
+            par["personaje"] = str(par.get("personaje", "")).lower() in ("true", "1", "da", "yes")
+            if u == "poze_reale":
+                par.pop("personaje")
         if u == "culori" and par.get("stil") not in STILURI_CULOARE:
             continue
         if u == "lumini":
@@ -244,6 +264,9 @@ def curata_plan(pasi, cerere=""):
             if par["stil"] != "terapeutic" or str(par.get("frecventa", "")) not in {str(f) for f in
                                                                                      (174, 285, 396, 417, 432, 528, 639, 741, 852, 963)}:
                 par.pop("frecventa", None)
+        if u == "separa":
+            link = str(par.get("link") or "")
+            par = {"link": link} if re.fullmatch(r"https://[^\s\"'<>]{5,400}", link) else {}
         if u == "natura" and par.get("sunet") not in SUNETE_NATURA:
             par["sunet"] = "auto"
         for k in ("hook", "text", "tema"):
@@ -260,6 +283,11 @@ def curata_plan(pasi, cerere=""):
         vazut.add("muzica")
     if "short" in vazut and not vazut & {"poze", "poze_reale"}:
         curat.append({"unealta": "poze", "param": {"tema": tema_engleza(cerere), "n": 6, "vertical": True}})
+    if "short" in vazut and "texte" not in vazut:        # un Short e gata de urcat doar cu textele lui
+        curat.append({"unealta": "texte", "param": {"tema": tema_engleza(cerere)}})
+        vazut.add("texte")
+    if "separa" in vazut and not par_link(curat) and "muzica" not in vazut:
+        curat.append({"unealta": "muzica", "param": {"stil": "calm", "secunde": 120}})
     if "short" in vazut:                                 # Short-ul e mereu vertical
         for p in curat:
             if p["unealta"] in ("poze", "poze_reale"):
@@ -271,6 +299,10 @@ def curata_plan(pasi, cerere=""):
     if "trei_formate" in vazut and "short" not in vazut:
         curat = [p for p in curat if p["unealta"] != "trei_formate"]
     return sorted(curat, key=lambda p: ORDINE.index(p["unealta"]))
+
+
+def par_link(pasi):
+    return any(p["unealta"] == "separa" and p["param"].get("link") for p in pasi)
 
 
 def planifica(cerere, fara_ai=False):
@@ -344,11 +376,13 @@ def u_poze(p, ctx, a):
                "--calitate", "4k"]
         if p["vertical"]:
             cmd.append("--vertical")
+        if p.get("personaje"):
+            cmd.append("--personaje")
         ruleaza(cmd, timp=2700)
     if not poze_din(d):
         raise RuntimeError("nicio poză nu a ieșit")
-    ctx["poze"], ctx["vertical"], ctx["tema"] = d, p["vertical"], p["tema"]
-    return f"{len(poze_din(d))} poze în {d.name}/"
+    ctx["poze"], ctx["vertical"], ctx["tema"], ctx["personaje"] = d, p["vertical"], p["tema"], p.get("personaje")
+    return f"{len(poze_din(d))} poze{' cu personaje în mișcare' if p.get('personaje') else ''} în {d.name}/"
 
 
 def u_poze_reale(p, ctx, a):
@@ -466,7 +500,7 @@ def u_short(p, ctx, a):
     if a.test:
         cmd += ["--size", "540x960", "--fps", "24", "--seconds", 12, "--cta-seconds", 3]
     ruleaza(cmd, timp=3600)
-    ctx["short"] = out
+    ctx["short"], ctx["rezolutie"] = out, None if a.test else "4k"
     return f"short.mp4 ({durata_sec(out):.0f} s)"
 
 
@@ -620,16 +654,164 @@ def v_fisiere(*nume):
     return v
 
 
-VERIFICA = {"poze": v_poze, "poze_reale": v_poze, "culori": v_prelucrare, "lumini": v_prelucrare,
+INTERZIS_EN = re.compile(r"\b(christmas|xmas|santa|halloween|easter|new year|valentine|thanksgiving)\b", re.I)
+
+
+def v_texte(p, ctx, a):
+    f = ctx.get("texte")
+    if not f or not Path(f).exists():
+        return ["texte.txt lipsește"]
+    t, prob = citeste_texte(f), []
+    titlu, descr, etich = t.get("TITLU", ""), t.get("DESCRIERE", ""), t.get("ETICHETE", "")
+    if not titlu:
+        prob.append("titlu: lipsește")
+    if len(titlu) > 100:
+        prob.append(f"titlu: are {len(titlu)} caractere (maxim 100)")
+    if not re.search(r"sleep music|relaxing music|relaxing piano", titlu, re.I):
+        prob.append("titlu: lipsește „Sleep Music”, „Relaxing Music” sau „Relaxing Piano”")
+    if "short" in ctx and "#shorts" not in titlu.lower():
+        prob.append("titlu: lipsește #shorts")
+    if re.search(r"\b4k\b", titlu, re.I) and (a.test or ctx.get("rezolutie") != "4k"):
+        prob.append("titlu: scrie 4K, dar fișierul nu e 4K")
+    if INTERZIS_EN.search(titlu + descr + etich) or INTERZIS.search(titlu + descr + etich):
+        prob.append("texte: au cuvinte de sărbători")
+    if "RO:" not in descr:
+        prob.append("descriere: lipsește partea în română")
+    if ctx.get("poze") and "AI" not in descr:
+        prob.append("descriere: lipsește nota despre imaginile făcute cu AI")
+    if len(etich) > 480 or etich.count(",") < 5:
+        prob.append(f"etichete: {etich.count(',') + 1} etichete, {len(etich)} caractere (bine: 6–30, sub 480)")
+    return prob
+
+
+def v_separa(p, ctx, a):
+    d = ctx.get("instrumente")
+    piste = sorted(Path(d).glob("*.mp3")) if d else []
+    if len(piste) < 2:
+        return [f"doar {len(piste)} piste separate"]
+    return [f"{f.name}: goală" for f in piste if f.stat().st_size < 2000]
+
+
+def ochiul_gemini(ctx, a):
+    """Al doilea rând de verificatori: Gemini se uită la fiecare poză ca un om (gratuit, doar cu cheie)."""
+    if a.test or not os.environ.get("GEMINI_API_KEY"):
+        return []
+    try:
+        import fabrica
+        from google.genai import types
+        client = fabrica.gemini()
+    except Exception as e:
+        print("   ochiul Gemini indisponibil:", ascunde(str(e))[:120], flush=True)
+        return []
+    oameni = "" if ctx.get("personaje") else "people or faces are visible, "
+    prob = []
+    for f in poze_din(ctx["poze"]):
+        mic = f.with_name("mic_" + f.name)
+        try:
+            ruleaza(["ffmpeg", "-y", "-loglevel", "error", "-i", f, "-vf", "scale=768:-2", mic], 120)
+            v = fabrica.cere_json(client, f"Photo for a video about: {ctx.get('tema')}. Answer ONLY JSON "
+                                  '{"ok": true/false, "motiv": "scurt, în română"}. ok=false if: ' + oameni +
+                                  "text/logo/watermark, holiday decorations, blurry, deformed hands or bodies, "
+                                  "dark or washed-out, or it does not fit the theme.",
+                                  [types.Part.from_bytes(data=mic.read_bytes(), mime_type="image/jpeg")], incercari=1)
+            if isinstance(v, dict) and v.get("ok") is False:
+                prob.append(f"{f.name}: întunecată sau greșită după ochiul Gemini ({str(v.get('motiv', ''))[:80]})")
+        except Exception as e:                           # ochiul e un ajutor: dacă nu răspunde, nu oprim lanțul
+            print("   ochiul Gemini:", ascunde(str(e))[:120], flush=True)
+            break
+        finally:
+            mic.unlink(missing_ok=True)
+    return prob
+
+
+def v_poze_complet(p, ctx, a):
+    prob = v_poze(p, ctx, a)
+    return prob or ochiul_gemini(ctx, a)
+
+
+VERIFICA = {"poze": v_poze_complet, "poze_reale": v_poze_complet, "culori": v_prelucrare, "lumini": v_prelucrare,
             "muzica": v_audio("muzica", 25), "natura": v_audio("natura", 25), "mixaj": v_audio("audio", 25),
-            "short": v_short, "miniatura": v_miniatura, "trei_formate": v_fisiere("short_16x9.mp4", "short_1x1.mp4")}
+            "short": v_short, "miniatura": v_miniatura, "trei_formate": v_fisiere("short_16x9.mp4", "short_1x1.mp4"),
+            "texte": v_texte, "separa": v_separa}
 # Ce face Dispecerul când verificatorul găsește o problemă și nici a doua încercare nu merge
 OCOLIRI = {"poze": "poze_reale", "poze_reale": "poze"}
 
 
+def u_texte(p, ctx, a):
+    """Specialistul YouTube: titlu, descriere EN + RO, etichete, comentariu fixat (același format ca fabrica)."""
+    tema = (p.get("tema") or ctx.get("tema") or "calm nature").strip()
+    short = "short" in ctx
+    plan = None
+    if os.environ.get("GEMINI_API_KEY") and not a.test:
+        try:
+            import fabrica
+            reguli = (RADACINA / "agenti" / "optimizare-youtube.md").read_text(encoding="utf-8")
+            plan = fabrica.cere_json(fabrica.gemini(), f"{reguli}\n\nClip: {'YouTube Short 58 s, vertical' if short else 'clip'}"
+                                     f" about: {tema}. Heard: {ctx.get('ce_se_aude', 'calm piano music')}. Answer ONLY JSON "
+                                     '{"titlu": "...", "descriere": "2-4 lines English", "descriere_ro": "2-3 rânduri", '
+                                     '"etichete": ["..."]}', incercari=2)
+        except Exception as e:
+            print("   Gemini pentru texte:", ascunde(str(e))[:160], "→ folosesc șablonul", flush=True)
+    nume = tema.strip().title()[:60]
+    if not isinstance(plan, dict) or not plan.get("titlu"):
+        plan = {"titlu": f"{nume} 🌿 Relaxing Piano" + (" #shorts" if short else ""),
+                "descriere": f"{nume} with calm piano music and soft nature sounds.\nPerfect for sleep, study, "
+                             "meditation and a calm moment.",
+                "descriere_ro": f"Relaxează-te cu „{tema}” și muzică de pian blândă.",
+                "etichete": ["relaxing music", "relaxing piano", "sleep music", "calm piano", tema, f"{tema} relaxing",
+                             "nature relaxation", "meditation music", "study music", "stress relief"]}
+    texte = "\n".join([
+        "TITLU:", str(plan["titlu"]).strip(), "",
+        "DESCRIERE:", str(plan.get("descriere", "")).strip(), "",
+        "RO: " + str(plan.get("descriere_ro", "")).strip(), "",
+        "👍 Like, subscribe to Sounds and Dreamscapes and turn on the bell 🔔",
+        "🎹 Music: original pieces composed by our own music robot (instruments: Salamander Grand Piano CC BY 3.0, VSCO 2 CC0).",
+        "🌊 Nature sounds: Freesound, CC0.",
+        "🖼️ Images created with AI for Sounds and Dreamscapes." if ctx.get("poze") else "", "",
+        "ETICHETE:", ", ".join(dict.fromkeys([str(e).strip() for e in plan.get("etichete", []) if str(e).strip()]
+                                             + [CANAL] + (["shorts"] if short else []))), "",
+        "COMENTARIU FIXAT:", "Where are you listening from today? 🌍 Subscribe for a new calm moment every day. ✨", ""])
+    (ctx["iesire"] / "texte.txt").write_text(texte, encoding="utf-8")
+    ctx["texte"] = ctx["iesire"] / "texte.txt"
+    return "texte.txt (titlu, descriere EN+RO, etichete, comentariu)"
+
+
+CANAL = "Sounds and Dreamscapes"
+
+
+def citeste_texte(f):
+    """Împarte texte.txt în secțiuni: {"TITLU": "...", "DESCRIERE": "...", "ETICHETE": "...", ...}."""
+    sectiuni, cheie = {}, None
+    for linie in Path(f).read_text(encoding="utf-8").splitlines():
+        m = re.fullmatch(r"([A-ZĂÂÎȘȚ ]{4,40}):", linie.strip())
+        if m:
+            cheie = m.group(1)
+            sectiuni[cheie] = []
+        elif cheie:
+            sectiuni[cheie].append(linie)
+    return {k: "\n".join(v).strip() for k, v in sectiuni.items()}
+
+
+def u_separa(p, ctx, a):
+    """Separatorul: Demucs (gratuit, open source) desface melodia în voce, tobe, bas și restul."""
+    sursa = ctx.get("muzica")
+    if p.get("link"):
+        sursa = ctx["work"] / ("de_separat" + (Path(p["link"].split("?")[0]).suffix or ".mp3"))
+        import urllib.request
+        req = urllib.request.Request(p["link"], headers={"User-Agent": "cadru-dispecer"})
+        with urllib.request.urlopen(req, timeout=120) as r, open(sursa, "wb") as f:
+            f.write(r.read(200 * 1024 * 1024))
+    if not sursa or not Path(sursa).exists():
+        raise RuntimeError("nu am ce melodie să separ (dă un link direct .mp3/.wav sau cere și o piesă)")
+    dest = ctx["iesire"] / "instrumente"
+    ruleaza([PY, AICI / "separa_muzica.py", sursa, "--dir", dest] + (["--test"] if a.test else []), timp=3600)
+    ctx["instrumente"] = dest
+    return "piste separate: " + ", ".join(sorted(f.stem for f in dest.glob("*.mp3")))
+
+
 EXECUTA = {"poze": u_poze, "poze_reale": u_poze_reale, "culori": u_culori, "lumini": u_lumini, "muzica": u_muzica,
            "natura": u_natura, "mixaj": u_mixaj, "short": u_short, "miniatura": u_miniatura,
-           "trei_formate": u_trei_formate, "fabrica": u_fabrica}
+           "trei_formate": u_trei_formate, "fabrica": u_fabrica, "texte": u_texte, "separa": u_separa}
 # Fără acești pași nu are rost să mergem mai departe
 ESENTIALI = {"poze", "poze_reale", "muzica", "short", "fabrica"}
 
@@ -784,13 +966,58 @@ def r_miniatura(prob, p, ctx, a):
     return ", ".join(facut) or "refac miniatura", "reverifica" if facut else "reruleaza"
 
 
+def r_texte(prob, p, ctx, a):
+    """Repară textele pe loc, după regulile canalului (agenti/optimizare-youtube.md)."""
+    f = ctx.get("texte")
+    if not f or not Path(f).exists():
+        return "texte.txt lipsește: le scriu din nou", "reruleaza"
+    t, facut = citeste_texte(f), []
+    titlu, descr = t.get("TITLU", ""), t.get("DESCRIERE", "")
+    etich = [e.strip() for e in t.get("ETICHETE", "").split(",") if e.strip()]
+    if any("sărbători" in x for x in prob):
+        curat = lambda x: INTERZIS.sub("", INTERZIS_EN.sub("", x))  # noqa: E731
+        titlu, descr, etich = curat(titlu), curat(descr), [curat(e) for e in etich if curat(e).strip()]
+        facut.append("am scos cuvintele de sărbători")
+    if any("4K" in x for x in prob):
+        titlu = re.sub(r"\s*•?\s*\b4K\b", "", titlu, flags=re.I)
+        facut.append("am scos „4K” din titlu")
+    baza = re.sub(r"\s*#shorts\b", "", titlu, flags=re.I).strip() or (ctx.get("tema") or "Calm Nature").title()
+    fraza = "" if re.search(r"sleep music|relaxing music|relaxing piano", baza, re.I) else " • Relaxing Piano"
+    coada = fraza + (" #shorts" if "short" in ctx else "")
+    if fraza:
+        facut.append("am pus „Relaxing Piano” în titlu")
+    if "short" in ctx and "#shorts" not in titlu.lower():
+        facut.append("am pus #shorts")
+    if len(baza) + len(coada) > 100:
+        baza = scurt(baza, 100 - len(coada))
+        facut.append("am scurtat titlul")
+    titlu = baza + coada
+    if any("română" in x for x in prob):
+        descr += f"\n\nRO: Relaxează-te cu „{ctx.get('tema') or 'natura'}” și muzică de pian blândă."
+        facut.append("am pus descrierea în română")
+    if any("AI" in x for x in prob):
+        descr += "\n🖼️ Images created with AI for Sounds and Dreamscapes."
+        facut.append("am pus nota despre AI")
+    if any(x.startswith("etichete") for x in prob):
+        baza = ["relaxing music", "relaxing piano", "sleep music", "calm piano", "nature relaxation", CANAL]
+        etich = list(dict.fromkeys(etich + baza))
+        while len(", ".join(etich)) > 480:
+            etich.pop(-2)
+        facut.append(f"am adus etichetele la {len(etich)}")
+    t["TITLU"], t["DESCRIERE"], t["ETICHETE"] = titlu.strip(), descr.strip(), ", ".join(etich)
+    ordine = ["TITLU", "DESCRIERE", "ETICHETE"] + [k for k in t if k not in ("TITLU", "DESCRIERE", "ETICHETE")]
+    Path(f).write_text("\n\n".join(f"{k}:\n{t[k]}" for k in ordine) + "\n", encoding="utf-8")
+    return ", ".join(facut) or "le scriu din nou", "reverifica" if facut else "reruleaza"
+
+
 def r_refa(prob, p, ctx, a):
     return "refac pasul", "reruleaza"
 
 
 REPARA = {"poze": r_poze, "poze_reale": r_poze, "culori": r_prelucrare, "lumini": r_prelucrare,
           "muzica": r_audio("muzica"), "natura": r_audio("natura"), "mixaj": r_audio("audio"),
-          "short": r_short, "miniatura": r_miniatura, "trei_formate": r_refa, "fabrica": r_refa}
+          "short": r_short, "miniatura": r_miniatura, "trei_formate": r_refa, "fabrica": r_refa,
+          "texte": r_texte, "separa": r_refa}
 
 
 def _verifica_pas(unealta, p, ctx, a):
@@ -914,6 +1141,58 @@ def raport(cerere, motiv, pasi, jurnal, ctx, iesire):
     return ok
 
 
+def progres_issue(cerere, pasi, jurnal, gata=False):
+    """Comentariul din issue care arată, după fiecare etapă, unde a ajuns lanțul (se vede de pe telefon)."""
+    tok, repo, cid = os.environ.get("GH_TOKEN"), os.environ.get("GITHUB_REPOSITORY"), os.environ.get("DISPECER_COMENTARIU")
+    if not (tok and repo and cid and cid.isdigit()):
+        return
+    facute = {j["pas"]: j for j in jurnal if isinstance(j.get("pas"), int)}
+    rand = []
+    for i, p in enumerate(pasi, 1):
+        j = facute.get(i)
+        semn = ("✅" if j["ok"] else "⚠️" if j.get("ocolit") else "❌") if j else ("⏳" if i == len(facute) + 1 and not gata else "▫️")
+        rep = sum(1 for r in (j or {}).get("reparatii", []) if r.startswith("🔧"))
+        rand.append(f"{semn} {i}. {UNELTE[p['unealta']]['agent']} → {p['unealta']}"
+                    + (f" · 🔧 {rep} reparări" if rep else "") + (f" · {j['rezultat'][:80]}" if j else ""))
+    corp = (f"🤖 **Dispecerul lucrează:** {cerere}\n\n" if not gata else f"🤖 **Dispecerul a terminat:** {cerere}\n\n") \
+        + "\n".join(rand)
+    import urllib.request
+    req = urllib.request.Request(f"https://api.github.com/repos/{repo}/issues/comments/{cid}", method="PATCH",
+                                 data=json.dumps({"body": corp}).encode(),
+                                 headers={"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json"})
+    try:
+        urllib.request.urlopen(req, timeout=20).read()
+    except Exception as e:                               # progresul e doar informativ: nu oprește lanțul
+        print("   progresul pe issue nu s-a putut scrie:", ascunde(str(e))[:120], flush=True)
+
+
+def livreaza(iesire, tag, repo, vf=RADACINA / "videos.json"):
+    """Pune Short-ul în videos.json cu starea „de_aprobat”: apare în Cadru Studio la „De aprobat”,
+    cu butoanele ✅ Aprob (urcă pe YouTube) și ↻ Refă (Dispecerul îl face din nou cu ce scrii)."""
+    iesire = Path(iesire)
+    d = json.loads((iesire / "dispecer.json").read_text(encoding="utf-8"))
+    if not (iesire / "short.mp4").exists():
+        print("Nu e Short de livrat (doar poze/muzică): rămâne în Release.")
+        return None
+    t = citeste_texte(iesire / "texte.txt") if (iesire / "texte.txt").exists() else {}
+    url = lambda n: f"https://github.com/{repo}/releases/download/{tag}/{n}"  # noqa: E731
+    tema = next((p["param"].get("tema") for p in d["plan"] if p["param"].get("tema")), d["cerere"])
+    intrare = {"id": "disp-" + tag.removeprefix("dispecer-"), "title": t.get("TITLU") or d["cerere"][:90],
+               "date": time.strftime("%Y-%m-%d"), "duration": round(durata_sec(iesire / "short.mp4")),
+               "thumb": url("miniatura.jpg") if (iesire / "miniatura.jpg").exists() else None,
+               "preview": url("short.mp4"), "download": url("short.mp4"), "short": True, "youtube": None,
+               "resolution": "4k", "stare": "de_aprobat",
+               "seen": f"Short vertical 4K: {tema}.", "heard": "Pian compus de robotul nostru + sunet de natură CC0.",
+               "note": "Făcut de Dispecer. Raport: " + url("raport.md") + " · Texte: " + url("texte.txt"),
+               "fabrica": {"tag": tag, "ok": bool(d.get("ok")), "raport": url("raport.md"), "texte": url("texte.txt"),
+                           "miniatura": url("miniatura.jpg"), "tema": tema},
+               "dispecer": {"cerere": d["cerere"]}}
+    vids = json.loads(vf.read_text(encoding="utf-8")) if vf.exists() else []
+    vids = [v for v in vids if v.get("id") != intrare["id"]] + [intrare]
+    vf.write_text(json.dumps(vids, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return intrare
+
+
 def tine_minte(cerere, pasi, ok):
     """Memoria Dispecerului (ca nodul „Memory” din n8n): ultimele 50 de cereri, ca Kitty și Cadru să le vadă."""
     try:
@@ -934,7 +1213,7 @@ def verifica():
     assert p.index("culori") < p.index("short") and p.index("mixaj") < p.index("short"), p
     pl = curata_plan(planifica_reguli("8 poze verticale cu aurora boreală, stil neon"))
     assert [s["unealta"] for s in pl] == ["poze", "culori"], pl
-    assert pl[0]["param"] == {"tema": "northern lights", "n": 8, "vertical": True}, pl[0]
+    assert pl[0]["param"] == {"tema": "northern lights", "n": 8, "vertical": True, "personaje": False}, pl[0]
     assert pl[1]["param"]["stil"] == "neon"
     pm = curata_plan(planifica_reguli("muzică terapeutică 528 Hz de 10 minute, doar pian"))
     assert [s["unealta"] for s in pm] == ["muzica"], pm
@@ -945,11 +1224,18 @@ def verifica():
     rau = curata_plan([{"unealta": "rm -rf"}, {"unealta": "short", "param": {"hook": "x\ny", "evil": 1}},
                        {"unealta": "culori", "param": {"stil": "inexistent"}}, {"unealta": "short"},
                        {"unealta": "muzica", "param": {"secunde": "99999", "frecventa": 528}}], "lagună tropicală")
-    assert [s["unealta"] for s in rau] == ["poze", "muzica", "short"], rau
+    assert [s["unealta"] for s in rau] == ["poze", "muzica", "short", "texte"], rau
     assert rau[0]["param"]["vertical"] is True and rau[1]["param"] == {"stil": "calm", "secunde": 900}, rau
     assert rau[2]["param"] == {"hook": "x y"}, rau[2]
     assert curata_plan([{"unealta": "mixaj"}, {"unealta": "trei_formate"}]) == []
     assert tema_engleza("„misty pine forest” te rog") == "misty pine forest"
+    ps = curata_plan(planifica_reguli("Short cu o fată care aleargă printre sticle, culori vii"))
+    assert ps[0]["param"]["personaje"] is True and ps[-1]["unealta"] == "texte", ps
+    sep = curata_plan(planifica_reguli("separă pe instrumente https://exemplu.ro/piesa.mp3"))
+    assert sep == [{"unealta": "separa", "param": {"link": "https://exemplu.ro/piesa.mp3"}}], sep
+    assert [x["unealta"] for x in curata_plan(planifica_reguli("compune o piesă și desfă-o pe instrumente"))] == \
+        ["muzica", "separa"]
+    assert curata_plan([{"unealta": "separa", "param": {"link": "file:///etc/passwd"}}])[-1]["param"] == {}
     assert tema_engleza("Short în care cineva aleargă printre sticle") == "running glass bottles"
     assert tema_engleza("poze cu lac fără oameni") == "lake", tema_engleza("poze cu lac fără oameni")
     assert tema_engleza("misty forest in the morning") == "misty forest in the morning"
@@ -959,7 +1245,8 @@ def verifica():
         ["poze", "miniatura"]
     assert planifica_reguli("poze cu un drum lung prin munți")[0]["unealta"] != "fabrica"
     assert curata_plan([{"unealta": "muzica", "param": {"secunde": "1e999"}}])[0]["param"]["secunde"] == 180
-    assert curata_plan([{"unealta": "short", "param": {"hook": "--out=/etc"}}], "lac")[-1]["param"]["hook"] == "out=/etc"
+    sh = [x for x in curata_plan([{"unealta": "short", "param": {"hook": "--out=/etc"}}], "lac") if x["unealta"] == "short"]
+    assert sh[0]["param"]["hook"] == "out=/etc", sh
     assert curata_plan([{"unealta": "poze", "param": {"tema": "christmas tree"}}])[0]["param"]["tema"] == "calm nature landscape"
     try:
         planifica("Short cu brad de Crăciun", fara_ai=True)
@@ -1046,6 +1333,18 @@ def verifica_reparatorii():
         prob = v_short({}, ctx, a)
         assert any("sunet" in x for x in prob) and any("vertical" in x for x in prob), prob
         assert r_short(prob, {}, ctx, a)[1] == "reverifica" and not v_short({}, ctx, a), v_short({}, ctx, a)
+        # texte greșite -> reparate pe loc
+        ctx["texte"] = d / "texte.txt"
+        ctx["tema"] = "tropical lagoon"
+        ctx["texte"].write_text("TITLU:\nChristmas Lagoon 4K " + "x" * 120 + "\n\nDESCRIERE:\nCalm.\n\nETICHETE:\na, b\n")
+        prob = v_texte({}, ctx, a)
+        assert len(prob) >= 6, prob
+        assert r_texte(prob, {}, ctx, a)[1] == "reverifica" and not v_texte({}, ctx, a), v_texte({}, ctx, a)
+        assert "#shorts" in citeste_texte(ctx["texte"])["TITLU"]
+        # separatorul (fără Demucs, în modul test)
+        ctx2 = {"work": d, "iesire": d, "muzica": ctx["muzica"]}
+        u_separa({}, ctx2, a)
+        assert not v_separa({}, ctx2, a) and len(list((d / "instrumente").glob("*.mp3"))) == 4
         # miniatură de peste 2 MB și întunecată -> luminată și micșorată
         grad = np.linspace(0, 28, 3840, dtype="float32")[None, :, None]
         zgomot = np.random.default_rng(1).random((2160, 3840, 3), dtype="float32") * 12
@@ -1086,9 +1385,14 @@ def main():
     ap.add_argument("--verifica", action="store_true", help="testele Dispecerului")
     ap.add_argument("--plan", default="", help="execută exact planul salvat de --doar-plan (plan.json), fără alt plan")
     ap.add_argument("--buget", type=float, default=0, help="minute pentru tot lanțul (0 = fără limită)")
+    ap.add_argument("--livreaza", default="", help="TAG: pune rezultatul din --out în videos.json, la „De aprobat”")
     a = ap.parse_args()
     if a.verifica:
         return verifica()
+    if a.livreaza:
+        v = livreaza(a.out, a.livreaza, os.environ.get("GITHUB_REPOSITORY", "igorturcanu/cadru-studio"))
+        print("La „De aprobat”:", v["title"] if v else "nimic")
+        return
     if a.unelte:
         for ag, desc in AGENTI.items():
             print(f"{ag}: {desc}")
@@ -1125,6 +1429,8 @@ def main():
     def la_fiecare_pas(jurnal, ctx):
         stare["jurnal"], stare["ctx"] = jurnal, ctx
         raport(a.cerere, motiv, pasi, jurnal, ctx, iesire)
+        progres_issue(a.cerere, pasi, jurnal)
+    progres_issue(a.cerere, pasi, [])
     a.la_fiecare_pas = la_fiecare_pas
     ok = False
     try:
@@ -1132,6 +1438,7 @@ def main():
         stare["jurnal"], stare["ctx"] = jurnal, ctx
     finally:                                             # orice s-ar întâmpla, raportul există
         ok = raport(a.cerere, motiv, pasi, stare["jurnal"], stare["ctx"], iesire)
+        progres_issue(a.cerere, pasi, stare["jurnal"], gata=True)
         if not a.fara_memorie and not a.test:
             tine_minte(a.cerere, pasi, ok)
     print(f"\n{'Gata' if ok else 'Gata pe jumătate'}: {iesire / 'raport.md'}")

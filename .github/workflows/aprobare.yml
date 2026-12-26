@@ -1,5 +1,7 @@
 # Pagina „De aprobat” din Cadru Studio: butonul „✅ Aprob” deschide un issue „Aprob: TAG”.
 # Clipul trece în videos.json din „de_aprobat” în „aprobat”, iar issue-ul primește pașii pentru YouTube.
+# Dacă există secretele YT_CLIENT_ID / YT_CLIENT_SECRET / YT_REFRESH_TOKEN, clipul se urcă direct pe canal
+# (tools/youtube_urca.py), cu titlul, descrierea, etichetele și miniatura lui.
 name: Aprobare
 
 on:
@@ -18,13 +20,30 @@ jobs:
   aproba:
     if: github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Aprob')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Marchează clipul ca aprobat
         env:
           TITLU: ${{ github.event.issue.title }}
         run: python3 tools/aprobare.py "$TITLU" --out aprobare.md
+      - name: Urcă pe YouTube (dacă există cheile)
+        id: yt
+        env:
+          TITLU: ${{ github.event.issue.title }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_VIZIBILITATE: ${{ vars.YT_VIZIBILITATE }}
+        run: |
+          [ -f aprobare.md ] && grep -q "Aprobat" aprobare.md || exit 0
+          if [ -z "$YT_REFRESH_TOKEN" ]; then
+            printf '\n💡 Ca butonul „Aprob” să urce singur pe canal, pune cheile YouTube (README.md, „Urcare directă pe YouTube”).\n' >> aprobare.md
+            exit 0
+          fi
+          TAG=$(python3 -c "import re,os;m=re.match(r'^\s*Aprob\s*:?\s*(\S+)', os.environ['TITLU']);print(m.group(1) if m else '')")
+          python3 tools/youtube_urca.py "$TAG" --out youtube.md || true
+          { echo; cat youtube.md; } >> aprobare.md
       - name: Salvează videos.json
         run: |
           git config user.name "fabrica-bot"

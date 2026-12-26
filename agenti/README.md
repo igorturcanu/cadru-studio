@@ -33,7 +33,11 @@ Ca într-un flux n8n cu agenți: **un mesaj** → **agentul-șef** → **sub-age
         ├─ Muzicianul   → muzica (compozitorul nostru)                           ✔ Urechea: dacă nu sună bine, compune alta
         ├─ Sunetistul   → natura (CC0) + mixaj (natura cu 12 dB sub muzică)      ✔ verificator: durată, nu liniște, nu prea tare
         ├─ Editorul     → short (4K vertical) · miniatura · trei_formate         ✔ verificator: 2160x3840, 50–60 s, sunet, fără ecran negru, <2 MB
+        ├─ Specialistul YouTube → texte (titlu, descriere EN+RO, etichete)   ✔ verificator: regulile canalului (Relaxing Piano, #shorts, fără 4K fals, RO, nota AI)
+        ├─ Separatorul  → separa (Demucs: voce, tobe, bas, restul)              ✔ verificator: piste nevide
         └─ Fabrica      → clipul de 3 ore (îl predă liniei fabrica.yml)
+   └─ după fiecare etapă: Verificatorul → Reparatorul → Verificatorul (de până la 3 ori)
+   └─ la final: „De aprobat” în Cadru Studio → ✅ Aprob (urcă pe YouTube) / ↻ Refă (aceeași cerere + schimbările)
 ```
 - Fiecare etapă are verificatorul ei și **Reparatorul** ei. Bucla, de până la 3 ori:
   `unealta → verificatorul → (greșeală) → Reparatorul repară → verificatorul se uită din nou`.
@@ -45,6 +49,9 @@ Ca într-un flux n8n cu agenți: **un mesaj** → **agentul-șef** → **sub-age
   Raportul arată, pas cu pas, ce a găsit fiecare verificator și ce a reparat Reparatorul.
 - Pornești: issue „Fă: …” (și de pe telefon) sau Actions → Dispecer. Primești un Release + raportul în issue.
 - Local: `python3 tools/dispecer.py "…" --doar-plan`, `--unelte`, `--test` (fără internet), `--verifica` (testele).
+- Al doilea rând de verificatori: cu cheia Gemini, „ochiul Gemini” se uită la fiecare poză ca un om (mâini deformate,
+  text, întunecată, nu se potrivește temei); poza respinsă merge la Reparator.
+- Progresul: în issue, un comentariu se schimbă după fiecare etapă (✅ ⏳ ▫️, câte reparări).
 - Memoria: ultimele 50 de cereri în `fabrica/dispecer-istoric.json` (pentru Kitty și Cadru Studio).
 
 ## Sursa și licența
