@@ -266,7 +266,7 @@ def curata_plan(pasi, cerere=""):
                 par.pop("frecventa", None)
         if u == "separa":
             link = str(par.get("link") or "")
-            par = {"link": link} if re.fullmatch(r"https://[^\s\"'<>]{5,400}", link) else {}
+            par = {"link": link} if re.fullmatch(r"https://[^\s\"'<>]{5,400}", link) and (not cerere or link in cerere) else {}
         if u == "natura" and par.get("sunet") not in SUNETE_NATURA:
             par["sunet"] = "auto"
         for k in ("hook", "text", "tema"):
@@ -319,6 +319,8 @@ def planifica(cerere, fara_ai=False):
 
 # ----------------------------------------------------------------------------------------------------
 # Execuția: fiecare unealtă primește „ctx” (ce au lăsat cele dinainte) și scrie ce a produs
+# Uneltele nu primesc niciodată tokenul GitHub (doar comentariul de progres îl folosește)
+ENV_UNELTE = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN", "DISPECER_GH_TOKEN")}
 TERMEN = [None]          # ora (time.time) până la care trebuie să termine tot lanțul (--buget)
 
 
@@ -337,7 +339,7 @@ def ruleaza(cmd, timp=1800, cwd=None):
             raise RuntimeError("s-a terminat timpul lanțului (--buget)")
         timp = min(timp, ramas)
     print("   $", ascunde(" ".join(str(c) for c in cmd))[:300], flush=True)
-    r = subprocess.run([str(c) for c in cmd], cwd=cwd, capture_output=True, text=True, timeout=timp)
+    r = subprocess.run([str(c) for c in cmd], cwd=cwd, capture_output=True, text=True, timeout=timp, env=ENV_UNELTE)
     if r.returncode != 0:
         raise RuntimeError(ascunde(f"comanda a ieșit cu {r.returncode}: {(r.stderr or r.stdout).strip()[-400:]}"))
     return r.stdout
@@ -721,6 +723,10 @@ def ochiul_gemini(ctx, a):
             break
         finally:
             mic.unlink(missing_ok=True)
+    if len(prob) > len(poze_din(ctx["poze"])) / 2:     # respinge prea multe: doar avertisment, nu golim lanțul
+        print("   ochiul Gemini a respins peste jumătate; le păstrez și notez în raport:", "; ".join(prob[:3]), flush=True)
+        ctx.setdefault("avertismente", []).extend(prob)
+        return []
     return prob
 
 
@@ -760,8 +766,13 @@ def u_texte(p, ctx, a):
                 "descriere_ro": f"Relaxează-te cu „{tema}” și muzică de pian blândă.",
                 "etichete": ["relaxing music", "relaxing piano", "sleep music", "calm piano", tema, f"{tema} relaxing",
                              "nature relaxation", "meditation music", "study music", "stress relief"]}
+    curat = lambda x: re.sub(r"[<>@]", "", re.sub(r"(?m)^\s*[A-ZĂÂÎȘȚ ]{4,40}:\s*$", "", str(x))).strip()  # noqa: E731
+    plan = {"titlu": curat(str(plan["titlu"]).splitlines()[0] if str(plan["titlu"]).strip() else nume)[:100],
+            "descriere": curat(plan.get("descriere", ""))[:3000], "descriere_ro": curat(plan.get("descriere_ro", ""))[:1500],
+            "etichete": [curat(e).replace(",", " ")[:60] for e in (plan.get("etichete") or [])
+                         if isinstance(e, str) and curat(e)][:30]}
     texte = "\n".join([
-        "TITLU:", str(plan["titlu"]).strip(), "",
+        "TITLU:", plan["titlu"], "",
         "DESCRIERE:", str(plan.get("descriere", "")).strip(), "",
         "RO: " + str(plan.get("descriere_ro", "")).strip(), "",
         "👍 Like, subscribe to Sounds and Dreamscapes and turn on the bell 🔔",
@@ -792,15 +803,57 @@ def citeste_texte(f):
     return {k: "\n".join(v).strip() for k, v in sectiuni.items()}
 
 
+def _adresa_publica(gazda):
+    import ipaddress
+    import socket
+    try:
+        for info in socket.getaddrinfo(gazda, 443):
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                return False
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def descarca_audio(url, dest, limita=200 * 1024 * 1024):
+    """Descarcă doar un fișier audio de la o adresă publică https (fără redirecționări spre rețele interne)."""
+    import urllib.parse
+    import urllib.request
+
+    class Paza(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, nou):
+            u = urllib.parse.urlparse(nou)
+            if u.scheme != "https" or not _adresa_publica(u.hostname or ""):
+                raise RuntimeError("linkul trimite spre o adresă nepermisă")
+            return super().redirect_request(req, fp, code, msg, headers, nou)
+    u = urllib.parse.urlparse(url)
+    if u.scheme != "https" or not _adresa_publica(u.hostname or ""):
+        raise RuntimeError("descarc doar de la adrese publice https")
+    deschide = urllib.request.build_opener(Paza).open
+    scris = 0
+    with deschide(urllib.request.Request(url, headers={"User-Agent": "cadru-dispecer"}),
+                  timeout=max(30, min(600, (TERMEN[0] or time.time() + 600) - time.time()))) as r, open(dest, "wb") as f:
+        while True:
+            b = r.read(1 << 20)
+            if not b:
+                break
+            scris += len(b)
+            if scris > limita:
+                raise RuntimeError(f"fișierul audio e mai mare de {limita // 1024 ** 2} MB")
+            f.write(b)
+    cap = Path(dest).read_bytes()[:12]
+    if not (cap[:3] == b"ID3" or cap[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2") or cap[:4] in (b"RIFF", b"fLaC", b"OggS")
+            or cap[4:8] == b"ftyp"):
+        raise RuntimeError("linkul nu e un fișier audio (mp3, wav, flac, ogg, m4a)")
+    return dest
+
+
 def u_separa(p, ctx, a):
     """Separatorul: Demucs (gratuit, open source) desface melodia în voce, tobe, bas și restul."""
     sursa = ctx.get("muzica")
     if p.get("link"):
-        sursa = ctx["work"] / ("de_separat" + (Path(p["link"].split("?")[0]).suffix or ".mp3"))
-        import urllib.request
-        req = urllib.request.Request(p["link"], headers={"User-Agent": "cadru-dispecer"})
-        with urllib.request.urlopen(req, timeout=120) as r, open(sursa, "wb") as f:
-            f.write(r.read(200 * 1024 * 1024))
+        sursa = descarca_audio(p["link"], ctx["work"] / "de_separat.audio")
     if not sursa or not Path(sursa).exists():
         raise RuntimeError("nu am ce melodie să separ (dă un link direct .mp3/.wav sau cere și o piesă)")
     dest = ctx["iesire"] / "instrumente"
@@ -1036,6 +1089,7 @@ def un_pas(u, param, ctx, a):
         trebuie_rulat = True
         for incercare in range(MAX_INCERCARI + 1):
             if trebuie_rulat:
+                rez = ""
                 if incercare and ctx.get("copie_poze"):  # o refacere pornește mereu de la pozele bune
                     shutil.rmtree(ctx["poze"], ignore_errors=True)
                     shutil.copytree(ctx["copie_poze"], ctx["poze"])
@@ -1129,6 +1183,8 @@ def raport(cerere, motiv, pasi, jurnal, ctx, iesire):
     sarite = [p["unealta"] for p in pasi[len([j for j in jurnal if isinstance(j["pas"], int)]):]]
     if sarite:
         l += ["", f"Pași nefăcuți (după un pas esențial căzut): {', '.join(sarite)}"]
+    if ctx.get("avertismente"):
+        l += ["", "⚠️ Avertismente: " + "; ".join(ctx["avertismente"][:6])]
     if ctx.get("urechea"):
         l += ["", "<details><summary>👂 Ce a auzit Urechea</summary>", "", "```", ctx["urechea"], "```", "</details>"]
     fis = sorted(str(f.relative_to(iesire)) for f in iesire.rglob("*") if f.is_file() and "lucru" not in f.parts)
@@ -1143,7 +1199,7 @@ def raport(cerere, motiv, pasi, jurnal, ctx, iesire):
 
 def progres_issue(cerere, pasi, jurnal, gata=False):
     """Comentariul din issue care arată, după fiecare etapă, unde a ajuns lanțul (se vede de pe telefon)."""
-    tok, repo, cid = os.environ.get("GH_TOKEN"), os.environ.get("GITHUB_REPOSITORY"), os.environ.get("DISPECER_COMENTARIU")
+    tok, repo, cid = os.environ.get("DISPECER_GH_TOKEN"), os.environ.get("GITHUB_REPOSITORY"), os.environ.get("DISPECER_COMENTARIU")
     if not (tok and repo and cid and cid.isdigit()):
         return
     facute = {j["pas"]: j for j in jurnal if isinstance(j.get("pas"), int)}
@@ -1177,15 +1233,22 @@ def livreaza(iesire, tag, repo, vf=RADACINA / "videos.json"):
     t = citeste_texte(iesire / "texte.txt") if (iesire / "texte.txt").exists() else {}
     url = lambda n: f"https://github.com/{repo}/releases/download/{tag}/{n}"  # noqa: E731
     tema = next((p["param"].get("tema") for p in d["plan"] if p["param"].get("tema")), d["cerere"])
+    try:
+        lat = int(ruleaza(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width",
+                           "-of", "csv=p=0", iesire / "short.mp4"], 60).strip() or 0)
+    except (RuntimeError, ValueError):
+        lat = 0
+    rez_short = "4k" if lat >= 2160 else "1080p" if lat >= 1080 else "sd"
     intrare = {"id": "disp-" + tag.removeprefix("dispecer-"), "title": t.get("TITLU") or d["cerere"][:90],
                "date": time.strftime("%Y-%m-%d"), "duration": round(durata_sec(iesire / "short.mp4")),
                "thumb": url("miniatura.jpg") if (iesire / "miniatura.jpg").exists() else None,
                "preview": url("short.mp4"), "download": url("short.mp4"), "short": True, "youtube": None,
-               "resolution": "4k", "stare": "de_aprobat",
-               "seen": f"Short vertical 4K: {tema}.", "heard": "Pian compus de robotul nostru + sunet de natură CC0.",
+               "resolution": rez_short, "stare": "de_aprobat",
+               "seen": f"Short vertical {rez_short.upper()}: {tema}.", "heard": "Pian compus de robotul nostru + sunet de natură CC0.",
                "note": "Făcut de Dispecer. Raport: " + url("raport.md") + " · Texte: " + url("texte.txt"),
                "fabrica": {"tag": tag, "ok": bool(d.get("ok")), "raport": url("raport.md"), "texte": url("texte.txt"),
-                           "miniatura": url("miniatura.jpg"), "tema": tema},
+                           "miniatura": url("miniatura.jpg") if (iesire / "miniatura.jpg").exists() else None,
+                           "tema": tema},
                "dispecer": {"cerere": d["cerere"]}}
     vids = json.loads(vf.read_text(encoding="utf-8")) if vf.exists() else []
     vids = [v for v in vids if v.get("id") != intrare["id"]] + [intrare]
