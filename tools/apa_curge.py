@@ -15,6 +15,7 @@ Cum lucrează:
   python3 tools/apa_curge.py --test
 """
 import argparse
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -71,8 +72,9 @@ def stele(img, apa_sus=None):
     st = np.clip((cer - fond - 25) / 60, 0, 1)                  # mai luminos decât ce e în jur
     if st.max() == 0:
         return None, None
-    faza = np.random.default_rng(3).uniform(0, 2 * np.pi, st.shape).astype(np.float32)
-    faza = estompeaza(faza, 2)                                     # o stea are o singură fază, nu pixeli diferiți
+    bl = 6                                                         # o fază pe bloc de 6 px: o stea sclipește întreagă,
+    mic = np.random.default_rng(3).uniform(0, 2 * np.pi, (st.shape[0] // bl + 1, st.shape[1] // bl + 1))
+    faza = np.repeat(np.repeat(mic, bl, 0), bl, 1)[:st.shape[0], :st.shape[1]].astype(np.float32)  # dar fiecare în ritmul ei
     return st, faza
 
 
@@ -136,10 +138,15 @@ def cadru(img, masca, st, faza, t, viteza=1.0, unduire=1.0, prep=None):
 
 
 def cinemagraf(intrare, iesire, secunde=10.0, fps=25, viteza=1.0, unduire=1.0, apa_sus=None, masca_png=None,
-               latime_max=2160):
+               latime_max=2160, masca_in=None):
     """Scrie bucla video. Întoarce cât din poză s-a mișcat (procent) ca să știi dacă a găsit apa."""
     img = incarca(intrare, latime_max)
-    m = masca_apa(img, apa_sus)
+    if masca_in:                                                   # zona de apă pictată de mână (alb = apă)
+        from PIL import Image
+        mi = Image.open(masca_in).convert("L").resize((img.shape[1], img.shape[0]), Image.BILINEAR)
+        m = estompeaza(np.asarray(mi, dtype=np.float32) / 255.0, max(2, img.shape[1] // 300)).astype(np.float32)
+    else:
+        m = masca_apa(img, apa_sus)
     st, faza = stele(img, apa_sus)
     if masca_png:
         from PIL import Image
@@ -147,14 +154,18 @@ def cinemagraf(intrare, iesire, secunde=10.0, fps=25, viteza=1.0, unduire=1.0, a
     h, w, _ = img.shape
     n = max(2, int(round(secunde * fps)))
     prep = pregateste(img, m, viteza)
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError("lipsește ffmpeg (instalează-l: sudo apt install ffmpeg)")
     p = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}",
                           "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
-                          "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(iesire)], stdin=subprocess.PIPE)
+                          "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(Path(iesire).resolve())], stdin=subprocess.PIPE)
     try:
         for i in range(n):
             p.stdin.write(cadru(img, m, st, faza, i / n, viteza, unduire, prep).tobytes())
-    finally:
         p.stdin.close()
+    except BrokenPipeError:
+        pass                                                       # ffmpeg s-a oprit: spunem mai jos
+    finally:
         if p.wait() != 0:
             raise RuntimeError("ffmpeg nu a putut scrie clipul")
     return round(float(m.mean()) * 100, 1)
@@ -196,6 +207,7 @@ def main():
     ap.add_argument("--viteza", type=float, default=1.0, help="cât de repede curge apa (0.5 lin, 2 repede)")
     ap.add_argument("--unduire", type=float, default=1.0, help="unduirea luminii pe apă (0 = fără)")
     ap.add_argument("--apa-sus", type=float, default=None, help="cât din înălțime e cer, fără apă (implicit 0.35)")
+    ap.add_argument("--masca-in", help="masca ta (PNG: alb = apă), când nu găsește bine apa singur")
     ap.add_argument("--masca", help="salvează ce a ales ca apă (PNG alb-negru), ca să verifici")
     ap.add_argument("--latime-max", type=int, default=2160, help="2160 = 4K vertical; 1080 merge mai repede")
     ap.add_argument("--test", action="store_true")
@@ -206,7 +218,9 @@ def main():
         ap.error("dă poza și clipul de ieșire")
     if not 1 <= a.secunde <= 120 or not 0.1 <= a.viteza <= 5 or not 0 <= a.unduire <= 5:
         ap.error("secunde 1–120, viteza 0.1–5, unduire 0–5")
-    proc = cinemagraf(a.intrare, a.iesire, a.secunde, a.fps, a.viteza, a.unduire, a.apa_sus, a.masca, a.latime_max)
+    if not 1 <= a.fps <= 60 or a.latime_max < 64 or (a.apa_sus is not None and not 0 <= a.apa_sus < 1):
+        ap.error("fps 1–60, latime-max cel puțin 64, apa-sus între 0 și 1")
+    proc = cinemagraf(a.intrare, a.iesire, a.secunde, a.fps, a.viteza, a.unduire, a.apa_sus, a.masca, a.latime_max, a.masca_in)
     print(f"Gata: {a.iesire} · se mișcă {proc}% din poză" + (" (n-am găsit apă: încearcă --apa-sus 0.2)" if proc < 2 else ""))
 
 
