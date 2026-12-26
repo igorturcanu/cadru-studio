@@ -379,6 +379,11 @@ AMBIENT_SYNTH = {
 }
 
 
+# când lipsește înregistrarea reală a unei teme, sunetul sintetic cel mai apropiat
+SINTETIC_PENTRU = {"valuri": "water", "lac": "water", "parau": "water", "cascada": "water", "ploaie": "rain",
+                   "furtuna": "rain", "vant": "wind", "pasari": "wind", "greieri": "wind", "foc": "wind"}
+
+
 def mean_db(path):
     r = subprocess.run(["ffmpeg", "-v", "info", "-i", str(path), "-af", "volumedetect", "-f", "null", "-"],
                        capture_output=True, text=True)
@@ -392,7 +397,18 @@ def add_ambient(audio, kind, below_db):
     """Pune sunetul temei sub muzică, la below_db dB sub volumul mediu al pianului."""
     length = probe_duration(audio)
     amb = WORK / f"ambient_{Path(kind).stem}.wav"
-    if kind in AMBIENT_SYNTH:
+    try:                                    # sunetele reale de natură (tools/natura.py, CC0), repetate fără cusătură
+        import natura
+        real = kind in natura.SUNETE and natura.strat(kind, float(length), amb)
+    except Exception as e:                  # numpy sau fișierul lipsă: sunetul sintetic de mai jos
+        print("natura indisponibilă:", str(e)[:150])
+        real = False
+    if not real and kind in SINTETIC_PENTRU:
+        print(f"Sunetul real „{kind}” lipsește: folosesc sunetul sintetic „{SINTETIC_PENTRU[kind]}”")
+        kind = SINTETIC_PENTRU[kind]
+    if real:
+        pass                                # amb e gata (scris de natura.strat)
+    elif kind in AMBIENT_SYNTH:
         a, b, fa, fb = AMBIENT_SYNTH[kind]
         run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", a, "-f", "lavfi", "-i", b, "-t", length,
              "-filter_complex", f"[0:a]{fa}[p];[1:a]{fb}[q];[p][q]amix=inputs=2:normalize=0,"
@@ -600,7 +616,8 @@ def main():
                     help="efecte variate: zoom alternativ (apropiere/depărtare) și treceri diferite")
     ap.add_argument("--water", type=float, default=0,
                     help="sunet fin de apă curgătoare sub muzică (ex. 0.08; 0 = fără)")
-    ap.add_argument("--ambient", help="sunetul temei sub pian: wind, water, rain sau un fișier audio")
+    ap.add_argument("--ambient", help="sunetul temei sub pian: valuri, lac, parau, ploaie, furtuna, pasari, vant, greieri, "
+                                      "foc, cascada (tools/natura.py), wind, water, rain (sintetic) sau un fișier audio")
     ap.add_argument("--ambient-db", type=float, default=12, help="cu câți dB sub pian (implicit 12)")
     ap.add_argument("--vivid", action="store_true", help="culori mai vii și imagine mai clară")
     ap.add_argument("--crf", default="24", help="calitate compresie (mai mic = mai clar, ex. 18)")

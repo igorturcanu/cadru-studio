@@ -48,6 +48,7 @@ REGULI_IMPLICITE = {
     "reverb": 0.30,                        # cât de „mare” e sala (0 = uscat, 1 = catedrală)
     "stralucire_db": 1.5,                  # puțină strălucire peste 9 kHz (negativ = mai întunecat)
     "taiere_sus_hz": 17500,                # peste frecvența asta sunetul e tăiat (mai jos = mai catifelat)
+    "sala_sec": 0.55,                      # cât de lungă e coada sălii (constanta de stingere, secunde)
     "moduri": ["major", "major", "lidian", "mixolidian", "minor", "doric"],
     "palete_interzise": [],                # numere de palete pe care nu le vrei (vezi PALETE)
 }
@@ -62,7 +63,19 @@ REGULI_SOMN = {
     "moduri": ["major", "lidian", "major", "mixolidian", "doric"],
     "palete_interzise": [],                # numere din PALETE_SOMN
 }
-STILURI = ("calm", "somn")
+# modul „Terapeutic” (ambient, ca muzica de meditație și frecvențe): fundal care curge continuu, acorduri care se schimbă
+# la 15–20 s, note rare și moi deasupra, clopoței, sală foarte mare; opțional acordaj 432 Hz sau ton de 528 Hz etc.
+REGULI_TERAPEUTIC = {
+    "bpm_min": 50, "bpm_max": 56,          # folosit doar pentru respirația frazelor
+    "pauza_max_sec": 10,                   # notele sunt rare, dar fundalul nu se oprește niciodată (Urechea verifică liniștea)
+    "lufs": -20, "varf_db": -2.5,
+    "reverb": 0.55, "sala_sec": 1.4,       # sală foarte mare (coada ~6 s)
+    "stralucire_db": 0, "taiere_sus_hz": 10000,
+    "moduri": ["lidian", "major", "major", "mixolidian"],
+    "palete_interzise": [],
+}
+STILURI = ("calm", "somn", "terapeutic")
+FRECVENTE = (174, 285, 396, 417, 432, 528, 639, 741, 852, 963)   # cele din titlurile de muzică „cu frecvențe”
 
 MODURI = {"major": [0, 2, 4, 5, 7, 9, 11], "minor": [0, 2, 3, 5, 7, 8, 10], "doric": [0, 2, 3, 5, 7, 9, 10],
           "lidian": [0, 2, 4, 6, 7, 9, 11], "mixolidian": [0, 2, 4, 5, 7, 9, 10]}
@@ -93,6 +106,15 @@ PALETE_SOMN = [("pian_pasla", "pian_pasla", None, "pad_cald", "clopotei"),
                ("pian_pasla", "pian_pasla", "violoncel", "corzi", "clopotei"),
                ("harpa", "pian_pasla", None, "pad_cald", "clarinet"),
                ("violoncel", "pian_pasla", None, "pad_cald", "pian_pasla")]
+# paletele modului „Terapeutic”: (notele rare de deasupra, clopoței sau harpă, corzile care cresc lin, -, -)
+PALETE_TERAPEUTIC = [("pian_pasla", "clopotei", "corzi", None, None),
+                     ("harpa", "clopotei", "viola", None, None),
+                     ("pian", "clopotei", "corzi", None, None),
+                     ("clopotei", "harpa", "corzi", None, None),
+                     ("pian_pasla", "harpa", "viola", None, None),
+                     ("flaut", "clopotei", "corzi", None, None),
+                     ("pian_pasla", "clopotei", None, None, None)]
+PALETE_STIL = {"calm": PALETE, "somn": PALETE_SOMN, "terapeutic": PALETE_TERAPEUTIC}
 # arpegii de 8 optimi: indici în vocea acompaniamentului [bas, cvintă, rădăcină+8, terță+8, cvintă+8, rădăcină+16]
 ARPEGII = [[0, 1, 2, 3, 4, 3, 2, 1], [0, 2, 1, 2, 3, 2, 1, 2], [0, 1, 2, 1, 3, 1, 2, 1], [0, 2, 3, 4, 3, 2, 3, 2],
            [0, 1, 3, 2, 4, 2, 3, 1], [0, 2, 4, 2, 5, 2, 4, 2]]
@@ -113,7 +135,7 @@ def reguli(stil="calm"):
     Cu stil="somn", peste ele vin regulile modului „Somn” (REGULI_SOMN și cheia "somn" din fișier)."""
     if stil not in STILURI:
         raise ValueError(f"stil necunoscut: {stil} (sunt: {', '.join(STILURI)})")
-    baza = {**REGULI_IMPLICITE, **(REGULI_SOMN if stil == "somn" else {})}
+    baza = {**REGULI_IMPLICITE, **{"somn": REGULI_SOMN, "terapeutic": REGULI_TERAPEUTIC}.get(stil, {})}
     if not REGULI_FISIER.exists():
         return dict(baza)
     try:
@@ -124,19 +146,20 @@ def reguli(stil="calm"):
     if not isinstance(brut, dict):
         print("robot-muzician.json trebuie să fie un obiect {…}; folosesc regulile implicite")
         return dict(baza)
-    if stil == "somn":
-        somn = brut.get("somn", {})
-        if not isinstance(somn, dict):
-            print("robot-muzician.json: „somn” trebuie să fie un obiect {…}; folosesc regulile implicite de somn")
-            somn = {}
-        brut = somn                           # în modul somn contează doar cheia "somn" (restul e pentru modul calm)
-    return _verifica(brut, baza, PALETE_SOMN if stil == "somn" else PALETE)
+    if stil != "calm":
+        propriu = brut.get(stil, {})
+        if not isinstance(propriu, dict):
+            print(f"robot-muzician.json: „{stil}” trebuie să fie un obiect {{…}}; folosesc regulile implicite pentru {stil}")
+            propriu = {}
+        brut = propriu                        # în modurile somn/terapeutic contează doar cheia lor (restul e pentru calm)
+    return _verifica(brut, baza, PALETE_STIL[stil])
 
 
 def _verifica(brut, baza, palete):
     r = dict(baza)
-    numere = {"bpm_min": (40, 140), "bpm_max": (40, 140), "pauza_max_sec": (0.3, 5), "lufs": (-30, -10),
-              "varf_db": (-6, 0), "reverb": (0, 1), "stralucire_db": (-6, 6), "taiere_sus_hz": (3000, 20000)}
+    numere = {"bpm_min": (40, 140), "bpm_max": (40, 140), "pauza_max_sec": (0.3, 12), "lufs": (-30, -10),
+              "varf_db": (-6, 0), "reverb": (0, 1), "stralucire_db": (-6, 6), "taiere_sus_hz": (3000, 20000),
+              "sala_sec": (0.2, 3)}
     for k, (lo, hi) in numere.items():
         if k in brut:
             try:
@@ -188,11 +211,14 @@ def strat_pian(vel):
     return "pian", 0.45
 
 
+ACORDAJ = [1.0]          # tot sunetul transpus cu acest raport (ex. 432/440 pentru „acordaj la 432 Hz”)
+
+
 def nota(nume, midi, lungime=None, atac=0.0):
     """Sunetul notei (cel mai apropiat sample, transpus), stereo. `lungime`: unde se ridică pedala."""
     d = instrument(nume)
     k = min(d, key=lambda n: abs(n - midi) + (0.1 if n < midi else 0))
-    x, r = d[k], 2 ** ((midi - k) / 12)
+    x, r = d[k], 2 ** ((midi - k) / 12) * ACORDAJ[0]
     if abs(r - 1) > 1e-6:
         idx = np.arange(0, len(x) - 1, r)
         x = np.stack([np.interp(idx, np.arange(len(x)), x[:, c]) for c in (0, 1)], 1).astype(np.float32)
@@ -214,7 +240,7 @@ def nota(nume, midi, lungime=None, atac=0.0):
 def parametri(seed, r=None, stil="calm"):
     r = r or reguli(stil)
     rnd = random.Random(seed)
-    toate = PALETE_SOMN if stil == "somn" else PALETE
+    toate = PALETE_STIL[stil]
     palete = [i for i in range(len(toate)) if i not in r["palete_interzise"]] or list(range(len(toate)))
     p = {"seed": seed, "stil": stil, "tonica": rnd.randrange(53, 65), "mod": rnd.choice(r["moduri"]),
          "bpm": rnd.randrange(r["bpm_min"], r["bpm_max"] + 1), "paleta": rnd.choice(palete),
@@ -229,7 +255,8 @@ class Compozitor:
     def __init__(self, p, rnd):
         self.p, self.rnd = p, rnd
         self.somn = p.get("stil") == "somn"
-        self.palete = PALETE_SOMN if self.somn else PALETE
+        self.palete = PALETE_STIL[p.get("stil", "calm")]
+        self.tonuri = []                     # (start_s, sfarsit_s, frecventa_hz): tonul pur din modul terapeutic
         self.ritmuri, self.cadente = (RITMURI_SOMN, CADENTE_SOMN) if self.somn else (RITMURI, CADENTE)
         self.scara_mod = MODURI[p["mod"]]
         self.note = []                       # (timp_s, instrument, midi, vel, pan, lungime_s, atac_s)
@@ -337,8 +364,58 @@ class Compozitor:
     def scrie(self, t, instr, midi, vel, pan, lungime=None, atac=0.0):
         self.note.append((max(0.0, t), instr, int(midi), float(vel), float(pan), lungime, atac))
 
+    def compune_terapeutic(self, secunde):
+        """Muzică ambient: un fundal cald care nu se oprește (bas de dronă + acordul, reluate suprapus), acorduri care
+        se schimbă la 15–20 s, corzi care cresc și scad lin, fraze rare de 3–5 note moi deasupra și clopoței rari."""
+        p, rnd = self.p, self.rnd
+        mel_i, sclipire_i, corzi_i = self.palete[p["paleta"]][:3]
+        prog = PROGRESII[p["progA"]] + PROGRESII[p["progB"]]
+        ton = self.p["tonica"]
+        drona = ton - 12 if ton - 12 >= 40 else ton
+        penta = [x for x in self.scara(64, 86) if (x - ton) % 12 in (0, 2, 4, 7, 9)] or self.scara(64, 86)
+        t, k, fraze = 0.0, 0, []
+        while t < secunde - 12:
+            dur = rnd.uniform(15, 20)
+            grad = prog[k % len(prog)]
+            a = self.acord(grad)
+            voci = sorted(x - 12 if x > 64 else x for x in (a[0], a[1] + 12, a[2]))
+            for u in np.arange(0.0, dur, 8.0):          # fundalul: reluat la 8 s, cu intrare lentă, ca să curgă fără cusături
+                for j, m in enumerate(voci):
+                    self.scrie(t + u, "pad_cald", m, 0.09, -0.3 + 0.3 * j, lungime=11.5, atac=3.0)
+                self.scrie(t + u, "pad_cald", drona, 0.1, 0.0, lungime=11.5, atac=3.0)
+            if corzi_i and k % 2 == 1:                  # corzile cresc lin o dată la două acorduri
+                for j, m in enumerate((a[1] + 12, a[2] + 12)):
+                    self.scrie(t + 1.0, corzi_i, m, 0.09, 0.4 - 0.8 * j, lungime=dur, atac=dur * 0.45)
+            u = rnd.uniform(2.0, 4.0)                   # 1–2 fraze rare de note moi pe acord
+            prec = min(penta, key=lambda x: abs(x - (a[0] + 12)))
+            while u < dur - 3:
+                for _ in range(rnd.randint(3, 5)):
+                    cand = [x for x in penta if 0 < abs(x - prec) <= 5] or penta
+                    prec = rnd.choice(cand)
+                    self.scrie(t + u, mel_i, prec, rnd.uniform(0.2, 0.26), rnd.uniform(-0.3, 0.3),
+                               lungime=6.0 if mel_i not in SUSTINUTE else 2.5, atac=0.0 if mel_i not in SUSTINUTE else 0.4)
+                    u += rnd.uniform(0.9, 1.7)
+                u += rnd.uniform(3.0, 6.0)
+            if sclipire_i and rnd.random() < 0.6:       # o sclipire de clopoței sau harpă, foarte încet
+                m0 = min(x for x in self.acord(grad)) + 24
+                for j, m in enumerate((m0, m0 + 7, m0 + 12)):
+                    self.scrie(t + rnd.uniform(5, dur - 4) + j * 0.4, sclipire_i, m, 0.06, 0.5 - 0.5 * j)
+            t += dur
+            k += 1
+            fraze.append(round(t, 2))
+        # final: tonica lăsată să se stingă lung
+        for j, m in enumerate((drona, ton, ton + 7, ton + 12)):
+            self.scrie(t + j * 0.5, "pad_cald", m, 0.09, -0.3 + 0.2 * j, lungime=11.5, atac=2.0)
+        self.scrie(t + 1.0, mel_i, ton + 12, 0.2, 0.1, lungime=8.0)
+        fraze.append(round(t + 11, 2))
+        if p.get("frecventa"):
+            self.tonuri.append((0.0, t + 10, float(p["frecventa"])))
+        return fraze
+
     def compune(self, secunde):
         p, rnd = self.p, self.rnd
+        if p.get("stil") == "terapeutic":
+            return self.compune_terapeutic(secunde)
         mel_i, acomp_i, bas_i, pad_i, c_i = self.palete[p["paleta"]]
         somn = self.somn
         optime = 30.0 / p["bpm"]
@@ -506,11 +583,23 @@ def randeaza(note, total):
     return L
 
 
-def sala(x, seed, cat):
-    """Reverb: răspuns la impuls sintetic, cu 18 ms pre-întârziere."""
-    rlen = int(2.6 * SR)
+def ton_pur(total, start, sfarsit, f, nivel=0.012):
+    """Tonul pur al modului terapeutic (ex. 528 Hz): sinus foarte încet, cu o respirație lentă, intrând și ieșind lin."""
+    n = int(total * SR)
+    y = np.zeros((n, 2), np.float32)
+    i0, i1 = int(start * SR), min(n, int(sfarsit * SR))
+    t = np.arange(i1 - i0) / SR
+    s = np.sin(2 * np.pi * f * t) * (1 + 0.25 * np.sin(2 * np.pi * 0.05 * t)) * nivel
+    rampa = np.minimum(1, np.minimum(t / 8, (t[-1] - t) / 8)) if len(t) else t
+    y[i0:i1] = (s * rampa).astype(np.float32)[:, None]
+    return y
+
+
+def sala(x, seed, cat, stingere=0.55):
+    """Reverb: răspuns la impuls sintetic, cu 18 ms pre-întârziere. `stingere`: cât de lungă e coada (secunde)."""
+    rlen = int(max(2.6, stingere * 5) * SR)
     rr = np.random.default_rng(seed)
-    env = np.exp(-np.arange(rlen) / (0.55 * SR)).astype(np.float32)
+    env = np.exp(-np.arange(rlen) / (stingere * SR)).astype(np.float32)
     pre = int(0.018 * SR)
     nfft = 1 << int(np.ceil(np.log2(len(x) + rlen + pre)))
     comun = rr.standard_normal(rlen).astype(np.float32)
@@ -551,19 +640,48 @@ def master(y, out, r):
     tmp.unlink(missing_ok=True)
 
 
-def compune(out, seed, secunde=360, stil="calm", **forta):
+def acordaj_pentru(p, frecventa):
+    """Pentru „432 Hz”: tot sunetul acordat cu La = 432 Hz. Pentru alte frecvențe (ex. 528): tonica piesei devine
+    exact acea frecvență (cu octava ei) și sub muzică sună un ton pur foarte încet. Întoarce (tonica, raport)."""
+    if not frecventa:
+        return p["tonica"], 1.0
+    if int(frecventa) == 432:
+        return p["tonica"], 432 / 440
+    midi = 69 + 12 * math.log2(frecventa / 440)
+    clasa = round(midi) % 12
+    tonica = min((x for x in range(53, 65) if x % 12 == clasa), key=lambda x: abs(x - p["tonica"]))
+    return tonica, frecventa / (440 * 2 ** ((round(midi) - 69) / 12))
+
+
+def compune(out, seed, secunde=360, stil="calm", frecventa=None, **forta):
     """Scrie o piesă WAV de ~`secunde`. Întoarce ce a ales (pentru raport, credite și tăiat bucăți).
-    stil: "calm" (implicit) sau "somn" (foarte lin, încet, pentru adormit)."""
+    stil: "calm" (implicit), "somn" (foarte lin, încet, pentru adormit) sau "terapeutic" (ambient, cu fundal continuu).
+    frecventa: în modul terapeutic, 432 (acordaj La = 432 Hz) sau 528, 396… (tonica pe acea frecvență + ton pur)."""
     r = reguli(stil)
     p = {**parametri(seed, r, stil), **forta}
+    if frecventa and stil != "terapeutic":
+        raise ValueError("frecventa merge doar cu stil='terapeutic'")
+    if frecventa and int(frecventa) not in FRECVENTE:
+        raise ValueError(f"frecvență necunoscută: {frecventa} (sunt: {', '.join(map(str, FRECVENTE))})")
+    p["tonica"], raport_acordaj = acordaj_pentru(p, frecventa)
+    if frecventa and int(frecventa) != 432:
+        p["frecventa"] = int(frecventa)
+    p["acordaj"] = round(raport_acordaj, 5)
     rnd = random.Random(seed * 7919 + 1)
     c = Compozitor(p, rnd)
     fraze = c.compune(secunde)
     pmax = pauza_maxima(c.note)
     if pmax > r["pauza_max_sec"]:
         raise RuntimeError(f"partitura are o pauză de {pmax:.1f} s (limita e {r['pauza_max_sec']} s)")
-    total = max(n[0] for n in c.note) + 8
-    y = sala(randeaza(c.note, total), seed, r["reverb"])
+    total = max(n[0] for n in c.note) + 12
+    ACORDAJ[0] = raport_acordaj
+    try:
+        uscat = randeaza(c.note, total)
+    finally:
+        ACORDAJ[0] = 1.0
+    for a, b, f in c.tonuri:
+        uscat[: int((total + 10) * SR)] += ton_pur(total + 10, a, b, f)[: len(uscat)]
+    y = sala(uscat, seed, r["reverb"], r["sala_sec"])
     y /= max(1e-6, float(np.abs(y).max())) / 0.8
     sunet = np.nonzero(np.abs(y).max(1) > 0.004)[0]          # fără coadă tăcută la final
     if len(sunet):
@@ -571,7 +689,7 @@ def compune(out, seed, secunde=360, stil="calm", **forta):
     master(y, out, r)
     folosite = {n[1] for n in c.note}
     pal = c.palete[p["paleta"]]
-    instrumente = list(dict.fromkeys([i for i in pal if i] + [i for i in ("harpa", "clopotei", "pian") if i in folosite]))
+    instrumente = list(dict.fromkeys([i for i in pal if i] + [i for i in ("harpa", "clopotei", "pian", "pad_cald") if i in folosite]))
     return {**p, "fisier": Path(out).name, "secunde": round(len(y) / SR),
             "tonalitate": f"{NOTE_NUME[p['tonica'] % 12]} {p['mod']}", "instrumente": instrumente,
             "note": len(c.note), "note_pe_secunda": round(len(c.note) / max(1, total), 2),
@@ -600,7 +718,7 @@ def plan_piese(tema, n, stil="calm"):
     baza = int(hashlib.sha256(tema.encode()).hexdigest()[:8], 16)
     r = reguli(stil)
     mai_multe_moduri = len(set(r["moduri"])) > 1
-    mai_multe_palete = len(PALETE_SOMN if stil == "somn" else PALETE) - len(set(r["palete_interzise"])) > 1
+    mai_multe_palete = len(PALETE_STIL[stil]) - len(set(r["palete_interzise"])) > 1
     ales, s, respinse = [], baza, 0
     while len(ales) < n:
         s += 1
@@ -627,15 +745,17 @@ def main():
     ap.add_argument("--plan", help="tema: compune --n piese diferite în --dir")
     ap.add_argument("--n", type=int, default=8)
     ap.add_argument("--dir", default=".")
-    ap.add_argument("--stil", choices=STILURI, default="calm", help="calm (implicit) sau somn (foarte lin, pentru adormit)")
+    ap.add_argument("--stil", choices=STILURI, default="calm",
+                    help="calm (implicit), somn (foarte lin, pentru adormit) sau terapeutic (ambient, fundal continuu)")
+    ap.add_argument("--frecventa", type=int, choices=FRECVENTE, help="doar cu --stil terapeutic: 432 = acordaj, altele = ton")
     a = ap.parse_args()
     if a.plan:
         d = Path(a.dir)
         d.mkdir(parents=True, exist_ok=True)
         for i, s in enumerate(plan_piese(a.plan, a.n, a.stil)):
-            print(json.dumps(compune(d / f"piesa_{i:02d}.wav", s, a.secunde, a.stil), ensure_ascii=False))
+            print(json.dumps(compune(d / f"piesa_{i:02d}.wav", s, a.secunde, a.stil, a.frecventa), ensure_ascii=False))
     else:
-        print(json.dumps(compune(a.out or "piesa.wav", a.seed, a.secunde, a.stil), ensure_ascii=False))
+        print(json.dumps(compune(a.out or "piesa.wav", a.seed, a.secunde, a.stil, a.frecventa), ensure_ascii=False))
 
 
 if __name__ == "__main__":
