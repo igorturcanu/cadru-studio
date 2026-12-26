@@ -1,6 +1,6 @@
 # Agenții (rolurile) fabricii și ai lui Kitty
 
-Șase roluri de lucru, în română, adaptate la regulile canalului Sounds and Dreamscapes și ale proiectelor lui Igor.
+Șapte roluri de lucru, în română, adaptate la regulile canalului Sounds and Dreamscapes și ale proiectelor lui Igor.
 Fiecare fișier spune cine e agentul, ce face, regulile lui și ce predă.
 
 | Fișier | Rolul | Unde se folosește |
@@ -11,6 +11,7 @@ Fiecare fișier spune cine e agentul, ce face, regulile lui și ce predă.
 | `prompturi-imagini.md` | Inginerul de prompturi pentru poze | fabrica (căutări și poze), Miniaturi |
 | `povestitor-vizual.md` | Povestitorul vizual | Cadru → Scenarii, clipuri explicative, Planora video |
 | `controlor.md` | Controlorul (a doua părere) | fabrica (verdict în raport.md), orice livrare |
+| `dispecer.md` | Dispecerul (agentul-șef) | `tools/dispecer.py`, issue „Fă: …” |
 
 ## Cum le folosește fabrica
 `tools/fabrica.py` citește secțiunea **„Reguli pentru fabrică”** din fișiere și o pune în cererea către Gemini:
@@ -19,6 +20,26 @@ Fiecare fișier spune cine e agentul, ce face, regulile lui și ce predă.
   (secțiunea „Controlorul”). E doar o a doua părere: nu oprește fabrica.
 
 Schimbi o regulă? Editezi fișierul aici (direct pe GitHub) și fabrica o ia de la următorul clip, fără cod.
+
+## Echipa legată: Dispecerul (`tools/dispecer.py`)
+Ca într-un flux n8n cu agenți: **un mesaj** → **agentul-șef** → **sub-agenții, fiecare cu uneltele lui** → rezultatul.
+
+```
+ Igor: issue „Fă: Short cu lagună tropicală, culori vii, pian și valuri”
+   └─ Dispecerul (plan cu Gemini, sau reguli locale fără cheie)
+        ├─ Fotograful   → poze (FLUX gratuit) / poze_reale (Pexels, Unsplash)   ✔ verificator: câte, clare, nu negre, verticale
+        ├─ Coloristul   → culori (vii, neon, cyber, termic…)                    ✔ verificator: nu strică pozele (altfel revine)
+        ├─ Iluminatorul → lumini (alese singur după poză)                        ✔ verificator: la fel
+        ├─ Muzicianul   → muzica (compozitorul nostru)                           ✔ Urechea: dacă nu sună bine, compune alta
+        ├─ Sunetistul   → natura (CC0) + mixaj (natura cu 12 dB sub muzică)      ✔ verificator: durată, nu liniște, nu prea tare
+        ├─ Editorul     → short (4K vertical) · miniatura · trei_formate         ✔ verificator: 2160x3840, 50–60 s, sunet, fără ecran negru, <2 MB
+        └─ Fabrica      → clipul de 3 ore (îl predă liniei fabrica.yml)
+```
+- Fiecare etapă are verificatorul ei. Greșeală → se reface o dată → dacă tot nu merge, se ocolește
+  (altă sursă de poze, pozele de dinainte), ca lanțul să nu se oprească. Raportul arată ce a găsit fiecare verificator.
+- Pornești: issue „Fă: …” (și de pe telefon) sau Actions → Dispecer. Primești un Release + raportul în issue.
+- Local: `python3 tools/dispecer.py "…" --doar-plan`, `--unelte`, `--test` (fără internet), `--verifica` (testele).
+- Memoria: ultimele 50 de cereri în `fabrica/dispecer-istoric.json` (pentru Kitty și Cadru Studio).
 
 ## Sursa și licența
 Rolurile pornesc de la proiectul [Agency Agents](https://github.com/msitarzewski/agency-agents)

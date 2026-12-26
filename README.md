@@ -167,6 +167,12 @@ Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc
 - `tools/coduri_prompt.py` are 139 de coduri (toate cele 30 de stiluri din captura „30 secret codes”), ghidul tehnic din capturile 17–20 (`unghi_vedere(mm)`, `rezolutie(w, h)`, `senzor_info()`) și manualul celor 20 de capturi (`CAPTURI`). Coduri (unghiuri, obiective, lumini, reflexii, compoziție, mișcări de cameră pentru Veo/Flow, tranziții, stiluri) și face din ele promptul complet în engleză: `python3 tools/coduri_prompt.py "/godrays /lowangle lac de munte" [--video]`.
 - Ghidul pentru agenți: `.claude/skills/robot-foto/SKILL.md`. Teste: `python3 tools/lumini.py --test`, `python3 tools/coduri_prompt.py --test`.
 
+### Dispecerul: toți agenții legați, dintr-un singur mesaj (`tools/dispecer.py`)
+- Issue cu titlul „Fă: Short cu aurora boreală, stil neon, pian și vânt” (sau Actions → Dispecer): agentul-șef împarte munca
+  Fotografului, Coloristului, Iluminatorului, Muzicianului (cu Urechea), Sunetistului și Editorului; clipurile de 3 ore le dă Fabricii.
+- După fiecare etapă rulează un verificator; la greșeală pasul se reface sau se ocolește, ca lanțul să nu se oprească.
+- Schema și regulile: `agenti/README.md`, `agenti/dispecer.md`. Teste: `python3 tools/dispecer.py --verifica`.
+
 ### Robotul foto singur: poze pe orice subiect, gata făcute (`tools/regizor_poze.py`)
 
 Regizorul de cadre face singur un set de poze pe o temă (sau pe tema unei zile din `program-fabrica.json`): fiecare poză are alt unghi, alt obiectiv potrivit unghiului, altă lumină și altă compoziție, plus un detaliu viu mic; ceața din temă se scoate (Igor vrea poze clare), fără oameni și fără text. Aceeași temă + aceeași zi dau aceleași cadre. Pentru fiecare cadru scrie și un prompt video cu o mișcare lină și buclă (`/dronepullaway`, `/dollyin`… + `/seamlessloop`).
