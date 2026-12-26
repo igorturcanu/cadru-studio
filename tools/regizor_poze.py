@@ -599,7 +599,18 @@ def main():
     if a.vertical:
         w, h = h, w
     print(f"Tema: {tema} · {len(cadre)} cadre · generatoare: {[g[0] for g in generatoare(a.generator)] or 'niciunul'}")
+    t0 = time.monotonic()
     bune, probleme = genereaza_set(cadre, a.dir, w, h, a.generator)
+    rest = 1500 - (time.monotonic() - t0)              # tot jobul încape în cele 45 de minute de pe GitHub
+    oprit = any(p.startswith(("niciun generator", "toate generatoarele")) for p in probleme)
+    if len(bune) < len(cadre) and a.stil in cp.LUMI_FANTASTICE and rest > 120 and not oprit:
+        # o lume fantastică nu se poate înlocui cu o poză reală: mai încerc o dată cadrele lipsă, cu altă sămânță
+        facute = {p["cadru"] for p in bune}
+        lipsa = [{**c, "samanta": c["samanta"] + 7} for c in cadre if c["nr"] not in facute]
+        print(f"Generatorul a dat {len(bune)} din {len(cadre)}; mai încerc {len(lipsa)} cadre în {rest:.0f} s "
+              f"(fără poze reale la stilul {a.stil}).")
+        b2, p2 = genereaza_set(lipsa, a.dir, w, h, a.generator, buget=rest)
+        bune, probleme = sorted(bune + b2, key=lambda p: p["cadru"]), probleme + p2
     if a.iluminator:
         import lumini
         dupa_nr = {c["nr"]: c for c in cadre}
@@ -612,12 +623,7 @@ def main():
                 except Exception as e:
                     probleme.append(f"Iluminator pe {Path(p['fisier']).name}: {e}")
     if len(bune) < len(cadre) and a.stil in cp.LUMI_FANTASTICE:
-        # o lume fantastică nu se poate înlocui cu o poză reală: mai încerc o dată cadrele lipsă, cu altă sămânță
-        facute = {p["cadru"] for p in bune}
-        lipsa = [{**c, "samanta": c["samanta"] + 7} for c in cadre if c["nr"] not in facute]
-        print(f"Generatorul a dat {len(bune)} din {len(cadre)}; mai încerc {len(lipsa)} cadre (fără poze reale la stilul {a.stil}).")
-        b2, p2 = genereaza_set(lipsa, a.dir, w, h, a.generator)
-        bune, probleme = bune + b2, probleme + p2
+        probleme.append(f"stilul {a.stil}: {len(cadre) - len(bune)} cadre fără poză (nu punem poze reale în locul unei lumi fantastice)")
     elif len(bune) < len(cadre) and not a.fara_rezerva:
         print(f"Generatorul a dat {len(bune)} din {len(cadre)}; completez cu poze reale + Iluminator.")
         try:
