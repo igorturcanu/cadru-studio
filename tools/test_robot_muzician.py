@@ -3,6 +3,7 @@
 
   python3 tools/test_robot_muzician.py
 """
+import math
 import random
 import subprocess
 import sys
@@ -181,6 +182,94 @@ class FabricaSomn(unittest.TestCase):
             linie = fabrica.linie_muzica()
             self.assertIn("soft felt piano", linie)
             self.assertIn("VSCO 2", linie)
+        finally:
+            fabrica.MUZICA_STIL.update(vechi[0])
+            fabrica.MUZICA_SURSA.clear()
+            fabrica.MUZICA_SURSA.update(vechi[1])
+
+
+class Terapeutic(unittest.TestCase):
+    """Modul „Terapeutic” (învățat din canalele de muzică terapeutică): ambient, note rare, fundal care nu tace."""
+
+    def test_partitura_ambient(self):
+        r = cm.reguli("terapeutic")
+        for seed in range(1, 11):
+            p = cm.parametri(seed, None, "terapeutic")
+            c = cm.Compozitor(p, random.Random(seed * 7919 + 1))
+            c.compune(200)
+            self.assertLessEqual(cm.pauza_maxima(c.note), r["pauza_max_sec"], f"seed {seed}")
+            pad = sorted(n[0] for n in c.note if n[1] == "pad_cald")
+            self.assertTrue(pad and pad[0] < 1, f"seed {seed}: fundalul trebuie să înceapă imediat")
+            self.assertLess(max(b - a for a, b in zip(pad, pad[1:])), 12, f"seed {seed}: gol în fundal")
+
+    def test_acordaj(self):
+        p = cm.parametri(4, None, "terapeutic")
+        self.assertEqual(cm.acordaj_pentru(p, 432), (p["tonica"], 432 / 440))
+        ton, r = cm.acordaj_pentru(p, 528)
+        hz = 440 * 2 ** ((ton - 69) / 12) * r
+        octave = math.log2(528 / hz)
+        self.assertAlmostEqual(octave, round(octave), places=6)   # tonica sună chiar pe 528 Hz (sau o octavă)
+        self.assertEqual(cm.acordaj_pentru(p, None), (p["tonica"], 1.0))
+        with self.assertRaises(ValueError):
+            cm.compune(Path(tempfile.gettempdir()) / "x.wav", 1, secunde=30, stil="calm", frecventa=528)
+        with self.assertRaises(ValueError):
+            cm.compune(Path(tempfile.gettempdir()) / "x.wav", 1, secunde=30, stil="terapeutic", frecventa=500)
+
+    def test_piesa_trece_de_urechea(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "t.wav"
+            info = cm.compune(out, 4, secunde=120, stil="terapeutic", frecventa=528)
+            v = urechea.asculta(out, urechea.LIMITE_TERAPEUTIC)
+            self.assertTrue(v["ok"], v["probleme"])
+            self.assertAlmostEqual(v["lufs"], -20, delta=1.0)
+            self.assertEqual(info["stil"], "terapeutic")
+
+
+class Natura(unittest.TestCase):
+    def test_tema_dupa_imagine(self):
+        import natura
+        self.assertEqual(natura.alege("Ocean sunset on a tropical beach"), "valuri")
+        self.assertEqual(natura.alege("Mossy waterfall in the forest"), "cascada")
+        self.assertEqual(natura.alege("Rain on a cozy cabin window"), "ploaie")
+        self.assertEqual(natura.alege("Thunderstorm over the mountains"), "furtuna")
+        self.assertEqual(natura.alege("Campfire under the stars"), "foc")
+        self.assertIsNone(natura.alege("Golden vineyards"))
+
+    def test_fisiere_si_bucla(self):
+        import natura
+        for nume in natura.SUNETE:
+            self.assertTrue(natura.fisier(nume).exists(), nume)
+        x = np.random.default_rng(1).normal(0, 0.1, (natura.SR * 20, 2)).astype(np.float32)
+        y = natura.bucla(x, 50)
+        self.assertEqual(len(y), natura.SR * 50)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertTrue(natura.strat("parau", 30, Path(d) / "p.wav"))
+            self.assertFalse(natura.strat("nu_exista", 30, Path(d) / "n.wav"))
+
+    def test_fabrica_alege_stilul_si_sunetul(self):
+        import fabrica
+        self.assertEqual(fabrica.stil_muzica("auto", "Mossy Waterfall 528 Hz Healing Music"), "terapeutic")
+        self.assertEqual(fabrica.stil_muzica("auto", "Deep Meditation • Ocean"), "terapeutic")
+        self.assertEqual(fabrica.frecventa_din("Ocean Waves 432Hz • Sleep"), 432)
+        self.assertIsNone(fabrica.frecventa_din("3 Hours 4K"))
+        self.assertEqual(fabrica.sunet_potrivit({"sunet": "water", "tema_en": "forest"}), "parau")
+        self.assertEqual(fabrica.sunet_potrivit({"sunet": "", "tema_en": "Ocean sunset"}), "valuri")
+        self.assertIsNone(fabrica.sunet_potrivit({"sunet": "none", "tema_en": "Ocean sunset"}))
+        cap = fabrica.capitole(3)
+        self.assertEqual(cap[1].split()[0], "0:00")
+        self.assertIn("2:30:00 Deep relaxation, part 5", cap)
+        self.assertGreaterEqual(len(cap), 5)
+        self.assertEqual(fabrica.capitole(0.1), [])
+        self.assertNotIn("telegram", fabrica.AVERTISMENT.lower())
+        self.assertGreaterEqual(len([x for x in fabrica.capitole(0.5) if ":" in x[:6]]), 3)   # minim 3 pentru YouTube
+        self.assertEqual(__import__('natura').alege("Fireflies in a summer garden"), "pasari")
+        vechi = dict(fabrica.MUZICA_STIL), dict(fabrica.MUZICA_SURSA)
+        try:                                        # frecvența apare în descriere doar dacă chiar se aude
+            fabrica.MUZICA_STIL.update(stil="terapeutic", frecventa=528)
+            fabrica.MUZICA_SURSA["sursa"] = "lyria"
+            self.assertNotIn("528", fabrica.ce_se_aude(3))
+            fabrica.MUZICA_SURSA["sursa"] = "compozitor"
+            self.assertIn("528 Hz", fabrica.ce_se_aude(3))
         finally:
             fabrica.MUZICA_STIL.update(vechi[0])
             fabrica.MUZICA_SURSA.clear()

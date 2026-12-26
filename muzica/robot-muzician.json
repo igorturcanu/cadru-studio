@@ -35,5 +35,24 @@
       "doric"
     ],
     "palete_interzise": []
+  },
+  "terapeutic": {
+    "_ce_este": "Modul „Terapeutic” (fabrica --muzica terapeutic sau automat când titlul are 432/528 Hz, meditation, healing): ambient fără ritm, pad cald continuu, note rare de pian/harpă/clopoței, acorduri lungi de 15-20 s, sală foarte mare. palete_interzise se referă la PALETE_TERAPEUTIC.",
+    "bpm_min": 50,
+    "bpm_max": 56,
+    "pauza_max_sec": 10,
+    "lufs": -20,
+    "varf_db": -2.5,
+    "reverb": 0.55,
+    "sala_sec": 1.4,
+    "stralucire_db": 0,
+    "taiere_sus_hz": 10000,
+    "moduri": [
+      "lidian",
+      "major",
+      "major",
+      "mixolidian"
+    ],
+    "palete_interzise": []
   }
 }

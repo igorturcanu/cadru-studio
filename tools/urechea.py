@@ -12,6 +12,7 @@ Verifică (pe sunet, deci merge pentru orice piesă: compozitor, Lyria, ACE-Step
 
   python3 tools/urechea.py piesa.wav [alta.wav ...]       # tipărește verdictul (JSON) pentru fiecare
   python3 tools/urechea.py --somn piesa.wav               # cu limitele modului „Somn” (mai încet, mai rar)
+  python3 tools/urechea.py --terapeutic piesa.wav         # ambient: note rare, dar fără liniște
 """
 import json
 import re
@@ -26,6 +27,8 @@ SR = 22050
 LIMITE_FABRICA = {"lufs_min": -60, "lufs_max": 0, "varf_max": 3, "stereo_min": -0.1, "stereo_max": 1.01}
 # muzica de somn: mai încet și mai rar (dar tot fără goluri), vârf mai jos
 LIMITE_SOMN = {"pauza_note_max": 2.0, "note_pe_secunda_min": 1.2, "lufs_min": -25.0, "lufs_max": -18.0, "varf_max": -2.0}
+# muzica terapeutică (ambient): notele sunt rare prin natura ei, dar fundalul nu are voie să tacă
+LIMITE_TERAPEUTIC = {"pauza_note_max": 15.0, "note_pe_secunda_min": 0.2, "lufs_min": -24.0, "lufs_max": -16.0, "varf_max": -1.5}
 LIMITE = {"pauza_note_max": 1.6, "note_pe_secunda_min": 1.8, "tacere_max": 2.0, "lufs_min": -24.0, "lufs_max": -13.0, "varf_max": -0.8,
           "stereo_min": 0.0, "stereo_max": 0.97, "durata_min": 60.0}
 
@@ -112,8 +115,8 @@ def asculta(cale, limite=None):
 
 
 if __name__ == "__main__":
-    somn = "--somn" in sys.argv[1:]
-    rez = [asculta(f, LIMITE_SOMN if somn else None) for f in sys.argv[1:] if f != "--somn"]
+    alese = LIMITE_SOMN if "--somn" in sys.argv[1:] else LIMITE_TERAPEUTIC if "--terapeutic" in sys.argv[1:] else None
+    rez = [asculta(f, alese) for f in sys.argv[1:] if f not in ("--somn", "--terapeutic")]
     for r in rez:
         print(json.dumps(r, ensure_ascii=False))
     sys.exit(0 if all(r["ok"] for r in rez) else 1)

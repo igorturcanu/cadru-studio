@@ -294,7 +294,7 @@ Răspunde DOAR cu JSON:
  "prompturi_poze": ["{nr_poze} descrieri în engleză pentru poze generate, fiecare alt moment/unghi al temei, cu adâncime (foreground, middle ground, background) și un mic detaliu viu (ex. bees over flowers, butterflies, birds, ripples on water), fără oameni și fără text"],
  "muzica": "prompt în engleză pentru Lyria: slow solo piano ..., fără tobe, fără voce",
  "bpm": 60,
- "sunet": "unul din: water, rain, wind, none (sunetul de natură potrivit temei)",
+ "sunet": "unul din: valuri, lac, parau, ploaie, furtuna, pasari, vant, greieri, foc, cascada, none (sunetul de natură care se potrivește cu ce se VEDE: valuri la mare/plajă, parau în pădure cu apă, foc la cabană, greieri noaptea)",
  "se_vede": "o propoziție în română: ce se vede",
  "titlu": "{regula_titlu}",
  "titlu_ro": "traducerea titlului în română",
@@ -314,7 +314,7 @@ Răspunde DOAR cu JSON:
         prompt += f"\nNU folosi cuvântul „{gasit.group(0)}” și nimic legat de sărbători."
     else:
         raise RuntimeError(f"Planul tot conține o temă de sărbători („{gasit.group(0)}”); schimbă tema.")
-    plan["sunet"] = plan.get("sunet") if plan.get("sunet") in ("water", "rain", "wind") else None
+    plan["sunet"] = sunet_potrivit(plan)
     plan["bpm"] = int(plan.get("bpm") or 60)
     return plan
 
@@ -502,15 +502,78 @@ def controleaza_piese(folder, ureche=True):
 # Piesele trec aceleași verificări ca cele de la Lyria.
 # ----------------------------------------------------------------------------
 MUZICA_SURSA = {"sursa": "lyria", "piese": []}   # "compozitor" sau "samples" când se folosește rezerva
-MUZICA_STIL = {"stil": "calm"}             # "somn" = muzică foarte lină pentru adormit (--muzica)
+MUZICA_STIL = {"stil": "calm", "frecventa": None}   # "somn" = foarte lin; "terapeutic" = ambient, cu frecvență (--muzica)
 PROMPT_SOMN = ", very soft and quiet sleep music, lullaby feel, gentle and slow, no accents, warm and dark tone"
+PROMPT_STIL = {"somn": PROMPT_SOMN,
+               "terapeutic": ", ambient meditation music, warm evolving pads, sparse soft piano and gentle bells, "
+                             "slow chord changes, very long reverb, no beat, no drums"}
+
+
+# în stilul canalelor mari de muzică terapeutică, dar ETIC: fără promisiuni medicale, fără linkuri străine
+AVERTISMENT = ("⚠️ Please don't listen while driving or operating machinery. This music is made for relaxation; "
+               "it is not a medical treatment and does not replace advice from a doctor.")
+AVERTISMENT_RO = ("Nu asculta la volan sau când lucrezi cu utilaje. Muzica e pentru relaxare; nu e un tratament "
+                  "și nu înlocuiește sfatul medicului.")
+
+
+def capitole(ore):
+    """Capitolele clipului (YouTube le arată pe bara de timp): început, apoi la fiecare jumătate de oră, final lin."""
+    total = int(ore * 3600)
+    if total < 20 * 60:
+        return []
+    def ts(x):                                  # forma pe care o recunoaște YouTube: 0:00, 30:00, 1:00:00
+        return f"{x // 3600}:{x % 3600 // 60:02d}:{x % 60:02d}" if x >= 3600 else f"{x // 60}:{x % 60:02d}"
+    rand = ["⏱️ Chapters:", f"{ts(0)} Begin: settle in and breathe slowly"]
+    pasi = list(range(1800, total - 900, 1800)) if total >= 3600 else []
+    rand += [f"{ts(x)} Deep relaxation, part {i + 1}" for i, x in enumerate(pasi)]
+    mijloc = total // 2 // 60 * 60
+    if total < 3600:                            # YouTube arată capitolele doar de la 3 în sus, la cel puțin 10 s
+        rand.append(f"{ts(mijloc)} Deep relaxation")
+    rand.append(f"{ts(max(60, mijloc + 60 if total < 3600 else 0, total - 600))} Gentle ending")
+    return rand + [""]
+
+
+def ce_se_aude(n_piese):
+    """Ce se aude, adevărat pentru stilul ales (pentru descriere)."""
+    if MUZICA_STIL["stil"] == "terapeutic":
+        f = MUZICA_STIL["frecventa"] if MUZICA_SURSA["sursa"] == "compozitor" else None   # doar ce chiar se aude
+        acordaj = (" tuned to A = 432 Hz" if f == 432 else f" with a very soft {f} Hz tone underneath" if f else "")
+        return f"original ambient music: warm pads, soft piano and gentle bells{acordaj} ({n_piese} pieces)"
+    if MUZICA_STIL["stil"] == "somn":
+        return f"very soft, slow original sleep music ({n_piese} pieces)"
+    return f"slow, gentle original piano ({n_piese} pieces)"
+
+
+def sunet_potrivit(plan):
+    """Sunetul de natură al clipului: ce a ales planul (dacă e în listă), altfel după temă (tools/natura.py)."""
+    import natura
+    vechi = {"water": "parau", "rain": "ploaie", "wind": "vant"}
+    s = vechi.get(plan.get("sunet"), plan.get("sunet"))
+    if s in natura.SUNETE:
+        return s
+    if s in ("none", "", None) and plan.get("sunet") == "none":
+        return None
+    return natura.alege(" ".join(str(plan.get(k) or "") for k in ("tema_en", "titlu", "se_vede")))
+
+
+def frecventa_din(*texte):
+    """„528 Hz” sau „432Hz” în titlu/temă -> 528 / 432 (doar frecvențele cunoscute de robot)."""
+    import compune_muzica as cm
+    for m in re.finditer(r"\b(\d{3})\s?hz\b", " ".join(t or "" for t in texte), re.I):
+        if int(m.group(1)) in cm.FRECVENTE:
+            return int(m.group(1))
+    return None
 
 
 def stil_muzica(alegere, *texte):
-    """--muzica auto: modul „Somn” când titlul sau tema vorbesc de somn (sleep, somn, deep sleep…), altfel calm."""
-    if alegere in ("calm", "somn"):
+    """--muzica auto: „Terapeutic” când titlul sau tema vorbesc de frecvențe sau meditație (528 Hz, healing, meditation),
+    „Somn” când vorbesc de somn (sleep, somn, lullaby), altfel calm."""
+    if alegere in ("calm", "somn", "terapeutic"):
         return alegere
-    return "somn" if re.search(r"sleep|somn|lullaby|bedtime", " ".join(t or "" for t in texte), re.I) else "calm"
+    text = " ".join(t or "" for t in texte)
+    if frecventa_din(text) or re.search(r"meditat|healing|therap|terapeut|chakra|solfeggio|reiki|vindec", text, re.I):
+        return "terapeutic"
+    return "somn" if re.search(r"sleep|somn|lullaby|bedtime", text, re.I) else "calm"
 
 
 def limite_urechea():
@@ -519,6 +582,8 @@ def limite_urechea():
     import urechea
     if MUZICA_STIL["stil"] == "somn":
         return {**urechea.LIMITE_SOMN, **urechea.LIMITE_FABRICA}
+    if MUZICA_STIL["stil"] == "terapeutic":
+        return {**urechea.LIMITE_TERAPEUTIC, **urechea.LIMITE_FABRICA}
     return urechea.LIMITE_FABRICA
 
 
@@ -582,7 +647,8 @@ def rezerva_muzicala(folder, n, secunde, bpm, tema=""):
             dest = folder / f"rezerva_{i:02d}.wav"
             for incercare in range(3):
                 try:
-                    info = cm.compune(dest, seed, secunde=secunde, stil=stil)
+                    info = cm.compune(dest, seed, secunde=secunde, stil=stil,
+                                      frecventa=MUZICA_STIL["frecventa"] if stil == "terapeutic" else None)
                 except RuntimeError as e:                     # partitura n-a trecut propria verificare
                     log(f"   compozitor: seed {seed} refăcut ({e})")
                     info = None
@@ -745,7 +811,7 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     mv.MUSIC_DIR = Path("muzica")
     if not a.test:
         mv.MUSIC_PROMPT = plan["muzica"] + ", slow, calm, beautiful melody, no drums, no vocals" + \
-            (PROMPT_SOMN if MUZICA_STIL["stil"] == "somn" else "")
+            PROMPT_STIL.get(MUZICA_STIL["stil"], "")
         if MODEL_BUN.get("lyria"):
             mv.MUSIC_MODEL = MODEL_BUN["lyria"]
         mv.MUSIC_BPM = plan["bpm"]
@@ -865,8 +931,9 @@ def main():
                     help="câte poze generează singur robotul foto (gratuit, FLUX) în fiecare clip; restul sunt reale")
     ap.add_argument("--lumina", default="", help="efecte de lumină ale Iluminatorului pe poze: auto, o rețetă "
                     "sau efecte cu virgulă (tools/lumini.py --lista)")
-    ap.add_argument("--muzica", choices=["auto", "calm", "somn"], default="auto",
-                    help="stilul robotului muzician: somn = foarte lin și încet; auto = somn când titlul/tema vorbesc de somn")
+    ap.add_argument("--muzica", choices=["auto", "calm", "somn", "terapeutic"], default="auto",
+                    help="stilul robotului muzician: somn = foarte lin și încet; terapeutic = ambient (432/528 Hz din titlu); "
+                         "auto = după titlu și temă")
     ap.add_argument("--test", action="store_true", help="fără chei și fără internet")
     ap.add_argument("--format", choices=["lung", "short"], default="lung", help="lung = 3 ore 16:9; short = 58 s 9:16")
     ap.add_argument("--zi", default="", help="ziua din programul pe 60 de zile (AAAA-LL-ZZ); gol = azi")
@@ -909,7 +976,7 @@ def main():
     if a.test:
         client = None
         plan = {"tema_en": "test theme", "slug": "test", "cautari": [], "prompturi_poze": [], "muzica": "test",
-                "bpm": 60, "sunet": "water", "se_vede": "Poze de test.",
+                "bpm": 60, "sunet": "parau", "se_vede": "Poze de test.",
                 "titlu": "Calm Test Lake 🌊 Relaxing Piano #shorts" if a.format == "short" else "Relaxing Piano Test • 3 Hours",
                 "titlu_ro": "Lac de test 🌊 Pian relaxant", "titluri_rezerva": [],
                 "descriere_inceput": "Relaxing piano music for a calm test.\nThree hours of test.",
@@ -930,6 +997,7 @@ def main():
     raport["plan"] = plan
     raport["rezolutie"] = a.rezolutie
     MUZICA_STIL["stil"] = stil_muzica(a.muzica, plan.get("titlu"), plan.get("tema_en"), tema)
+    MUZICA_STIL["frecventa"] = frecventa_din(plan.get("titlu"), plan.get("tema_en"), tema) if MUZICA_STIL["stil"] == "terapeutic" else None
     raport["muzica_stil"] = MUZICA_STIL["stil"]
     log("   muzica în modul:", MUZICA_STIL["stil"])
     verifica("Planul clipului", True, plan["titlu"])
@@ -985,13 +1053,20 @@ def main():
 
     # 4. muzica
     import make_video as mv
+    import natura
     os.chdir(work)
     mv.WORK = Path("work")
     mv.IMG_DIR = mv.WORK / "images"
     mv.MUSIC_DIR = Path("muzica")
-    if not a.test:
+    # cu 432/528 Hz în titlu, muzica o face compozitorul propriu: doar el acordează exact și pune tonul,
+    # deci titlul și descrierea spun adevărul (Lyria nu știe să acordeze la o frecvență)
+    cu_frecventa = MUZICA_STIL["stil"] == "terapeutic" and bool(MUZICA_STIL["frecventa"])
+    (work / "muzica").mkdir(parents=True, exist_ok=True)
+    if cu_frecventa and not a.test:
+        log(f"   muzica: compozitorul propriu, acordat pentru {MUZICA_STIL['frecventa']} Hz")
+    if not a.test and not cu_frecventa:
         mv.MUSIC_PROMPT = plan["muzica"] + ", slow, calm, no drums, no vocals" + \
-            (PROMPT_SOMN if MUZICA_STIL["stil"] == "somn" else "")
+            PROMPT_STIL.get(MUZICA_STIL["stil"], "")
         if MODEL_BUN.get("lyria"):
             mv.MUSIC_MODEL = MODEL_BUN["lyria"]
             log("   muzica cu", mv.MUSIC_MODEL)
@@ -999,11 +1074,11 @@ def main():
         mv.make_music(Namespace(music_dir=None, tracks=a.piese, track_seconds=a.secunde_piesa))
     piese = controleaza_piese(work / "muzica", ureche=not a.test)
     bune_p = [p for p in piese if p["ok"]]
-    tinta = -21 if MUZICA_STIL["stil"] == "somn" else -18   # muzica de somn: mai încet (la fel ca robotul în modul somn)
+    tinta = {"somn": -21, "terapeutic": -20}.get(MUZICA_STIL["stil"], -18)   # somn/terapeutic: mai încet, ca robotul
     for p in bune_p:                     # aceeași tărie la toate piesele, ca să nu sară volumul
         f = work / "muzica" / p["fisier"]
         tmp = f.with_name("norm_" + f.stem + ".wav")
-        run(["ffmpeg", "-y", "-v", "error", "-i", f, "-af", f"loudnorm=I={tinta}:TP={-3 if tinta == -21 else -2}:LRA=11", "-ar", "48000", "-ac", "2", tmp])
+        run(["ffmpeg", "-y", "-v", "error", "-i", f, "-af", f"loudnorm=I={tinta}:TP={-3 if tinta < -18 else -2}:LRA=11", "-ar", "48000", "-ac", "2", tmp])
         f.unlink()
         tmp.rename(f.with_suffix(".wav"))
         p["fisier"] = f.with_suffix(".wav").name
@@ -1040,7 +1115,7 @@ def main():
     if a.test:
         spi, fade = 12, 3
     args = Namespace(hours=a.hours, seconds_per_image=spi, fade=fade, audio_fade=4, ambient=plan["sunet"],
-                     ambient_db=12, logo=str(LOGO) if LOGO.exists() else None, cta=str(cta) if a.hours >= 0.05 else None, cta_start=8, cta_seconds=15,
+                     ambient_db=natura.SUNETE[plan["sunet"]][0] if plan["sunet"] in natura.SUNETE else 12, logo=str(LOGO) if LOGO.exists() else None, cta=str(cta) if a.hours >= 0.05 else None, cta_start=8, cta_seconds=15,
                      endcard=str(endcard), end_seconds=25, zoom=0, effects=True, water=0, vivid=True,
                      images_dir=str(imagini), size=a.calitate["size"], fps=24, output=str(video), maxrate=a.maxrate,
                      crf=a.calitate["crf"])
@@ -1087,15 +1162,16 @@ def main():
               rezerva=["-i", first, "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720"])
 
     credite = [p["credit"] for p in bune if p.get("credit")]
-    sunete = {"water": "the soft sound of water", "rain": "gentle rain", "wind": "a light breeze"}
+    sunete = {k: v[1] for k, v in natura.SUNETE.items()}
     descr = [plan["descriere_inceput"].strip(), "",
              f"🌿 What you see: {plan['tema_en']} in {len(bune) - nr_clipuri} calm photographs"
              + (f" and {nr_clipuri} real nature video clips" if nr_clipuri else "") + ", with slow, gentle transitions."
              + (f" Colours are an artistic \"{a.stil}\" grade made in editing, not a special camera." if a.stil else "")
              + (" Soft light effects (sun rays, sun glow, warm light) were added digitally in editing." if raport.get("lumini") else ""),
-             "🎹 What you hear: slow, gentle original piano (" + str(len(bune_p)) + " pieces)" +
-             (f" with {sunete[plan['sunet']]} softly in the background." if plan["sunet"] else "."), "",
-             "Good for:"] + [f"• {x}" for x in plan.get("pentru_ce", [])] + [""]
+             ("🎹 What you hear: " + ce_se_aude(len(bune_p))) +
+             (f" with {sunete[plan['sunet']]} softly in the background." if plan["sunet"] else "."),
+             "🎧 Best with headphones, sitting or lying down somewhere quiet and comfortable.", "",
+             "Good for:"] + [f"• {x}" for x in plan.get("pentru_ce", [])] + [""] + capitole(a.hours) + [AVERTISMENT, ""]
     if credite:
         surse_txt = ", ".join(sorted({c.split(" / ")[1].split(" (")[0] for c in credite if " / " in c})) or "Unsplash"
         descr += [f"📷 Photos{' and video clips' if nr_clipuri else ''}: {surse_txt} ({len(credite)} credits below)"]
@@ -1108,7 +1184,8 @@ def main():
     descr += [linie_muzica(), "", CTA, "",
               " ".join(plan.get("hashtaguri", [])[:3])]
     if plan.get("descriere_ro"):
-        descr += ["", "🇷🇴 RO: " + plan["descriere_ro"].strip()]
+        descr += ["", "🇷🇴 RO: " + plan["descriere_ro"].strip(),
+                  "🎧 Cel mai bine cu căști, stând sau întins, într-un loc liniștit. " + AVERTISMENT_RO]
     if credite:
         descr += ["", "Photo credits:"] + credite
     etichete = list(dict.fromkeys([e.strip() for e in plan.get("etichete", []) if e.strip()] + [CANAL]))[:30]
@@ -1128,8 +1205,9 @@ def main():
          f"**Durata:** {d / 3600:.2f} ore · **Mărimea:** {mar / 1e9:.2f} GB · **Ciclul care se repetă:** {ciclu / 60:.1f} min", "",
          "## Verificări", ""] + [("✅ " if v["ok"] else "❌ ") + f"**{v['nume']}** — {v['detalii']}" for v in raport["verificari"]] + [
          "", "## Muzica (un ciclu; se repetă până la final)", "", "| Piesa | Începe la | Durata | Volum înainte de egalizare |", "|---|---|---|---|"] + pornire + [
-         "", f"Între piese: dizolvare de 4 s. Sunet de natură: **{plan['sunet'] or 'fără'}**, la 12 dB sub pian. "
-         "Toate piesele egalizate la aceeași tărie (" + ("-21 LUFS, modul Somn" if MUZICA_STIL["stil"] == "somn" else "-18 LUFS") + "). Început: muzica intră lin în 3 s; final: se stinge în 8 s.", ""] + (
+         "", f"Între piese: dizolvare de 4 s. Sunet de natură: **{plan['sunet'] or 'fără'}**, la {args.ambient_db:g} dB sub muzică. "
+         "Modul muzicii: **" + MUZICA_STIL["stil"] + (f", {MUZICA_STIL['frecventa']} Hz" if MUZICA_STIL["frecventa"] else "") + "**. "
+         "Toate piesele egalizate la aceeași tărie (" + str({"somn": -21, "terapeutic": -20}.get(MUZICA_STIL["stil"], -18)) + " LUFS). Început: muzica intră lin în 3 s; final: se stinge în 8 s.", ""] + (
         ["Piese compuse de compozitorul propriu (fiecare altă tonalitate și alte instrumente):", ""] +
         [f"- {m['fisier']}: {m['tonalitate']}, {m['bpm']} BPM, {', '.join(m['instrumente'])}" for m in MUZICA_SURSA["piese"]] + [""]
         if MUZICA_SURSA["piese"] else []) + [
