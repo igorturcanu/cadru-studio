@@ -116,7 +116,8 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
     if stil and (stil not in cp.CODURI or cp.CODURI[stil][0] != "stil"):
         raise ValueError(f"stil necunoscut: {stil} (vezi coduri_prompt.py --lista stil)")
     rng = random.Random(hashlib.sha256(f"{tema}|{samanta}".encode()).hexdigest())
-    lumini = LUMINI_NOAPTE[:] if NOAPTE.search(tema) else LUMINI_ZI[:]
+    fantezie = cp.LUMI_FANTASTICE.get(stil)
+    lumini = LUMINI_NOAPTE[:] if NOAPTE.search(tema) or fantezie else LUMINI_ZI[:]
     unghiuri = list(UNGHIURI)
     rng.shuffle(unghiuri)
     rng.shuffle(lumini)
@@ -127,7 +128,7 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
     detalii = DETALII_VII[:]
     if not APA.search(tema):
         detalii = [d for d in detalii if "water" not in d and "fish" not in d]
-    if NOAPTE.search(tema):
+    if NOAPTE.search(tema) or fantezie:
         detalii = ["fireflies", "a shooting star", "a warm light in a far cabin window"]
     rng.shuffle(detalii)
     miscari = MISCARI_LINE[:]
@@ -147,8 +148,11 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
         detaliu = detalii[i % len(detalii)] if u != "/birdseye" else ""
         text = f"{subiect}, {detaliu}" if detaliu else subiect
         prompt, _ = cp.construieste(text + " " + " ".join(coduri + ([stil] if stil else [])))
-        m = miscari[i % len(miscari)]
+        m = fantezie[2] if fantezie and i % 2 == 0 else miscari[i % len(miscari)]   # lumile fantastice: lent, înainte
         video, _ = cp.construieste(f"{text} {lum} {m} /seamlessloop", video=True)
+        if fantezie:                           # lumile fantastice: culori vii de vis, nu „realiste”
+            prompt = prompt.replace("natural realistic colors", "vivid saturated dreamlike colors")
+            video = video.replace(", photorealistic", ", " + cp.CODURI[stil][1] + ", cinematic fantasy")
         prompt += ", " + ("9:16 vertical composition, subject in the upper third" if vertical else "16:9 landscape")
         cautare = " ".join(dict.fromkeys(w for w in [CAUTARE.get(u, ""), CAUTARE.get(lum, "")] if w))
         nucleu = re.split(r"\s+(?:with|surrounded|full of)\s+|,", fara_ceata(tema) or "landscape", maxsplit=1)[0]
@@ -156,6 +160,7 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
         cadre.append({"nr": i + 1, "coduri": coduri, "prompt": prompt,
                       "cautare": f"{nucleu} {cautare}".strip(), "lumina_locala": LUMINA_LOCALA.get(lum),
                       "miscare": m, "video": video, "stil": stil or None,
+                      **({"sunet": fantezie[0], "muzica": fantezie[1]} if fantezie else {}),
                       "samanta": rng.randrange(1, 2 ** 31)})
     for c in cadre:
         assert not INTERZISE.intersection(c["coduri"]), c
@@ -459,6 +464,10 @@ def test():
     assert "mist" not in plan_cadre("a lake with light morning mist and snowy peaks", 1, "x")[0]["prompt"]
     assert all("single continuous shot" in c["video"] and c["miscare"] in MISCARI_LINE for c in a)
     assert len({c["miscare"] for c in a}) >= 6, "mișcările video trebuie să varieze"
+    fz = plan_cadre("mountain lake", 3, "x", stil="/cosmicnight")    # lume fantastică: noapte, culori vii, sunet + muzică
+    assert all(c["coduri"][2] in LUMINI_NOAPTE and c["sunet"] == "lac" and c["muzica"] == "terapeutic" for c in fz), fz
+    assert "vivid saturated" in fz[0]["prompt"] and "natural realistic" not in fz[0]["prompt"]
+    assert fz[0]["miscare"] == "/dollyin" and "sapphire" in fz[0]["video"]
     st = plan_cadre(t, 2, "x", stil="/papercraft")
     assert "paper-cut" in st[0]["prompt"] and "paper-cut" not in a[0]["prompt"]
     try:

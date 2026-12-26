@@ -153,6 +153,24 @@ CODURI = {
     "/chromaticshift": ("stil", "chromatic aberration fringes", "aberație ★"),
     # restul celor „30 secret codes” (captura 14), ca robotul să le aibă pe toate
     "/giantmode": ("stil", "one ordinary object made enormous in the landscape", "obiect uriaș"),
+    # lumi fantastice de noapte (învățate din capturile Pinterest trimise de Igor pe 26 dec; doar stilul, descris cu
+    # cuvintele noastre). Fiecare are muzica și sunetul de natură potrivit în LUMI_FANTASTICE, mai jos.
+    "/cosmicnight": ("stil", "dreamlike fantasy night, enormous glowing full moon and the Milky Way, deep sapphire blue "
+                     "palette, mirror-calm water reflecting warm golden cabin lights", "noapte cosmică ★"),
+    "/floatingworlds": ("stil", "fantasy floating cliff islands with silver waterfalls pouring into a sea of clouds, "
+                        "giant planets and a starry galaxy above, tiny glowing castle lights", "lumi plutitoare ★"),
+    "/spacevista": ("stil", "cosmic panorama, colorful spiral galaxy, ringed planets and drifting asteroids above "
+                    "luminous golden clouds, glowing stars", "priveliște cosmică ★"),
+    "/lavaocean": ("stil", "glowing orange lava rivers meeting bioluminescent electric-blue waves on a black shore, "
+                   "Milky Way overhead, vivid fire and ice contrast", "lavă și valuri ★"),
+    "/lanternforest": ("stil", "enchanted forest of glowing pink and orange blossom trees, thousands of floating "
+                       "lanterns, turquoise glowing waterfalls, magical vivid colors", "pădurea cu lampioane ★"),
+    "/worldinside": ("stil", "a giant pearl seashell on a moonlit beach holding a tiny lush world with a glowing "
+                     "waterfall spilling into the sea", "lume în scoică ★"),
+    "/sacredglow": ("stil", "abstract glowing crystal geometry floating among soft sculpted petals and clouds, "
+                    "golden light particles, ethereal and calm", "geometrie luminoasă ★"),
+    "/povride": ("stil", "first-person view from the handlebars gliding forward on an empty road toward the "
+                 "vanishing point, gentle motion blur at the edges", "drum la persoana întâi ★"),
     "/postapocalypse": ("stil", "abandoned overgrown world reclaimed by nature", "lume părăsită"),
     "/candyversion": ("stil", "everything rebuilt from colorful candy and sweets", "din bomboane"),
     "/futureversion": ("stil", "the same place in a clean green future", "în viitor"),
@@ -220,6 +238,18 @@ def senzor_info(nume):
 
 
 # manualul robotului: ce a învățat din fiecare din cele 20 de capturi și cu ce unealtă lucrează
+# pentru fiecare lume fantastică: sunetul de natură (tools/natura.py), modul robotului muzician și mișcarea camerei
+LUMI_FANTASTICE = {
+    "/cosmicnight": ("lac", "terapeutic", "/dollyin"),
+    "/floatingworlds": ("cascada", "terapeutic", "/aerialorbit"),
+    "/spacevista": (None, "terapeutic", "/dollyin"),
+    "/lavaocean": ("valuri", "terapeutic", "/panright"),
+    "/lanternforest": ("parau", "somn", "/dollyin"),
+    "/worldinside": ("valuri", "terapeutic", "/dollyin"),
+    "/sacredglow": (None, "terapeutic", "/aerialorbit"),
+    "/povride": ("vant", "calm", "/dollyin"),
+}
+
 CAPTURI = [   # aceeași numerotare ca în darea de seamă trimisă lui Igor
     (1, "Coduri de acțiune (/bulletfreeze, /motiontrail, /speedtrail, /ghostmotion…)", "actiune",
      "lumini.py „miscare” și „zoom” pentru Shorts și miniaturi; restul în bibliotecă (canalul e fără oameni)"),
@@ -293,6 +323,8 @@ def test():
     assert unghi_vedere(14) == 114 and unghi_vedere(600) == 4 and 40 < unghi_vedere(60) < 46
     assert rezolutie(3840, 2160)["nume"] == "4K" and rezolutie(1080, 1920)["verdict"].startswith("merge")
     assert senzor_info("aps-c")["crop"] == 1.53, senzor_info("aps-c")
+    for cod, (sunet, muzica, miscare) in LUMI_FANTASTICE.items():
+        assert CODURI[cod][0] == "stil" and muzica in ("calm", "somn", "terapeutic") and miscare in CODURI, cod
     assert len(CAPTURI) == 20 and [c[0] for c in CAPTURI] == list(range(1, 21))
     for _, _, cat, _ in CAPTURI:
         assert cat == "-" or all(any(v[0] == k for v in CODURI.values()) for k in cat.split(",")), cat
