@@ -86,15 +86,15 @@ def curat(t, n=300):
     if not isinstance(t, str):
         return ""
     t = re.sub(r"https?://\S+|www\.\S+", "(link)", t)
-    t = re.sub(r"[\w.-]*/?[\w.-]*#(\d+)", r"nr. \1", t)          # owner/repo#12 sau #12
-    t = re.sub(r"[`<>\[\]()!*_~|\\]", " ", t)
+    t = re.sub(r"(?<![\w+])(?:[\w.-]+/[\w.-]+)?#(\d+)\b", r"nr. \1", t)   # owner/repo#12 sau #12
+    t = re.sub(r"[`<>\[\]()!*_~|\\#]", " ", t)
     t = t.replace("@", "@\u2060")                                 # @ + caracter invizibil: nu mai e mențiune
     t = re.sub(r"\s+", " ", t).strip()
     return t[:n] + ("…" if len(t) > n else "")
 
 
-MOMEALA = re.compile(r"windows-(?:installer|portable|setup|20\d\d)|-portable\b|full-version|free-download|crack|keygen|"
-                     r"license-key|serial-key|-pc$|for-pc|download-free|unlocked|premium-free", re.I)
+MOMEALA = re.compile(r"windows-(?:installer|portable|setup|20\d\d)|-portable\b|full-version|free-download|\bcrack(?:ed)?\b|keygen|"
+                     r"license-key|serial-key|-pc\b|for-pc|download-free|unlocked|premium-free", re.I)
 
 
 def suspect(r):
@@ -182,14 +182,14 @@ def colecteaza(user, s, acum, avert):
                 if r.get("fork") or not r.get("pushed_at") or data(r["pushed_at"]) < prag:
                     continue
                 nou = data(r["created_at"]) >= prag
-                adauga(r, "publicat de cineva urmărit" if nou else "actualizat de cineva urmărit", login)
-                a["publicate"].append((r["full_name"], "nou" if nou else "actualizat"))
+                if adauga(r, "publicat de cineva urmărit" if nou else "actualizat de cineva urmărit", login):
+                    a["publicate"].append((r["full_name"], "nou" if nou else "actualizat"))
             for st in gh(f"/users/{login}/starred?per_page=30&sort=created",
                          accept="application/vnd.github.star+json") or []:
                 if not st.get("starred_at") or data(st["starred_at"]) < prag:
                     break                   # sunt în ordinea stelelor, de la cea mai nouă
-                adauga(st["repo"], "stea de la cineva urmărit", login)
-                a["stele"].append(st["repo"]["full_name"])
+                if adauga(st["repo"], "stea de la cineva urmărit", login):
+                    a["stele"].append(st["repo"]["full_name"])
         except RuntimeError as e:
             avert.append(f"{login}: {e}")
         if a["publicate"] or a["stele"]:
@@ -361,7 +361,7 @@ def valideaza(r, date, nume):
     lista = lambda x: x if isinstance(x, list) else []  # noqa: E731
     bune = []
     for p in lista(r.get("potriviri")):
-        if isinstance(p, dict) and p.get("repo") in date["candidati"]:
+        if isinstance(p, dict) and isinstance(p.get("repo"), str) and p["repo"] in date["candidati"]:
             bune.append({"repo": p["repo"], "proiect": curat(p.get("proiect"), 60), "ce_este": curat(p.get("ce_este")),
                          "cum_folosim": curat(p.get("cum_folosim"), 400), "efort": curat(p.get("efort"), 10) or "?"})
     scoase = len(lista(r.get("potriviri"))) - len(bune)

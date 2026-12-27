@@ -106,6 +106,19 @@ class Teste(unittest.TestCase):
         self.assertFalse(dz.suspect({"name": "bob", "stargazers_count": 4378, "forks_count": 401, "topics": ["3d", "mcp"]}))
         self.assertIn("depozite suspecte", dz.scrie_raport(date, dz.potrivire_simpla(date, s), "test", s, avert))
 
+    def test_momeala_cu_stea_de_la_cineva_urmarit_nu_apare(self):
+        def momeala(f):
+            m = f["/search/repositories"]["items"][-1]
+            f["/users/bob/starred"] = [{"starred_at": datetime.now(timezone.utc).isoformat(), "repo": m}]
+        date, s, avert = colecteaza_proba(momeala)
+        r = dz.scrie_raport(date, dz.potrivire_simpla(date, s), "test", s, avert)
+        self.assertNotIn("momeala/tdr-plugin](", r)
+
+    def test_ai_repo_ca_lista(self):
+        date, s, avert = colecteaza_proba()
+        a = dz.valideaza({"potriviri": [{"repo": ["x"]}, {"repo": "bob/house3d"}]}, date, "AI")
+        self.assertEqual([p["repo"] for p in a["potriviri"]], ["bob/house3d"])
+
     def test_text_strain_curatat(self):
         t = dz.curat("Thanks @hacker see https://evil.example/x and owner/repo#12 [click](javascript:x) <img>")
         self.assertNotIn("@h", t)
@@ -113,6 +126,8 @@ class Teste(unittest.TestCase):
         self.assertNotIn("#12", t)
         self.assertFalse(set("[]()<>") & set(t))
         self.assertEqual(dz.curat(None), "")
+        self.assertFalse(dz.curat("# Titlu fals").startswith("#"))
+        self.assertIn("C", dz.curat("scris în C#1"))
         self.assertTrue(len(dz.curat("a" * 1000)) <= 301)
 
     def test_fara_urmariti_ia_autorii_stelelor(self):

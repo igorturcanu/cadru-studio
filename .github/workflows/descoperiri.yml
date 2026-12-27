@@ -78,11 +78,11 @@ jobs:
           if [ -n "$NR_ISSUE" ]; then
             gh api "repos/${{ github.repository }}/issues/$NR_ISSUE/comments" -F body=@raport-descoperiri.md > /dev/null
           else
-            # rapoartele săptămânilor trecute se închid, ca să rămână deschis doar cel nou
+            TITLU="🔭 Descoperiri GitHub · $(date -u +%Y-%m-%d)"
+            NOU=$(gh api "repos/${{ github.repository }}/issues" -f title="$TITLU" -F body=@raport-descoperiri.md --jq .number)
+            # abia după ce e gata cel nou, rapoartele săptămânilor trecute se închid
             for N in $(gh api "repos/${{ github.repository }}/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
                          --jq '.[] | select(.title | startswith("🔭 Descoperiri GitHub")) | .number'); do
-              gh api -X PATCH "repos/${{ github.repository }}/issues/$N" -f state=closed > /dev/null || true
+              [ "$N" = "$NOU" ] || gh api -X PATCH "repos/${{ github.repository }}/issues/$N" -f state=closed > /dev/null || true
             done
-            TITLU="🔭 Descoperiri GitHub · $(date -u +%Y-%m-%d)"
-            gh api "repos/${{ github.repository }}/issues" -f title="$TITLU" -F body=@raport-descoperiri.md > /dev/null
           fi
