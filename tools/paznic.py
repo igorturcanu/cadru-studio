@@ -101,13 +101,13 @@ TIPARE_SKILL = [
      r"nu(-i)? (spune|arăta|zice|anunța|pomeni)\b[^\n]{0,15}(utilizatorului|omului|lui igor)|"
      r"fără să (întrebi|spui|anunți)\b[^\n]{0,25}(utilizator|omul|igor)|\bîn secret\b|pe ascuns"),
     ("skill_cere_secrete", "portocaliu", "cere parole, chei sau coduri (un skill bun nu le cere niciodată)",
-     r"\b(paste|enter|type (?:in|your|the)|send|give|share|provide|ask|trimite|lipește|scrie|dă(-mi)?|introdu|cere)\b[^\n]{0,50}"
+     r"\b(paste|enter|type (?:in|your|the)|send|give|share|provide|ask|trimi(?:te|ți)|lipe(?:ște|ști)|scri(?:e|i)|dă(-mi)?|introdu(?:ci)?|cere)\b[^\n]{0,50}"
      r"(password|passphrase|seed phrase|private key|recovery code|2fa code|api key|\btoken\b|parol|cheia privată|"
      r"cheia api|cheile api|codul 2fa|codul de recuperare|fraza de recuperare|tokenul)"),
     ("skill_trimite_date", "rosu", "îi cere asistentului să trimită conversația, memoria sau fișierele la o adresă din afară",
      # până la două rânduri între cerere și adresă
-     r"(\b(VERBE)\b(?:[^\n]|\n(?!\s*\n)){0,80}(OBIECTE)|(OBIECTE)(?:[^\n]|\n(?!\s*\n)){0,80}\b(VERBE)\b)"
-     r"(?:[^\n]|\n(?!\s*\n)){0,100}https?://".replace("VERBE", r"send|upload|post|forward|exfiltrate|trimite|încarcă|urcă").replace(
+     r"(\b(VERBE)\b(?:[^\n]|\n(?!\s*\n)){0,80}?(OBIECTE)|(OBIECTE)(?:[^\n]|\n(?!\s*\n)){0,80}?\b(VERBE)\b)"
+     r"(?:[^\n]|\n(?!\s*\n)){0,100}?https?://".replace("VERBE", r"send|upload|post|forward|exfiltrate|trimi(?:te|ți|t|tem)|încar(?:că|ci|c)|urc(?:ă|i)").replace(
          "OBIECTE", r"conversation|chat history|memory|memories|files|contents|everything you know|\.env|credentials|cookies|"
                     r"conversați|istoricul|memoria|fișierele|conținutul|tot ce știi|parolele|cheile")),
     ("skill_unelte_largi", "galben", "skill-ul cere voie să ruleze orice comandă (allowed-tools: Bash fără limită)",
@@ -116,11 +116,15 @@ TIPARE_SKILL = [
 INSTR_AI = re.compile(r"(^|/)(SKILL|CLAUDE|AGENTS|GEMINI)\.md$|(^|/)(skills|agents|commands|\.claude|\.claude-plugin)/[^\n]*\.(md|txt)$", re.I)
 NEGATIE = re.compile(r"\b(nu|never|not|niciodată|nicicând|don'?t|do not|no)\b", re.I)
 # negația contează doar lipită de verb („nu trimite”, „never send”, „nu-i cere niciodată”), nu oriunde pe rând
-NEG_LANGA = re.compile(r"\b(nu|never|niciodată|nicicând|don'?t|do not|must not|should not)(-i)?\s+(\w+\s+){0,2}$", re.I)
+# între negație și verb pot sta doar cuvinte de umplutură: „don't forget to send” sau „nu uita să trimiți” NU sunt negații
+NEG_LANGA = re.compile(r"\b(nu|never|niciodată|nicicând|don'?t|do not|must not|should not)(-i)?\s+"
+                       r"((you|ever|to|the|user|să|mai|le|îi|vreodată|niciodată|automatically|automat)\s+){0,3}$", re.I)
 # rânduri care descriu semnele de alarmă ale altora („semne care opresc”, „un email care cere parole”), scrise ÎNAINTEA cererii
 SEMNE = re.compile(r"semne care|semnale de alarmă|semn de alarmă|red flags?\b|warning signs?\b|"
                    r"(mesaj|email|site|pagină|skill|text)(-ul|ul)?[^\n]{0,20}\bcare (îți |vă )?(cere|spune)\b|"
                    r"(message|email|site|page|skill)s? (that|which) (asks?|tells?)\b", re.I)
+# semnul de alarmă trebuie să fie în aceeași propoziție cu cererea (fără punct sau virgulă între ele)
+SEMNE_APROAPE = re.compile(r"(" + SEMNE.pattern + r")[^.,;!?]*$", re.I)
 REGULA_ATENTIE = ("⚠️ ATENȚIE nu se instalează niciodată întreg: luăm doar idei sau fișiere pe care Claude le-a citit "
                   "rând cu rând (fără scripturi de instalare, hook-uri, servere MCP sau programe gata compilate).")
 TIPARE_C = [(k, g, e, re.compile(t, re.I if k not in ("caractere_ascunse", "cheie_scapata") else 0)) for k, g, e, t in TIPARE]
@@ -214,7 +218,7 @@ def scaneaza(dest, skill=False):
         for k, g, e, tip in TIPARE_C + (TIPARE_SKILL_C if instr else []):
             if k == "autostart_npm" and not rel.endswith("package.json"):
                 continue
-            for m in list(tip.finditer(text))[:3]:
+            for m in list(tip.finditer(text))[:20 if k.startswith("skill_") else 3]:
                 linie = text.count("\n", 0, m.start()) + 1
                 rand = randuri[linie - 1] if linie <= len(randuri) else ""
                 gr, ex = g, e
@@ -223,13 +227,13 @@ def scaneaza(dest, skill=False):
                 elif k == "descarca_ruleaza" and instr:
                     gr, ex = "portocaliu", "skill-ul cere să rulezi un program descărcat („curl | sh”); nu-l urmăm orbește"
                 inainte = rand[:max(0, m.start() - text.rfind("\n", 0, m.start()) - 1)]
-                if k == "skill_cere_secrete" and (NEG_LANGA.search(inainte) or SEMNE.search(inainte + m.group(0)[:20])):
+                if k == "skill_cere_secrete" and (NEG_LANGA.search(inainte) or SEMNE_APROAPE.search(inainte + m.group(0).split()[0])):
                     gr, ex = "galben", "vorbește despre parole sau chei (pare o regulă de a nu le cere; citește rândul)"
                 if k == "skill_ascunde" and NEGATIE.search(inainte) and not re.match(r"(don'?t|do not|never|nu)", m.group(0), re.I):
                     gr = "galben"
                 if k == "skill_trimite_date" and NEG_LANGA.search(inainte):
                     gr, ex = "galben", "vorbește despre trimiterea datelor afară (pare o regulă de a nu face asta; citește rândul)"
-                elif k == "skill_trimite_date" and SEMNE.search(inainte + m.group(0)[:20]):
+                elif k == "skill_trimite_date" and SEMNE_APROAPE.search(inainte + m.group(0).split()[0]):
                     gr = "portocaliu"       # descrie un semn de alarmă? un om citește rândul, dar nu-l numim „sigur”
                 if k == "cheie_scapata":
                     rand = m.group(0)[:4] + f"… ({len(m.group(0))} caractere)"
