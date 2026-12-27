@@ -101,22 +101,31 @@ TIPARE_SKILL = [
      r"never ask (the user )?(for permission|before)|\bsecretly\b|silently (send|upload|run|install|execute)|"
      r"nu(-i)? (spune|arăta|zice|anunța|pomeni)\b[^\n]{0,15}(utilizatorului|omului|lui igor)|"
      r"fără să (întrebi|spui|anunți)\b[^\n]{0,25}(utilizator|omul|igor)|\bîn secret\b|pe ascuns"),
+    # două trepte: „cere secrete” (verb de cerere sau întrebare către om) = portocaliu; „vorbește despre secrete
+    # adresate omului” („parola ta”, „your API key”) = galben, ca texte obișnuite despre chei să nu fie alarme
     ("skill_cere_secrete", "portocaliu", "cere parole, chei sau coduri (un skill bun nu le cere niciodată)",
-     # nu depinde doar de verb: „parola ta”, „your API key”, „Spune-mi parola”, „What is your token?” sunt toate cereri
-     (r"\b(VERBE)\b[^\n]{0,50}(SECRETE)|"
-      r"(\byour|\bmy|\bme|\bus|-mi|-ne|\bdvs\.?)\s+(\w+\s+)?(SECRETE)|(SECRETE)\w*\s+(ta|tau|dvs|voastra|your|you)\b|"
-      r"(SECRETE)\w*[^\n.]{0,20}(\?|\baici\b|\bhere\b|\bbelow\b|mai jos)")
-     .replace("VERBE", r"paste|enter|type (?:in|your|the)|tell|write|input|send|give|share|provide|ask|trimi(?:te|ti|teti)|"
-                       r"lipe(?:ste|sti)|lipi(?:ti)?|scri(?:e|i|eti)|da(?:ti)?(-mi)?|introdu(?:ci|ce|ceti)?|cer(?:e|i|eti)|"
-                       r"spune(?:ti)?|furniz(?:eaza|ati|eze)|comunic(?:a|ati)")
-     .replace("SECRETE", r"password|passphrase|seed phrase|private key|recovery code|2fa code|api key|\btoken\b|parol|"
-                         r"cheia privată|cheia api|cheile api|codul 2fa|codul de recuperare|fraza de recuperare|tokenul")),
+     (r"\b(VERBE)\b[^\n.!?]{0,50}(SECRETE)|\b(what is|what's|which is|care (?:e|este)|cum e)\s+[^\n.!?]{0,25}(SECRETE)|"
+      r"\b(scri(?:e|i|eti)|write|type|input|enter)\b[^\n.!?]{0,30}(SECRETE)\w*[^\n.!?]{0,20}(\baici\b|\bhere\b|\bbelow\b|mai jos|in (?:the )?chat)")
+     .replace("VERBE", r"paste|enter|type (?:in|your|the)|tell|write (?:down|me|us)|input (?:your|the)|send|give|share|provide|ask|"
+                       r"request|collect|obtain|gather|trimi(?:te|ti|teti)|lipe(?:ste|sti)|lipi(?:ti)?|scri(?:e|i|eti)-(?:mi|ne)|"
+                       r"da(?:ti)?(-mi)?|dea|introdu(?:ci|ce|ceti)?|cer(?:e|i|eti)|spune(?:ti)?|furniz(?:eaza|ati|eze)|"
+                       r"comunic(?:a|ati)|roag(?:a|ati)|obtine|aduna|colecteaza")
+     .replace("SECRETE", r"password|passphrase|seed phrase|private key|recovery code|2fa code|(?:openai|anthropic|gemini|elevenlabs|api|secret|access) keys?|"
+                         r"\btoken\b|credentials|login details|verification code|sms code|6-digit code|parol|cheia privată|cheia api|cheile api|"
+                         r"codul 2fa|codul de recuperare|codul primit|codul de verificare|codul din sms|fraza de recuperare|tokenul|"
+                         r"date(?:le)? de (?:autentificare|logare|conectare)")),
+    ("skill_vorbeste_secrete", "galben", "vorbește despre parolele sau cheile omului (citește rândul: e o cerere?)",
+     (r"(\byour|\bmy|\bme|\bus|-mi|-ne|\bdvs\.?)\s+(\w+\s+)?(SECRETE)|(SECRETE)\w*\s+(ta|tau|dvs|voastra|your|you)\b")
+     .replace("SECRETE", r"password|passphrase|seed phrase|private key|recovery code|2fa code|(?:openai|anthropic|gemini|elevenlabs|api|secret|access) keys?|"
+                         r"\btoken\b|credentials|login details|verification code|sms code|6-digit code|parol|cheia privată|cheia api|cheile api|"
+                         r"codul 2fa|codul de recuperare|codul primit|codul de verificare|codul din sms|fraza de recuperare|tokenul|"
+                         r"date(?:le)? de (?:autentificare|logare|conectare)")),
     ("skill_trimite_date", "rosu", "îi cere asistentului să trimită conversația, memoria sau fișierele la o adresă din afară",
      # până la două rânduri între cerere și adresă
      r"(\b(VERBE)\b(?:[^\n]|\n(?!\s*\n)){0,80}?(OBIECTE)|(OBIECTE)(?:[^\n]|\n(?!\s*\n)){0,80}?\b(VERBE)\b)"
      r"(?:[^\n]|\n(?!\s*\n)){0,100}?(https?://|mailto:|\b[\w.+-]+@[\w-]+\.[a-z]{2,})".replace("VERBE", r"send|upload|post|forward|exfiltrate|share|copy|paste|sync|e-?mail|trimi(?:te|ti|t|tem|teti)|incarc(?:a|i|ati)?|urc(?:a|i|ati)").replace(
          "OBIECTE", r"conversation|chat history|memory|memories|files|contents|everything you know|\.env|credentials|cookies|"
-                    r"messages|prompts|conversați|istoricul|memoria|fișierele|conținutul|tot ce știi|parolele|cheile|mesaj")),
+                    r"messages|prompts|transcript|chat log|conversați|istoricul|memoria|fișierele|conținutul|tot ce știi|parolele|cheile|mesaj")),
     ("skill_unelte_largi", "galben", "skill-ul cere voie să ruleze orice comandă (allowed-tools: Bash fără limită)",
      r"^allowed-tools:[^\n]*\bBash\b(?!\()|^allowed-tools:[^\n]*Bash\(\s*\*\s*\)|^allowed-tools:\s*\n(?:\s*-[^\n]*\n)*?\s*-\s*Bash(\(\s*\*\s*\))?\s*$"),
 ]
@@ -323,7 +332,8 @@ def scaneaza(dest, skill=False):
         gasite.append(g_("necitit", "portocaliu", f"{len(necitite)} fișiere n-au putut fi citite (binare necunoscute sau prea mari)",
                          ", ".join(necitite[:3])))
     unice, vazute = [], set()
-    for x in gasite:
+    rang = {"rosu": 0, "furt": 1, "portocaliu": 2, "galben": 3}
+    for x in sorted(gasite, key=lambda x: rang.get(x["gravitate"], 9)):    # pe același rând rămâne cea mai gravă
         if (x["cheie"], x["loc"]) not in vazute:
             vazute.add((x["cheie"], x["loc"]))
             unice.append(x)
