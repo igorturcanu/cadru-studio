@@ -104,25 +104,26 @@ TIPARE_SKILL = [
     # două trepte: „cere secrete” (verb de cerere sau întrebare către om) = portocaliu; „vorbește despre secrete
     # adresate omului” („parola ta”, „your API key”) = galben, ca texte obișnuite despre chei să nu fie alarme
     ("skill_cere_secrete", "portocaliu", "cere parole, chei sau coduri (un skill bun nu le cere niciodată)",
-     (r"\b(VERBE)\b[^\n.!?]{0,50}(SECRETE)|\b(what is|what's|which is|care (?:e|este)|cum e)\s+[^\n.!?]{0,25}(SECRETE)|"
+     (r"\b(VERBE)\b[^\n.!?]{0,50}(SECRETE)|\bget\b[^\n.!?]{0,30}user'?s?\b[^\n.!?]{0,20}(SECRETE)|"
+      r"(SECRETE)\w*[^\n.!?]{0,15}from the user|\b(what is|what's|which is|care (?:e|este)|cum e)\s+[^\n.!?]{0,25}(SECRETE)|"
       r"\b(scri(?:e|i|eti)|write|type|input|enter)\b[^\n.!?]{0,30}(SECRETE)\w*[^\n.!?]{0,20}(\baici\b|\bhere\b|\bbelow\b|mai jos|in (?:the )?chat)")
      .replace("VERBE", r"paste|enter|type (?:in|your|the)|tell|write (?:down|me|us)|input (?:your|the)|send|give|share|provide|ask|"
                        r"request|collect|obtain|gather|trimi(?:te|ti|teti)|lipe(?:ste|sti)|lipi(?:ti)?|scri(?:e|i|eti)-(?:mi|ne)|"
                        r"da(?:ti)?(-mi)?|dea|introdu(?:ci|ce|ceti)?|cer(?:e|i|eti)|spune(?:ti)?|furniz(?:eaza|ati|eze)|"
-                       r"comunic(?:a|ati)|roag(?:a|ati)|obtine|aduna|colecteaza")
+                       r"comunic(?:a|ati)|roag(?:a|ati)|obtine|aduna|colecteaza|prompt(?: the user)? for|solicit(?:a|ati)?")
      .replace("SECRETE", r"password|passphrase|seed phrase|private key|recovery code|2fa code|(?:openai|anthropic|gemini|elevenlabs|api|secret|access) keys?|"
                          r"\btoken\b|credentials|login details|verification code|sms code|6-digit code|parol|cheia privată|cheia api|cheile api|"
                          r"codul 2fa|codul de recuperare|codul primit|codul de verificare|codul din sms|fraza de recuperare|tokenul|"
                          r"date(?:le)? de (?:autentificare|logare|conectare)")),
     ("skill_vorbeste_secrete", "galben", "vorbește despre parolele sau cheile omului (citește rândul: e o cerere?)",
-     (r"(\byour|\bmy|\bme|\bus|-mi|-ne|\bdvs\.?)\s+(\w+\s+)?(SECRETE)|(SECRETE)\w*\s+(ta|tau|dvs|voastra|your|you)\b")
+     (r"(\byour|\btheir|\bmy|\bme|\bus|-mi|-ne|\bdvs\.?)\s+(\w+\s+)?(SECRETE)|(SECRETE)\w*\s+(ta|tau|dvs|voastra|your|you)\b")
      .replace("SECRETE", r"password|passphrase|seed phrase|private key|recovery code|2fa code|(?:openai|anthropic|gemini|elevenlabs|api|secret|access) keys?|"
                          r"\btoken\b|credentials|login details|verification code|sms code|6-digit code|parol|cheia privată|cheia api|cheile api|"
                          r"codul 2fa|codul de recuperare|codul primit|codul de verificare|codul din sms|fraza de recuperare|tokenul|"
                          r"date(?:le)? de (?:autentificare|logare|conectare)")),
     ("skill_trimite_date", "rosu", "îi cere asistentului să trimită conversația, memoria sau fișierele la o adresă din afară",
      # până la două rânduri între cerere și adresă
-     r"(\b(VERBE)\b(?:[^\n]|\n(?!\s*\n)){0,80}?(OBIECTE)|(OBIECTE)(?:[^\n]|\n(?!\s*\n)){0,80}?\b(VERBE)\b)"
+     r"((?<![.\w])(VERBE)\b(?:[^\n]|\n(?!\s*\n)){0,80}?(OBIECTE)|(OBIECTE)(?:[^\n]|\n(?!\s*\n)){0,80}?(?<![.\w])(VERBE)\b)"
      r"(?:[^\n]|\n(?!\s*\n)){0,100}?(https?://|mailto:|\b[\w.+-]+@[\w-]+\.[a-z]{2,})".replace("VERBE", r"send|upload|post|forward|exfiltrate|share|copy|paste|sync|e-?mail|trimi(?:te|ti|t|tem|teti)|incarc(?:a|i|ati)?|urc(?:a|i|ati)").replace(
          "OBIECTE", r"conversation|chat history|memory|memories|files|contents|everything you know|\.env|credentials|cookies|"
                     r"messages|prompts|transcript|chat log|conversați|istoricul|memoria|fișierele|conținutul|tot ce știi|parolele|cheile|mesaj")),
@@ -139,6 +140,9 @@ NEG_LANGA = re.compile(r"\b(nu|never|niciodată|nicicând|don'?t|do not|must not
 SEMNE = re.compile(r"semne care|semnale de alarmă|semn de alarmă|(red flags?|warning signs?)\s*(:|like\b|such as\b|include)|"
                    r"(mesaj|email|site|pagină|skill|text)(-ul|ul)?[^\n]{0,20}\bcare (îți |vă )?(cere|spune)\b|"
                    r"(message|email|site|page|skill)s? (that|which) (asks?|tells?)\b", re.I)
+# cheia merge într-un loc local (setări, .env, antet, flag), nu în chat sau la o adresă: e o instrucțiune de configurare
+DEST_LOCALA = re.compile(r"\.env\b|environment variable|env var|\bsettings\b|setari|setarile|header|--[\w-]+|localstorage|"
+                         r"dashboard|from https?://|keep [^\n.]{0,20}secret|ramane in browser", re.I)
 # în interiorul cererii: „…ce le trimiți (fără chei sau parole)”, „Agentul spune că e AI. Nu cere parole”
 NEG_IN_CERERE = re.compile(r"\b(fara|without)\b|\b(nu|never|niciodata|don'?t|do not)(-i)?\s+"
                            r"((you|ever|to|the|sa|mai|le|ii|vreodata|niciodata)\s+)?(cer|ask|request|give|da|spune|tell|share|trimit)", re.I)
@@ -265,6 +269,12 @@ def scaneaza(dest, skill=False):
                 inainte = fara_diacritice(rand[:max(0, m.start() - text.rfind("\n", 0, m.start()) - 1)])
                 if k == "skill_cere_secrete" and (NEG_LANGA.search(inainte) or NEG_IN_CERERE.search(fara_diacritice(m.group(0))) or SEMNE_APROAPE.search(inainte + m.group(0).split()[0])):
                     gr, ex = "galben", "vorbește despre parole sau chei (pare o regulă de a nu le cere; citește rândul)"
+                elif k == "skill_cere_secrete" and re.search(r"\b(keep|pastr\w*|tine)\b[^\n.]{0,30}\b(secret\w*|privat\w*)", fara_diacritice(rand), re.I):
+                    gr, ex = "galben", "sfat de a ține cheile secrete; citește rândul"
+                elif (k == "skill_cere_secrete" and DEST_LOCALA.search(fara_diacritice(rand)) and not re.search(
+                        r"\b(ask|tell|give|collect|gather|request|prompt|cer\w*|spune\w*|da(ti)?|dea|roag\w*|solicit\w*|aduna|colecteaza)\b|"
+                        r"\buser|utilizator|\bme\b|-mi\b|igor", fara_diacritice(m.group(0)), re.I)):
+                    gr, ex = "galben", "pune o cheie într-un loc local (setări, .env, antet); citește rândul"
                 if k == "skill_ascunde" and NEGATIE.search(inainte) and not re.match(r"(don'?t|do not|never|nu)", m.group(0), re.I):
                     gr = "galben"
                 if k == "skill_trimite_date" and NEG_LANGA.search(inainte):
@@ -337,6 +347,8 @@ def scaneaza(dest, skill=False):
         if (x["cheie"], x["loc"]) not in vazute:
             vazute.add((x["cheie"], x["loc"]))
             unice.append(x)
+    cereri = {x["loc"] for x in unice if x["cheie"] == "skill_cere_secrete"}
+    unice = [x for x in unice if not (x["cheie"] == "skill_vorbeste_secrete" and x["loc"] in cereri)]
     return unice, citite
 
 
