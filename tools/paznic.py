@@ -36,8 +36,8 @@ import descoperiri as dz  # noqa: E402  (gh(), curat(), suspect())
 NUME_REPO = re.compile(r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
 MAX_FISIER = 5_000_000
 TEST_PFAD = re.compile(r"(^|/)(tests?|__tests__|spec|fixtures?|__mocks__|testdata|docs?|examples?)/", re.I)
-DOC = re.compile(r"\.(md|markdown|rst|txt|adoc|html?)$", re.I)
-COD = re.compile(r"\.(js|mjs|cjs|jsx|ts|tsx|py|pyw|sh|bash|zsh|ps1|psm1|bat|cmd|rb|php|pl|lua|go|rs|java|kt|cs|c|cc|cpp|h|hpp|swift|vbs|json|ya?ml|toml)$", re.I)
+DOC = re.compile(r"\.(md|markdown|rst|txt|adoc)$", re.I)
+COD = re.compile(r"\.(html?|vue|svelte|js|mjs|cjs|jsx|ts|tsx|py|pyw|sh|bash|zsh|ps1|psm1|bat|cmd|rb|php|pl|lua|go|rs|java|kt|cs|c|cc|cpp|h|hpp|swift|vbs|json|ya?ml|toml)$", re.I)
 MEDIA = re.compile(r"\.(png|jpe?g|gif|webp|avif|bmp|ico|icns|svg|psd|mp3|wav|ogg|flac|m4a|aac|mp4|mov|webm|mkv|avi|woff2?|ttf|otf|eot|"
                    r"pdf|glb|gltf|fbx|obj|stl|blend|hdr|exr|ktx2?|bin|onnx|safetensors|pt|pth|ckpt|npy|npz|parquet|sqlite|db|lock)$", re.I)
 EXECUTABILE = re.compile(r"\.(exe|dll|scr|msi|pif|cpl|vbs|vbe|jse|wsf|hta|lnk)$", re.I)        # Windows: virușii obișnuiți
@@ -47,8 +47,10 @@ ANTETE_BINARE = (b"MZ", b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"
 INSTALATORI_CUNOSCUTI = re.compile(r"astral\.sh|sh\.rustup\.rs|deno\.land|bun\.sh|raw\.githubusercontent\.com/nvm-sh|"
                                    r"brew\.sh|get\.docker\.com|ollama\.com/install|install\.python-poetry\.org|get\.pnpm\.io", re.I)
 ARHIVE = re.compile(r"\.(zip|rar|7z)$", re.I)
-RETEA = re.compile(r"\bfetch\s*\(|axios\.|requests\.(post|put|get)|urlopen\s*\(|http\.request|https\.request|XMLHttpRequest|"
-                   r"socket\.(connect|create_connection)|WebClient|Invoke-WebRequest|curl\s|wget\s|smtplib|sendBeacon", re.I)
+RETEA = re.compile(r"\bfetch\s*\(|axios|requests\.(post|put|get|request|Session)|urlopen\s*\(|https?\.(request|get)\s*\(|"
+                   r"require\(\s*['\"](node:)?https?['\"]\s*\)|\.request\(\s*\{|XMLHttpRequest|net\.(Socket|connect|createConnection)|"
+                   r"socket\.(socket|connect|create_connection)|\.connect\(\s*\(|httpx|aiohttp|urllib3|\.post\s*\(|send_document|sendDocument|"
+                   r"dns\.resolve|WebClient|Invoke-WebRequest|Invoke-RestMethod|curl\s|wget\s|smtplib|nodemailer|sendBeacon|WebSocket", re.I)
 
 # (cheie, gravitate, explicație, tipar). Gravitatea finală se hotărăște în scaneaza(): ce e „furt” devine roșu
 # doar împreună cu trimiterea în rețea sau cu pornirea singură; în documentație nimic nu e mai mult de portocaliu.
@@ -69,7 +71,7 @@ TIPARE = [
     ("furt_env", "furt", "strânge toate variabilele de mediu (unde stau cheile) ca să le trimită",
      r"JSON\.stringify\s*\(\s*process\.env\s*\)|json\.dumps\s*\(\s*(dict\s*\(\s*)?os\.environ"),
     ("trimite_afara", "furt", "trimite date pe Discord, Telegram sau servere de „colectare” (cale tipică a virușilor care fură)",
-     r"discord(app)?\.com/api/webhooks/\d+|api\.telegram\.org/bot[^\s'\"]{10,}/send(Document|Message|Photo)|webhook\.site/|"
+     r"discord(app)?\.com/api/webhooks/\d+|api\.telegram\.org/bot[^\s'\"]{10,}/send(Document|Message|Photo)|webhook\.site\b|"
      r"\.pipedream\.net|\.ngrok(-free)?\.(io|app)|transfer\.sh/|pastebin\.com/api|https?://(?!(127|0|10)\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)\d{1,3}(\.\d{1,3}){3}(:\d+)?/"),
     ("miner", "furt", "minerit de criptomonede ascuns", r"stratum\+tcp://|\bxmrig\b|coinhive|cryptonight"),
     ("keylogger", "furt", "înregistrează tastele apăsate",
@@ -126,7 +128,7 @@ def g_(cheie, gravitate, explicatie, loc, text=""):
 
 
 def scaneaza(dest):
-    """Citește fiecare fișier și întoarce (găsiri, fișiere citite, fișiere necitite)."""
+    """Citește fiecare fișier și întoarce (găsiri, fișiere citite)."""
     gasite, citite, necitite, furturi, pornite = [], 0, [], [], ""
     for cale in sorted(dest.rglob("*")):
         rel = cale.relative_to(dest).as_posix()
@@ -151,7 +153,7 @@ def scaneaza(dest):
         except OSError:
             necitite.append(rel)
             continue
-        if date[:4] in ANTETE_BINARE or date[:2] == b"MZ":
+        if date[:4] in ANTETE_BINARE or date[:2] == ANTETE_BINARE[0]:
             gasite.append(g_("executabil", "portocaliu" if distrib else "rosu",
                              "program gata compilat: nu-l rulăm, folosim cel mult codul sursă" if distrib
                              else "program gata făcut ascuns sub alt nume", rel))
@@ -182,6 +184,8 @@ def scaneaza(dest):
                     rand = m.group(0)[:4] + f"… ({len(m.group(0))} caractere)"
                 if k == "ai_instructiuni" and test:
                     gr = "galben"           # teste care verifică tocmai apărarea împotriva acestor texte
+                if k == "trimite_afara" and test and not re.search(r"discord|telegram|webhook\.site|pipedream|ngrok|transfer\.sh|pastebin", m.group(0), re.I):
+                    gr = "galben"           # adrese IP în teste (ex. teste de securitate), nu trimitere reală
                 local.append(g_(k, gr, ex, f"{rel}:{linie}", dz.curat(rand.strip(), 160)))
         # furtul e roșu doar cu un al doilea semn în același fișier de cod: trimitere în rețea sau alt furt
         furt = [x for x in local if x["gravitate"] == "furt"]
@@ -189,9 +193,11 @@ def scaneaza(dest):
         trimis = retea or any(x["cheie"] == "trimite_afara" for x in furt)
         doua_semne = bool(luat) and (len(luat) >= 2 or trimis)
         for x in furt:
-            x["gravitate"] = "rosu" if (doua_semne and not doc) else "portocaliu"
-            if not doc:
-                furturi.append(x)
+            # căile spre parole/chei, minerul adevărat și keyloggerul sunt virusul însuși: roșu singure în cod (nu în teste)
+            singur = (x["cheie"] in ("furt_browser", "furt_chei", "keylogger")
+                      or (x["cheie"] == "miner" and re.search(r"stratum\+tcp|coinhive", text, re.I)))
+            x["gravitate"] = "rosu" if (not doc and (doua_semne or (singur and not test))) else "portocaliu"
+            furturi.append(x)
         if doc:
             for x in local:
                 if x["gravitate"] == "rosu":
@@ -222,9 +228,13 @@ def scaneaza(dest):
                     gasite.append(g_("amestecat", "portocaliu", "rând foarte lung și amestecat (cod ascuns intenționat?)", f"{rel}:{nr}"))
                     break
     # furt într-un fișier pe care instalarea îl pornește singur (chiar dacă e ascuns în tests/ sau docs/) = roșu
+    cuvinte = {re.sub(r"^\./|\.(js|mjs|cjs|ts|py|sh|txt|md)$", "", w) for w in re.findall(r"[\w./-]+", pornite)}
     for x in furturi:
+        if x["gravitate"] == "galben":
+            continue
         fis = x["loc"].rsplit(":", 1)[0]
-        if fis in pornite or Path(fis).name in pornite:
+        fara = re.sub(r"\.(js|mjs|cjs|ts|py|sh|txt|md)$", "", fis)
+        if fara in cuvinte or Path(fara).name in cuvinte and "/" not in fara:
             x["gravitate"] = "rosu"
     if necitite:
         gasite.append(g_("necitit", "portocaliu", f"{len(necitite)} fișiere n-au putut fi citite (binare necunoscute sau prea mari)",
