@@ -9,8 +9,9 @@ Ritmul și felul textului vin din rețeta de stil (fabrica/reteta-stil.json), da
       --poze work/poze --audio work/mix.wav --secunde 58 --out animatie.mp4
   python3 tools/animator.py --test            # probă mică (are nevoie de HyperFrames instalat)
 
-HyperFrames: npm i --no-save --ignore-scripts hyperframes@0.10.79 (versiune fixată). Nu trimite date
-(telemetria e oprită) și nu primește nicio cheie: rulează cu un mediu curat.
+HyperFrames: cd tools/hyperframes && npm ci --ignore-scripts (versiuni fixate cu sume de control în package-lock.json).
+Telemetria e oprită și procesul pornește fără chei în mediul lui (asta oprește scurgerile din greșeală; de un pachet
+răuvoitor ne apără versiunile fixate și instalarea fără scripturi).
 """
 import argparse
 import html
@@ -131,13 +132,14 @@ html,body{{margin:0;background:#000}}
 
 
 def hyperframes():
-    """Comanda HyperFrames: HYPERFRAMES_BIN, apoi node_modules din depozit, apoi npx cu versiunea fixată."""
+    """Comanda HyperFrames: HYPERFRAMES_BIN sau tools/hyperframes (instalat din package-lock.json fixat, cu
+    `npm ci --ignore-scripts`). Nu descărcăm nimic din mers: dacă lipsește, pasul cade cu un mesaj clar."""
     if os.environ.get("HYPERFRAMES_BIN"):
         return [os.environ["HYPERFRAMES_BIN"]]
-    local = RADACINA / "node_modules" / ".bin" / "hyperframes"
+    local = AICI / "hyperframes" / "node_modules" / ".bin" / "hyperframes"
     if local.exists():
         return [str(local)]
-    return ["npx", "--yes", f"hyperframes@{VERSIUNE_HF}"]
+    raise RuntimeError("HyperFrames nu e instalat: cd tools/hyperframes && npm ci --ignore-scripts")
 
 
 def mediu_curat():
@@ -237,10 +239,11 @@ def main():
         ap.error("--scene și --out sunt necesare")
     reteta = None
     if a.reteta and Path(a.reteta).exists():
-        try:
-            reteta = json.loads(Path(a.reteta).read_text(encoding="utf-8"))
-        except ValueError:
-            reteta = None
+        sys.path.insert(0, str(AICI))
+        import reteta_stil
+        reteta = reteta_stil.incarca(a.reteta)
+        if reteta is None:
+            print(f"⚠️ rețeta {a.reteta} nu se poate citi: folosesc stilul obișnuit", file=sys.stderr)
     info = randeaza(a.scene.split("|"), a.out, a.poze, a.audio, max(2.0, min(60.0, a.secunde)), a.marime, a.fps,
                     reteta, a.calitate)
     print(json.dumps(info, ensure_ascii=False))

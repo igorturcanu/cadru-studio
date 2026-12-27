@@ -98,7 +98,7 @@ jobs:
       - name: Animatorul are nevoie de HyperFrames (gratuit, versiune fixată, fără scripturi la instalare)
         if: steps.p.outputs.plan == 'da' && contains(steps.p.outputs.unelte, 'animatie')
         continue-on-error: true            # dacă nu se instalează, animația cade singură în raport, restul merge
-        run: npm i --no-save --no-audit --no-fund --ignore-scripts hyperframes@0.10.79
+        run: cd tools/hyperframes && npm ci --ignore-scripts --no-audit --no-fund   # versiuni fixate în package-lock.json
       - name: Agenții lucrează
         if: steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica != 'da'
         env:
@@ -115,7 +115,8 @@ jobs:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         # execută exact planul de mai sus (nu se mai face altul); 100 de minute pentru tot lanțul, raport după fiecare pas
         run: |
-          export HYPERFRAMES_BROWSER_PATH="$(command -v google-chrome || command -v chromium || true)"
+          HYPERFRAMES_BROWSER_PATH="$(command -v google-chrome || command -v chromium || true)"
+          [ -n "$HYPERFRAMES_BROWSER_PATH" ] && export HYPERFRAMES_BROWSER_PATH    # fără Chrome, Animatorul cade clar (nu descarcă nimic)
           python tools/dispecer.py --plan iesire/plan.json --buget 100 --out iesire -- "$CERERE" || echo "Unii pași nu au mers; vezi raportul."
       - name: Trimite rezultatul (Release)
         id: r

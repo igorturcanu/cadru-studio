@@ -82,7 +82,8 @@ def _num(v, lo, hi, implicit):
 
 
 def _text(v, n):
-    t = re.sub(r"[<>@`\r\n\x00]", " ", str(v or "")).strip()
+    t = re.sub(r"(?i)\b(?:https?://|www\.)\S*", " ", str(v or ""))     # fără linkuri din textul unui clip străin
+    t = re.sub(r"[<>@`\r\n\x00\[\]|]", " ", t).strip()
     t = " ".join(t.split())
     return "" if INTERZIS.search(t) else t[:n]
 
@@ -99,7 +100,7 @@ def curata(r):
         "taietura_secunde": _num(r.get("taietura_secunde"), 1, 15, 6),
         "zoom": _num(r.get("zoom"), 0, 0.15, 0.04),
         "treceri_secunde": _num(r.get("treceri_secunde"), 0, 2.5, 1),
-        "text_animatie": alege(r.get("text_animatie"), ANIMATII, "apare"),
+        "text_animatie": alege(r.get("text_animatie"), ANIMATII, "cuvant"),
         "text_pozitie": alege(r.get("text_pozitie"), POZITII, "mijloc"),
         "text_marime": alege(r.get("text_marime"), MARIMI, "mare"),
         "cuvinte_pe_ecran": int(_num(r.get("cuvinte_pe_ecran"), 1, 12, 4)),
@@ -147,9 +148,15 @@ def analizeaza(link, client=None):
     return curata(fabrica.cere_json(client, PROMPT, parts=[parte], incercari=2))
 
 
+def _md(t):
+    """Textul vine dintr-un clip străin (prin Gemini): în fișierul public nu are voie să devină link sau formatare."""
+    return re.sub(r"([\\`*_{}\[\]()#+!|>~])", r"\\\1", str(t))
+
+
 def citibil(reteta):
     """Varianta pentru om (Igor o poate citi și schimba din GitHub)."""
-    r = reteta["reguli"]
+    r = {k: (_md(v) if isinstance(v, str) else [_md(x) for x in v] if isinstance(v, list) else v)
+         for k, v in reteta["reguli"].items()}
     rand = ["# Rețeta de stil", "",
             f"Învățată pe {reteta['data']} din {len(reteta['surse'])} clipuri (analizate de Gemini, nedescărcate).",
             "Fabrica și Dispecerul o folosesc la fiecare clip, doar ca ritm și stil.", "",
@@ -189,7 +196,7 @@ def invata(linkuri, out=RETETA, analizor=analizeaza):
             for k, v in os.environ.items():
                 if v and len(v) >= 8 and re.search(r"KEY|TOKEN|SECRET", k):
                     mesaj = mesaj.replace(v, "***")
-            nereusite.append(f"{l} ({type(e).__name__}: {mesaj[:120]})")
+            nereusite.append(f"{l} ({type(e).__name__}: {_text(mesaj, 120)})")
             print(f"✖ {l}: {mesaj[:200]}", flush=True)
     if not analize:
         raise RuntimeError("niciun clip nu s-a putut analiza: " + "; ".join(nereusite))
@@ -206,9 +213,13 @@ def incarca(f=RETETA):
     """Rețeta salvată (curățată din nou, în caz că cineva a editat-o de mână) sau None."""
     try:
         r = json.loads(Path(f).read_text(encoding="utf-8"))
-        return {**r, "reguli": curata(r.get("reguli"))} if isinstance(r, dict) else None
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return None
+    except (OSError, ValueError) as e:
+        print(f"⚠️ rețeta de stil {f} nu se poate citi ({type(e).__name__}): merg fără ea", file=sys.stderr)
+        return None
+    return {**r, "reguli": curata(r.get("reguli")), "surse": [s for s in r.get("surse", []) if isinstance(s, str)]} \
+        if isinstance(r, dict) else None
 
 
 def test():
@@ -225,9 +236,11 @@ def test():
     rau = curata({"hook_secunde": "inf", "zoom": 9, "text_animatie": "explodeaza", "culori": "rosu",
                   "hook_exemplu_en": "<script>Merry Christmas</script> one two three four five six seven",
                   "structura": ["a", 5, "b"] * 5, "natura_db": "nan", "cuvinte_pe_ecran": -3, "extra": "x"})
-    assert rau["hook_secunde"] == 2 and rau["zoom"] == 0.15 and rau["text_animatie"] == "apare"
+    assert rau["hook_secunde"] == 2 and rau["zoom"] == 0.15 and rau["text_animatie"] == "cuvant"
     assert rau["culori"] == "" and rau["hook_exemplu_en"] == "" and rau["natura_db"] == -12
     assert rau["cuvinte_pe_ecran"] == 1 and "extra" not in rau and len(rau["structura"]) <= 6
+    assert _text("[Click aici](https://phish.ro) | www.rau.ro", 80) == "Click aici (", _text("[Click aici](https://phish.ro) | www.rau.ro", 80)
+    assert _md("a*b_[c]") == "a\\*b\\_\\[c\\]"
     assert all(isinstance(s, str) for s in rau["structura"])
     a = curata({"hook_secunde": 1, "taietura_secunde": 2, "zoom": 0.1, "text_animatie": "sare", "culori": "vii",
                 "sunet_pe_taietura": True, "structura": ["hook cu întrebare"], "observatii": ["ritm rapid"]})

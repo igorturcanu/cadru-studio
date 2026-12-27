@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: ['tools/compune_muzica.py', 'tools/urechea.py', 'tools/taie_taceri.py', 'tools/test_robot_muzician.py', 'tools/fabrica.py', 'tools/construieste_samples.py',
             'tools/natura.py', 'tools/make_video.py', 'muzica/natura/**', 'muzica/samples/**', 'muzica/robot-muzician.json', '.github/workflows/teste-muzica.yml',
-            'tools/dispecer.py', 'tools/coloreaza.py', 'tools/lumini.py', 'tools/make_short.py', 'tools/miniatura.py', 'tools/trei_formate.py', 'agenti/dispecer.md', 'tools/youtube_urca.py', 'tools/separa_muzica.py', 'tools/regizor_poze.py', '.github/workflows/dispecer.yml', '.github/workflows/aprobare.yml', 'tools/reteta_stil.py', 'tools/animator.py']
+            'tools/dispecer.py', 'tools/coloreaza.py', 'tools/lumini.py', 'tools/make_short.py', 'tools/miniatura.py', 'tools/trei_formate.py', 'agenti/dispecer.md', 'tools/youtube_urca.py', 'tools/separa_muzica.py', 'tools/regizor_poze.py', '.github/workflows/dispecer.yml', '.github/workflows/aprobare.yml', 'tools/reteta_stil.py', 'tools/animator.py', 'tools/hyperframes/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: '22'
       - name: HyperFrames pentru Animator (versiune fixată, fără scripturi la instalare)
-        run: npm i --no-save --no-audit --no-fund --ignore-scripts hyperframes@0.10.79
+        run: cd tools/hyperframes && npm ci --ignore-scripts --no-audit --no-fund
       - run: python3 tools/test_robot_muzician.py
       - name: Dispecerul (planuri, verificatori, lanțul întreg fără internet)
         run: |

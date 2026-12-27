@@ -187,9 +187,11 @@ Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc
   Altă rețetă = alte linkuri. Pentru a renunța la ea: șterge cele două fișiere.
 - **Animatorul (`tools/animator.py`, HyperFrames de la HeyGen, gratuit, Apache-2.0):** „Fă: Short animat cu text cuvânt cu cuvânt…”.
   Clipul se scrie ca pagină HTML (doar CSS, nimic din internet) și se filmează cadru cu cadru în Chrome, 4K vertical, peste
-  pozele Fotografului, cu muzica Muzicianului. Felul textului vine din rețeta de stil. HyperFrames are versiunea fixată
-  (`hyperframes@0.10.79`, instalat fără scripturi), cu telemetria oprită și fără nicio cheie în mediul lui.
-  Probă: `npm i --no-save --ignore-scripts hyperframes@0.10.79 && python3 tools/animator.py --test`.
+  pozele Fotografului, cu muzica Muzicianului. Felul textului vine din rețeta de stil. HyperFrames are versiunile fixate
+  (`tools/hyperframes/package-lock.json`, instalat cu `npm ci --ignore-scripts`), cu telemetria oprită și fără nicio cheie în mediul lui.
+  Probă: `(cd tools/hyperframes && npm ci --ignore-scripts) && python3 tools/animator.py --test`.
+  Rețeta se aplică în limitele unui canal de relaxare (zoom ≤ 0,06, treceri ≥ 0,8 s, natura sub muzică ≥ 10 dB, doar la Short-uri);
+  „ritm rapid” sau „în stilul rețetei” în cerere ridică limitele.
 
 ### Urcare directă pe YouTube (butonul „✅ Aprob”, `tools/youtube_urca.py`)
 Gratuit, o singură dată (merge și de pe tabletă, din browser):

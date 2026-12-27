@@ -171,7 +171,8 @@ def planifica_reguli(cerere):
         return [{"unealta": "fabrica", "param": p}]
     vrea_short = bool(re.search(r"\bshorts?\b|reel|tiktok|58 ?s", t))
     yt = reteta_stil.linkuri_din(cerere)
-    if yt:                                              # linkuri YouTube = clipuri de învățat, nu de descărcat
+    invata = bool(re.search(r"inva[tț]|stilul|in stilul|ca (in )?(acestea|astea|clipurile)|reteta|inspir|analizeaz", t))
+    if yt and invata:                                   # linkuri YouTube de învățat (nu de descărcat): doar cu cerere clară
         pasi.append({"unealta": "reteta", "param": {"linkuri": yt}})
         rest = re.sub(r"https?://\S+", " ", t)
         if not re.search(r"\bshorts?\b|reel|poz|muzic|clip nou|video nou|animat|f[aă] (un|o)\b", rest):
@@ -183,12 +184,14 @@ def planifica_reguli(cerere):
             [{"unealta": "separa", "param": {"link": link.group(0)} if link else {}}]
     personaje = bool(re.search(r"\b(persoan|om\b|oameni|fat[aă]|baiat|copil|femeie|barbat|personaj|dansato|alearg|"
                                r"sare\b|sarind|danseaz|person|man\b|woman|girl|boy|running|character)", t))
-    vrea_short = vrea_short or bool(re.search(r"animat|anima[tț]i|explicativ|infografic|cuv[aâ]nt cu cuv[aâ]nt", t))
-    doar_poze = not vrea_short and bool(re.search(r"\bpoz|imagin|miniatur|thumbnail", t)) and not re.search(r"muzic|melodi|piesa", t)
+    animat = bool(re.search(ANIMATIE_RX, t))
+    doar_poze = not vrea_short and not animat and bool(re.search(r"\bpoz|imagin|miniatur|thumbnail", t)) \
+        and not re.search(r"muzic|melodi|piesa", t)
+    vrea_short = vrea_short or animat
     doar_muzica = not vrea_short and bool(re.search(r"muzic|melodi|piesa", t)) and not re.search(r"\bpoz|imagin", t)
     m = re.search(r"(\d+)\s*(?:de\s+)?(poze|imagini)", t)
     n = max(1, min(int(m.group(1)), 16)) if m else (6 if vrea_short else 8)
-    vertical = vrea_short or bool(re.search(r"vertical|9:16|telefon|animat|anima[tț]i|explicativ|infografic", t))
+    vertical = vrea_short or bool(re.search(r"vertical|9:16|telefon", t))
     if not doar_muzica:
         pasi.append({"unealta": "poze_reale" if re.search(r"\breal[ea]?\b|fotografii adevarate", t) and not personaje
                      else "poze", "param": {"tema": tema, "n": n, "vertical": vertical, "personaje": personaje}})
@@ -211,7 +214,6 @@ def planifica_reguli(cerere):
         if sunet or not re.search(r"fara natura|doar muzica|doar pian", t):
             pasi.append({"unealta": "natura", "param": {"sunet": sunet or "auto"}})
             pasi.append({"unealta": "mixaj", "param": {}})
-    animat = bool(re.search(r"animat|anima[tț]i|text care apare|cuv[aâ]nt cu cuv[aâ]nt|infografic|explicativ|kinetic", t))
     if animat:
         pasi.append({"unealta": "animatie", "param": {"scenariu": scenariu_implicit(tema), "secunde": 58}})
     elif vrea_short:
@@ -223,6 +225,9 @@ def planifica_reguli(cerere):
     if vrea_short or animat or re.search(r"titlu|descriere|etichete|gata de urcat", t):
         pasi.append({"unealta": "texte", "param": {"tema": tema}})
     return pasi
+
+
+ANIMATIE_RX = r"(?:short|clip|video)(?:ul)? animat|text(?:ul)? animat|text care apare|cuv[aâ]nt cu cuv[aâ]nt|kinetic|infografic|explicativ|\banima[tț]ie\b"
 
 
 def scenariu_implicit(tema):
@@ -298,8 +303,9 @@ def curata_plan(pasi, cerere=""):
             ale_cererii = set(reteta_stil.linkuri_din(cerere)) if cerere else None
             par = {"linkuri": [x for x in reteta_stil.linkuri_din(" ".join(str(x) for x in linkuri))
                                if ale_cererii is None or x in ale_cererii]}
-            if not par["linkuri"]:
-                continue
+            if not par["linkuri"] or (cerere and not re.search(
+                    r"inva[tț]|stilul|ca (in )?(acestea|astea|clipurile)|reteta|inspir|analizeaz", fara_diacritice(cerere))):
+                continue                                 # rețeta se schimbă doar când Igor cere clar să învețe
         if u == "animatie":
             scene = [re.sub(r"[<>@`\r\n\x00]", " ", x).strip()[:80] for x in str(par.get("scenariu") or "").split("|")]
             scene = [x.lstrip("-– ") for x in scene if x and not INTERZIS.search(x)][:8]
@@ -532,7 +538,10 @@ def u_mixaj(p, ctx, a):
     if "muzica" not in ctx or "natura" not in ctx:
         raise RuntimeError("lipsește muzica sau natura")
     out, d = ctx["work"] / "mix.wav", durata_sec(ctx["muzica"])
-    db = (ctx.get("reteta") or {}).get("reguli", {}).get("natura_db", -12)
+    db = -12
+    if ctx.get("reteta") and ctx.get("unelte", set()) & {"short", "animatie"}:   # rețeta doar la Short-uri, nu la muzica de somn
+        db = ctx["reteta"]["reguli"].get("natura_db", -12)
+        db = db if ritm_rapid(ctx) else min(db, -10)
     ruleaza(["ffmpeg", "-y", "-loglevel", "error", "-i", ctx["muzica"], "-i", ctx["natura"], "-filter_complex",
              f"[1:a]volume={db}dB[n];[0:a][n]amix=inputs=2:duration=first:normalize=0,"
              f"afade=t=in:d=2,afade=t=out:st={max(0, d - 3):.2f}:d=3[m]", "-map", "[m]", "-ar", "48000", out], timp=600)
@@ -549,14 +558,18 @@ def u_short(p, ctx, a):
     logo = RADACINA / "media" / "logo-canal.png"
     if logo.exists():
         cmd += ["--avatar", logo]
-    r = (ctx.get("reteta") or {}).get("reguli")
+    r, nota = (ctx.get("reteta") or {}).get("reguli"), ""
     if r:                                                # rețeta de stil: cât se mișcă imaginea și cât țin trecerile
-        cmd += ["--zoom", r["zoom"], "--fade", max(0.3, min(2.0, r["treceri_secunde"]))]
+        z, f = r["zoom"], r["treceri_secunde"]
+        if not ritm_rapid(ctx):                          # canalul e de relaxare: rețeta nu are voie să-l agite
+            z, f = min(z, 0.06), max(f, 0.8)
+        cmd += ["--zoom", z, "--fade", min(2.0, f)]
+        nota = f" · rețeta de stil din {ctx['reteta'].get('data', '?')} (zoom {z}, treceri {min(2.0, f)} s)"
     if a.test:
         cmd += ["--size", "540x960", "--fps", "24", "--seconds", 12, "--cta-seconds", 3]
     ruleaza(cmd, timp=3600)
     ctx["short"], ctx["rezolutie"] = out, None if a.test else "4k"
-    return f"short.mp4 ({durata_sec(out):.0f} s)"
+    return f"short.mp4 ({durata_sec(out):.0f} s){nota}"
 
 
 def u_reteta(p, ctx, a):
@@ -578,16 +591,23 @@ def u_reteta(p, ctx, a):
             f"{r['text_pozitie']}, hook {r['hook_secunde']} s")
 
 
+def ritm_rapid(ctx):
+    """Doar când Igor cere ritm alert, rețeta de stil poate trece de limitele unui canal de relaxare."""
+    return bool(re.search(r"ritm (rapid|alert)|dinamic|energic|in stilul retetei|exact ca reteta", fara_diacritice(ctx.get("cerere", ""))))
+
+
 def u_animatie(p, ctx, a):
     out = ctx["iesire"] / "animatie.mp4"
+    marime = "2160x3840"
+    if TERMEN[0] and TERMEN[0] - time.time() < 15 * 60:   # puțin timp: 1080p, Reparatorul o mărește la 4K (scrie în raport)
+        marime = "1080x1920"
     cmd = [PY, AICI / "animator.py", f"--scene={p['scenariu']}", "--secunde", 6 if a.test else p["secunde"],
            "--out", out, "--reteta", ctx.get("reteta_fisier") or "-"]
     if ctx.get("poze") and not p.get("fara_poze"):
         cmd += ["--poze", ctx["poze"]]
     if ctx.get("audio"):
         cmd += ["--audio", ctx["audio"]]
-    if a.test:
-        cmd += ["--marime", "540x960", "--fps", 24, "--calitate", "draft"]
+    cmd += ["--marime", "540x960", "--fps", 24, "--calitate", "draft"] if a.test else ["--marime", marime]
     ruleaza(cmd, timp=3600)
     ctx["animatie"], ctx["animatie_verticala"] = out, True
     return f"animatie.mp4 ({durata_sec(out):.0f} s, {len(p['scenariu'].split('|'))} scene)" + \
@@ -1219,7 +1239,7 @@ def r_animatie(prob, p, ctx, a):
                  f"scale={lat}:{inalt}:force_original_aspect_ratio=increase:flags=lanczos,crop={lat}:{inalt},setsar=1",
                  "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", tmp], 1800)
         tmp.replace(f)
-        return f"am adus animația la {lat}x{inalt}", "reverifica"
+        return f"am mărit animația la {lat}x{inalt} (randată mai mic, ca să încapă în timp)", "reverifica"
     p["incercari_rep"] = p.get("incercari_rep", 0) + 1
     if p["incercari_rep"] >= 2 and not p.get("fara_poze"):
         p["fara_poze"] = True                            # a doua oară: pe fundal colorat (o poză stricată nu mai contează)
@@ -1286,7 +1306,8 @@ def un_pas(u, param, ctx, a):
 
 def executa(pasi, a, iesire):
     iesire.mkdir(parents=True, exist_ok=True)
-    ctx = {"work": iesire / "lucru", "iesire": iesire}
+    ctx = {"work": iesire / "lucru", "iesire": iesire, "cerere": getattr(a, "cerere", ""),
+           "unelte": {p["unealta"] for p in pasi}}
     ctx["work"].mkdir(exist_ok=True)
     if not a.test and reteta_stil.incarca():             # rețeta de stil învățată mai demult se folosește la fiecare clip
         ctx["reteta"], ctx["reteta_fisier"] = reteta_stil.incarca(), reteta_stil.RETETA
@@ -1518,8 +1539,17 @@ def verifica():
         EXECUTA.clear()
         EXECUTA.update(vechi)
     # Analistul de stil și Animatorul
-    rt = curata_plan(planifica_reguli("Învață stilul din https://youtube.com/shorts/VZfvzFEtpu4?is=x"), "x https://youtube.com/shorts/VZfvzFEtpu4?is=x")
+    ci = "Învață stilul din https://youtube.com/shorts/VZfvzFEtpu4?is=x"
+    rt = curata_plan(planifica_reguli(ci), ci)
     assert rt == [{"unealta": "reteta", "param": {"linkuri": ["https://www.youtube.com/watch?v=VZfvzFEtpu4"]}}], rt
+    # un link YouTube fără „învață/stilul” nu schimbă rețeta; „animat” obișnuit nu pornește Animatorul
+    cs = "Fă un Short cu cascadă https://youtu.be/dQw4w9WgXcQ"
+    assert "reteta" not in [x["unealta"] for x in curata_plan(planifica_reguli(cs), cs)]
+    assert curata_plan([{"unealta": "reteta", "param": {"linkuri": ["https://youtu.be/dQw4w9WgXcQ"]}}], cs) == []
+    assert [x["unealta"] for x in curata_plan(planifica_reguli("poze cu un lac animat de vânt"))] == ["poze"]
+    assert "short" in [x["unealta"] for x in curata_plan(planifica_reguli("Short cu pisici animate"))]
+    # rețeta nu agită clipurile de relaxare: limite, cu excepția cererii de „ritm rapid”
+    assert not ritm_rapid({"cerere": "Short cu lagună"}) and ritm_rapid({"cerere": "Short cu ritm rapid"})
     cer = "Short animat cu o lagună, învață din https://youtu.be/dQw4w9WgXcQ"
     an = [x["unealta"] for x in curata_plan(planifica_reguli(cer), cer)]
     assert an[0] == "reteta" and "animatie" in an and "short" not in an and an[-1] == "texte", an
