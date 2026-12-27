@@ -27,12 +27,14 @@ Ca într-un flux n8n cu agenți: **un mesaj** → **agentul-șef** → **sub-age
 ```
  Igor: issue „Fă: Short cu lagună tropicală, culori vii, pian și valuri”
    └─ Dispecerul (plan cu Gemini, sau reguli locale fără cheie)
+        ├─ Analistul de stil → reteta (1-3 linkuri YouTube, Gemini le vede)    ✔ verificator: a analizat măcar un clip, are structură
         ├─ Fotograful   → poze (FLUX gratuit) / poze_reale (Pexels, Unsplash)   ✔ verificator: câte, clare, nu negre, verticale
         ├─ Coloristul   → culori (vii, neon, cyber, termic…)                    ✔ verificator: nu strică pozele (altfel revine)
         ├─ Iluminatorul → lumini (alese singur după poză)                        ✔ verificator: la fel
         ├─ Muzicianul   → muzica (compozitorul nostru)                           ✔ Urechea: dacă nu sună bine, compune alta
         ├─ Sunetistul   → natura (CC0) + mixaj (natura cu 12 dB sub muzică)      ✔ verificator: durată, nu liniște, nu prea tare
         ├─ Editorul     → short (4K vertical) · miniatura · trei_formate         ✔ verificator: 2160x3840, 50–60 s, sunet, fără ecran negru, <2 MB
+        ├─ Animatorul   → animatie (text animat peste poze, HyperFrames)        ✔ verificator: 4K vertical, durată, sunet, se mișcă, fără negru
         ├─ Specialistul YouTube → texte (titlu, descriere EN+RO, etichete)   ✔ verificator: regulile canalului (Relaxing Piano, #shorts, fără 4K fals, RO, nota AI)
         ├─ Separatorul  → separa (Demucs: voce, tobe, bas, restul)              ✔ verificator: piste nevide
         └─ Fabrica      → clipul de 3 ore (îl predă liniei fabrica.yml)

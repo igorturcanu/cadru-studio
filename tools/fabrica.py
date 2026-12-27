@@ -226,9 +226,29 @@ def rol(nume):
     return f"{titlu.group(1).strip() if titlu else nume}:\n{reguli.group(1).strip()}"
 
 
+def reteta_text():
+    """Rețeta de stil învățată din clipurile care au mers (tools/reteta_stil.py), pe scurt, pentru Short."""
+    try:
+        sys.path.insert(0, str(REPO / "tools"))
+        import reteta_stil
+        r = reteta_stil.incarca()
+    except Exception as e:
+        log(f"   rețeta de stil nu s-a putut citi ({type(e).__name__}): merg fără ea")
+        return ""
+    if not r:
+        return ""
+    g = r["reguli"]
+    rand = [f"hook de {g['hook_secunde']} s ({g['hook_cum'] or 'o întrebare sau o promisiune clară'})",
+            f"text {g['text_animatie']}, {g['text_pozitie']}, câte {g['cuvinte_pe_ecran']} cuvinte"]
+    rand += g["structura"][:4] + g["observatii"][:4]
+    return ("Rețeta de stil (din clipurile care au mers; folosește doar ritmul și ideea, nu copia nimic):\n- "
+            + "\n- ".join(rand))
+
+
 def reguli_agenti(short=False):
     roluri = ["muzica-relaxanta", "optimizare-youtube", "prompturi-imagini"] + (["editor-shorts"] if short else [])
-    bucati = [r for r in (rol(n) for n in roluri) if r]
+    reteta = reteta_text() if short else ""
+    bucati = [r for r in (rol(n) for n in roluri) if r] + ([reteta] if reteta else [])
     return ("Echipa ta are aceste roluri; respectă regulile fiecăruia:\n\n" + "\n\n".join(bucati)) if bucati else ""
 
 

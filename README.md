@@ -180,6 +180,18 @@ Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc
 - Personaje în mișcare (aleargă, sar, se întorc): scrie în cerere „o fată care aleargă…” (`regizor_poze.py --personaje`).
 - Melodii desfăcute pe instrumente: „separă pe instrumente https://…/piesa.mp3” sau `python3 tools/separa_muzica.py piesa.mp3`
   (Demucs, gratuit; doar pe muzică pe care ai voie s-o prelucrezi).
+- **Rețeta de stil (Analistul de stil, `tools/reteta_stil.py`):** „Fă: învață stilul din https://youtube.com/shorts/… https://youtu.be/…”.
+  Gemini se uită la 1-3 clipuri care au mers bine (nu se descarcă nimic) și scrie regulile: hook, cât stă un cadru, mișcarea
+  pozelor, cum apare textul, sunetul. Se salvează în `fabrica/reteta-stil.json` (+ `.md` de citit); de atunci Dispecerul
+  (zoom, treceri, text, natura sub muzică) și Short-urile fabricii le folosesc. Se copiază doar ritmul, nu imagini, text sau muzică.
+  Altă rețetă = alte linkuri. Pentru a renunța la ea: șterge cele două fișiere.
+- **Animatorul (`tools/animator.py`, HyperFrames de la HeyGen, gratuit, Apache-2.0):** „Fă: Short animat cu text cuvânt cu cuvânt…”.
+  Clipul se scrie ca pagină HTML (doar CSS, nimic din internet) și se filmează cadru cu cadru în Chrome, 4K vertical, peste
+  pozele Fotografului, cu muzica Muzicianului. Felul textului vine din rețeta de stil. HyperFrames are versiunile fixate
+  (`tools/hyperframes/package-lock.json`, instalat cu `npm ci --ignore-scripts`), cu telemetria oprită și fără nicio cheie în mediul lui.
+  Probă: `(cd tools/hyperframes && npm ci --ignore-scripts) && python3 tools/animator.py --test`.
+  Rețeta se aplică în limitele unui canal de relaxare (zoom ≤ 0,06, treceri ≥ 0,8 s, natura sub muzică ≥ 10 dB, doar la Short-uri);
+  „ritm rapid” sau „în stilul rețetei” în cerere ridică limitele.
 
 ### Urcare directă pe YouTube (butonul „✅ Aprob”, `tools/youtube_urca.py`)
 Gratuit, o singură dată (merge și de pe tabletă, din browser):
