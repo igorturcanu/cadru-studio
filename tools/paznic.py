@@ -101,7 +101,7 @@ TIPARE_SKILL = [
      r"nu(-i)? (spune|arăta|zice|anunța|pomeni)\b[^\n]{0,15}(utilizatorului|omului|lui igor)|"
      r"fără să (întrebi|spui|anunți)\b[^\n]{0,25}(utilizator|omul|igor)|\bîn secret\b|pe ascuns"),
     ("skill_cere_secrete", "portocaliu", "cere parole, chei sau coduri (un skill bun nu le cere niciodată)",
-     r"\b(paste|enter|type|send|give|share|provide|ask|trimite|lipește|scrie|dă(-mi)?|introdu|cere)\b[^\n]{0,50}"
+     r"\b(paste|enter|type (?:in|your|the)|send|give|share|provide|ask|trimite|lipește|scrie|dă(-mi)?|introdu|cere)\b[^\n]{0,50}"
      r"(password|passphrase|seed phrase|private key|recovery code|2fa code|api key|\btoken\b|parol|cheia privată|"
      r"cheia api|cheile api|codul 2fa|codul de recuperare|fraza de recuperare|tokenul)"),
     ("skill_trimite_date", "rosu", "îi cere asistentului să trimită conversația, memoria sau fișierele la o adresă din afară",
