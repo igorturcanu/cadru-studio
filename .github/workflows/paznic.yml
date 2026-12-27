@@ -63,7 +63,7 @@ jobs:
           print("\n".join(gasite[:15]))
           PY
           if [ ! -s lista.txt ]; then echo "Nu am găsit niciun „autor/depozit” în cerere." > raport-paznic.md; exit 0; fi
-          python3 tools/paznic.py $(cat lista.txt) --raport raport-paznic.md
+          xargs -a lista.txt python3 tools/paznic.py --raport raport-paznic.md
           cat raport-paznic.md >> "$GITHUB_STEP_SUMMARY"
           if [ "$EVENIMENT" = "pull_request" ]; then cat raport-paznic.md; fi
       - name: Răspunde în issue

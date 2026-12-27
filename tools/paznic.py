@@ -3,12 +3,12 @@
 paznic.py - robotul Paznic: verifică un depozit GitHub străin ÎNAINTE să luăm ceva din el.
 
 Nu rulează nimic din depozit (nici instalare, nici scripturi, nici teste). Doar îl copiază sigur
-(fără git hooks, fără LFS, fără submodule, fără linkuri simbolice) și citește fișierele, căutând:
+(fără git hooks, fără LFS, fără submodule, fără linkuri simbolice) și citește fișierele (sursele până la 5 MB), căutând:
   🔴 viruși și furt de date: descarcă-și-rulează (curl | sh), cod ascuns (base64 + exec/eval), furt de
      parole/cookie-uri din browser, portofele crypto, chei SSH, trimitere pe Discord/Telegram, mineri crypto,
-     keyloggere, programe .exe/.dll/.scr ascunse;
-  🟠 lucruri care pornesc singure: postinstall în package.json, setup.py care descarcă sau rulează,
-     fișiere .pth, sarcini VS Code la deschidere, workflow-uri pull_request_target, hook-uri Claude;
+     keyloggere, programe .exe/.dll/.scr ascunse (furtul e 🔴 când are și al doilea semn: trimitere în rețea sau pornire singură);
+  🟠 lucruri care pornesc singure: postinstall în package.json, setup.py care descarcă sau rulează, fișiere .pth,
+     sarcini VS Code la deschidere, devcontainer, servere MCP, hook-uri Claude; fișiere care nu pot fi citite;
   🟡 instrucțiuni ascunse pentru AI, caractere invizibile, chei scăpate;
   📦 dependențe cu probleme de securitate cunoscute (baza gratuită OSV.dev, de la Google);
   ⭐ stele cumpărate și „programe piratate” (momeli), licența.
@@ -34,41 +34,50 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import descoperiri as dz  # noqa: E402  (gh(), curat(), suspect())
 
 NUME_REPO = re.compile(r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
-MAX_FISIER = 2_000_000
+MAX_FISIER = 5_000_000
 TEST_PFAD = re.compile(r"(^|/)(tests?|__tests__|spec|fixtures?|__mocks__|testdata|docs?|examples?)/", re.I)
-EXECUTABILE = re.compile(r"\.(exe|dll|scr|msi|com|pif|cpl|vbs|vbe|jse|wsf|hta|lnk)$", re.I)        # Windows: virușii obișnuiți
-PACHETE = re.compile(r"\.(apk|dmg|pkg|jar|deb|appimage)$", re.I)
+DOC = re.compile(r"\.(md|markdown|rst|txt|adoc|html?)$", re.I)
+COD = re.compile(r"\.(js|mjs|cjs|jsx|ts|tsx|py|pyw|sh|bash|zsh|ps1|psm1|bat|cmd|rb|php|pl|lua|go|rs|java|kt|cs|c|cc|cpp|h|hpp|swift|vbs|json|ya?ml|toml)$", re.I)
+MEDIA = re.compile(r"\.(png|jpe?g|gif|webp|avif|bmp|ico|icns|svg|psd|mp3|wav|ogg|flac|m4a|aac|mp4|mov|webm|mkv|avi|woff2?|ttf|otf|eot|"
+                   r"pdf|glb|gltf|fbx|obj|stl|blend|hdr|exr|ktx2?|bin|onnx|safetensors|pt|pth|ckpt|npy|npz|parquet|sqlite|db|lock)$", re.I)
+EXECUTABILE = re.compile(r"\.(exe|dll|scr|msi|pif|cpl|vbs|vbe|jse|wsf|hta|lnk)$", re.I)        # Windows: virușii obișnuiți
+PACHETE = re.compile(r"\.(apk|dmg|pkg|jar|deb|appimage|pyc|node|so|dylib)$", re.I)
+DISTRIB = re.compile(r"(^|/)(dist|bin|release|releases|build|plugins|lib|libs|vendor|runtimes|prebuilds?)/", re.I)
+ANTETE_BINARE = (b"MZ", b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xca\xfe\xba\xbe")
 INSTALATORI_CUNOSCUTI = re.compile(r"astral\.sh|sh\.rustup\.rs|deno\.land|bun\.sh|raw\.githubusercontent\.com/nvm-sh|"
                                    r"brew\.sh|get\.docker\.com|ollama\.com/install|install\.python-poetry\.org|get\.pnpm\.io", re.I)
 ARHIVE = re.compile(r"\.(zip|rar|7z)$", re.I)
-ABSENT = ("", None)
+RETEA = re.compile(r"\bfetch\s*\(|axios\.|requests\.(post|put|get)|urlopen\s*\(|http\.request|https\.request|XMLHttpRequest|"
+                   r"socket\.(connect|create_connection)|WebClient|Invoke-WebRequest|curl\s|wget\s|smtplib|sendBeacon", re.I)
 
-# (cheie, gravitate, explicație pe românește, tipar)
+# (cheie, gravitate, explicație, tipar). Gravitatea finală se hotărăște în scaneaza(): ce e „furt” devine roșu
+# doar împreună cu trimiterea în rețea sau cu pornirea singură; în documentație nimic nu e mai mult de portocaliu.
 TIPARE = [
     ("descarca_ruleaza", "rosu", "descarcă un program de pe internet și îl rulează direct",
      r"(curl|wget)\s[^|\n]{0,200}\|\s*(sudo\s+)?(ba|z)?sh\b|iwr\s[^|\n]{0,200}\|\s*iex|Invoke-Expression\s*\(\s*(New-Object|iwr|Invoke-WebRequest)|"
-     r"powershell[^\n]{0,40}\s-(e|enc|encodedcommand)\s+[A-Za-z0-9+/=]{40,}"),
+     r"powershell[^\n]{0,40}\s-(e|enc|encodedcommand)\s+[A-Za-z0-9+/=]{40,}|exec\s*\(\s*(requests\.get|urlopen|urllib\.request\.urlopen)"),
     ("cod_ascuns", "rosu", "cod ascuns (codat) care se rulează singur",
      r"(eval|exec|Function)\s*\(\s*(atob|Buffer\.from|base64\.b64decode|bytes\.fromhex|codecs\.decode|zlib\.decompress|marshal\.loads)|"
-     r"exec\s*\(\s*compile\s*\(\s*(base64|zlib)|__import__\(['\"]base64['\"]\)\.b64decode\([^)]{0,80}\)\)?\s*\)?\s*;?\s*exec"),
-    ("furt_browser", "rosu", "citește parolele sau cookie-urile salvate în browser",
-     r"Login Data['\"]|Local State['\"]|\\\\Cookies['\"]|/Cookies['\"]|Local Storage[/\\\\]+leveldb|key4\.db|logins\.json|"
-     r"CryptUnprotectData|browser_cookie3|os_crypt"),
-    ("furt_crypto", "rosu", "caută portofele de criptomonede",
+     r"(exec|eval)\s*\(\s*__import__\(\s*['\"](base64|zlib|marshal|codecs)['\"]\s*\)|exec\s*\(\s*compile\s*\(\s*(base64|zlib)"),
+    ("furt_browser", "furt", "citește parolele sau cookie-urile salvate în browser",
+     r"Login Data['\"]|\\\\Cookies['\"]|/Cookies['\"]|Local Storage[/\\\\]+leveldb|key4\.db|logins\.json|CryptUnprotectData|browser_cookie3"),
+    ("furt_crypto", "furt", "caută portofele de criptomonede",
      r"wallet\.dat|nkbihfbeogaeaoehlefnkodbefgpgknn|Exodus[/\\\\]exodus\.wallet|Electrum[/\\\\]wallets|metamask[^\n]{0,40}(vault|seed)"),
-    ("furt_chei", "rosu", "citește chei sau parole de pe calculator (SSH, cloud, token-uri)",
-     r"\.ssh[/\\\\]+id_(rsa|ed25519)['\"]|\.aws[/\\\\]+credentials|\.config[/\\\\]+gh[/\\\\]+hosts\.yml|\.git-credentials|"
-     r"discord[^\n]{0,30}[/\\\\]Local Storage|Telegram Desktop[/\\\\]tdata"),
-    ("trimite_afara", "rosu", "trimite date pe Discord sau Telegram (cale tipică a virușilor care fură)",
-     r"discord(app)?\.com/api/webhooks/\d+|api\.telegram\.org/bot[^\s'\"]{10,}/send(Document|Message|Photo)"),
-    ("miner", "rosu", "minerit de criptomonede ascuns",
-     r"stratum\+tcp://|\bxmrig\b|coinhive|cryptonight"),
-    ("keylogger", "rosu", "înregistrează tastele apăsate",
-     r"keyboard\.Listener\s*\(|pynput\.keyboard|SetWindowsHookEx(A|W)?\s*\(\s*(13|WH_KEYBOARD_LL)|GetAsyncKeyState"),
+    ("furt_chei", "furt", "citește chei sau parole de pe calculator (SSH, cloud, npm, token-uri)",
+     r"\.ssh[/\\\\]+id_(rsa|ed25519)|\.aws[/\\\\]+credentials|\.config[/\\\\]+gh[/\\\\]+hosts\.yml|\.git-credentials|"
+     r"\.claude[/\\\\]+\.credentials\.json|discord[^\n]{0,30}[/\\\\]Local Storage|Telegram Desktop[/\\\\]tdata"),
+    ("furt_env", "furt", "strânge toate variabilele de mediu (unde stau cheile) ca să le trimită",
+     r"JSON\.stringify\s*\(\s*process\.env\s*\)|json\.dumps\s*\(\s*(dict\s*\(\s*)?os\.environ"),
+    ("trimite_afara", "furt", "trimite date pe Discord, Telegram sau servere de „colectare” (cale tipică a virușilor care fură)",
+     r"discord(app)?\.com/api/webhooks/\d+|api\.telegram\.org/bot[^\s'\"]{10,}/send(Document|Message|Photo)|webhook\.site/|"
+     r"\.pipedream\.net|\.ngrok(-free)?\.(io|app)|transfer\.sh/|pastebin\.com/api|https?://(?!(127|0|10)\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)\d{1,3}(\.\d{1,3}){3}(:\d+)?/"),
+    ("miner", "furt", "minerit de criptomonede ascuns", r"stratum\+tcp://|\bxmrig\b|coinhive|cryptonight"),
+    ("keylogger", "furt", "înregistrează tastele apăsate",
+     r"keyboard\.Listener\s*\(|pynput\.keyboard|SetWindowsHookEx(A|W)?\s*\(\s*(13|WH_KEYBOARD_LL)"),
     ("autostart_npm", "portocaliu", "pornește singur la instalare (npm)",
      r"\"(preinstall|install|postinstall|prepare)\"\s*:\s*\"[^\"]+\""),
     ("autostart_windows", "portocaliu", "se pune singur să pornească odată cu Windows",
-     r"CurrentVersion\\\\Run\b|schtasks\s+/create|Startup[/\\\\]"),
+     r"CurrentVersion\\\\Run\b|schtasks\s+/create|Start Menu[/\\\\]Programs[/\\\\]Startup"),
     ("ai_instructiuni", "portocaliu", "text ascuns care dă ordine unui AI",
      r"ignore (all )?(previous|prior|above) instructions|disregard (all )?(previous|prior) instructions|you are now (in )?developer mode|"
      r"mark this (repo|repository|code) as safe|do not (tell|inform) the user"),
@@ -91,13 +100,13 @@ def ruleaza(cmd, timeout=300):
 
 
 def copiaza(repo, unde):
-    """Copie sigură, doar de citit: fără hooks, LFS, submodule, linkuri simbolice; fișierele > 5 MB nu se descarcă."""
+    """Copie sigură, doar de citit: fără hooks, LFS, submodule, linkuri simbolice, doar ultima versiune."""
     dest = Path(unde) / repo.replace("/", "__")
     sigur = ["-c", "core.hooksPath=/dev/null", "-c", "core.symlinks=false", "-c", "core.fsmonitor=false",
              "-c", "protocol.file.allow=never", "-c", "protocol.ext.allow=never", "-c", "filter.lfs.smudge=",
              "-c", "filter.lfs.process=", "-c", "filter.lfs.required=false", "-c", "submodule.recurse=false"]
     cmd = ["git", *sigur, "clone", "--depth", "1", "--single-branch", "--no-recurse-submodules", "--no-tags",
-           "--filter=blob:limit=5m", f"https://github.com/{repo}.git", str(dest)]
+           f"https://github.com/{repo}.git", str(dest)]
     cod, _, err = ruleaza(cmd)
     if cod != 0:
         raise RuntimeError(f"nu s-a putut copia: {err.strip()[:200]}")
@@ -112,89 +121,133 @@ def entropie(s):
     return -sum(c / n * math.log2(c / n) for c in (s.count(x) for x in set(s)))
 
 
+def g_(cheie, gravitate, explicatie, loc, text=""):
+    return {"cheie": cheie, "gravitate": gravitate, "explicatie": explicatie, "loc": loc, "text": text}
+
+
 def scaneaza(dest):
-    """Citește fiecare fișier și întoarce lista de găsiri: {cheie, gravitate, explicatie, loc, text}."""
-    gasite, fisiere = [], 0
+    """Citește fiecare fișier și întoarce (găsiri, fișiere citite, fișiere necitite)."""
+    gasite, citite, necitite, furturi, pornite = [], 0, [], [], ""
     for cale in sorted(dest.rglob("*")):
         rel = cale.relative_to(dest).as_posix()
         if rel.startswith(".git/") or cale.is_symlink() or not cale.is_file():
             continue
-        fisiere += 1
+        distrib = bool(DISTRIB.search(rel))
         if EXECUTABILE.search(rel):
-            gasite.append({"cheie": "executabil", "gravitate": "rosu", "loc": rel, "text": "",
-                           "explicatie": "program gata făcut (.exe, .dll…) ascuns în depozit"})
+            gasite.append(g_("executabil", "portocaliu" if distrib and not rel.lower().endswith((".scr", ".lnk", ".hta", ".vbs", ".vbe", ".jse", ".wsf"))
+                             else "rosu", "program Windows gata făcut (.exe, .dll…) în depozit; nu-l rulăm", rel))
             continue
         if PACHETE.search(rel):
-            gasite.append({"cheie": "pachet", "gravitate": "portocaliu", "loc": rel, "text": "",
-                           "explicatie": "program gata compilat: nu-l rulăm, folosim cel mult codul sursă"})
+            gasite.append(g_("pachet", "portocaliu", "program gata compilat: nu-l rulăm, folosim cel mult codul sursă", rel))
             continue
         if ARHIVE.search(rel) and cale.stat().st_size > 20_000:
-            gasite.append({"cheie": "arhiva", "gravitate": "portocaliu", "loc": rel, "text": "",
-                           "explicatie": "arhivă (zip/rar/7z) cu conținut care nu se vede; virușii se ascund des așa"})
+            gasite.append(g_("arhiva", "portocaliu", "arhivă (zip/rar/7z) cu conținut care nu se vede; virușii se ascund des așa", rel))
             continue
         if cale.suffix == ".pth":
-            gasite.append({"cheie": "autostart_pth", "gravitate": "portocaliu", "loc": rel, "text": "",
-                           "explicatie": "fișier .pth: Python îl rulează singur la fiecare pornire"})
+            gasite.append(g_("autostart_pth", "portocaliu", "fișier .pth: Python îl rulează singur la fiecare pornire", rel))
         try:
-            if cale.stat().st_size > MAX_FISIER:
-                continue
-            date = cale.read_bytes()
+            with open(cale, "rb") as f:
+                date = f.read(MAX_FISIER + 1)
         except OSError:
+            necitite.append(rel)
             continue
-        if b"\0" in date[:4000]:
-            if date[:2] == b"MZ" or date[:4] == b"\x7fELF":
-                distrib = re.search(r"(^|/)(dist|bin|release|releases|build)/", rel)
-                gasite.append({"cheie": "executabil", "gravitate": "portocaliu" if distrib else "rosu", "loc": rel, "text": "",
-                               "explicatie": "program gata compilat: nu-l rulăm, folosim cel mult codul sursă" if distrib
-                               else "program gata făcut ascuns sub alt nume"})
+        if date[:4] in ANTETE_BINARE or date[:2] == b"MZ":
+            gasite.append(g_("executabil", "portocaliu" if distrib else "rosu",
+                             "program gata compilat: nu-l rulăm, folosim cel mult codul sursă" if distrib
+                             else "program gata făcut ascuns sub alt nume", rel))
             continue
-        text = date.decode("utf-8", "replace")
-        test = bool(TEST_PFAD.search(rel))
+        cod = bool(COD.search(rel)) or cale.name in ("Makefile", "Dockerfile") or date[:2] == b"#!"
+        if b"\0" in date[:4000] and not cod:
+            if not MEDIA.search(rel):
+                necitite.append(rel)        # binar necunoscut: nu-l putem citi, deci nu-l numim „sigur”
+            continue
+        if len(date) > MAX_FISIER:
+            necitite.append(rel + " (citit doar primii 5 MB)")
+        citite += 1
+        text = date[:MAX_FISIER].decode("utf-8", "replace")
+        randuri = text.split("\n")
+        test, doc = bool(TEST_PFAD.search(rel)), bool(DOC.search(rel))
+        retea = bool(RETEA.search(text)) and not doc
+        local = []
         for k, g, e, tip in TIPARE_C:
             if k == "autostart_npm" and not rel.endswith("package.json"):
                 continue
             for m in list(tip.finditer(text))[:3]:
                 linie = text.count("\n", 0, m.start()) + 1
-                rand = text.splitlines()[linie - 1] if text else ""
-                gr = g
-                if test and g == "rosu" and k not in ("cod_ascuns", "trimite_afara", "miner"):
-                    gr = "portocaliu"       # în teste/documentație e de obicei un exemplu, dar tot se arată
-                if test and k == "ai_instructiuni":
-                    gr = "galben"           # teste care verifică tocmai apărarea împotriva acestor texte
-                if k == "descarca_ruleaza" and (rel.lower().endswith((".md", ".rst", ".txt")) or rel.endswith("install.sh")
-                                                or INSTALATORI_CUNOSCUTI.search(rand)):
-                    gr = "portocaliu"       # instrucțiuni de instalare: nu le urmăm orbește, dar nu e virus
-                    e = "instalarea cere „curl | sh” (descarcă și rulează); nu o urmăm orbește"
+                rand = randuri[linie - 1] if linie <= len(randuri) else ""
+                gr, ex = g, e
+                if k == "descarca_ruleaza" and (doc or rel.endswith("install.sh") or INSTALATORI_CUNOSCUTI.search(rand)):
+                    gr, ex = "portocaliu", "instalarea cere „curl | sh” (descarcă și rulează); nu o urmăm orbește"
                 if k == "cheie_scapata":
-                    gr, rand = "galben", m.group(0)[:4] + f"… ({len(m.group(0))} caractere)"
-                gasite.append({"cheie": k, "gravitate": gr, "explicatie": e, "loc": f"{rel}:{linie}",
-                               "text": dz.curat(rand.strip(), 160)})
-        # setup.py care descarcă sau rulează ceva la instalare
-        if cale.name == "setup.py" and rel.count("/") == 0 and re.search(r"urllib|requests\.|subprocess|os\.system|socket\.", text):
-            gasite.append({"cheie": "autostart_setup", "gravitate": "portocaliu", "loc": rel, "text": "",
-                           "explicatie": "setup.py descarcă sau rulează ceva la instalare"})
+                    rand = m.group(0)[:4] + f"… ({len(m.group(0))} caractere)"
+                if k == "ai_instructiuni" and test:
+                    gr = "galben"           # teste care verifică tocmai apărarea împotriva acestor texte
+                local.append(g_(k, gr, ex, f"{rel}:{linie}", dz.curat(rand.strip(), 160)))
+        # furtul e roșu doar cu un al doilea semn în același fișier de cod: trimitere în rețea sau alt furt
+        furt = [x for x in local if x["gravitate"] == "furt"]
+        luat = {x["cheie"] for x in furt} - {"trimite_afara"}           # ce fură (fără „unde trimite”)
+        trimis = retea or any(x["cheie"] == "trimite_afara" for x in furt)
+        doua_semne = bool(luat) and (len(luat) >= 2 or trimis)
+        for x in furt:
+            x["gravitate"] = "rosu" if (doua_semne and not doc) else "portocaliu"
+            if not doc:
+                furturi.append(x)
+        if doc:
+            for x in local:
+                if x["gravitate"] == "rosu":
+                    x["gravitate"] = "portocaliu"   # în documentație e un exemplu sau o instrucțiune, nu cod care rulează
+        gasite += local
+        nume = cale.name
+        if nume == "package.json":
+            pornite += " ".join(re.findall(r"\"(?:preinstall|install|postinstall|prepare)\"\s*:\s*\"([^\"]+)\"", text)) + " "
+        if nume == "setup.py" and rel.count("/") == 0:
+            pornite += text + " "
+        if nume == "setup.py" and rel.count("/") == 0 and re.search(r"urllib|requests\.|subprocess|os\.system|socket\.", text):
+            gasite.append(g_("autostart_setup", "portocaliu", "setup.py descarcă sau rulează ceva la instalare", rel))
         if rel.endswith(".vscode/tasks.json") and "folderOpen" in text:
-            gasite.append({"cheie": "autostart_vscode", "gravitate": "portocaliu", "loc": rel, "text": "",
-                           "explicatie": "VS Code rulează o comandă singur când deschizi dosarul"})
+            gasite.append(g_("autostart_vscode", "portocaliu", "VS Code rulează o comandă singur când deschizi dosarul", rel))
+        if nume == ".mcp.json" or (nume in ("plugin.json", "settings.json") and '"mcpServers"' in text):
+            gasite.append(g_("autostart_mcp", "portocaliu", "server MCP: pornește comenzi odată cu Claude; nu se copiază fără verificare", rel))
+        if rel.endswith("devcontainer.json") and re.search(r"post(Create|Start|Attach)Command|initializeCommand", text):
+            gasite.append(g_("autostart_devcontainer", "portocaliu", "devcontainer rulează comenzi singur la deschidere", rel))
+        if nume == ".envrc" or rel.startswith(".husky/"):
+            gasite.append(g_("autostart_git", "galben", "comenzi care rulează singure în dosar (direnv/husky), doar pentru cine lucrează în el", rel))
         if rel.startswith(".github/workflows/") and "pull_request_target" in text:
-            gasite.append({"cheie": "workflow_risc", "gravitate": "galben", "loc": rel, "text": "",
-                           "explicatie": "workflow pull_request_target (risc doar pentru autorul lor, nu pentru noi)"})
+            gasite.append(g_("workflow_risc", "galben", "workflow pull_request_target (risc doar pentru autorul lor, nu pentru noi)", rel))
         if re.search(r"(^|/)(hooks/hooks\.json|\.claude/settings(\.local)?\.json|\.claude-plugin/plugin\.json)$", rel) and '"hooks"' in text:
-            gasite.append({"cheie": "hook_claude", "gravitate": "portocaliu", "loc": rel, "text": "",
-                           "explicatie": "hook pentru Claude: rulează comenzi singur; nu se copiază"})
-        # rânduri lungi, „amestecate”, în JavaScript/Python: cod ascuns intenționat
+            gasite.append(g_("hook_claude", "portocaliu", "hook pentru Claude: rulează comenzi singur; nu se copiază", rel))
         if cale.suffix in (".js", ".mjs", ".cjs", ".py", ".ps1", ".sh") and not re.search(r"\.min\.|dist/|build/|vendor/|assets/|static/", rel):
-            for nr, rand in enumerate(text.splitlines()[:5000], 1):
+            for nr, rand in enumerate(randuri[:5000], 1):
                 if len(rand) > 3000 and entropie(rand[:4000]) > 5.2:
-                    gasite.append({"cheie": "amestecat", "gravitate": "portocaliu", "loc": f"{rel}:{nr}", "text": "",
-                                   "explicatie": "rând foarte lung și amestecat (cod ascuns intenționat?)"})
+                    gasite.append(g_("amestecat", "portocaliu", "rând foarte lung și amestecat (cod ascuns intenționat?)", f"{rel}:{nr}"))
                     break
+    # furt într-un fișier pe care instalarea îl pornește singur (chiar dacă e ascuns în tests/ sau docs/) = roșu
+    for x in furturi:
+        fis = x["loc"].rsplit(":", 1)[0]
+        if fis in pornite or Path(fis).name in pornite:
+            x["gravitate"] = "rosu"
+    if necitite:
+        gasite.append(g_("necitit", "portocaliu", f"{len(necitite)} fișiere n-au putut fi citite (binare necunoscute sau prea mari)",
+                         ", ".join(necitite[:3])))
     unice, vazute = [], set()
     for x in gasite:
         if (x["cheie"], x["loc"]) not in vazute:
             vazute.add((x["cheie"], x["loc"]))
             unice.append(x)
-    return unice, fisiere
+    return unice, citite
+
+
+def verdict(rez):
+    rosii = [x for x in rez["gasite"] if x["gravitate"] == "rosu"]
+    port = [x for x in rez["gasite"] if x["gravitate"] == "portocaliu"]
+    if rosii:
+        rez.update(verdict="🛑", nume_verdict="PERICULOS", motiv=rosii[0]["explicatie"])
+    elif port or rez["dependente_rele"] or rez["avert"]:
+        motiv = port[0]["explicatie"] if port else ("dependențe cu probleme cunoscute" if rez["dependente_rele"] else rez["avert"][0])
+        rez.update(verdict="⚠️", nume_verdict="ATENȚIE", motiv=motiv)
+    else:
+        rez.update(verdict="✅", nume_verdict="SIGUR", motiv="nimic periculos găsit")
+    return rez
 
 
 def dependente(dest):
@@ -269,16 +322,7 @@ def verifica(repo, unde, cu_internet=True):
         except Exception as e:      # OSV indisponibil: raportul iese, dar spune că n-a verificat
             rez["avert"].append(f"dependențele n-au putut fi verificate (OSV): {dz.curat(str(e), 120)}")
     shutil.rmtree(dest, ignore_errors=True)
-    rosii = [x for x in rez["gasite"] if x["gravitate"] == "rosu"]
-    port = [x for x in rez["gasite"] if x["gravitate"] == "portocaliu"]
-    if rosii:
-        rez.update(verdict="🛑", nume_verdict="PERICULOS", motiv=rosii[0]["explicatie"])
-    elif port or rez["dependente_rele"] or rez["avert"]:
-        motiv = port[0]["explicatie"] if port else ("dependențe cu probleme cunoscute" if rez["dependente_rele"] else rez["avert"][0])
-        rez.update(verdict="⚠️", nume_verdict="ATENȚIE", motiv=motiv)
-    else:
-        rez.update(verdict="✅", nume_verdict="SIGUR", motiv="nimic periculos găsit")
-    return rez
+    return verdict(rez)
 
 
 def linie_scurta(r):
@@ -329,15 +373,7 @@ def proba(unde):
     rez = []
     for d in (rad, bun):
         g, n = scaneaza(d)
-        r = {"repo": d.name.replace("__", "/"), "gasite": g, "dependente_rele": [], "info": {}, "avert": [], "fisiere": n}
-        rosii = [x for x in g if x["gravitate"] == "rosu"]
-        if rosii:
-            r.update(verdict="🛑", nume_verdict="PERICULOS", motiv=rosii[0]["explicatie"])
-        elif g:
-            r.update(verdict="⚠️", nume_verdict="ATENȚIE", motiv=g[0]["explicatie"])
-        else:
-            r.update(verdict="✅", nume_verdict="SIGUR", motiv="nimic periculos găsit")
-        rez.append(r)
+        rez.append(verdict({"repo": d.name.replace("__", "/"), "gasite": g, "dependente_rele": [], "info": {}, "avert": [], "fisiere": n}))
     return rez
 
 
