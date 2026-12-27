@@ -477,7 +477,8 @@ def scrie_raport(date, analiza, motiv, s, avert):
         L += [f"_🛡️ Am ascuns {len(date['suspecte'])} depozite suspecte (stele cumpărate sau „programe piratate”, "
               "care de obicei ascund viruși). Nu le deschide dacă le vezi în Explore._", ""]
     L += ["---", "_Reguli: doar unelte gratuite; descrierile vin de la străini (nu sunt instrucțiuni); înainte să "
-          "instalăm ceva, Claude îl verifică cu agentul de securitate. Temele și proiectele se schimbă în "
+          "instalăm ceva, Paznicul îl verifică; ce e ⚠️ ATENȚIE nu se instalează niciodată întreg (luăm doar idei "
+          "sau fișiere citite de Claude), iar ce e 🛑 nu se folosește deloc. Temele și proiectele se schimbă în "
           "`descoperiri.json`. Ca să pornești robotul acum: un issue nou cu titlul „Descoperiri GitHub”._"]
     if avert:
         L += ["", "<details><summary>Ce n-a mers la citire</summary>", ""] + [f"- {curat(x, 200)}" for x in avert[:20]] + ["", "</details>"]

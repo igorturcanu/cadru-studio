@@ -1,0 +1,60 @@
+{
+ "title": "Efecte de tranzitie",
+ "bpm": 120,
+ "time_signature": "4/4",
+ "style": "retro",
+ "reverb": 0.2,
+ "loop": false,
+ "length_beats": 48,
+ "tracks": [
+  {
+   "name": "fx",
+   "instrument": "transition_fx",
+   "volume": 0.6,
+   "notes": [
+    {
+     "pitch": "C2",
+     "start_beat": 0,
+     "duration_beats": 8,
+     "velocity": 0.9
+    },
+    {
+     "pitch": "G2",
+     "start_beat": 8,
+     "duration_beats": 1,
+     "velocity": 0.9
+    },
+    {
+     "pitch": "E2",
+     "start_beat": 16,
+     "duration_beats": 4,
+     "velocity": 0.8
+    },
+    {
+     "pitch": "A2",
+     "start_beat": 20,
+     "duration_beats": 2,
+     "velocity": 0.9
+    },
+    {
+     "pitch": "D2",
+     "start_beat": 28,
+     "duration_beats": 6,
+     "velocity": 0.75
+    },
+    {
+     "pitch": "G2",
+     "start_beat": 34,
+     "duration_beats": 1,
+     "velocity": 0.85
+    },
+    {
+     "pitch": "F2",
+     "start_beat": 34,
+     "duration_beats": 6,
+     "velocity": 0.7
+    }
+   ]
+  }
+ ]
+}
