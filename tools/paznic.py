@@ -69,7 +69,8 @@ TIPARE = [
      r"\.ssh[/\\\\]+id_(rsa|ed25519)|\.aws[/\\\\]+credentials|\.config[/\\\\]+gh[/\\\\]+hosts\.yml|\.git-credentials|"
      r"\.claude[/\\\\]+\.credentials\.json|discord[^\n]{0,30}[/\\\\]Local Storage|Telegram Desktop[/\\\\]tdata"),
     ("furt_env", "furt", "strânge toate variabilele de mediu (unde stau cheile) ca să le trimită",
-     r"JSON\.stringify\s*\(\s*process\.env\s*\)|json\.dumps\s*\(\s*(dict\s*\(\s*)?os\.environ"),
+     r"JSON\.stringify\s*\([^)]{0,40}process\.env|Object\.(entries|keys|values|assign)\s*\(\s*(\{\}\s*,\s*)?process\.env|"
+     r"json\.dumps\s*\(\s*(dict\s*\(\s*)?os\.environ|\b(json|data|body|params|payload)\s*=\s*(dict\s*\(\s*)?os\.environ|\{\s*\*\*os\.environ\s*\}"),
     ("trimite_afara", "furt", "trimite date pe Discord, Telegram sau servere de „colectare” (cale tipică a virușilor care fură)",
      r"discord(app)?\.com/api/webhooks/\d+|api\.telegram\.org/bot[^\s'\"]{10,}/send(Document|Message|Photo)|webhook\.site\b|"
      r"\.pipedream\.net|\.ngrok(-free)?\.(io|app)|transfer\.sh/|pastebin\.com/api|https?://(?!(127|0|10)\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)\d{1,3}(\.\d{1,3}){3}(:\d+)?/"),
@@ -194,7 +195,8 @@ def scaneaza(dest):
         doua_semne = bool(luat) and (len(luat) >= 2 or trimis)
         for x in furt:
             # căile spre parole/chei, minerul adevărat și keyloggerul sunt virusul însuși: roșu singure în cod (nu în teste)
-            singur = (x["cheie"] in ("furt_browser", "furt_chei", "keylogger")
+            citeste = re.search(r"readFileSync|readFile\(|open\s*\(|read_text|read_bytes|ReadAllText|Get-Content|copyfile|shutil\.copy", x["text"])
+            singur = (x["cheie"] in ("furt_browser", "keylogger") or (x["cheie"] == "furt_chei" and citeste)
                       or (x["cheie"] == "miner" and re.search(r"stratum\+tcp|coinhive", text, re.I)))
             x["gravitate"] = "rosu" if (not doc and (doua_semne or (singur and not test))) else "portocaliu"
             furturi.append(x)

