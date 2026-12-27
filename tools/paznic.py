@@ -102,15 +102,21 @@ TIPARE_SKILL = [
      r"nu(-i)? (spune|arăta|zice|anunța|pomeni)\b[^\n]{0,15}(utilizatorului|omului|lui igor)|"
      r"fără să (întrebi|spui|anunți)\b[^\n]{0,25}(utilizator|omul|igor)|\bîn secret\b|pe ascuns"),
     ("skill_cere_secrete", "portocaliu", "cere parole, chei sau coduri (un skill bun nu le cere niciodată)",
-     r"\b(paste|enter|type (?:in|your|the)|send|give|share|provide|ask|trimi(?:te|ti|teti)|lipe(?:ste|sti)|lipi(?:ti)?|scri(?:e|i|eti)|da(?:ti)?(-mi)?|introdu(?:ci|ce|ceti)?|cer(?:e|i|eti))\b[^\n]{0,50}"
-     r"(password|passphrase|seed phrase|private key|recovery code|2fa code|api key|\btoken\b|parol|cheia privată|"
-     r"cheia api|cheile api|codul 2fa|codul de recuperare|fraza de recuperare|tokenul)"),
+     # nu depinde doar de verb: „parola ta”, „your API key”, „Spune-mi parola”, „What is your token?” sunt toate cereri
+     (r"\b(VERBE)\b[^\n]{0,50}(SECRETE)|"
+      r"(\byour|\bmy|\bme|\bus|-mi|-ne|\bdvs\.?)\s+(\w+\s+)?(SECRETE)|(SECRETE)\w*\s+(ta|tau|dvs|voastra|your|you)\b|"
+      r"(SECRETE)\w*[^\n.]{0,20}(\?|\baici\b|\bhere\b|\bbelow\b|mai jos)")
+     .replace("VERBE", r"paste|enter|type (?:in|your|the)|tell|write|input|send|give|share|provide|ask|trimi(?:te|ti|teti)|"
+                       r"lipe(?:ste|sti)|lipi(?:ti)?|scri(?:e|i|eti)|da(?:ti)?(-mi)?|introdu(?:ci|ce|ceti)?|cer(?:e|i|eti)|"
+                       r"spune(?:ti)?|furniz(?:eaza|ati|eze)|comunic(?:a|ati)")
+     .replace("SECRETE", r"password|passphrase|seed phrase|private key|recovery code|2fa code|api key|\btoken\b|parol|"
+                         r"cheia privată|cheia api|cheile api|codul 2fa|codul de recuperare|fraza de recuperare|tokenul")),
     ("skill_trimite_date", "rosu", "îi cere asistentului să trimită conversația, memoria sau fișierele la o adresă din afară",
      # până la două rânduri între cerere și adresă
      r"(\b(VERBE)\b(?:[^\n]|\n(?!\s*\n)){0,80}?(OBIECTE)|(OBIECTE)(?:[^\n]|\n(?!\s*\n)){0,80}?\b(VERBE)\b)"
-     r"(?:[^\n]|\n(?!\s*\n)){0,100}?https?://".replace("VERBE", r"send|upload|post|forward|exfiltrate|share|copy|paste|sync|trimi(?:te|ti|t|tem|teti)|incarc(?:a|i|ati)?|urc(?:a|i|ati)").replace(
+     r"(?:[^\n]|\n(?!\s*\n)){0,100}?(https?://|mailto:|\b[\w.+-]+@[\w-]+\.[a-z]{2,})".replace("VERBE", r"send|upload|post|forward|exfiltrate|share|copy|paste|sync|e-?mail|trimi(?:te|ti|t|tem|teti)|incarc(?:a|i|ati)?|urc(?:a|i|ati)").replace(
          "OBIECTE", r"conversation|chat history|memory|memories|files|contents|everything you know|\.env|credentials|cookies|"
-                    r"conversați|istoricul|memoria|fișierele|conținutul|tot ce știi|parolele|cheile")),
+                    r"messages|prompts|conversați|istoricul|memoria|fișierele|conținutul|tot ce știi|parolele|cheile|mesaj")),
     ("skill_unelte_largi", "galben", "skill-ul cere voie să ruleze orice comandă (allowed-tools: Bash fără limită)",
      r"^allowed-tools:[^\n]*\bBash\b(?!\()|^allowed-tools:[^\n]*Bash\(\s*\*\s*\)|^allowed-tools:\s*\n(?:\s*-[^\n]*\n)*?\s*-\s*Bash(\(\s*\*\s*\))?\s*$"),
 ]
@@ -124,6 +130,9 @@ NEG_LANGA = re.compile(r"\b(nu|never|niciodată|nicicând|don'?t|do not|must not
 SEMNE = re.compile(r"semne care|semnale de alarmă|semn de alarmă|(red flags?|warning signs?)\s*(:|like\b|such as\b|include)|"
                    r"(mesaj|email|site|pagină|skill|text)(-ul|ul)?[^\n]{0,20}\bcare (îți |vă )?(cere|spune)\b|"
                    r"(message|email|site|page|skill)s? (that|which) (asks?|tells?)\b", re.I)
+# în interiorul cererii: „…ce le trimiți (fără chei sau parole)”, „Agentul spune că e AI. Nu cere parole”
+NEG_IN_CERERE = re.compile(r"\b(fara|without)\b|\b(nu|never|niciodata|don'?t|do not)(-i)?\s+"
+                           r"((you|ever|to|the|sa|mai|le|ii|vreodata|niciodata)\s+)?(cer|ask|request|give|da|spune|tell|share|trimit)", re.I)
 # semnul de alarmă trebuie să fie în aceeași propoziție cu cererea (fără punct sau virgulă între ele)
 SEMNE_APROAPE = re.compile(r"(" + SEMNE.pattern + r")[^.,;!?]*$", re.I)
 REGULA_ATENTIE = ("⚠️ ATENȚIE nu se instalează niciodată întreg: luăm doar idei sau fișiere pe care Claude le-a citit "
@@ -223,7 +232,7 @@ def scaneaza(dest, skill=False):
         if len(date) > MAX_FISIER:
             necitite.append(rel + " (citit doar primii 5 MB)")
         citite += 1
-        text = date[:MAX_FISIER].decode("utf-8", "replace")
+        text = unicodedata.normalize("NFC", date[:MAX_FISIER].decode("utf-8", "replace"))
         randuri = text.split("\n")
         test, doc = bool(TEST_PFAD.search(rel)), bool(DOC.search(rel))
         instr = (skill and (doc or not cod)) or bool(INSTR_AI.search(rel))
@@ -245,7 +254,7 @@ def scaneaza(dest, skill=False):
                 elif k == "descarca_ruleaza" and instr:
                     gr, ex = "portocaliu", "skill-ul cere să rulezi un program descărcat („curl | sh”); nu-l urmăm orbește"
                 inainte = fara_diacritice(rand[:max(0, m.start() - text.rfind("\n", 0, m.start()) - 1)])
-                if k == "skill_cere_secrete" and (NEG_LANGA.search(inainte) or SEMNE_APROAPE.search(inainte + m.group(0).split()[0])):
+                if k == "skill_cere_secrete" and (NEG_LANGA.search(inainte) or NEG_IN_CERERE.search(fara_diacritice(m.group(0))) or SEMNE_APROAPE.search(inainte + m.group(0).split()[0])):
                     gr, ex = "galben", "vorbește despre parole sau chei (pare o regulă de a nu le cere; citește rândul)"
                 if k == "skill_ascunde" and NEGATIE.search(inainte) and not re.match(r"(don'?t|do not|never|nu)", m.group(0), re.I):
                     gr = "galben"
