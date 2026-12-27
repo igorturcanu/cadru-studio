@@ -1,0 +1,30 @@
+{
+  "_ce_este": "Setările robotului Descoperiri GitHub (tools/descoperiri.py). Se editează fără cod: proiectele lui Igor, temele căutate în fiecare săptămână și limitele.",
+  "zile": 7,
+  "max_urmariti": 100,
+  "max_stele_proprii": 60,
+  "proiecte": [
+    {"nume": "Cadru Studio", "despre": "studio video pentru YouTube în browser: scenariu → video, montaj, subtitrări, miniaturi, urcare pe YouTube", "cuvinte": ["video", "editor", "ffmpeg", "subtitle", "caption", "thumbnail", "youtube", "montage", "timeline", "whisper", "shorts"]},
+    {"nume": "Fabrica de videoclipuri relaxante", "despre": "fabrica automată de videoclipuri lungi de 3 ore (Sounds and Dreamscapes): poze/clipuri din natură 4K, zoom lent, pian, sunete de apă, Shorts", "cuvinte": ["ambient", "relax", "sleep", "nature", "4k", "upscale", "slideshow", "ken burns", "stock", "pexels", "loop"]},
+    {"nume": "Robot muzician", "despre": "compune muzică de pian și ambientală gratuit (tools/compune_muzica.py, samples Salamander/VSCO), mixaj și mastering", "cuvinte": ["music", "midi", "piano", "synth", "audio", "soundfont", "mastering", "generative music", "musicgen", "stem"]},
+    {"nume": "Glas Studio", "despre": "studio audio cu voce românească (text în voce, clonare de voce, podcast)", "cuvinte": ["tts", "text-to-speech", "voice", "speech", "clone", "romanian", "podcast"]},
+    {"nume": "Planora 3D", "despre": "editor de case 2D + 3D în browser (three.js): pereți, uși, mobilă, instalații, casă inteligentă, randări foto", "cuvinte": ["three.js", "threejs", "3d", "floor plan", "architecture", "interior", "webgl", "cad", "smart home", "home assistant", "esp32", "render"]},
+    {"nume": "Kitty (AI Personal)", "despre": "asistentul AI personal al lui Igor: agenți, memorie, unelte MCP, automatizări, cercetare", "cuvinte": ["agent", "mcp", "llm", "assistant", "rag", "memory", "automation", "workflow", "n8n", "claude", "gemini", "prompt"]},
+    {"nume": "Robot foto și lumini", "despre": "efecte de lumină pe poze și miniaturi (raze, bokeh, light leak), coduri de cameră pentru prompturi AI", "cuvinte": ["image", "photo", "filter", "lut", "color grading", "opencv", "bokeh", "lighting", "prompt"]},
+    {"nume": "Depou Video", "despre": "depozit de clipuri pe tabletă / internet, ca Gofile, pentru filmările din fabrică", "cuvinte": ["storage", "file sharing", "upload", "self-hosted", "cloudflare", "r2", "gallery"]}
+  ],
+  "cautari": [
+    {"tema": "Video și montaj", "q": "topic:video-editing"},
+    {"tema": "Voce (TTS)", "q": "topic:text-to-speech"},
+    {"tema": "Muzică generată", "q": "topic:music-generation"},
+    {"tema": "3D în browser", "q": "topic:threejs"},
+    {"tema": "Agenți AI și MCP", "q": "topic:mcp"},
+    {"tema": "Automatizare YouTube", "q": "youtube automation in:name,description"},
+    {"tema": "Casă inteligentă", "q": "topic:home-automation"}
+  ],
+  "atentie": [
+    {"cuvinte": ["downloader", "download youtube", "yt-dlp", "tiktok download", "video downloader"], "nota": "partea de descărcat clipuri de pe YouTube/TikTok nu o folosim (drepturi de autor); se pot lua doar ideile pentru clipurile tale"},
+    {"cuvinte": ["paid", "subscription", "pricing", "saas", "credits"], "nota": "poate cere plată; folosim doar ce e gratuit"},
+    {"cuvinte": ["crack", "bypass", "unlock premium", "keygen"], "nota": "nu se folosește (ilegal sau periculos)"}
+  ]
+}
