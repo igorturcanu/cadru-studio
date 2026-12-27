@@ -1,0 +1,508 @@
+{
+ "title": "Gradina zen (koto si shakuhachi)",
+ "bpm": 60,
+ "time_signature": "4/4",
+ "style": "model",
+ "reverb": 0.4,
+ "loop": true,
+ "length_beats": 64,
+ "tracks": [
+  {
+   "name": "koto",
+   "instrument": "koto",
+   "volume": 0.75,
+   "notes": [
+    {
+     "pitch": "G3",
+     "start_beat": 0,
+     "duration_beats": 2,
+     "velocity": 0.64,
+     "bar": 1
+    },
+    {
+     "pitch": "D4",
+     "start_beat": 2,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 1,
+     "addons": {
+      "koto.sukui": 1
+     }
+    },
+    {
+     "pitch": "A4",
+     "start_beat": 3,
+     "duration_beats": 1,
+     "velocity": 0.45,
+     "bar": 1
+    },
+    {
+     "pitch": "G3",
+     "start_beat": 4,
+     "duration_beats": 2,
+     "velocity": 0.64,
+     "bar": 2
+    },
+    {
+     "pitch": "D4",
+     "start_beat": 6,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 2
+    },
+    {
+     "pitch": "A4",
+     "start_beat": 7,
+     "duration_beats": 1,
+     "velocity": 0.45,
+     "bar": 2
+    },
+    {
+     "pitch": "D3",
+     "start_beat": 8,
+     "duration_beats": 2,
+     "velocity": 0.72,
+     "bar": 3
+    },
+    {
+     "pitch": "D4",
+     "start_beat": 10,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 3,
+     "addons": {
+      "koto.sukui": 1
+     }
+    },
+    {
+     "pitch": "Bb4",
+     "start_beat": 11,
+     "duration_beats": 1,
+     "velocity": 0.45,
+     "bar": 3
+    },
+    {
+     "pitch": "Bb3",
+     "start_beat": 12,
+     "duration_beats": 2,
+     "velocity": 0.64,
+     "bar": 4
+    },
+    {
+     "pitch": "D4",
+     "start_beat": 14,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 4
+    },
+    {
+     "pitch": "A4",
+     "start_beat": 15,
+     "duration_beats": 1,
+     "velocity": 0.45,
+     "bar": 4
+    },
+    {
+     "pitch": "G3",
+     "start_beat": 16,
+     "duration_beats": 2,
+     "velocity": 0.64,
+     "bar": 5
+    },
+    {
+     "pitch": "D4",
+     "start_beat": 18,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 5,
+     "addons": {
+      "koto.sukui": 1
+     }
+    },
+    {
+     "pitch": "A4",
+     "start_beat": 19,
+     "duration_beats": 1,
+     "velocity": 0.45,
+     "bar": 5
+    },
+    {
+     "pitch": "G3",
+     "start_beat": 20,
+     "duration_beats": 2,
+     "velocity": 0.64,
+     "bar": 6
+    },
+    {
+     "pitch": "D4",
+     "start_beat": 22,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 6
+    },
+    {
+     "pitch": "Bb4",
+     "start_beat": 23,
+     "duration_beats": 1,
+     "velocity": 0.45,
+     "bar": 6
+    },
+    {
+     "pitch": "D3",
+     "start_beat": 24,
+     "duration_beats": 2,
+     "velocity": 0.72,
+     "bar": 7
+    },
+    {
+     "pitch": "D4",
+     "start_beat": 26,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 7,
+     "addons": {
+      "koto.sukui": 1
+     }
+    },
+    {
+     "pitch": "A4",
+     "start_beat": 27,
+     "duration_beats": 1,
+     "velocity": 0.45,
+     "bar": 7
+    },
+    {
+     "pitch": [
+      "G3",
+      "G4"
+     ],
+     "start_beat": 28,
+     "duration_beats": 4,
+     "velocity": 0.66,
+     "bar": 8
+    },
+    {
+     "pitch": "G3",
+     "start_beat": 32,
+     "duration_beats": 2,
+     "velocity": 0.64,
+     "bar": 9
+    },
+    {
+     "pitch": "D4",
+     "start_beat": 34,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 9,
+     "addons": {
+      "koto.sukui": 1
+     }
+    },
+    {
+     "pitch": "Bb4",
+     "start_beat": 35,
+     "duration_beats": 1,
+     "velocity": 0.45,
+     "bar": 9
+    },
+    {
+     "pitch": "G3",
+     "start_beat": 36,
+     "duration_beats": 2,
+     "velocity": 0.64,
+     "bar": 10
+    },
+    {
+     "pitch": "D4",
+     "start_beat": 38,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 10
+    },
+    {
+     "pitch": "A4",
+     "start_beat": 39,
+     "duration_beats": 1,
+     "velocity": 0.45,
+     "bar": 10
+    },
+    {
+     "pitch": "D3",
+     "start_beat": 40,
+     "duration_beats": 2,
+     "velocity": 0.72,
+     "bar": 11
+    },
+    {
+     "pitch": "D4",
+     "start_beat": 42,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 11,
+     "addons": {
+      "koto.sukui": 1
+     }
+    },
+    {
+     "pitch": "A4",
+     "start_beat": 43,
+     "duration_beats": 1,
+     "velocity": 0.45,
+     "bar": 11
+    },
+    {
+     "pitch": "Bb3",
+     "start_beat": 44,
+     "duration_beats": 2,
+     "velocity": 0.64,
+     "bar": 12
+    },
+    {
+     "pitch": "D4",
+     "start_beat": 46,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 12
+    },
+    {
+     "pitch": "Bb4",
+     "start_beat": 47,
+     "duration_beats": 1,
+     "velocity": 0.45,
+     "bar": 12
+    },
+    {
+     "pitch": "G3",
+     "start_beat": 48,
+     "duration_beats": 2,
+     "velocity": 0.64,
+     "bar": 13
+    },
+    {
+     "pitch": "D4",
+     "start_beat": 50,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 13,
+     "addons": {
+      "koto.sukui": 1
+     }
+    },
+    {
+     "pitch": "A4",
+     "start_beat": 51,
+     "duration_beats": 1,
+     "velocity": 0.45,
+     "bar": 13
+    },
+    {
+     "pitch": "G3",
+     "start_beat": 52,
+     "duration_beats": 2,
+     "velocity": 0.64,
+     "bar": 14
+    },
+    {
+     "pitch": "D4",
+     "start_beat": 54,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 14
+    },
+    {
+     "pitch": "A4",
+     "start_beat": 55,
+     "duration_beats": 1,
+     "velocity": 0.45,
+     "bar": 14
+    },
+    {
+     "pitch": "D3",
+     "start_beat": 56,
+     "duration_beats": 2,
+     "velocity": 0.72,
+     "bar": 15
+    },
+    {
+     "pitch": "D4",
+     "start_beat": 58,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 15,
+     "addons": {
+      "koto.sukui": 1
+     }
+    },
+    {
+     "pitch": "Bb4",
+     "start_beat": 59,
+     "duration_beats": 1,
+     "velocity": 0.45,
+     "bar": 15
+    },
+    {
+     "pitch": [
+      "G3",
+      "G4"
+     ],
+     "start_beat": 60,
+     "duration_beats": 4,
+     "velocity": 0.66,
+     "bar": 16
+    }
+   ]
+  },
+  {
+   "name": "shakuhachi",
+   "instrument": "shakuhachi",
+   "volume": 0.7,
+   "notes": [
+    {
+     "pitch": "D5",
+     "start_beat": 8,
+     "duration_beats": 3,
+     "velocity": 0.55,
+     "bar": 3,
+     "addons": {
+      "shaku.nayashi": 1
+     }
+    },
+    {
+     "pitch": "Eb5",
+     "start_beat": 11,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 3,
+     "articulation": "legato"
+    },
+    {
+     "pitch": "D5",
+     "start_beat": 12,
+     "duration_beats": 3,
+     "velocity": 0.5,
+     "bar": 4,
+     "articulation": "legato"
+    },
+    {
+     "pitch": "G4",
+     "start_beat": 20,
+     "duration_beats": 2,
+     "velocity": 0.55,
+     "bar": 6
+    },
+    {
+     "pitch": "A4",
+     "start_beat": 22,
+     "duration_beats": 2,
+     "velocity": 0.55,
+     "bar": 6,
+     "articulation": "legato"
+    },
+    {
+     "pitch": "Bb4",
+     "start_beat": 24,
+     "duration_beats": 1.5,
+     "velocity": 0.5,
+     "bar": 7,
+     "articulation": "legato",
+     "addons": {
+      "shaku.meri": 0.5
+     }
+    },
+    {
+     "pitch": "A4",
+     "start_beat": 25.5,
+     "duration_beats": 2,
+     "velocity": 0.5,
+     "bar": 7,
+     "articulation": "legato"
+    },
+    {
+     "pitch": "D5",
+     "start_beat": 36,
+     "duration_beats": 4,
+     "velocity": 0.6,
+     "bar": 10,
+     "addons": {
+      "shaku.yuri": 1
+     }
+    },
+    {
+     "pitch": "G5",
+     "start_beat": 40,
+     "duration_beats": 2,
+     "velocity": 0.65,
+     "bar": 11,
+     "articulation": "legato",
+     "addons": {
+      "shaku.kari": 1
+     }
+    },
+    {
+     "pitch": "Eb5",
+     "start_beat": 42,
+     "duration_beats": 1,
+     "velocity": 0.5,
+     "bar": 11,
+     "articulation": "legato"
+    },
+    {
+     "pitch": "D5",
+     "start_beat": 44,
+     "duration_beats": 3,
+     "velocity": 0.5,
+     "bar": 12,
+     "articulation": "legato",
+     "pitch_bend": [
+      {
+       "t": 0,
+       "cents": 0
+      },
+      {
+       "t": 0.7,
+       "cents": 0
+      },
+      {
+       "t": 1,
+       "cents": -150
+      }
+     ]
+    },
+    {
+     "pitch": "A4",
+     "start_beat": 52,
+     "duration_beats": 2,
+     "velocity": 0.5,
+     "bar": 14
+    },
+    {
+     "pitch": "G4",
+     "start_beat": 54,
+     "duration_beats": 4,
+     "velocity": 0.45,
+     "bar": 14,
+     "articulation": "legato"
+    }
+   ]
+  },
+  {
+   "name": "rin",
+   "instrument": "japanese_perc",
+   "volume": 0.45,
+   "notes": [
+    {
+     "pitch": "C3",
+     "start_beat": 0,
+     "duration_beats": 4,
+     "velocity": 0.5
+    },
+    {
+     "pitch": "C3",
+     "start_beat": 60,
+     "duration_beats": 4,
+     "velocity": 0.45
+    }
+   ]
+  }
+ ]
+}

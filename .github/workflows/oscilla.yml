@@ -1,0 +1,86 @@
+# Oscilla: muzică și efecte sintetizate, gratuite (Apache-2.0), pentru Shorts.
+# Partiturile sunt în muzica/oscilla/*.json (se editează fără cod). Robotul instalează oscilla-mcp
+# la o versiune fixă, fără scripturile de instalare (--ignore-scripts), le randează în WAV, le face MP3
+# și taie efectele de tranziție în bucăți separate. Rezultatul: Release-ul „oscilla-mostre”.
+# Paznicul a verificat oscilla-mcp 0.1.7 (27 dec 2026): ✅ SIGUR, dependențe doar @modelcontextprotocol/sdk și zod.
+# Pornești: Actions → Oscilla → Run workflow, sau un PR care schimbă partiturile.
+name: Oscilla
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'muzica/oscilla/**'
+      - '.github/workflows/oscilla.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: oscilla
+  cancel-in-progress: false
+
+jobs:
+  randeaza:
+    # PR-urile din fork-uri n-au voie să publice
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      OSCILLA_VERSIUNE: '0.1.7'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalează ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Instalează Oscilla (versiune fixă, fără scripturi de instalare)
+        run: |
+          mkdir -p "$RUNNER_TEMP/osc" && cd "$RUNNER_TEMP/osc"
+          npm init -y >/dev/null
+          npm install --ignore-scripts --no-audit --no-fund --save-exact "oscilla-mcp@${OSCILLA_VERSIUNE}"
+          npm ls --all | head -20
+      - name: Randează partiturile
+        run: |
+          CLI="$RUNNER_TEMP/osc/node_modules/oscilla-mcp/dist/cli.js"
+          mkdir -p iesire
+          for f in muzica/oscilla/*.json; do
+            nume=$(basename "$f" .json)
+            echo "::group::$nume"
+            node "$CLI" render "$f" -o "iesire/$nume.wav" --check --section-bars 4 | tee "iesire/$nume.txt"
+            echo "::endgroup::"
+          done
+      - name: MP3 și tranziții tăiate
+        run: |
+          cd iesire
+          for w in *.wav; do ffmpeg -nostdin -loglevel error -y -i "$w" -codec:a libmp3lame -q:a 2 "${w%.wav}.mp3"; done
+          if [ -f tranzitii.wav ]; then
+            # tăieturile urmează momentele din tranzitii.json (120 bpm: o bătaie = 0,5 s)
+            ffmpeg -nostdin -loglevel error -y -i tranzitii.wav -ss 0  -t 7.5 -af "afade=t=out:st=6.5:d=1" tranzitie-urcare-impact.mp3
+            ffmpeg -nostdin -loglevel error -y -i tranzitii.wav -ss 8  -t 6   -af "afade=t=out:st=5:d=1"   tranzitie-cimbal-invers-cadere.mp3
+            ffmpeg -nostdin -loglevel error -y -i tranzitii.wav -ss 14 -t 10  -af "afade=t=out:st=9:d=1"   tranzitie-sintetizator-impact.mp3
+          fi
+          for m in *.mp3; do
+            printf '%s  ' "$m"; ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$m" | xargs printf '%.1f s  '
+            ffmpeg -nostdin -hide_banner -i "$m" -af volumedetect -f null - 2>&1 | grep -E 'mean_volume|max_volume' | tr '\n' ' '; echo
+          done | tee statistici.txt
+          { echo "## 🎵 Oscilla: mostre"; echo; echo '```'; cat statistici.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Publică în Release-ul „oscilla-mostre”
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=oscilla-mostre
+          {
+            echo "Mostre sintetizate cu Oscilla ${OSCILLA_VERSIUNE} (Apache-2.0, gratuit, fără drepturi de autor de plătit)."
+            echo "Partiturile: muzica/oscilla/. Ultima randare: $(date -u '+%Y-%m-%d %H:%M') UTC, commit ${GITHUB_SHA::7}."
+            echo
+            echo '```'; cat iesire/statistici.txt; echo '```'
+          } > note.md
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "🎵 Oscilla: mostre zen și tranziții" --notes-file note.md --prerelease
+          else
+            gh release edit "$TAG" --notes-file note.md
+          fi
+          gh release upload "$TAG" --clobber iesire/*.mp3 iesire/*.txt
+          echo "Release: https://github.com/${{ github.repository }}/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
