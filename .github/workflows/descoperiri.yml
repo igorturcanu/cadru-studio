@@ -20,6 +20,7 @@ on:
     paths:
       - "tools/descoperiri.py"
       - "tools/test_descoperiri.py"
+      - "tools/paznic.py"
       - "descoperiri.json"
       - ".github/workflows/descoperiri.yml"
 
@@ -45,7 +46,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Teste (fără internet)
-        run: python3 tools/test_descoperiri.py
+        run: python3 tools/test_descoperiri.py && python3 tools/test_paznic.py
       - name: Unelte
         run: python -m pip install -q google-genai
       - name: Caută și scrie raportul
@@ -54,7 +55,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ZILE: ${{ github.event.inputs.zile || '7' }}
         run: |
-          python3 tools/descoperiri.py --zile "$ZILE" --raport raport-descoperiri.md --date date-descoperiri.json
+          python3 tools/descoperiri.py --zile "$ZILE" --paznic 10 --raport raport-descoperiri.md --date date-descoperiri.json
           cat raport-descoperiri.md >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ github.event_name }}" = "pull_request" ]; then cat raport-descoperiri.md; fi
       - name: Păstrează raportul și datele (14 zile)

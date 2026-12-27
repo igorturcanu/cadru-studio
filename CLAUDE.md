@@ -32,6 +32,8 @@ Repo-ul are două aplicații web statice, publicate pe GitHub Pages:
 - `optimizator-viteza`: măsoară și face mai rapide Planora 3D și Cadru, mai ales pe tabletă (înainte/după, cu cifre).
 - `curatator-documentatie`: scoate codul nefolosit și ține la zi README-ul și ghidurile.
 
+Skill nou pentru orice schimbare vizuală: `.claude/skills/design-fara-sablon` (pagini care nu arată „generate de AI”, bune pe tabletă și telefon). Depozitele străine se verifică întâi cu Paznicul (`tools/paznic.py`, issue „Verifică: autor/depozit”).
+
 ## Unde e codul Planora
 - `js/editor.js`: planul 2D, scena 3D, panourile, salvarea proiectului (`P.levels[i]` = walls, openings, rooms, items…).
 - `js/catalog.js` + `js/furniture*.js`: obiectele și modelele lor. `js/openings.js`: uși și ferestre. `js/layouts.js`: bucătării, băi, dormitoare.
