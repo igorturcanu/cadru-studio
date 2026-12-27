@@ -91,6 +91,14 @@ jobs:
         if: steps.p.outputs.plan == 'da' && contains(steps.p.outputs.unelte, 'separa')
         continue-on-error: true            # dacă nu se instalează, separatorul cade singur în raport, restul merge
         run: python -m pip install -q "demucs==4.0.1" "torchaudio<2.9"
+      - uses: actions/setup-node@v4
+        if: steps.p.outputs.plan == 'da' && contains(steps.p.outputs.unelte, 'animatie')
+        with:
+          node-version: '22'
+      - name: Animatorul are nevoie de HyperFrames (gratuit, versiune fixată, fără scripturi la instalare)
+        if: steps.p.outputs.plan == 'da' && contains(steps.p.outputs.unelte, 'animatie')
+        continue-on-error: true            # dacă nu se instalează, animația cade singură în raport, restul merge
+        run: npm i --no-save --no-audit --no-fund --ignore-scripts hyperframes@0.10.79
       - name: Agenții lucrează
         if: steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica != 'da'
         env:
@@ -106,7 +114,9 @@ jobs:
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         # execută exact planul de mai sus (nu se mai face altul); 100 de minute pentru tot lanțul, raport după fiecare pas
-        run: python tools/dispecer.py --plan iesire/plan.json --buget 100 --out iesire -- "$CERERE" || echo "Unii pași nu au mers; vezi raportul."
+        run: |
+          export HYPERFRAMES_BROWSER_PATH="$(command -v google-chrome || command -v chromium || true)"
+          python tools/dispecer.py --plan iesire/plan.json --buget 100 --out iesire -- "$CERERE" || echo "Unii pași nu au mers; vezi raportul."
       - name: Trimite rezultatul (Release)
         id: r
         if: always() && steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica != 'da'
@@ -135,6 +145,8 @@ jobs:
           if [ -n "${{ steps.r.outputs.url }}" ]; then python tools/dispecer.py --livreaza "${{ steps.c.outputs.tag }}" --out iesire || true; fi
           git add fabrica/dispecer-istoric.json 2>/dev/null || true
           git add videos.json 2>/dev/null || true
+          git add fabrica/reteta-stil.json 2>/dev/null || true     # rețeta de stil învățată (Analistul de stil)
+          git add fabrica/reteta-stil.md 2>/dev/null || true
           git commit -m "Dispecer: cererea ${{ github.event.issue.number || github.run_id }}" || exit 0
           for i in 1 2 3 4 5; do
             if git pull --rebase -q; then git push -q && break; else git rebase --abort || true; fi

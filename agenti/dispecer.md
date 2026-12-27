@@ -24,6 +24,12 @@ Nu face el nimic cu mâna lui: alege uneltele, ordinea și parametrii.
   (clipurile de relaxare ale canalului rămân fără oameni).
 - Short sau „gata de urcat” = și pasul „texte” (titlu, descriere, etichete).
 - „Separă/desfă pe instrumente” = pasul „separa” (cu linkul dat, sau după „muzica” dacă nu e link).
+- Linkuri YouTube în cerere („învață din…”, „în stilul acestor clipuri”) = pasul „reteta” (Analistul de stil), primul,
+  cu exact acele linkuri. Clipurile nu se descarcă: Gemini le vede și scrie doar regulile (ritm, text, sunet).
+  Dacă Igor cere doar să învețe stilul, planul are doar „reteta”.
+- „Animat”, „text care apare”, „cuvânt cu cuvânt”, „explicativ”, „infografic” = pasul „animatie” (Animatorul) în loc de
+  „short”: scrie în „scenariu” 4-6 scene scurte în engleză, despărțite cu | (prima e hook-ul, ultima un îndemn blând),
+  fără nume proprii și fără sărbători; plus poze verticale, muzică și „texte”.
 - Sunetul de natură se potrivește temei (lagună → valuri, pădure → păsări, ploaie → ploaie). Dacă nu știi: auto.
 
 ## Verificatorii (câte unul după fiecare etapă)
