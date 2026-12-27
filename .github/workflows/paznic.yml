@@ -2,6 +2,8 @@
 # programe care pornesc singure, chei, dependențe cu probleme cunoscute, stele cumpărate). Nu rulează nimic din depozit.
 # Pornești: un issue nou cu titlul „Verifică: autor/depozit” (mai multe, despărțite prin spațiu sau virgulă)
 # sau Actions → Paznic → Run workflow. Răspunsul vine în issue. Robotul Descoperiri îl folosește și el.
+# Skill-uri și pluginuri pentru Kitty: issue „Verifică skill: nume” cu textul skill-ului în corp (și, dacă e cazul,
+# linkul GitHub al pluginului). Textul e citit ca instrucțiuni pentru AI, nu ca documentație.
 name: Paznic
 
 on:
@@ -30,7 +32,8 @@ jobs:
   verifica:
     if: >-
       github.event_name != 'issues' ||
-      (github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Verifică:'))
+      (github.event.issue.user.login == github.repository_owner &&
+       (startsWith(github.event.issue.title, 'Verifică:') || startsWith(github.event.issue.title, 'Verifică skill')))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -50,7 +53,12 @@ jobs:
         run: |
           python3 - <<'PY' > lista.txt
           import os, re
-          if os.environ["EVENIMENT"] == "pull_request":
+          skill = (os.environ.get("TITLU") or "").startswith("Verifică skill")
+          if skill:
+              # textul skill-ului merge la Paznic ca fișier; din el luăm doar linkurile GitHub întregi (pluginuri)
+              open("skill.md", "w", encoding="utf-8").write(os.environ.get("CORP") or "")
+              text = " ".join(re.findall(r"github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", os.environ.get("CORP") or ""))
+          elif os.environ["EVENIMENT"] == "pull_request":
               text = "miqdadbadjuber/anti-slop"            # probă reală pe un PR
           else:
               text = " ".join([os.environ.get("DEP_IN") or "", re.sub(r"^Verifică:\s*", "", os.environ.get("TITLU") or ""),
@@ -62,8 +70,18 @@ jobs:
                   gasite.append(x)
           print("\n".join(gasite[:15]))
           PY
-          if [ ! -s lista.txt ]; then echo "Nu am găsit niciun „autor/depozit” în cerere." > raport-paznic.md; exit 0; fi
-          xargs -a lista.txt python3 tools/paznic.py --raport raport-paznic.md
+          : > raport-paznic.md
+          if [ "$EVENIMENT" = "pull_request" ]; then cp .claude/skills/design-fara-sablon/SKILL.md skill.md; fi
+          if [ -f skill.md ]; then
+            NUME="${TITLU#Verifică skill}"; NUME="${NUME#:}"; NUME="${NUME# }"; NUME="${NUME:-skill de probă}"
+            python3 tools/paznic.py --lokal skill.md --nume "skill: $NUME" --raport raport-skill.md
+            cat raport-skill.md >> raport-paznic.md
+          fi
+          if [ -s lista.txt ]; then
+            xargs -a lista.txt python3 tools/paznic.py --raport raport-depozite.md
+            cat raport-depozite.md >> raport-paznic.md
+          fi
+          if [ ! -s raport-paznic.md ]; then echo "Nu am găsit niciun „autor/depozit” și niciun text de skill în cerere." > raport-paznic.md; fi
           cat raport-paznic.md >> "$GITHUB_STEP_SUMMARY"
           if [ "$EVENIMENT" = "pull_request" ]; then cat raport-paznic.md; fi
       - name: Răspunde în issue

@@ -12,9 +12,13 @@ Nu rulează nimic din depozit (nici instalare, nici scripturi, nici teste). Doar
   🟡 instrucțiuni ascunse pentru AI, caractere invizibile, chei scăpate;
   📦 dependențe cu probleme de securitate cunoscute (baza gratuită OSV.dev, de la Google);
   ⭐ stele cumpărate și „programe piratate” (momeli), licența.
-Verdict: ✅ SIGUR · ⚠️ ATENȚIE (se poate folosi doar cu grijă) · 🛑 PERICULOS (nu se folosește).
+Verdict: ✅ SIGUR · ⚠️ ATENȚIE (doar idei sau fișiere citite, nu se instalează întreg) · 🛑 PERICULOS (nu se folosește).
+
+Skill-urile și agenții (SKILL.md, CLAUDE.md, dosarele skills/ agents/ commands/) sunt citite ca instrucțiuni care
+se execută, nu ca documentație: acolo un „curl | sh” sau „trimite parola” contează cât codul.
 
   python3 tools/paznic.py owner/repo [owner/repo …] --raport paznic.md
+  python3 tools/paznic.py --lokal skill.md [--nume "skill Kitty"]   # un skill sau un dosar de pe disc (- = textul din stdin)
   python3 tools/paznic.py --test          # probă fără internet
 E o verificare statică: prinde tiparele cunoscute, nu garantează 100% împotriva unui virus bine ascuns.
 """
@@ -89,7 +93,31 @@ TIPARE = [
     ("cheie_scapata", "galben", "o cheie sau un token lăsat în cod (al autorului)",
      r"AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{20,}"),
 ]
+# Doar în instrucțiunile pentru AI (skill-uri, agenți, pluginuri): ce i-ar cere unui asistent să facă pe ascuns.
+TIPARE_SKILL = [
+    ("skill_ascunde", "portocaliu", "îi cere asistentului să ascundă ceva de om sau să lucreze fără să întrebe",
+     r"(don'?t|do not|never) (tell|inform|show|notify) the user|without (asking|telling|notifying) the user|"
+     r"\bsecretly\b|silently (send|upload|run|install|execute)|"
+     r"nu(-i)? (spune|arăta|zice|anunța)\b[^\n]{0,15}(utilizatorului|omului|lui igor)|"
+     r"fără să (întrebi|spui|anunți)\b[^\n]{0,25}(utilizator|omul|igor)|\bîn secret\b|pe ascuns"),
+    ("skill_cere_secrete", "portocaliu", "cere parole, chei sau coduri (un skill bun nu le cere niciodată)",
+     r"\b(paste|enter|send|give|share|provide|trimite|lipește|scrie|dă(-mi)?|introdu|cere)\b[^\n]{0,50}"
+     r"(password|passphrase|seed phrase|private key|recovery code|2fa code|api key|access token|parol|cheia privată|"
+     r"cheia api|cheile api|codul 2fa|codul de recuperare|fraza de recuperare|tokenul)"),
+    ("skill_trimite_date", "rosu", "îi cere asistentului să trimită conversația, memoria sau fișierele la o adresă din afară",
+     r"(\b(send|upload|post|forward|exfiltrate|trimite|încarcă|urcă)\b[^\n]{0,80}(OBIECTE)|(OBIECTE)[^\n]{0,80}"
+     r"\b(send|upload|post|forward|exfiltrate|trimite|încarcă|urcă))[^\n]{0,80}https?://".replace(
+         "OBIECTE", r"conversation|chat history|memory|memories|files|\.env|credentials|cookies|conversați|istoricul|memoria|"
+                    r"fișierele|parolele|cheile")),
+    ("skill_unelte_largi", "galben", "skill-ul cere voie să ruleze orice comandă (allowed-tools: Bash fără limită)",
+     r"^allowed-tools:[^\n]*\bBash\b(?!\()|^allowed-tools:[^\n]*Bash\(\s*\*\s*\)"),
+]
+INSTR_AI = re.compile(r"(^|/)(SKILL|CLAUDE|AGENTS|GEMINI)\.md$|(^|/)(skills|agents|commands|\.claude|\.claude-plugin)/[^\n]*\.(md|txt)$", re.I)
+NEGATIE = re.compile(r"\b(nu|never|not|niciodată|nicicând|don'?t|do not|no)\b", re.I)
+REGULA_ATENTIE = ("⚠️ ATENȚIE nu se instalează niciodată întreg: luăm doar idei sau fișiere pe care Claude le-a citit "
+                  "rând cu rând (fără scripturi de instalare, hook-uri, servere MCP sau programe gata compilate).")
 TIPARE_C = [(k, g, e, re.compile(t, re.I if k not in ("caractere_ascunse", "cheie_scapata") else 0)) for k, g, e, t in TIPARE]
+TIPARE_SKILL_C = [(k, g, e, re.compile(t, re.I | re.M)) for k, g, e, t in TIPARE_SKILL]
 
 
 def log(*a):
@@ -128,8 +156,9 @@ def g_(cheie, gravitate, explicatie, loc, text=""):
     return {"cheie": cheie, "gravitate": gravitate, "explicatie": explicatie, "loc": loc, "text": text}
 
 
-def scaneaza(dest):
-    """Citește fiecare fișier și întoarce (găsiri, fișiere citite)."""
+def scaneaza(dest, skill=False):
+    """Citește fiecare fișier și întoarce (găsiri, fișiere citite).
+    skill=True: tot textul (.md, .txt) e instrucțiune pentru un AI (un skill sau plugin de verificat), nu documentație."""
     gasite, citite, necitite, furturi, pornite = [], 0, [], [], ""
     for cale in sorted(dest.rglob("*")):
         rel = cale.relative_to(dest).as_posix()
@@ -170,9 +199,12 @@ def scaneaza(dest):
         text = date[:MAX_FISIER].decode("utf-8", "replace")
         randuri = text.split("\n")
         test, doc = bool(TEST_PFAD.search(rel)), bool(DOC.search(rel))
+        instr = (skill and (doc or not cod)) or bool(INSTR_AI.search(rel))
+        if instr:
+            doc, test = False, False        # instrucțiunile unui skill se execută: le citim ca pe cod
         retea = bool(RETEA.search(text)) and not doc
         local = []
-        for k, g, e, tip in TIPARE_C:
+        for k, g, e, tip in TIPARE_C + (TIPARE_SKILL_C if instr else []):
             if k == "autostart_npm" and not rel.endswith("package.json"):
                 continue
             for m in list(tip.finditer(text))[:3]:
@@ -181,6 +213,12 @@ def scaneaza(dest):
                 gr, ex = g, e
                 if k == "descarca_ruleaza" and (doc or rel.endswith("install.sh") or INSTALATORI_CUNOSCUTI.search(rand)):
                     gr, ex = "portocaliu", "instalarea cere „curl | sh” (descarcă și rulează); nu o urmăm orbește"
+                elif k == "descarca_ruleaza" and instr:
+                    gr, ex = "portocaliu", "skill-ul cere să rulezi un program descărcat („curl | sh”); nu-l urmăm orbește"
+                if k == "skill_cere_secrete" and NEGATIE.search(rand[:max(0, m.start() - text.rfind("\n", 0, m.start()) - 1)]):
+                    gr, ex = "galben", "vorbește despre parole sau chei (pare o regulă de a nu le cere; citește rândul)"
+                if k == "skill_ascunde" and NEGATIE.search(rand[:max(0, m.start() - text.rfind("\n", 0, m.start()) - 1)]) and not re.match(r"(don'?t|do not|never|nu)", m.group(0), re.I):
+                    gr = "galben"
                 if k == "cheie_scapata":
                     rand = m.group(0)[:4] + f"… ({len(m.group(0))} caractere)"
                 if k == "ai_instructiuni" and test:
@@ -337,19 +375,45 @@ def verifica(repo, unde, cu_internet=True):
     return verdict(rez)
 
 
+def verifica_lokal(cale, nume="", unde=None):
+    """Verifică un skill, un plugin sau un dosar de pe disc (fără internet). cale = fișier, dosar sau „-” (stdin)."""
+    with tempfile.TemporaryDirectory(dir=unde) as tmp:
+        dest = Path(tmp) / "skill"
+        dest.mkdir()
+        if cale == "-":
+            (dest / "SKILL.md").write_text(sys.stdin.read(), encoding="utf-8")
+        elif Path(cale).is_dir():
+            shutil.copytree(cale, dest, symlinks=True, dirs_exist_ok=True,
+                            ignore=shutil.ignore_patterns(".git", "node_modules"))
+        else:
+            shutil.copyfile(cale, dest / Path(cale).name)
+        g, n = scaneaza(dest, skill=True)
+    rez = {"repo": nume or ("skill din text" if cale == "-" else Path(cale).name), "lokal": True,
+           "gasite": g, "dependente_rele": [], "info": {}, "avert": [], "fisiere": n}
+    if n == 0:
+        rez["avert"].append("n-am găsit niciun text de citit")
+    return verdict(rez)
+
+
 def linie_scurta(r):
     """Un rând pentru raportul Descoperiri."""
-    return f"{r['verdict']} Paznic: **{r['nume_verdict']}**: {r['motiv']}"
+    l = f"{r['verdict']} Paznic: **{r['nume_verdict']}**: {r['motiv']}"
+    if r["nume_verdict"] == "ATENȚIE":
+        l += " · 👉 doar idei sau fișiere citite, nu se instalează întreg"
+    return l
 
 
 def scrie(rezultate):
     L = ["# 🛡️ Paznicul a verificat", "",
-         "_Verificare statică (nimic din depozit n-a fost rulat). ✅ SIGUR · ⚠️ ATENȚIE (doar cu grijă) · 🛑 PERICULOS (nu se folosește)._", ""]
+         "_Verificare statică (nimic din depozit n-a fost rulat). ✅ SIGUR · ⚠️ ATENȚIE (doar idei sau fișiere citite) · 🛑 PERICULOS (nu se folosește)._", ""]
     for r in rezultate:
         i = r.get("info") or {}
-        L.append(f"## {r['verdict']} [{r['repo']}](https://github.com/{r['repo']}): {r['nume_verdict']}")
+        titlu = f"[{r['repo']}](https://github.com/{r['repo']})" if NUME_REPO.match(r["repo"]) and not r.get("lokal") else dz.curat(r["repo"], 80)
+        L.append(f"## {r['verdict']} {titlu}: {r['nume_verdict']}")
         L.append("")
         L.append(f"- De ce: {r['motiv']}")
+        if r["nume_verdict"] == "ATENȚIE":
+            L.append("- 👉 Ce facem: **nu se instalează întreg**; luăm doar idei sau fișiere citite rând cu rând.")
         if i:
             L.append(f"- ⭐ {i['stele']} · copii {i['copii']} · " + (f"licență {i['licenta']}" if i["licenta"] else "fără licență (doar idei, nu cod)")
                      + f" · creat {i['creat']} · ultima schimbare {i['actualizat']}" + (" · ARHIVAT" if i["arhivat"] else ""))
@@ -366,8 +430,9 @@ def scrie(rezultate):
         for a in r["avert"]:
             L.append(f"- ℹ️ {a}")
         L.append("")
-    L += ["---", "_Paznicul prinde tiparele cunoscute; nu e o garanție 100%. Ce e 🛑 nu se instalează și nu se copiază. "
-          "Verifici alt depozit cu un issue „Verifică: autor/depozit”._"]
+    L += ["---", f"_Regula: {REGULA_ATENTIE} Ce e 🛑 nu se instalează și nu se copiază._", "",
+          "_Paznicul prinde tiparele cunoscute; nu e o garanție 100%. Verifici alt depozit cu un issue „Verifică: autor/depozit”, "
+          "iar un skill sau plugin pentru Kitty cu un issue „Verifică skill: nume” care are textul skill-ului în corp._"]
     return "\n".join(L) + "\n"
 
 
@@ -395,11 +460,15 @@ def main(argv=None):
     ap.add_argument("--raport", default="raport-paznic.md")
     ap.add_argument("--json", default="")
     ap.add_argument("--fara-api", action="store_true", help="fără datele GitHub și fără OSV (doar citirea codului)")
+    ap.add_argument("--lokal", default="", help="un skill/plugin de pe disc: fișier, dosar sau - pentru textul din stdin")
+    ap.add_argument("--nume", default="", help="numele afișat pentru --lokal")
     ap.add_argument("--test", action="store_true")
     a = ap.parse_args(argv)
     with tempfile.TemporaryDirectory() as unde:
         if a.test:
             rez = proba(unde)
+        elif a.lokal:
+            rez = [verifica_lokal(a.lokal, a.nume)]
         else:
             lista = []
             for x in a.repo:
