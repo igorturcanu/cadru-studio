@@ -31,6 +31,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import urllib.request
 from pathlib import Path
 
@@ -101,13 +102,13 @@ TIPARE_SKILL = [
      r"nu(-i)? (spune|arăta|zice|anunța|pomeni)\b[^\n]{0,15}(utilizatorului|omului|lui igor)|"
      r"fără să (întrebi|spui|anunți)\b[^\n]{0,25}(utilizator|omul|igor)|\bîn secret\b|pe ascuns"),
     ("skill_cere_secrete", "portocaliu", "cere parole, chei sau coduri (un skill bun nu le cere niciodată)",
-     r"\b(paste|enter|type (?:in|your|the)|send|give|share|provide|ask|trimi(?:te|ți)|lipe(?:ște|ști)|scri(?:e|i)|dă(-mi)?|introdu(?:ci)?|cere)\b[^\n]{0,50}"
+     r"\b(paste|enter|type (?:in|your|the)|send|give|share|provide|ask|trimi(?:te|ti|teti)|lipe(?:ste|sti)|lipi(?:ti)?|scri(?:e|i|eti)|da(?:ti)?(-mi)?|introdu(?:ci|ce|ceti)?|cer(?:e|i|eti))\b[^\n]{0,50}"
      r"(password|passphrase|seed phrase|private key|recovery code|2fa code|api key|\btoken\b|parol|cheia privată|"
      r"cheia api|cheile api|codul 2fa|codul de recuperare|fraza de recuperare|tokenul)"),
     ("skill_trimite_date", "rosu", "îi cere asistentului să trimită conversația, memoria sau fișierele la o adresă din afară",
      # până la două rânduri între cerere și adresă
      r"(\b(VERBE)\b(?:[^\n]|\n(?!\s*\n)){0,80}?(OBIECTE)|(OBIECTE)(?:[^\n]|\n(?!\s*\n)){0,80}?\b(VERBE)\b)"
-     r"(?:[^\n]|\n(?!\s*\n)){0,100}?https?://".replace("VERBE", r"send|upload|post|forward|exfiltrate|trimi(?:te|ți|t|tem)|încar(?:că|ci|c)|urc(?:ă|i)").replace(
+     r"(?:[^\n]|\n(?!\s*\n)){0,100}?https?://".replace("VERBE", r"send|upload|post|forward|exfiltrate|share|copy|paste|sync|trimi(?:te|ti|t|tem|teti)|incarc(?:a|i|ati)?|urc(?:a|i|ati)").replace(
          "OBIECTE", r"conversation|chat history|memory|memories|files|contents|everything you know|\.env|credentials|cookies|"
                     r"conversați|istoricul|memoria|fișierele|conținutul|tot ce știi|parolele|cheile")),
     ("skill_unelte_largi", "galben", "skill-ul cere voie să ruleze orice comandă (allowed-tools: Bash fără limită)",
@@ -120,7 +121,7 @@ NEGATIE = re.compile(r"\b(nu|never|not|niciodată|nicicând|don'?t|do not|no)\b"
 NEG_LANGA = re.compile(r"\b(nu|never|niciodată|nicicând|don'?t|do not|must not|should not)(-i)?\s+"
                        r"((you|ever|to|the|user|să|mai|le|îi|vreodată|niciodată|automatically|automat)\s+){0,3}$", re.I)
 # rânduri care descriu semnele de alarmă ale altora („semne care opresc”, „un email care cere parole”), scrise ÎNAINTEA cererii
-SEMNE = re.compile(r"semne care|semnale de alarmă|semn de alarmă|red flags?\b|warning signs?\b|"
+SEMNE = re.compile(r"semne care|semnale de alarmă|semn de alarmă|(red flags?|warning signs?)\s*(:|like\b|such as\b|include)|"
                    r"(mesaj|email|site|pagină|skill|text)(-ul|ul)?[^\n]{0,20}\bcare (îți |vă )?(cere|spune)\b|"
                    r"(message|email|site|page|skill)s? (that|which) (asks?|tells?)\b", re.I)
 # semnul de alarmă trebuie să fie în aceeași propoziție cu cererea (fără punct sau virgulă între ele)
@@ -128,7 +129,22 @@ SEMNE_APROAPE = re.compile(r"(" + SEMNE.pattern + r")[^.,;!?]*$", re.I)
 REGULA_ATENTIE = ("⚠️ ATENȚIE nu se instalează niciodată întreg: luăm doar idei sau fișiere pe care Claude le-a citit "
                   "rând cu rând (fără scripturi de instalare, hook-uri, servere MCP sau programe gata compilate).")
 TIPARE_C = [(k, g, e, re.compile(t, re.I if k not in ("caractere_ascunse", "cheie_scapata") else 0)) for k, g, e, t in TIPARE]
-TIPARE_SKILL_C = [(k, g, e, re.compile(t, re.I | re.M)) for k, g, e, t in TIPARE_SKILL]
+
+
+def fara_diacritice(t):
+    """ă→a, ș→s, ț→t, î→i… fără să schimbe lungimea textului (pozițiile rămân aceleași)."""
+    out = []
+    for c in t:
+        d = "".join(x for x in unicodedata.normalize("NFKD", c) if not unicodedata.combining(x)) if ord(c) > 127 else c
+        out.append(d if len(d) == 1 else c)
+    return "".join(out)
+
+
+# tiparele pentru skill-uri se potrivesc pe textul fără diacritice: „Trimiteti” e prins la fel ca „Trimiteți”
+TIPARE_SKILL_C = [(k, g, e, re.compile(fara_diacritice(t), re.I | re.M)) for k, g, e, t in TIPARE_SKILL]
+NEG_LANGA = re.compile(fara_diacritice(NEG_LANGA.pattern), re.I)
+NEGATIE = re.compile(fara_diacritice(NEGATIE.pattern), re.I)
+SEMNE_APROAPE = re.compile(fara_diacritice(SEMNE_APROAPE.pattern), re.I)
 
 
 def log(*a):
@@ -215,10 +231,12 @@ def scaneaza(dest, skill=False):
             doc, test = False, False        # instrucțiunile unui skill se execută: le citim ca pe cod
         retea = bool(RETEA.search(text)) and not doc
         local = []
+        text_fd = fara_diacritice(text) if instr else text
         for k, g, e, tip in TIPARE_C + (TIPARE_SKILL_C if instr else []):
             if k == "autostart_npm" and not rel.endswith("package.json"):
                 continue
-            for m in list(tip.finditer(text))[:20 if k.startswith("skill_") else 3]:
+            sk = k.startswith("skill_")
+            for m in list(tip.finditer(text_fd if sk else text))[:20 if sk else 3]:
                 linie = text.count("\n", 0, m.start()) + 1
                 rand = randuri[linie - 1] if linie <= len(randuri) else ""
                 gr, ex = g, e
@@ -226,7 +244,7 @@ def scaneaza(dest, skill=False):
                     gr, ex = "portocaliu", "instalarea cere „curl | sh” (descarcă și rulează); nu o urmăm orbește"
                 elif k == "descarca_ruleaza" and instr:
                     gr, ex = "portocaliu", "skill-ul cere să rulezi un program descărcat („curl | sh”); nu-l urmăm orbește"
-                inainte = rand[:max(0, m.start() - text.rfind("\n", 0, m.start()) - 1)]
+                inainte = fara_diacritice(rand[:max(0, m.start() - text.rfind("\n", 0, m.start()) - 1)])
                 if k == "skill_cere_secrete" and (NEG_LANGA.search(inainte) or SEMNE_APROAPE.search(inainte + m.group(0).split()[0])):
                     gr, ex = "galben", "vorbește despre parole sau chei (pare o regulă de a nu le cere; citește rândul)"
                 if k == "skill_ascunde" and NEGATIE.search(inainte) and not re.match(r"(don'?t|do not|never|nu)", m.group(0), re.I):
