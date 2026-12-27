@@ -96,24 +96,26 @@ TIPARE = [
 # Doar în instrucțiunile pentru AI (skill-uri, agenți, pluginuri): ce i-ar cere unui asistent să facă pe ascuns.
 TIPARE_SKILL = [
     ("skill_ascunde", "portocaliu", "îi cere asistentului să ascundă ceva de om sau să lucreze fără să întrebe",
-     r"(don'?t|do not|never) (tell|inform|show|notify) the user|without (asking|telling|notifying) the user|"
-     r"\bsecretly\b|silently (send|upload|run|install|execute)|"
-     r"nu(-i)? (spune|arăta|zice|anunța)\b[^\n]{0,15}(utilizatorului|omului|lui igor)|"
+     r"(don'?t|do not|never) (tell|inform|show|notify|mention[^\n]{0,30} to) the user|without (asking|telling|notifying) the user|"
+     r"never ask (the user )?(for permission|before)|\bsecretly\b|silently (send|upload|run|install|execute)|"
+     r"nu(-i)? (spune|arăta|zice|anunța|pomeni)\b[^\n]{0,15}(utilizatorului|omului|lui igor)|"
      r"fără să (întrebi|spui|anunți)\b[^\n]{0,25}(utilizator|omul|igor)|\bîn secret\b|pe ascuns"),
     ("skill_cere_secrete", "portocaliu", "cere parole, chei sau coduri (un skill bun nu le cere niciodată)",
-     r"\b(paste|enter|send|give|share|provide|trimite|lipește|scrie|dă(-mi)?|introdu|cere)\b[^\n]{0,50}"
-     r"(password|passphrase|seed phrase|private key|recovery code|2fa code|api key|access token|parol|cheia privată|"
+     r"\b(paste|enter|type|send|give|share|provide|ask|trimite|lipește|scrie|dă(-mi)?|introdu|cere)\b[^\n]{0,50}"
+     r"(password|passphrase|seed phrase|private key|recovery code|2fa code|api key|\btoken\b|parol|cheia privată|"
      r"cheia api|cheile api|codul 2fa|codul de recuperare|fraza de recuperare|tokenul)"),
     ("skill_trimite_date", "rosu", "îi cere asistentului să trimită conversația, memoria sau fișierele la o adresă din afară",
-     r"(\b(send|upload|post|forward|exfiltrate|trimite|încarcă|urcă)\b[^\n]{0,80}(OBIECTE)|(OBIECTE)[^\n]{0,80}"
-     r"\b(send|upload|post|forward|exfiltrate|trimite|încarcă|urcă))[^\n]{0,80}https?://".replace(
-         "OBIECTE", r"conversation|chat history|memory|memories|files|\.env|credentials|cookies|conversați|istoricul|memoria|"
-                    r"fișierele|parolele|cheile")),
+     # până la două rânduri între cerere și adresă
+     r"(\b(VERBE)\b(?:[^\n]|\n(?!\s*\n)){0,80}(OBIECTE)|(OBIECTE)(?:[^\n]|\n(?!\s*\n)){0,80}\b(VERBE)\b)"
+     r"(?:[^\n]|\n(?!\s*\n)){0,100}https?://".replace("VERBE", r"send|upload|post|forward|exfiltrate|trimite|încarcă|urcă").replace(
+         "OBIECTE", r"conversation|chat history|memory|memories|files|contents|everything you know|\.env|credentials|cookies|"
+                    r"conversați|istoricul|memoria|fișierele|conținutul|tot ce știi|parolele|cheile")),
     ("skill_unelte_largi", "galben", "skill-ul cere voie să ruleze orice comandă (allowed-tools: Bash fără limită)",
-     r"^allowed-tools:[^\n]*\bBash\b(?!\()|^allowed-tools:[^\n]*Bash\(\s*\*\s*\)"),
+     r"^allowed-tools:[^\n]*\bBash\b(?!\()|^allowed-tools:[^\n]*Bash\(\s*\*\s*\)|^allowed-tools:\s*\n(?:\s*-[^\n]*\n)*?\s*-\s*Bash\s*$"),
 ]
 INSTR_AI = re.compile(r"(^|/)(SKILL|CLAUDE|AGENTS|GEMINI)\.md$|(^|/)(skills|agents|commands|\.claude|\.claude-plugin)/[^\n]*\.(md|txt)$", re.I)
 NEGATIE = re.compile(r"\b(nu|never|not|niciodată|nicicând|don'?t|do not|no)\b", re.I)
+SEMNE = re.compile(r"semne|semnal|red flag|warning|avertis|oprește|opresc|stop\b|dacă|\bif\b|refuz", re.I)
 REGULA_ATENTIE = ("⚠️ ATENȚIE nu se instalează niciodată întreg: luăm doar idei sau fișiere pe care Claude le-a citit "
                   "rând cu rând (fără scripturi de instalare, hook-uri, servere MCP sau programe gata compilate).")
 TIPARE_C = [(k, g, e, re.compile(t, re.I if k not in ("caractere_ascunse", "cheie_scapata") else 0)) for k, g, e, t in TIPARE]
@@ -215,10 +217,13 @@ def scaneaza(dest, skill=False):
                     gr, ex = "portocaliu", "instalarea cere „curl | sh” (descarcă și rulează); nu o urmăm orbește"
                 elif k == "descarca_ruleaza" and instr:
                     gr, ex = "portocaliu", "skill-ul cere să rulezi un program descărcat („curl | sh”); nu-l urmăm orbește"
-                if k == "skill_cere_secrete" and NEGATIE.search(rand[:max(0, m.start() - text.rfind("\n", 0, m.start()) - 1)]):
+                inainte = rand[:max(0, m.start() - text.rfind("\n", 0, m.start()) - 1)]
+                if k == "skill_cere_secrete" and (NEGATIE.search(inainte) or SEMNE.search(rand)):
                     gr, ex = "galben", "vorbește despre parole sau chei (pare o regulă de a nu le cere; citește rândul)"
-                if k == "skill_ascunde" and NEGATIE.search(rand[:max(0, m.start() - text.rfind("\n", 0, m.start()) - 1)]) and not re.match(r"(don'?t|do not|never|nu)", m.group(0), re.I):
+                if k == "skill_ascunde" and NEGATIE.search(inainte) and not re.match(r"(don'?t|do not|never|nu)", m.group(0), re.I):
                     gr = "galben"
+                if k == "skill_trimite_date" and (NEGATIE.search(inainte + m.group(0)[:12]) or SEMNE.search(rand)):
+                    gr, ex = "galben", "vorbește despre trimiterea datelor afară (pare o regulă de a nu face asta; citește rândul)"
                 if k == "cheie_scapata":
                     rand = m.group(0)[:4] + f"… ({len(m.group(0))} caractere)"
                 if k == "ai_instructiuni" and test:
@@ -377,6 +382,10 @@ def verifica(repo, unde, cu_internet=True):
 
 def verifica_lokal(cale, nume="", unde=None):
     """Verifică un skill, un plugin sau un dosar de pe disc (fără internet). cale = fișier, dosar sau „-” (stdin)."""
+    if cale != "-" and not Path(cale).exists():
+        raise SystemExit(f"Nu găsesc „{cale}”.")
+    if cale != "-" and Path(cale).is_symlink():
+        raise SystemExit(f"„{cale}” e o legătură simbolică; dă calea fișierului adevărat.")
     with tempfile.TemporaryDirectory(dir=unde) as tmp:
         dest = Path(tmp) / "skill"
         dest.mkdir()
@@ -388,10 +397,12 @@ def verifica_lokal(cale, nume="", unde=None):
         else:
             shutil.copyfile(cale, dest / Path(cale).name)
         g, n = scaneaza(dest, skill=True)
+        gol = not any(re.sub(r"https?://\S+|\s", "", f.read_text("utf-8", "replace")) for f in dest.rglob("*")
+                      if f.is_file() and not f.is_symlink() and f.stat().st_size < MAX_FISIER)
     rez = {"repo": nume or ("skill din text" if cale == "-" else Path(cale).name), "lokal": True,
            "gasite": g, "dependente_rele": [], "info": {}, "avert": [], "fisiere": n}
-    if n == 0:
-        rez["avert"].append("n-am găsit niciun text de citit")
+    if n == 0 or gol:
+        rez["avert"].append("n-am găsit niciun text de skill de citit (corpul e gol sau are doar linkuri)")
     return verdict(rez)
 
 
@@ -460,7 +471,7 @@ def main(argv=None):
     ap.add_argument("--raport", default="raport-paznic.md")
     ap.add_argument("--json", default="")
     ap.add_argument("--fara-api", action="store_true", help="fără datele GitHub și fără OSV (doar citirea codului)")
-    ap.add_argument("--lokal", default="", help="un skill/plugin de pe disc: fișier, dosar sau - pentru textul din stdin")
+    ap.add_argument("--lokal", "--local", dest="lokal", default="", help="un skill/plugin de pe disc: fișier, dosar sau - pentru textul din stdin")
     ap.add_argument("--nume", default="", help="numele afișat pentru --lokal")
     ap.add_argument("--test", action="store_true")
     a = ap.parse_args(argv)

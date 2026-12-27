@@ -56,7 +56,9 @@ jobs:
           skill = (os.environ.get("TITLU") or "").startswith("Verifică skill")
           if skill:
               # textul skill-ului merge la Paznic ca fișier; din el luăm doar linkurile GitHub întregi (pluginuri)
-              open("skill.md", "w", encoding="utf-8").write(os.environ.get("CORP") or "")
+              corp = os.environ.get("CORP") or ""
+              if re.sub(r"https?://\S+|\s", "", corp):       # doar dacă are text, nu doar linkuri
+                  open("skill.md", "w", encoding="utf-8").write(corp)
               text = " ".join(re.findall(r"github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", os.environ.get("CORP") or ""))
           elif os.environ["EVENIMENT"] == "pull_request":
               text = "miqdadbadjuber/anti-slop"            # probă reală pe un PR
