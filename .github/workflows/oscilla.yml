@@ -69,6 +69,7 @@ jobs:
           rm -f *.wav
           for m in *.mp3; do
             vol=$(ffmpeg -nostdin -hide_banner -i "$m" -af volumedetect -f null - 2>&1 | sed -n 's/.*\(mean_volume\|max_volume\): \(-\?[0-9.]*\) dB.*/\1 \2 dB/p' | tr '\n' ' ')
+            if [ -z "$vol" ]; then echo "::error::n-am putut măsura volumul pentru $m"; exit 1; fi
             durata=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$m")
             printf '%-36s %6.1f s   %s\n' "$m" "$durata" "$vol"
             # o tăietură tăcută înseamnă că partitura s-a schimbat și tăieturile trebuie mutate
@@ -76,6 +77,7 @@ jobs:
               echo "::error::$m e tăcut: mută tăieturile după tranzitii.json"; exit 1
             fi
           done | tee statistici.txt
+          { echo; echo "Sume de control (sha256):"; sha256sum *.mp3; } >> statistici.txt
           { echo "## 🎵 Oscilla: mostre"; echo; echo '```'; cat statistici.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
@@ -112,5 +114,7 @@ jobs:
           else
             gh release edit "$TAG" -R "$REPO" --notes-file note.md
           fi
+          # doar MP3 și TXT ajung în Release, orice altceva din artifact e oprit
+          if find iesire -type f ! -name '*.mp3' ! -name '*.txt' | grep -q .; then echo "::error::fișiere neașteptate în artifact"; exit 1; fi
           gh release upload "$TAG" -R "$REPO" --clobber iesire/*.mp3 iesire/*.txt
           echo "Release: https://github.com/$REPO/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
