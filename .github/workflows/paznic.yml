@@ -1,0 +1,75 @@
+# Paznicul: verifică un depozit GitHub străin înainte să luăm ceva din el (viruși, furt de date sau de proiecte,
+# programe care pornesc singure, chei, dependențe cu probleme cunoscute, stele cumpărate). Nu rulează nimic din depozit.
+# Pornești: un issue nou cu titlul „Verifică: autor/depozit” (mai multe, despărțite prin spațiu sau virgulă)
+# sau Actions → Paznic → Run workflow. Răspunsul vine în issue. Robotul Descoperiri îl folosește și el.
+name: Paznic
+
+on:
+  workflow_dispatch:
+    inputs:
+      depozite:
+        description: "autor/depozit (mai multe: despărțite prin spațiu)"
+        required: true
+  issues:
+    types: [opened]
+  pull_request:
+    paths:
+      - "tools/paznic.py"
+      - "tools/test_paznic.py"
+      - ".github/workflows/paznic.yml"
+
+concurrency:
+  group: paznic-${{ github.event.issue.number || github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  verifica:
+    if: >-
+      github.event_name != 'issues' ||
+      (github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Verifică:'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Teste (fără internet)
+        run: python3 tools/test_paznic.py
+      - name: Verifică
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TITLU: ${{ github.event.issue.title }}
+          CORP: ${{ github.event.issue.body }}
+          DEP_IN: ${{ github.event.inputs.depozite }}
+          EVENIMENT: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY' > lista.txt
+          import os, re
+          if os.environ["EVENIMENT"] == "pull_request":
+              text = "miqdadbadjuber/anti-slop"            # probă reală pe un PR
+          else:
+              text = " ".join([os.environ.get("DEP_IN") or "", re.sub(r"^Verifică:\s*", "", os.environ.get("TITLU") or ""),
+                               os.environ.get("CORP") or ""])
+          gasite = []
+          for m in re.finditer(r"(?:github\.com/)?\b([A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100})\b", text):
+              x = m.group(1).removesuffix(".git")
+              if x not in gasite and not x.startswith(("http", "www.")):
+                  gasite.append(x)
+          print("\n".join(gasite[:15]))
+          PY
+          if [ ! -s lista.txt ]; then echo "Nu am găsit niciun „autor/depozit” în cerere." > raport-paznic.md; exit 0; fi
+          python3 tools/paznic.py $(cat lista.txt) --raport raport-paznic.md
+          cat raport-paznic.md >> "$GITHUB_STEP_SUMMARY"
+          if [ "$EVENIMENT" = "pull_request" ]; then cat raport-paznic.md; fi
+      - name: Răspunde în issue
+        if: always() && github.event_name == 'issues' && hashFiles('raport-paznic.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments" -F body=@raport-paznic.md > /dev/null
+          gh api -X PATCH "repos/${{ github.repository }}/issues/${{ github.event.issue.number }}" -f state=closed > /dev/null

@@ -262,3 +262,9 @@ Regizorul de cadre face singur un set de poze pe o temă (sau pe tema unei zile 
 - **Pornești oricând:** issue nou cu titlul „Descoperiri GitHub” (răspunsul vine în el) sau Actions → Descoperiri GitHub → Run workflow.
 - **Se schimbă fără cod:** `descoperiri.json` (proiectele tale, temele căutate, câte zile, avertismentele). Teste: `python3 tools/test_descoperiri.py`; probă fără internet: `python3 tools/descoperiri.py --test --raport /tmp/r.md`.
 - Merge doar cu date publice și tokenul gratuit al GitHub Actions. Dacă nu urmărești pe nimeni, se uită la autorii depozitelor cu stea de la tine; apasă **Follow** pe cei care îți plac. Raportul săptămânii trecute se închide singur când vine cel nou.
+
+### Paznicul (`tools/paznic.py`, gratuit): verifică depozitele străine înainte să luăm ceva din ele
+- **Ce caută (fără să ruleze nimic din depozit):** viruși și furt de date (descarcă-și-rulează, cod ascuns, parole și cookie-uri din browser, portofele crypto, chei SSH/cloud, trimitere pe Discord/Telegram, mineri, keyloggere, .exe ascunse), lucruri care pornesc singure (postinstall, setup.py, .pth, hook-uri), instrucțiuni ascunse pentru AI și caractere invizibile, chei scăpate, dependențe cu probleme cunoscute (baza gratuită OSV.dev), stele cumpărate și licența.
+- **Verdict:** ✅ SIGUR · ⚠️ ATENȚIE (doar cu grijă, ex. instalare cu „curl | sh” pe care n-o urmăm orbește) · 🛑 PERICULOS (nu se folosește).
+- **Pornești:** issue nou „Verifică: autor/depozit” (răspunsul vine în issue) sau Actions → Paznic. Robotul Descoperiri pune verdictul Paznicului la primele 10 recomandări și le scoate pe cele periculoase.
+- Teste: `python3 tools/test_paznic.py`; probă: `python3 tools/paznic.py --test`. E o verificare statică: prinde tiparele cunoscute, nu e o garanție 100%.

@@ -413,6 +413,8 @@ def scrie_raport(date, analiza, motiv, s, avert):
             L.append(f"- De unde: {', '.join(d['motive'][:3])}" + (f" ({', '.join(d['cine'][:4])})" if d["cine"] else ""))
             for n in avertismente_depozit(d, s):
                 L.append(f"- ⚠️ {n}")
+            if p.get("paznic"):
+                L.append(f"- 🛡️ {p['paznic']}")
             L.append("")
     else:
         L += ["Săptămâna aceasta nu am găsit nimic care să se potrivească clar cu proiectele tale.", ""]
@@ -530,6 +532,34 @@ def gh_proba(fals):
     return f
 
 
+def pazeste(analiza, n, avert):
+    """Paznicul verifică primele n recomandări; cele PERICULOASE ies din listă (rămân doar numărate)."""
+    import tempfile
+    import paznic
+    pastrate, scoase = [], 0
+    with tempfile.TemporaryDirectory() as unde:
+        for k, p in enumerate(analiza["potriviri"]):
+            if k >= n:
+                pastrate.append(p)
+                continue
+            try:
+                r = paznic.verifica(p["repo"], unde)
+            except Exception as e:      # Paznicul nu a mers: recomandarea rămâne, marcată neverificată
+                p["paznic"] = f"⚠️ Paznic: **NEVERIFICAT** ({curat(str(e), 100)})"
+                pastrate.append(p)
+                continue
+            if r["nume_verdict"] == "PERICULOS":
+                scoase += 1
+                avert.append(f"Paznicul a scos {p['repo']}: {r['motiv']}")
+                continue
+            p["paznic"] = paznic.linie_scurta(r)
+            pastrate.append(p)
+    analiza["potriviri"] = pastrate
+    if scoase:
+        analiza["sugestii"] = analiza.get("sugestii", []) + [
+            f"Paznicul a găsit {scoase} recomandări periculoase și le-a scos din raport (vezi „Ce n-a mers la citire”)."]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Robotul Descoperiri GitHub")
     ap.add_argument("--user", default=os.environ.get("GITHUB_REPOSITORY_OWNER") or "igorturcanu")
@@ -538,6 +568,7 @@ def main(argv=None):
     ap.add_argument("--date", default="", help="salvează și datele brute (JSON), pentru verificare")
     ap.add_argument("--fara-ai", action="store_true", help="fără Gemini, potrivire după cuvinte cheie")
     ap.add_argument("--test", action="store_true", help="date de probă, fără internet și fără Gemini")
+    ap.add_argument("--paznic", type=int, default=0, help="Paznicul verifică primele N recomandări (0 = deloc)")
     a = ap.parse_args(argv)
 
     s = json.loads(SETARI.read_text(encoding="utf-8"))
@@ -557,6 +588,8 @@ def main(argv=None):
     else:
         avert += erori
         motiv = analiza["motiv"]
+    if a.paznic and not a.test:
+        pazeste(analiza, a.paznic, avert)
     Path(a.raport).write_text(scrie_raport(date, analiza, motiv, s, avert), encoding="utf-8")
     if a.date:
         Path(a.date).write_text(json.dumps({"date": date, "analiza": analiza}, ensure_ascii=False, indent=1), encoding="utf-8")
