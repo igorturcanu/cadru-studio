@@ -218,7 +218,7 @@ def incarca(f=RETETA):
     except (OSError, ValueError) as e:
         print(f"⚠️ rețeta de stil {f} nu se poate citi ({type(e).__name__}): merg fără ea", file=sys.stderr)
         return None
-    return {**r, "reguli": curata(r.get("reguli")), "surse": [s for s in r.get("surse", []) if isinstance(s, str)]} \
+    return {**r, "reguli": curata(r.get("reguli")), "surse": [s for s in (r.get("surse") if isinstance(r.get("surse"), list) else []) if isinstance(s, str)]} \
         if isinstance(r, dict) else None
 
 

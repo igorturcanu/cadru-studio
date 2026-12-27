@@ -171,7 +171,7 @@ def planifica_reguli(cerere):
         return [{"unealta": "fabrica", "param": p}]
     vrea_short = bool(re.search(r"\bshorts?\b|reel|tiktok|58 ?s", t))
     yt = reteta_stil.linkuri_din(cerere)
-    invata = bool(re.search(r"inva[tț]|stilul|in stilul|ca (in )?(acestea|astea|clipurile)|reteta|inspir|analizeaz", t))
+    invata = bool(re.search(r"inva[tț]|stilul|in stilul|ca (in )?(acestea|astea|clipurile)|reteta|inspira-te|analizeaz", t))
     if yt and invata:                                   # linkuri YouTube de învățat (nu de descărcat): doar cu cerere clară
         pasi.append({"unealta": "reteta", "param": {"linkuri": yt}})
         rest = re.sub(r"https?://\S+", " ", t)
@@ -304,7 +304,7 @@ def curata_plan(pasi, cerere=""):
             par = {"linkuri": [x for x in reteta_stil.linkuri_din(" ".join(str(x) for x in linkuri))
                                if ale_cererii is None or x in ale_cererii]}
             if not par["linkuri"] or (cerere and not re.search(
-                    r"inva[tț]|stilul|ca (in )?(acestea|astea|clipurile)|reteta|inspir|analizeaz", fara_diacritice(cerere))):
+                    r"inva[tț]|stilul|ca (in )?(acestea|astea|clipurile)|reteta|inspira-te|analizeaz", fara_diacritice(cerere))):
                 continue                                 # rețeta se schimbă doar când Igor cere clar să învețe
         if u == "animatie":
             scene = [re.sub(r"[<>@`\r\n\x00]", " ", x).strip()[:80] for x in str(par.get("scenariu") or "").split("|")]
