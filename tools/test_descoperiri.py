@@ -97,6 +97,15 @@ class Teste(unittest.TestCase):
             self.assertNotIn("igorturcanu/cadru-studio", nume)
         dz.scrie_raport(date, dz.potrivire_simpla(date, s), "test", s, avert)
 
+    def test_momelile_cu_virusi_sunt_ascunse(self):
+        date, s, avert = colecteaza_proba()
+        self.assertNotIn("momeala/tdr-plugin", date["candidati"])
+        self.assertIn("momeala/tdr-plugin", date["suspecte"])
+        self.assertTrue(dz.suspect({"name": "x", "stargazers_count": 2892, "forks_count": 5, "topics": []}))
+        self.assertTrue(dz.suspect({"name": "unsloth", "stargazers_count": 40, "forks_count": 3, "topics": ["unsloth-windows-installer"]}))
+        self.assertFalse(dz.suspect({"name": "bob", "stargazers_count": 4378, "forks_count": 401, "topics": ["3d", "mcp"]}))
+        self.assertIn("depozite suspecte", dz.scrie_raport(date, dz.potrivire_simpla(date, s), "test", s, avert))
+
     def test_text_strain_curatat(self):
         t = dz.curat("Thanks @hacker see https://evil.example/x and owner/repo#12 [click](javascript:x) <img>")
         self.assertNotIn("@h", t)

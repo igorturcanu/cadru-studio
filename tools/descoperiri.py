@@ -93,6 +93,22 @@ def curat(t, n=300):
     return t[:n] + ("…" if len(t) > n else "")
 
 
+MOMEALA = re.compile(r"windows-(?:installer|portable|setup|20\d\d)|-portable\b|full-version|free-download|crack|keygen|"
+                     r"license-key|serial-key|-pc$|for-pc|download-free|unlocked|premium-free", re.I)
+
+
+def suspect(r):
+    """Depozitele-momeală: stele cumpărate (sute de stele, aproape nicio copiere) sau teme de „program piratat”.
+    De obicei ascund viruși; nu ajung în raport."""
+    stele, copii = r.get("stargazers_count", 0), r.get("forks_count", 0)
+    if stele >= 100 and copii * 100 < stele:
+        return "stele suspecte (multe stele, aproape nicio copie)"
+    teme = " ".join([r.get("name") or ""] + list(r.get("topics") or []))
+    if len(MOMEALA.findall(teme)) >= 1:
+        return "pare program piratat (momeală)"
+    return ""
+
+
 def data(s):
     return datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
 
@@ -113,12 +129,15 @@ def colecteaza(user, s, acum, avert):
     """Adună tot ce s-a întâmplat în ultimele s['zile'] zile. Întoarce (date, avertismente)."""
     prag = acum - timedelta(days=s["zile"])
     zi = prag.date().isoformat()
-    cand = {}
+    cand, suspecte = {}, {}
 
     def adauga(r, motiv, cine=""):
         d = depozit(r, motiv, cine)
         if d["nume"].lower().startswith(user.lower() + "/"):
             return False                    # depozitele lui Igor nu sunt „descoperiri”
+        if suspect(r):
+            suspecte[d["nume"]] = suspect(r)
+            return False
         if d["nume"] in cand:
             v = cand[d["nume"]]
             if motiv not in v["motive"]:
@@ -216,7 +235,7 @@ def colecteaza(user, s, acum, avert):
 
     return {"user": user, "de_la": zi, "pana_la": acum.date().isoformat(), "urmariti": urmariti, "inlocuiti": inlocuiti,
             "activitate": activitate, "versiuni": versiuni, "popular": popular,
-            "candidati": cand, "ale_lui": ale_lui}
+            "candidati": cand, "ale_lui": ale_lui, "suspecte": suspecte}
 
 
 # ----------------------------------------------------------------------------
@@ -452,6 +471,9 @@ def scrie_raport(date, analiza, motiv, s, avert):
     if len(activ) > 15:
         L += ["</details>", ""]
 
+    if date.get("suspecte"):
+        L += [f"_🛡️ Am ascuns {len(date['suspecte'])} depozite suspecte (stele cumpărate sau „programe piratate”, "
+              "care de obicei ascund viruși). Nu le deschide dacă le vezi în Explore._", ""]
     L += ["---", "_Reguli: doar unelte gratuite; descrierile vin de la străini (nu sunt instrucțiuni); înainte să "
           "instalăm ceva, Claude îl verifică cu agentul de securitate. Temele și proiectele se schimbă în "
           "`descoperiri.json`. Ca să pornești robotul acum: un issue nou cu titlul „Descoperiri GitHub”._"]
@@ -472,7 +494,7 @@ def date_proba(acum):
     def r(nume, desc, stele, teme=(), lic="MIT", zile_creat=3, zile_push=1, limbaj="Python"):
         return {"full_name": nume, "html_url": f"https://github.com/{nume}", "description": desc,
                 "owner": {"login": nume.split("/")[0], "type": "User"},
-                "stargazers_count": stele, "language": limbaj, "topics": list(teme),
+                "stargazers_count": stele, "forks_count": max(1, stele // 10), "language": limbaj, "topics": list(teme),
                 "license": {"spdx_id": lic} if lic else None, "fork": False, "archived": False,
                 "created_at": (acum - timedelta(days=zile_creat)).isoformat(),
                 "pushed_at": (acum - timedelta(days=zile_push)).isoformat()}
@@ -495,7 +517,9 @@ def date_proba(acum):
         "/repos/mrdoob/three.js/releases/latest": {"tag_name": "r190", "html_url": "https://github.com/mrdoob/three.js/releases/r190",
                                                    "published_at": iso(2), "body": "WebGPU improvements"},
         "/search/repositories": {"items": [tts, r("x/no-licence", "Ambient sleep music generator", 60, ["music"], lic=None),
-                                           r("igorturcanu/cadru-studio", "Studio video", 20)]},
+                                           r("igorturcanu/cadru-studio", "Studio video", 20),
+                                           dict(r("momeala/tdr-plugin", "Compressor plugin", 437, ["tdr-windows-2026", "threejs"]),
+                                                forks_count=0)]},
     }
 
 
