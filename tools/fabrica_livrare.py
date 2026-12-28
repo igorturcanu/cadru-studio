@@ -135,6 +135,8 @@ def main():
     tag = f"clip-{acum:%Y-%m-%d-%H%M}-{slug}"
     nume = {"video.mp4": f"{slug}-3-ore.mp4", "previzualizare.mp4": "previzualizare.mp4", "poze.jpg": "poze.jpg",
             "miniatura.jpg": "miniatura.jpg", "texte.txt": "texte.txt", "raport.md": "raport.md"}
+    if (out / "ascultare.mp4").exists():          # versiunea pentru telefon/tabletă (1080p, 9 min din clip)
+        nume["ascultare.mp4"] = "ascultare.mp4"
     for vechi, nou in nume.items():
         if vechi != nou:
             (out / vechi).rename(out / nou)
@@ -184,6 +186,7 @@ def main():
         "size": gb(int(r["marime"])),
         "thumb": thumb,
         "preview": url("previzualizare.mp4"),
+        "listen": url("ascultare.mp4") if "ascultare.mp4" in nume else None,
         "download": descarcare,
         "short": None,
         "youtube": None,
@@ -209,6 +212,7 @@ def main():
     mesaj = (f"🎬 **Gata: {r['titlu']}**\n\n{verif}\n\n"
              f"👉 Îl aprobi din Cadru Studio › Videoclipuri › De aprobat, sau de aici: [✅ Aprob]({aprob}) · [↻ Refă]({refa})\n\n"
              f"- ▶ Previzualizare (2 min): {url('previzualizare.mp4')}\n"
+             + (f"- 📱 Pentru telefon (9 min din clip, 1080p, se deschide peste tot): {url('ascultare.mp4')}\n" if "ascultare.mp4" in nume else "") +
              f"- 🖼️ Miniatura pentru YouTube (gata făcută): {url('miniatura.jpg')}\n"
              f"- 🖼️ Toate pozele: {url('poze.jpg')}\n"
              f"- 📋 Raport (muzică, treceri, verificări): {url('raport.md')}\n"

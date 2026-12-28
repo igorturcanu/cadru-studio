@@ -489,6 +489,24 @@ def volum_mediu(path):
     return float(m.group(1)) if m else -99.0
 
 
+def fa_ascultare(video, d, dest, bucata=180):
+    """Versiunea pentru ascultat pe telefon sau tabletă: 1080p, imagine standard (yuv420p), informația de
+    pornire la început (+faststart), mică. Trei bucăți din clipul întreg: început, mijloc, sfârșit
+    (câte 3 minute; mai scurte dacă clipul e scurt). Clipul 4K H.264 nivel 5.1 nu se deschide pe multe telefoane."""
+    b = max(5, min(bucata, d / 3))
+    start = [0, max(0, d / 2 - b / 2), max(0, d - b)]
+    ins = []
+    for t in start:
+        ins += ["-ss", round(t, 2), "-t", round(b, 2), "-i", video]
+    flt = "".join(f"[{i}:v]scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1[v{i}];"
+                  for i in range(3))
+    flt += "".join(f"[v{i}][{i}:a]" for i in range(3)) + "concat=n=3:v=1:a=1[v][a]"
+    run(["ffmpeg", "-y", "-v", "error", *ins, "-filter_complex", flt, "-map", "[v]", "-map", "[a]",
+         "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-level", "4.1", "-crf", "26",
+         "-maxrate", "1500k", "-bufsize", "3000k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+         "-movflags", "+faststart", dest])
+
+
 def controleaza_piese(folder, ureche=True):
     """Durată, volum, tăceri; apoi agentul Urechea (tools/urechea.py): note rare, tărie, vârf, stereo."""
     piese = []
@@ -1165,7 +1183,9 @@ def main():
     run(["ffmpeg", "-y", "-v", "error", "-ss", 0, "-t", 60, "-i", video, "-ss", max(0, d / 2), "-t", 60, "-i", video,
          "-filter_complex", "[0:v]scale=1280:-2,setsar=1[v0];[1:v]scale=1280:-2,setsar=1[v1];"
          "[v0][0:a][v1][1:a]concat=n=2:v=1:a=1[v][a]", "-map", "[v]", "-map", "[a]",
-         "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-c:a", "aac", "-b:a", "128k", out / "previzualizare.mp4"])
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+         "-movflags", "+faststart", out / "previzualizare.mp4"])
+    fa_ascultare(video, d, out / "ascultare.mp4")
     cols = 5
     rows = (len(bune) + cols - 1) // cols
     lst = sorted(imagini.iterdir())
