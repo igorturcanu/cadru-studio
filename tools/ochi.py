@@ -157,11 +157,11 @@ def benzi_margini(im):
     gasite = {}
     for latura, linii in (("sus", l), ("jos", l[::-1]), ("stânga", l.T), ("dreapta", l.T[::-1])):
         n = 0
-        while n < len(linii) * 0.15 and linii[n].std() < 3 and abs(linii[n].mean() - linii[0].mean()) < 4:
+        while n < len(linii) * 0.15 and linii[n].std() < 2.6 and abs(linii[n].mean() - linii[0].mean()) < 4:
             n += 1
         if n >= max(2, len(linii) * 0.01) and n < len(linii) * 0.15:
             urm = linii[n:n + 3]
-            if abs(urm.mean() - linii[:n].mean()) > 20:
+            if abs(urm.mean() - linii[:n].mean()) > 20:   # salt brusc: după fâșie începe poza
                 gasite[latura] = round((n + 1) / len(linii), 3)
     return gasite
 
@@ -301,7 +301,7 @@ def _verdict(r):
     if r.get("benzi"):
         pr.append(f"fâșie plată pe margine ({', '.join(r['benzi'])})")
         rep.append("taie_benzi")
-        nota -= 30
+        nota -= min(30, 300 * sum(r["benzi"].values()))     # cât e de mare fâșia
     if r.get("semne"):
         pr.append(f"pare un logo sau un scris în colț ({', '.join(r['semne'])})")
         rep.append("taie_colt")
@@ -584,15 +584,19 @@ def test():
     analizeaza(Image.new("RGB", (1, 1), (90, 120, 200)))
     rgba = buna.convert("RGBA")
     assert imbunatateste(rgba, analizeaza(rgba), 0.5)[0].mode == "RGB"
-    # o fâșie albă sus (ca la generatorul gratuit) e găsită și tăiată, proporția rămâne
+    # o fâșie albă pe margine (ca la generatorul gratuit) e găsită și tăiată, proporția rămâne
     a_b = np.asarray(buna).copy()
-    a_b[:14] = 235
+    a_b[-14:] = 235
     cu_banda = Image.fromarray(a_b)
     an_b = analizeaza(cu_banda)
-    assert "sus" in an_b["benzi"] and "taie_benzi" in an_b["repara"], an_b["benzi"]
+    assert "jos" in an_b["benzi"] and "taie_benzi" in an_b["repara"], an_b["benzi"]
     fara, f3 = imbunatateste(cu_banda, an_b, 0.5, pasi=["taie_benzi"])
     assert f3 == ["taie_benzi"] and fara.size == cu_banda.size and not benzi_margini(fara)
     assert not ab["benzi"], ab["benzi"]
+    # fără alarme false: zăpadă netedă jos sub copaci întunecați nu e o fâșie lăsată de generator
+    a_z = np.asarray(buna).astype(np.float32).copy()
+    a_z[-16:] = 240 + rng.normal(0, 5, a_z[-16:].shape)          # zăpada reală are textură
+    assert "jos" not in benzi_margini(Image.fromarray(np.clip(a_z, 0, 255).astype(np.uint8))), "zăpada nu e fâșie"
     # repararea sigură nu lasă niciodată nota să scadă
     for poza in (buna, rea, cu_semn):
         a0 = analizeaza(poza)

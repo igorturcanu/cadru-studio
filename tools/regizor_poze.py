@@ -82,9 +82,18 @@ CEATA = re.compile(r"(?:\b(?:light|soft|thin|gentle|morning|early|rolling|low)\s
 
 def fara_ceata(text):
     """Igor vrea poze clare: scoate ceața/negura din descriere (și din programul fabricii)."""
-    t = CEATA.sub("", text)
+    pastrate = []                              # „no fog”, „haze-free” rămân: sunt chiar regula lui Igor
+
+    def pastreaza(m):
+        pastrate.append(m.group(0))
+        return f"\x01{len(pastrate) - 1}\x01"
+    t = re.sub(r"\b(?:no|without)\s+(?:mist|fog|haze)(?:\s+(?:or|and)\s+(?:mist|fog|haze))*\b|\b(?:mist|fog|haze)-free\b",
+               pastreaza, text, flags=re.I)
+    t = CEATA.sub("", t)
     t = re.sub(r"\b(cu|și|si)\s+(și|si)\b", r"\1", t)
     t = re.sub(r"\s+(with|and|cu|și|si)\s*(,|$)", r"\2", t)
+    t = re.sub(r"\s*,(\s*,)+", ",", t)
+    t = re.sub("\x01(\\d+)\x01", lambda m: pastrate[int(m.group(1))], t)
     return re.sub(r"\s{2,}", " ", t).strip(" ,")
 
 
@@ -528,6 +537,8 @@ def test():
     assert x == "a calm mountain lake with snowy peaks", x
     assert fara_ceata("misty pine forest at dawn") == "pine forest at dawn", fara_ceata("misty pine forest at dawn")
     assert fara_ceata("a river with fog") == "a river", fara_ceata("a river with fog")
+    assert fara_ceata("crystal clear, no fog, sharp") == "crystal clear, no fog, sharp", fara_ceata("crystal clear, no fog, sharp")
+    assert fara_ceata("lake, with fog, at dawn") == "lake, at dawn", fara_ceata("lake, with fog, at dawn")
     def stricat(prompt, w, h, samanta):
         stricat.n += 1
         raise RuntimeError("generator căzut")
