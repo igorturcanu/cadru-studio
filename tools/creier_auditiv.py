@@ -53,8 +53,13 @@ STILURI = {
 
 # ---------------------------------------------------------------- 1. SIMTE
 
+def _f(cale):
+    """Calea pentru ffmpeg: absolută, cu „file:”, ca un nume care începe cu „-” sau „pipe:” să nu fie luat drept opțiune."""
+    return "file:" + str(Path(cale).resolve())
+
+
 def durata(cale):
-    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(cale)],
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", _f(cale)],
                        capture_output=True, text=True, timeout=60)
     try:
         return float(r.stdout.strip())
@@ -66,7 +71,7 @@ def _decodeaza(cale, start=None, secunde=None):
     cmd = ["ffmpeg", "-v", "error", "-nostdin"]
     if start is not None:
         cmd += ["-ss", f"{start:.2f}"]
-    cmd += ["-i", str(cale)]
+    cmd += ["-i", _f(cale)]
     if secunde:
         cmd += ["-t", str(secunde)]
     cmd += ["-f", "f32le", "-ac", "2", "-ar", str(SR), "-"]
@@ -104,7 +109,7 @@ def benzi_bark(P, f):
 # ---------------------------------------------------------------- 2. ANALIZEAZĂ
 
 def tarie(cale):
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-i", str(cale), "-af", "ebur128=peak=true", "-f", "null", "-"],
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-i", _f(cale), "-af", "ebur128=peak=true", "-f", "null", "-"],
                        capture_output=True, text=True, timeout=900).stderr
     def ultim(tip):
         v = re.findall(tip, r)
@@ -303,8 +308,9 @@ def judeca(a):
 # ---------------------------------------------------------------- 4. BUCLA ÎNCHISĂ
 
 def aplica(intrare, iesire, filtre):
-    subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(intrare), "-af", ",".join(filtre),
-                    "-ar", "44100", str(iesire)], check=True, timeout=1800)
+    calitate = ["-b:a", "192k"] if Path(iesire).suffix.lower() == ".mp3" else []
+    subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", _f(intrare), "-af", ",".join(filtre),
+                    "-ar", "44100", *calitate, _f(iesire)], check=True, timeout=1800)
 
 
 def bucla(cale, iesire, stil="calm", ture=3):
@@ -405,18 +411,29 @@ def main(argv=None):
         ap.error("dă cel puțin o piesă")
     if a.repara and len(a.piesa) != 1:
         ap.error("--repara merge cu o singură piesă")
+    if a.repara and Path(a.repara).resolve() == Path(a.piesa[0]).resolve():
+        ap.error("--repara trebuie să fie alt fișier decât piesa (originalul nu se suprascrie)")
     texte, toate = [], []
     for p in a.piesa:
         if a.repara:
-            ist, ok = bucla(p, a.repara, a.stil)
+            try:
+                ist, ok = bucla(p, a.repara, a.stil)
+            except (ValueError, subprocess.CalledProcessError) as e:
+                print(f"{Path(p).name}: nu pot asculta piesa ({str(e)[:200]})", file=sys.stderr)
+                return 1
         else:
-            an = analizeaza(p, a.stil)
+            try:
+                an = analizeaza(p, a.stil)
+            except (ValueError, subprocess.CalledProcessError) as e:
+                print(f"{Path(p).name}: nu pot asculta piesa ({str(e)[:200]})", file=sys.stderr)
+                return 1
             ist, ok = [{"tura": 0, "scor": 0, "analiza": an, "judecata": judeca(an)}], False
             ist[0]["scor"] = ist[0]["judecata"]["scor"]
         texte.append(raport(ist, a.repara if ok else None))
         toate.append(ist)
-        print(f"{Path(p).name}: scor {ist[0]['scor']}/100" + (f" → {ist[-1]['scor']}/100 după reparare" if len(ist) > 1 else ""),
-              file=sys.stderr)
+        pastrat = max(h["scor"] for h in ist)
+        print(f"{Path(p).name}: scor {ist[0]['scor']}/100" + (f" → {pastrat}/100 după reparare, salvat în {a.repara}" if ok else
+              (" · nimic reparat (n-a sunat mai bine), fișierul reparat nu s-a scris" if a.repara else "")), file=sys.stderr)
     text = "\n---\n\n".join(texte)
     if a.raport:
         Path(a.raport).write_text(text, encoding="utf-8")

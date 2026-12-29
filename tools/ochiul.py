@@ -41,6 +41,7 @@ STILURI = {
                   "dominanta_max": 9.0, "alb_max": 0.08, "negru_max": 0.12, "adancime_min": 0.15},
 }
 GRILA = 6
+Image.MAX_IMAGE_PIXELS = 60_000_000      # o poză „bombă” (sute de milioane de pixeli) e refuzată, nu umple memoria
 NUMELE_NUANTELOR = [(15, "roz"), (50, "roșu"), (80, "portocaliu"), (115, "galben"), (170, "verde"), (230, "turcoaz"),
                     (315, "albastru"), (340, "violet"), (360, "roz")]   # unghiurile nuanțelor în spațiul Lab
 
@@ -49,7 +50,15 @@ NUMELE_NUANTELOR = [(15, "roz"), (50, "roșu"), (80, "portocaliu"), (115, "galbe
 
 def incarca(sursa, latura=1024):
     im = sursa if isinstance(sursa, Image.Image) else Image.open(sursa)
+    if not isinstance(sursa, Image.Image) and im.format == "JPEG":
+        im.draft("RGB", (latura, latura))              # JPEG-ul se decodează direct mai mic
+    if im.mode in ("RGBA", "LA", "PA") or (im.mode == "P" and "transparency" in im.info):
+        fond = Image.new("RGB", im.size, (128, 128, 128))   # transparentul se judecă pe gri, nu ca pixeli ascunși
+        fond.paste(im.convert("RGBA"), mask=im.convert("RGBA").getchannel("A"))
+        im = fond
     im = ImageOps.exif_transpose(im).convert("RGB")
+    if min(im.size) < 24:
+        raise ValueError(f"poza e prea mică pentru judecat ({im.width}×{im.height}, trebuie cel puțin 24 px)")
     if max(im.size) > latura:
         im = im.copy()
         im.thumbnail((latura, latura), Image.LANCZOS)
@@ -433,21 +442,31 @@ def main(argv=None):
         ap.error("dă cel puțin o poză")
     if a.repara and len(a.poze) != 1:
         ap.error("--repara merge cu o singură poză")
+    if a.repara and Path(a.repara).resolve() == Path(a.poze[0]).resolve():
+        ap.error("--repara trebuie să fie alt fișier decât poza (originalul nu se suprascrie)")
     texte, toate = [], []
     for p in a.poze:
         if a.repara:
-            bun, ist = bucla(p, a.stil)
+            try:
+                bun, ist = bucla(p, a.stil)
+            except (ValueError, OSError, Image.DecompressionBombError) as e:
+                print(f"{Path(p).name}: nu pot citi poza ({str(e)[:200]})", file=sys.stderr)
+                return 1
             ok = max(h["scor"] for h in ist) > ist[0]["scor"]
             if ok:
                 bun.save(a.repara, quality=94)
         else:
-            v = vede(p, a.stil)
+            try:
+                v = vede(p, a.stil)
+            except (ValueError, OSError, Image.DecompressionBombError) as e:
+                print(f"{Path(p).name}: nu pot citi poza ({str(e)[:200]})", file=sys.stderr)
+                return 1
             ist, ok = [{"tura": 0, "vedere": v, "judecata": judeca(v)}], False
             ist[0]["scor"] = ist[0]["judecata"]["scor"]
         texte.append(raport(ist, a.repara if ok else None))
         toate.append(ist)
-        print(f"{Path(p).name}: scor {ist[0]['scor']}/100" + (f" → {max(h['scor'] for h in ist)}/100 după reparare" if len(ist) > 1 else ""),
-              file=sys.stderr)
+        print(f"{Path(p).name}: scor {ist[0]['scor']}/100" + (f" → {max(h['scor'] for h in ist)}/100 după reparare, salvat în {a.repara}" if ok else
+              (" · nimic reparat (n-a ieșit mai bine), fișierul reparat nu s-a scris" if a.repara else "")), file=sys.stderr)
     text = "\n---\n\n".join(texte)
     if a.raport:
         Path(a.raport).write_text(text, encoding="utf-8")

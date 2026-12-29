@@ -287,9 +287,10 @@ def controleaza(date):
 
 
 PRAG_OCHI = 72          # sub acest scor al Ochiului, generatorul mai primește o încercare, cu ce i-a lipsit pozei
+OCHI_MAX_A_DOUA = 4     # cel mult atâtea cereri în plus pe set; HF și Cloudflare au limite lunare mici: acolo doar cu OCHI_A_DOUA=1
 
 
-def cu_ochiul(im, cadru, genereaza, e_pollinations=False, log=print):
+def cu_ochiul(im, cadru, genereaza, e_pollinations=False, log=print, buget=None):
     """Bucla închisă a Ochiului (tools/ochiul.py) pe o poză generată:
     1. se uită la poză (lumină, culori, adâncime, focus, unde merge privirea);
     2. dacă scorul e mic, cere generatorului încă o poză, cu promptul completat de Ochi, și o păstrează pe cea mai bună;
@@ -300,7 +301,11 @@ def cu_ochiul(im, cadru, genereaza, e_pollinations=False, log=print):
         stil = "fantastic" if cadru.get("stil") else "natural"
         j = ochiul.judeca(ochiul.vede(im, stil))
         info = {"scor": j["scor"], "probleme": [x["text"] for x in j["probleme"]][:4]}
-        if j["scor"] < PRAG_OCHI and j["adaos_prompt"]:
+        voie = e_pollinations or os.environ.get("OCHI_A_DOUA") == "1"
+        if buget is None:
+            buget = {"ramase": OCHI_MAX_A_DOUA}
+        if j["scor"] < PRAG_OCHI and j["adaos_prompt"] and voie and buget["ramase"] > 0:
+            buget["ramase"] -= 1
             prompt2 = cadru["prompt"] + ", " + ", ".join(j["adaos_prompt"])
             if e_pollinations and not os.environ.get("POLLINATIONS_TOKEN"):
                 time.sleep(POLL_PAUZA)
@@ -351,6 +356,7 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
     dest.mkdir(parents=True, exist_ok=True)
     gen = generatoare(generator)
     bune, probleme, vazute = [], [], []
+    buget_ochi = {"ramase": OCHI_MAX_A_DOUA}
     if not gen:
         return bune, ["niciun generator disponibil"]
     # generatorul lucrează la cel mult ~1920 px; mărim după
@@ -399,7 +405,9 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
                 bun, motiv, im = controleaza(date)
                 ochi = None
                 if bun:
-                    im, ochi = cu_ochiul(im, c, lambda pr, s_: fn(pr, gw, gh, s_), nume == "pollinations", log)
+                    im, ochi = cu_ochiul(im, c, lambda pr, s_: fn(pr, gw, gh, s_), nume == "pollinations", log, buget_ochi)
+                    if nume == "pollinations" and ochi and "a_doua" in ochi:
+                        ultima_poll = time.monotonic()      # și cererea Ochiului contează la pauza de ~15 s
                     a = amprenta(im)
                     if any(bin(a ^ b).count("1") <= 6 for b in vazute):
                         bun, motiv = False, "seamănă prea mult cu altă poză"
