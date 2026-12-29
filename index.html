@@ -712,9 +712,11 @@ td.w{color:var(--muted);white-space:nowrap}
       <label class="f" style="flex:0 1 90px">Câte<select id="rfN"><option>4</option><option selected>6</option><option>8</option><option>12</option></select></label>
       <label class="f" style="flex:0 1 130px">Format<select id="rfOr"><option value="lat">16:9 lat</option><option value="vertical">9:16 Short</option></select></label>
       <label class="f" style="flex:0 1 170px">Stil (miniaturi)<select id="rfStil"><option value="">foto realist</option></select></label>
+      <label class="f" style="flex:1 1 220px" title="Pe GitHub: lipești o poză în issue și robotul îi ia culorile, lumina și adâncimea">Poză-model (opțional, pentru GitHub)<input id="rfModel" placeholder="lipești poza în issue sau linkul ei aici"></label>
       <button class="primary" id="rfGo">✨ Generează</button>
       <button id="rfGithub" title="Robotul de pe GitHub face aceleași poze la 4K, le controlează și ți le trimite gata (Release cu zip)">🚀 4K, gata făcute (GitHub)</button>
     </div>
+    <p class="note" style="margin:6px 0 0">👁️ Pe GitHub, Ochiul robotului verifică fiecare poză ca un ochi de fotograf: culorile, adâncimea, focusul, unde cade privirea și logo-urile din colț. Pozele slabe le face din nou, pe celelalte le repară blând; nota apare în Release.</p>
     <p class="note" id="rfStare" style="margin:8px 0 0"></p>
     <div class="pgrid" id="rfRez" style="margin-top:8px"></div>
     <details style="margin-top:10px"><summary class="note" style="cursor:pointer">📚 Ce a învățat robotul din cele 20 de capturi</summary><ol id="rfManual" class="note" style="margin:6px 0 0 18px"></ol></details>
@@ -3728,7 +3730,9 @@ $('#rfTema').addEventListener('keydown', e => { if (e.key === 'Enter') rfGenerea
 $('#rfZi').addEventListener('focus', rfIncarca);
 $('#rfGithub').onclick = async () => { await rfIncarca(); const zi = $('#rfZi').value, rand = zi && (RF.program || []).find(r => r.zi === zi);
   const tema = $('#rfTema').value.trim() || (rand ? rfSubiect(rand) : ''); if (!tema){ toast('Scrie întâi subiectul.'); return; }
-  const corp = `${$('#rfN').value} poze${$('#rfOr').value === 'vertical' ? '\nvertical' : ''}${$('#rfStil').value ? '\nstil ' + $('#rfStil').value : ''}`;
+  const model = ($('#rfModel').value.match(/https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f-]{36}/) || [''])[0];
+  const corp = `${$('#rfN').value} poze${$('#rfOr').value === 'vertical' ? '\nvertical' : ''}${$('#rfStil').value ? '\nstil ' + $('#rfStil').value : ''}`
+    + (model ? `\npoză-model: ${model}` : '\n\n(Opțional: lipește aici o poză-model; robotul îi ia culorile și lumina.)');
   open('https://github.com/igorturcanu/cadru-studio/issues/new?' + new URLSearchParams({title: 'Generează poze: ' + tema.slice(0, 120), body: corp}), '_blank', 'noopener');
   toast('Apasă „Submit” pe GitHub; robotul îți scrie acolo linkul cu pozele 4K gata făcute.'); };
 document.getElementById('rfPanou').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return;

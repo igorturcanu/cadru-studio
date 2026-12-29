@@ -2,6 +2,7 @@
 # variate (tools/regizor_poze.py) și ți le trimite gata: Release cu pozele 4K, arhivă zip și foaia de contact.
 # Pornești: un „issue” cu titlul „Generează poze: lagună tropicală la apus” (în text poți scrie „8 poze”, „vertical”),
 # „stil /papercraft” (unul din cele 30 de stiluri, pentru miniaturi), „efecte” (lumini locale pe poze),
+# și o poză-model lipită în issue (robotul îi ia culorile, lumina și adâncimea; Ochiul notează și repară fiecare poză),
 # sau Actions → Robot foto → Run workflow. Merge și din Cadru Studio (fila Robot foto) și din Kitty.
 name: Robot foto
 
@@ -21,6 +22,10 @@ on:
         default: "nu"
       stil:
         description: "Opțional: un cod de stil (ex. /papercraft, /isometric)"
+        required: false
+        default: ""
+      model:
+        description: "Opțional: linkul unei poze-model lipite într-un issue (github.com/user-attachments/assets/…)"
         required: false
         default: ""
   issues:
@@ -54,6 +59,7 @@ jobs:
           N_IN: ${{ github.event.inputs.n }}
           V_IN: ${{ github.event.inputs.vertical }}
           S_IN: ${{ github.event.inputs.stil }}
+          M_IN: ${{ github.event.inputs.model }}
         run: |
           python3 - <<'PY'
           import os, re, secrets, time
@@ -65,14 +71,29 @@ jobs:
           ms = re.search(r"(/[a-z]{3,20})\b", os.environ.get("S_IN") or "") or re.search(r"\bstil\s*:?\s*(/[a-z]{3,20})\b", corp, re.I)
           stil = ms.group(1).lower() if ms else ""
           efecte = "da" if re.search(r"\befecte|\biluminator", corp, re.I) else "nu"
+          # poza-model: doar o poză încărcată pe GitHub (alt site nu se descarcă)
+          mm = re.search(r"https://github\.com/user-attachments/assets/[0-9a-f-]{36}\b", (os.environ.get("M_IN") or "") + " " + corp)
+          model = mm.group(0) if mm else ""
           slug = re.sub(r"[^a-z0-9]+", "-", tema.lower())[:40].strip("-") or "poze"
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               sep = "EOF" + secrets.token_hex(8)
               f.write(f"tema<<{sep}\n{tema[:200]}\n{sep}\nn={max(1, min(n, 16))}\nvertical={'da' if vertical else 'nu'}\n"
-                      f"stil={stil}\nefecte={efecte}\ntag=poze-{time.strftime('%Y%m%d-%H%M%S')}-{slug}\n")
+                      f"stil={stil}\nefecte={efecte}\nmodel={model}\ntag=poze-{time.strftime('%Y%m%d-%H%M%S')}-{slug}\n")
           PY
       - name: Unelte
         run: python -m pip install -q pillow numpy
+      - name: Poza-model
+        if: steps.c.outputs.model != ''
+        env:
+          MODEL: ${{ steps.c.outputs.model }}
+        run: |
+          # fără token: linkul e public; doar https, cel mult 20 MB, și trebuie să fie chiar o poză
+          if curl -fsSL --proto '=https' --proto-redir '=https' --max-filesize 20000000 --max-time 60 -o model.img "$MODEL" \
+             && python3 -c "from PIL import Image; Image.open('model.img').verify()"; then
+            echo "Poza-model descărcată."
+          else
+            rm -f model.img; echo "::warning::Poza-model nu s-a putut descărca; merg fără ea."
+          fi
       - name: Generează pozele
         env:
           TEMA: ${{ steps.c.outputs.tema }}
@@ -92,6 +113,7 @@ jobs:
           [ "$VERTICAL" = "da" ] && ARGS+=(--vertical)
           [ -n "$STIL" ] && ARGS+=(--stil "$STIL")
           [ "$EFECTE" = "da" ] && ARGS+=(--iluminator)
+          [ -f model.img ] && ARGS+=(--referinta model.img)
           python tools/regizor_poze.py "${ARGS[@]}"
       - name: Trimite pozele (Release)
         id: r
@@ -106,11 +128,15 @@ jobs:
           import json, os
           d = json.load(open("cadre.json"))
           ai = sum(1 for p in d["poze"] if p.get("ai"))
-          rand = [f"| {os.path.basename(p['fisier'])} | {' '.join(p.get('coduri', []))} | {'AI (' + p.get('generator', '') + ')' if p.get('ai') else 'reală: ' + str(p.get('credit') or '')} |"
+          def ochi(p):
+              o = p.get("ochi")
+              return f"{o['nota_inainte']}→{o['nota']}" + (f" ({', '.join(o['reparat'])})" if o["reparat"] else "") if o else "–"
+          rand = [f"| {os.path.basename(p['fisier'])} | {' '.join(p.get('coduri', []))} | {'AI (' + p.get('generator', '') + ')' if p.get('ai') else 'reală: ' + str(p.get('credit') or '')} | {ochi(p)} |"
                   for p in d["poze"]]
           open("note.md", "w").write(
               f"Robotul foto: {len(d['poze'])} poze pentru „{os.environ['TEMA']}” ({ai} generate cu AI, gratuit).\n\n"
-              "| Poza | Cadrul (unghi, obiectiv, lumină, compoziție) | Sursa |\n|---|---|---|\n" + "\n".join(rand)
+              + ("Poza-model a dat culorile și lumina.\n\n" if os.path.exists("../model.img") else "")
+              + "| Poza | Cadrul (unghi, obiectiv, lumină, compoziție) | Sursa | Ochiul (nota /100, ce a reparat) |\n|---|---|---|---|\n" + "\n".join(rand)
               + "\n\n<details><summary>🎬 Prompturi video pentru aceleași cadre (mișcări line, buclă)</summary>\n\n"
               + "\n".join(f"{v['cadru']}. `{v['miscare']}` {v['prompt']}" for v in d.get("video", []))
               + "\n</details>\n\nPozele generate cu AI: la YouTube bifezi „conținut modificat sau sintetic” = Da.")

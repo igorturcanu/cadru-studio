@@ -1,0 +1,575 @@
+#!/usr/bin/env python3
+"""Ochiul robotului foto: se uită la o poză ca un fotograf și o îmbunătățește.
+
+Învățat din capturile trimise de Igor pe 29 dec 2026 („Human vision vs machine vision”: lumină → pixeli →
+numere → trăsături → înțeles; colajele cu culori neon pe negru adânc). Măsoară, fără AI, doar Pillow + numpy:
+
+  - paleta: culorile principale, cât la sută din poză, ce armonie fac (analoage, complementare, triadă…)
+  - gama dinamică: negre adânci și albe curate sau poză „plată”; ce se arde (alb/negru fără detalii)
+  - culoarea: saturație, culori stinse, dominantă (poza trage spre albastru, galben, verde, magenta)
+  - detaliile: microcontrast (textura fină), zgomot, claritatea fiecărei zone (hartă 6×6)
+  - focusul: unde e zona cea mai clară și dacă fundalul e mai moale (adâncime de câmp)
+  - adâncimea: plan apropiat / depărtat (claritate, contrast și culoare de sus în jos)
+  - privirea: unde cade ochiul întâi (hartă de atenție) și dacă lumina duce ochiul spre subiect
+
+Apoi repară singur, cu măsură (`imbunatateste`): dominanta de culoare, negrele și albele, culorile stinse
+(vibranță, nu saturație peste tot), textura (claritate), adâncimea (planul apropiat puțin mai viu) și duce
+lumina spre locul unde cade privirea. Cu o poză-model (`potriveste`) copiază culorile și lumina ei.
+
+  python3 tools/ochi.py poza.jpg                       # nota și ce vede (pe românește)
+  python3 tools/ochi.py poza.jpg --json                # tot, pentru alți roboți
+  python3 tools/ochi.py poza.jpg --repara mai_buna.jpg [--putere 0.7]
+  python3 tools/ochi.py poza.jpg --referinta model.jpg --repara la_fel.jpg
+  python3 tools/ochi.py model.jpg --prompt             # cuvinte pentru generatorul AI, luate din poza-model
+  python3 tools/ochi.py poza.jpg --foaie foaie.jpg     # înainte / după, cu hărțile de focus și privire
+  python3 tools/ochi.py --test
+"""
+import argparse
+import colorsys
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lumini import deschide  # noqa: E402  (EXIF, profil de culoare → sRGB, maxim 8K)
+
+LAT = 640          # analiza se face pe o copie de 640 px: aceleași concluzii, de zeci de ori mai repede
+
+# ---------------------------------------------------------------- unelte
+
+
+def _mic(im, lat=LAT):
+    if im.width <= lat:
+        return im
+    return im.resize((lat, max(8, round(im.height * lat / im.width))), Image.BILINEAR)
+
+
+def _lum(a):
+    return a[..., 0] * 0.299 + a[..., 1] * 0.587 + a[..., 2] * 0.114
+
+
+def _blur(a2d, r):
+    """Blur gaussian pe o hartă 2D (float), prin Pillow (rapid)."""
+    m = float(a2d.max()) or 1.0
+    im = Image.fromarray(np.clip(a2d / m * 255, 0, 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(r))
+    return np.asarray(im, np.float32) / 255 * m
+
+
+def _nume_culoare(h, s, v):
+    """Numele unei culori, în engleză (pentru prompt) și română."""
+    if v < 0.16:
+        return "deep black", "negru adânc"
+    if s < 0.12:
+        return ("bright white", "alb") if v > 0.85 else ("soft grey", "gri")
+    g = h * 360
+    for lim, en, ro in [(15, "red", "roșu"), (40, "orange", "portocaliu"), (52, "golden", "auriu"),
+                        (68, "yellow", "galben"), (150, "green", "verde"), (178, "turquoise", "turcoaz"),
+                        (200, "cyan", "cyan"), (235, "blue", "albastru"), (270, "indigo", "indigo"),
+                        (300, "violet", "violet"), (335, "magenta", "magenta"), (361, "red", "roșu")]:
+        if g < lim:
+            if v < 0.4:
+                return f"dark {en}", f"{ro} închis"
+            return (f"neon {en}", f"{ro} neon") if s > 0.75 and v > 0.75 else (en, ro)
+    return "red", "roșu"
+
+
+def paleta(a, k=5, pasi=8):
+    """Culorile principale (k-means simplu pe 4.000 de pixeli), de la cea mai întinsă la cea mai mică."""
+    px = a.reshape(-1, 3).astype(np.float32)
+    rng = np.random.default_rng(7)
+    px = px[rng.choice(len(px), min(4000, len(px)), replace=False)]
+    c = px[np.linspace(0, len(px) - 1, k).astype(int)].copy()
+    ordine = np.argsort(_lum(px))
+    c = px[ordine[np.linspace(0, len(px) - 1, k).astype(int)]].copy()   # pornim de la întunecat la luminos
+    for _ in range(pasi):
+        d = ((px[:, None, :] - c[None]) ** 2).sum(-1)
+        et = d.argmin(1)
+        for j in range(k):
+            if (et == j).any():
+                c[j] = px[et == j].mean(0)
+    cnt = np.bincount(et, minlength=k) / len(px)
+    rez = []
+    for j in np.argsort(-cnt):
+        r, g, b = (c[j] / 255).tolist()
+        h, s, v = colorsys.rgb_to_hsv(r, g, b)
+        en, ro = _nume_culoare(h, s, v)
+        rez.append({"hex": "#%02x%02x%02x" % tuple(int(x) for x in c[j]), "procent": round(float(cnt[j]) * 100, 1),
+                    "en": en, "ro": ro, "h": round(h * 360), "s": round(s, 2), "v": round(v, 2)})
+    return rez
+
+
+def armonie(pal):
+    """Ce relație au culorile vii din paletă (cercul culorilor)."""
+    vii = [p for p in pal if p["s"] > 0.25 and p["v"] > 0.25 and p["procent"] > 4]
+    if len(vii) <= 1:
+        return "monocromă" if vii else "neutră"
+    hs = sorted(p["h"] for p in vii)
+    dif = [min(abs(a - b), 360 - abs(a - b)) for i, a in enumerate(hs) for b in hs[i + 1:]]
+    mx = max(dif)
+    if mx <= 45:
+        return "analoagă"
+    if len(vii) >= 3 and all(80 <= d <= 160 or d <= 30 for d in dif) and mx >= 100:
+        return "triadă"
+    if 150 <= mx:
+        return "complementară"
+    return "contrast moderat"
+
+
+def harta_atentie(l):
+    """Unde cade privirea (Hou & Zhang, „spectral residual”): ce iese din tiparul pozei atrage ochiul."""
+    m = _mic(Image.fromarray(np.clip(l, 0, 255).astype(np.uint8), "L"), 96)
+    f = np.fft.fft2(np.asarray(m, np.float32))
+    log_a = np.log1p(np.abs(f))
+    rez = log_a - _blur(log_a, 1.5)
+    s = np.abs(np.fft.ifft2(np.exp(rez + 1j * np.angle(f)))) ** 2
+    s = _blur(s.astype(np.float32), 3)
+    b = max(2, s.shape[0] // 25)                       # marginile dau ecouri false la FFT
+    s[:b], s[-b:], s[:, :b], s[:, -b:] = 0, 0, 0, 0
+    s = s / (s.max() or 1)
+    return np.asarray(Image.fromarray((s * 255).astype(np.uint8), "L").resize(l.shape[::-1], Image.BILINEAR),
+                      np.float32) / 255
+
+
+def semne_in_colturi(im):
+    """Logo, scris sau „watermark” într-un colț (ex. generatorul gratuit pune „pollinations.ai” jos-dreapta):
+    o bandă îngustă cu detalii foarte fine, chiar sub o zonă netedă."""
+    a = np.asarray(_mic(im, 960), np.float32)
+    l = _lum(a)
+    h, w = l.shape
+    fin = np.abs(l - _blur(l, 1.5))
+    gasite = []
+    for nume, ys, ysus in [("jos", slice(int(h * .93), int(h * .99)), slice(int(h * .80), int(h * .92))),
+                           ("sus", slice(int(h * .01), int(h * .07)), slice(int(h * .08), int(h * .20)))]:
+        for parte, xs in [("dreapta", slice(int(w * .70), int(w * .99))), ("stânga", slice(int(w * .01), int(w * .30)))]:
+            box, sus = float(fin[ys, xs].mean()), float(fin[ysus, xs].mean())
+            if box > 5 and box > 2 * (sus + 0.3):
+                gasite.append(f"{nume}-{parte}")
+    return gasite
+
+
+def taie_colt(im, colturi, cat=0.07):
+    """Taie colțul cu semnul, păstrând proporția (16:9 rămâne 16:9), apoi revine la mărimea inițială."""
+    w, h = im.size
+    dx, dy = round(w * cat), round(h * cat)
+    x0 = dx if any(c.endswith("stânga") for c in colturi) and not any(c.endswith("dreapta") for c in colturi) else 0
+    y0 = dy if any(c.startswith("sus") for c in colturi) and not any(c.startswith("jos") for c in colturi) else 0
+    return im.crop((x0, y0, x0 + w - dx, y0 + h - dy)).resize((w, h), Image.LANCZOS)
+
+
+def _claritate_zone(l, n=6):
+    h, w = l.shape
+    lap = np.abs(4 * l[1:-1, 1:-1] - l[:-2, 1:-1] - l[2:, 1:-1] - l[1:-1, :-2] - l[1:-1, 2:])
+    z = np.zeros((n, n), np.float32)
+    for i in range(n):
+        for j in range(n):
+            z[i, j] = lap[i * (h - 2) // n:(i + 1) * (h - 2) // n, j * (w - 2) // n:(j + 1) * (w - 2) // n].var()
+    return z
+
+
+# ---------------------------------------------------------------- analiza
+
+
+def analizeaza(im):
+    """Tot ce vede Ochiul, plus nota (0–100), problemele și ce repară."""
+    m = _mic(im)
+    a = np.asarray(m, np.float32)
+    l = _lum(a)
+    hsv = np.asarray(m.convert("HSV"), np.float32) / 255
+    s, v = hsv[..., 1], hsv[..., 2]
+    h = l.shape[0]
+
+    p1, p50, p99 = np.percentile(l, [1, 50, 99])
+    negru_ars, alb_ars = float((l <= 3).mean()), float((l >= 252).mean())
+    gama = float(p99 - p1)
+
+    # dominanta: media canalelor pe pixelii aproape gri (ce ar trebui să fie neutru)
+    # cei mai puțin colorați 20% din pixeli (nori, piatră, zăpadă, umbre) ar trebui să fie neutri;
+    # dacă și ei sunt colorați tare (cer albastru întreg, pădure deasă), nu judecăm dominanta
+    vizibili = (v > 0.2) & (v < 0.97)
+    dom_rb = dom_g = 0.0
+    if vizibili.mean() > 0.2:
+        prag = np.percentile(s[vizibili], 20)
+        gri = vizibili & (s <= prag)
+        if prag < 0.3 and gri.any():
+            med = a[gri].mean(0)
+            dom_rb, dom_g = float(med[0] - med[2]), float(med[1] - (med[0] + med[2]) / 2)
+    # saturația adevărată: fără dominantă (o poză doar „îngălbenită” nu are culori vii)
+    corectat = a - np.array([dom_rb / 2 - dom_g / 3, dom_g * 2 / 3, -dom_rb / 2 - dom_g / 3], np.float32)
+    mx, mn = corectat.max(-1), corectat.min(-1)
+    s = np.clip((mx - mn) / (np.abs(mx) + 1e-3), 0, 1)
+
+    fin = np.abs(l - _blur(l, 2))
+    micro = float(fin.mean())
+    plat = fin < np.percentile(fin, 30)
+    zgomot = float(np.median(np.abs(l - _blur(l, 1))[plat])) if plat.any() else 0.0
+
+    zone = _claritate_zone(l)
+    zi, zj = np.unravel_index(zone.argmax(), zone.shape)
+    raport_focus = float(zone.max() / (np.median(zone) + 1e-6))
+
+    treimi = [slice(0, h // 3), slice(h // 3, 2 * h // 3), slice(2 * h // 3, h)]
+    contr = [float(l[t].std()) for t in treimi]
+    sat = [float(s[t].mean()) for t in treimi]
+    clar = [float(zone[:2].mean()), float(zone[2:4].mean()), float(zone[4:].mean())]
+    # adâncime: departele (sus) mai moale, mai puțin contrastat; planul apropiat (jos) mai clar și mai viu,
+    # sau un subiect clar pe fundal moale (adâncime de câmp)
+    adanc = 0.0
+    adanc += np.clip((contr[2] - contr[0]) / 30, 0, 1) * 30
+    adanc += np.clip((sat[2] - sat[0]) / 0.2, 0, 1) * 15
+    adanc += np.clip((clar[2] / (clar[0] + 1e-6) - 1) / 2, 0, 1) * 25
+    adanc += np.clip((raport_focus - 2) / 6, 0, 1) * 30
+    adanc = float(round(adanc))
+
+    sal = harta_atentie(l)
+    yi, xi = np.unravel_index(sal.argmax(), sal.shape)
+    px_, py_ = xi / l.shape[1], yi / h
+    treime = min(abs(px_ - x) + abs(py_ - y) for x in (1 / 3, 2 / 3, 0.5) for y in (1 / 3, 2 / 3, 0.5))
+    # lumina duce ochiul: zona privirii e mai luminoasă decât restul pozei?
+    masca = sal >= np.percentile(sal, 95)
+    lumina_ochi = float((l[masca].mean() - l.mean()) / 255) if masca.any() else 0.0
+
+    pal = paleta(a)
+    semne = semne_in_colturi(im)
+    rez = {
+        "semne": semne,
+        "marime": f"{im.width}x{im.height}",
+        "paleta": pal, "armonie": armonie(pal),
+        "gama": {"negru": round(float(p1), 1), "mijloc": round(float(p50), 1), "alb": round(float(p99), 1),
+                 "intindere": round(gama, 1), "negru_ars": round(negru_ars, 3), "alb_ars": round(alb_ars, 3)},
+        "culoare": {"saturatie": round(float(s.mean()), 3), "stinse": round(float((s < 0.15).mean()), 3),
+                    "dominanta_rosu_albastru": round(dom_rb, 1), "dominanta_verde": round(dom_g, 1)},
+        "detalii": {"microcontrast": round(micro, 2), "zgomot": round(zgomot, 2)},
+        "focus": {"zona": [int(zj), int(zi)], "raport": round(raport_focus, 1),
+                  "adancime_camp": raport_focus >= 5},
+        "adancime": adanc,
+        "privire": {"x": round(float(px_), 2), "y": round(float(py_), 2), "pe_treimi": treime < 0.12,
+                    "lumina_duce_ochiul": round(lumina_ochi, 3)},
+    }
+    rez["probleme"], rez["repara"], rez["nota"] = _verdict(rez)
+    return rez
+
+
+def _verdict(r):
+    pr, rep, nota = [], [], 100.0
+    if r.get("semne"):
+        pr.append(f"pare un logo sau un scris în colț ({', '.join(r['semne'])})")
+        rep.append("taie_colt")
+        nota -= 40
+    g, c, d = r["gama"], r["culoare"], r["detalii"]
+    if g["intindere"] < 150:
+        pr.append("poza e plată: negrele nu sunt negre și albele nu sunt albe")
+        rep.append("niveluri")
+        nota -= min(25, (150 - g["intindere"]) / 3)
+    if g["alb_ars"] > 0.04:
+        pr.append(f"{g['alb_ars']:.0%} din poză e alb ars (fără detalii)")
+        nota -= min(15, g["alb_ars"] * 150)
+    if g["negru_ars"] > 0.10:
+        pr.append(f"{g['negru_ars']:.0%} din poză e negru fără detalii")
+        nota -= min(10, g["negru_ars"] * 50)
+    if abs(c["dominanta_rosu_albastru"]) > 20 or abs(c["dominanta_verde"]) > 14:
+        spre = ("cald (galben/portocaliu)" if c["dominanta_rosu_albastru"] > 20 else
+                "rece (albastru)" if c["dominanta_rosu_albastru"] < -20 else
+                "verde" if c["dominanta_verde"] > 0 else "magenta")
+        pr.append(f"culorile trag spre {spre}")
+        rep.append("dominanta")
+        nota -= 8
+    if c["saturatie"] < 0.22 or c["stinse"] > 0.45:
+        pr.append("culori stinse")
+        rep.append("vibranta")
+        nota -= min(20, (0.3 - c["saturatie"]) * 80 + 5)
+    if d["microcontrast"] < 2.2:
+        pr.append("puține detalii fine (textură moale)")
+        rep.append("claritate")
+        nota -= min(20, (2.2 - d["microcontrast"]) * 10)
+    if d["zgomot"] > 4.5:
+        pr.append("zgomot (granulație) în zonele netede")
+        nota -= min(10, (d["zgomot"] - 4.5) * 3)
+    if r["adancime"] < 25:
+        pr.append("pare plată, fără prim-plan și depărtare")
+        rep.append("adancime")
+        nota -= 8
+    if r["privire"]["lumina_duce_ochiul"] < -0.03:
+        pr.append("lumina nu duce ochiul spre locul care atrage privirea")
+        rep.append("lumina_spre_privire")
+        nota -= 5
+    return pr, rep, int(max(0, round(nota)))
+
+
+# ---------------------------------------------------------------- repararea
+
+
+def imbunatateste(im, an=None, putere=0.7, pasi=None):
+    """Repară ce a găsit analiza, cu măsură (putere 0–1.5). Întoarce poza nouă și pașii făcuți."""
+    an = an or analizeaza(im)
+    pasi = list(an["repara"]) if pasi is None else list(pasi)
+    if putere <= 0 or not pasi:
+        return im, []
+    if pasi == ["taie_colt"] and not an.get("semne"):
+        return im, []
+    facut = []
+    if "taie_colt" in pasi and an.get("semne"):
+        im = taie_colt(im, an["semne"])
+        facut.append("taie_colt")
+    a = np.asarray(im, np.float32)
+    if "dominanta" in pasi:
+        c = an["culoare"]
+        k = np.array([-c["dominanta_rosu_albastru"] / 2, -c["dominanta_verde"], c["dominanta_rosu_albastru"] / 2],
+                     np.float32)
+        k[0] += c["dominanta_verde"] / 2
+        k[2] += c["dominanta_verde"] / 2
+        a += k * 0.6 * putere
+        facut.append("dominanta")
+    if "niveluri" in pasi:
+        g = an["gama"]
+        jos = g["negru"] * min(1.0, putere) * 0.9
+        sus = 255 - (255 - g["alb"]) * min(1.0, putere) * 0.9
+        a = (a - jos) * (255 / max(60.0, sus - jos))
+        facut.append("niveluri")
+    if "vibranta" in pasi:
+        l = _lum(a)[..., None]
+        mx, mn = a.max(-1, keepdims=True), a.min(-1, keepdims=True)
+        sat = (mx - mn) / (mx + 1e-3)
+        f = 1 + 0.45 * putere * (1 - np.clip(sat, 0, 1))        # culorile stinse cresc mai mult
+        a = l + (a - l) * f
+        facut.append("vibranta")
+    a = np.clip(a, 0, 255).astype(np.uint8)
+    out = Image.fromarray(a, "RGB")
+    if "claritate" in pasi:
+        r = max(2, round(im.width / 640 * 1.5))
+        out = out.filter(ImageFilter.UnsharpMask(radius=r * 8, percent=int(35 * putere), threshold=2))  # claritate
+        out = out.filter(ImageFilter.UnsharpMask(radius=r, percent=int(60 * putere), threshold=3))      # detalii
+        facut.append("claritate")
+    if "adancime" in pasi or "lumina_spre_privire" in pasi:
+        w, h = out.size
+        mw, mh = max(16, w // 8), max(16, h // 8)
+        yy, xx = np.mgrid[0:mh, 0:mw].astype(np.float32)
+        strat = np.zeros((mh, mw), np.float32)
+        if "adancime" in pasi:       # planul apropiat (jos) puțin mai luminos și mai viu
+            strat += np.clip((yy / mh - 0.55) / 0.45, 0, 1) * 0.06
+            facut.append("adancime")
+        if "lumina_spre_privire" in pasi:
+            px, py = an["privire"]["x"], an["privire"]["y"]
+            d = np.sqrt(((xx / mw - px) * w / h) ** 2 + (yy / mh - py) ** 2)
+            strat += np.exp(-(d / 0.35) ** 2) * 0.10 - 0.03     # lumină blândă spre privire, margini ușor mai jos
+            facut.append("lumina_spre_privire")
+        m = Image.fromarray(np.clip((strat * putere + 0.5) * 255, 0, 255).astype(np.uint8), "L").resize(
+            (w, h), Image.BILINEAR)
+        k = np.asarray(m, np.float32)[..., None] / 255 - 0.5
+        b = np.asarray(out, np.float32)
+        out = Image.fromarray(np.clip(b * (1 + k * 2), 0, 255).astype(np.uint8), "RGB")
+    return out, facut
+
+
+def _ycc_stat(im):
+    a = np.asarray(_mic(im, 320).convert("YCbCr"), np.float32).reshape(-1, 3)
+    return a.mean(0), a.std(0) + 1e-3
+
+
+def potriveste(im, ref, putere=0.6):
+    """Culorile și lumina pozei-model (metoda Reinhard, pe luminozitate + două axe de culoare, YCbCr),
+    amestecate cu `putere`. Forma și detaliile pozei rămân ale ei; se mută doar tonurile."""
+    m_ref, s_ref = _ycc_stat(ref)
+    m_im, s_im = _ycc_stat(im)
+    ycc = np.asarray(im.convert("YCbCr"), np.float32)
+    raport = np.clip(s_ref / s_im, 0.5, 2.0)                           # fără salturi extreme de contrast
+    nou = (ycc - m_im) * raport + m_ref
+    nou[..., 0] = ycc[..., 0] + (nou[..., 0] - ycc[..., 0]) * 0.7      # luminozitatea se mută mai puțin
+    ycc = ycc + (nou - ycc) * float(np.clip(putere, 0, 1))
+    return Image.fromarray(np.clip(ycc, 0, 255).astype(np.uint8), "YCbCr").convert("RGB")
+
+
+def cuvinte_prompt(an):
+    """Ce are poza-model, în cuvinte pentru generatorul AI (engleză)."""
+    vii = [p["en"] for p in an["paleta"] if p["procent"] > 6][:4]
+    c, g = an["culoare"], an["gama"]
+    w = [f"color palette of {', '.join(dict.fromkeys(vii))}"] if vii else []
+    if g["negru"] < 25 and g["alb"] > 220:
+        w.append("deep blacks and bright clean highlights, high dynamic range")
+    elif g["mijloc"] > 150:
+        w.append("bright airy high-key light")
+    elif g["mijloc"] < 70:
+        w.append("dark low-key mood with glowing highlights")
+    if c["saturatie"] > 0.45:
+        w.append("rich saturated colors")
+    elif c["saturatie"] < 0.2:
+        w.append("soft muted colors")
+    if c["dominanta_rosu_albastru"] > 14:
+        w.append("warm golden color temperature")
+    elif c["dominanta_rosu_albastru"] < -14:
+        w.append("cool blue color temperature")
+    h = {"analoagă": "harmonious analogous colors", "complementară": "complementary color contrast",
+         "triadă": "vibrant triadic colors"}.get(an["armonie"])
+    if h:
+        w.append(h)
+    if an["focus"]["adancime_camp"]:
+        w.append("sharp subject with soft background bokeh, shallow depth of field")
+    if an["detalii"]["microcontrast"] > 6:
+        w.append("intricate fine detail")
+    if an["adancime"] >= 50:
+        w.append("strong sense of depth, clear foreground and distant background")
+    return ", ".join(w)
+
+
+# ---------------------------------------------------------------- foaie și text
+
+
+def text_ro(an):
+    p = ", ".join(f"{x['ro']} {x['procent']:.0f}%" for x in an["paleta"])
+    rand = [f"Nota Ochiului: {an['nota']}/100 · {an['marime']}",
+            f"Paleta: {p} (armonie {an['armonie']})",
+            f"Gamă: negru {an['gama']['negru']:.0f}, alb {an['gama']['alb']:.0f} · saturație "
+            f"{an['culoare']['saturatie']:.2f} · detalii fine {an['detalii']['microcontrast']:.1f}",
+            f"Focus: zona {an['focus']['zona']} (de {an['focus']['raport']}× mai clară decât restul)"
+            + (", fundal moale" if an["focus"]["adancime_camp"] else ""),
+            f"Adâncime: {an['adancime']:.0f}/100 · privirea cade la x={an['privire']['x']}, y={an['privire']['y']}"
+            + (" (pe treimi)" if an["privire"]["pe_treimi"] else "")]
+    rand += [f"  ! {x}" for x in an["probleme"]] or ["  Nimic de reparat."]
+    return "\n".join(rand)
+
+
+def foaie(im, iesire, ref=None, putere=0.7, latime=640):
+    an = analizeaza(im)
+    dupa = potriveste(im, ref) if ref is not None else im
+    dupa, facut = imbunatateste(dupa, analizeaza(dupa), putere)
+    an2 = analizeaza(dupa)
+    hh = round(latime * im.height / im.width)
+    f = Image.new("RGB", (latime * 2, hh * 2 + 30), (14, 14, 14))
+    f.paste(im.resize((latime, hh)), (0, 0))
+    f.paste(dupa.resize((latime, hh)), (latime, 0))
+    l = _lum(np.asarray(_mic(im), np.float32))
+    sal = (harta_atentie(l) * 255).astype(np.uint8)
+    f.paste(Image.fromarray(sal, "L").resize((latime, hh)).convert("RGB"), (0, hh))
+    z = _claritate_zone(l)
+    z = (z / (z.max() or 1) * 255).astype(np.uint8)
+    f.paste(Image.fromarray(z, "L").resize((latime, hh), Image.NEAREST).convert("RGB"), (latime, hh))
+    d = ImageDraw.Draw(f)
+    try:
+        from PIL import ImageFont
+        font = ImageFont.truetype("DejaVuSans.ttf", 13)
+    except OSError:
+        font = None
+    for x, y, t in [(6, 6, f"înainte {an['nota']}/100"), (latime + 6, 6, f"după {an2['nota']}/100: {', '.join(facut)}"),
+                    (6, hh + 6, "unde cade privirea"), (latime + 6, hh + 6, "harta focusului (alb = clar)")]:
+        if font is None:   # fără font cu diacritice: scriem fără ele
+            t = t.translate(str.maketrans("ăâîșțĂÂÎȘȚ", "aaistAAIST"))
+        d.rectangle([x - 4, y - 3, x + 8 + d.textlength(t, font=font), y + 15], fill=(0, 0, 0))
+        d.text((x, y), t, fill=(255, 255, 255), font=font)
+    pal = an["paleta"]
+    x = 0
+    for p in pal:
+        w = round(latime * 2 * p["procent"] / 100)
+        d.rectangle([x, hh * 2, x + w, hh * 2 + 30], fill=p["hex"])
+        x += w
+    f.save(iesire, quality=90)
+    return iesire, an, an2
+
+
+# ---------------------------------------------------------------- test
+
+
+def test():
+    rng = np.random.default_rng(3)
+    w, h = 480, 270
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    # poză „bună”: cer albastru, munte, prim-plan verde texturat și clar, soare cald în treime
+    a = np.zeros((h, w, 3), np.float32)
+    a[..., 0], a[..., 1], a[..., 2] = 70 + yy * 0.2, 120 + yy * 0.1, 220 - yy * 0.3
+    munte = yy > (150 - 60 * np.exp(-((xx - 300) / 90) ** 2))
+    a[munte] = [90, 110, 130]
+    jos = yy > 200
+    a[jos] = np.stack([40 + rng.normal(0, 30, jos.sum()), 150 + rng.normal(0, 40, jos.sum()),
+                       50 + rng.normal(0, 25, jos.sum())], -1)
+    a += 160 * np.exp(-(((xx - w / 3) ** 2 + (yy - h / 3) ** 2) / 300))[..., None] * np.array([1, 0.85, 0.5])
+    buna = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    # poză „rea”: aceeași, ștearsă, gri și moale, cu dominantă galbenă
+    b = np.asarray(buna.filter(ImageFilter.GaussianBlur(2)), np.float32)
+    b = 128 + (b - 128) * 0.35
+    b = _lum(b)[..., None] * 0.85 + b * 0.15 + np.array([22, 14, -20])
+    rea = Image.fromarray(np.clip(b, 0, 255).astype(np.uint8))
+    ab, ar = analizeaza(buna), analizeaza(rea)
+    assert ab["nota"] > ar["nota"] + 20, (ab["nota"], ar["nota"], ar["probleme"])
+    for k in ("niveluri", "vibranta", "claritate", "dominanta"):
+        assert k in ar["repara"], (k, ar["repara"])
+    rep, facut = imbunatateste(rea, ar, 0.9)
+    an2 = analizeaza(rep)
+    assert an2["nota"] > ar["nota"] + 10 and rep.size == rea.size, (ar["nota"], an2["nota"], an2["probleme"])
+    assert an2["gama"]["intindere"] > ar["gama"]["intindere"] + 40
+    assert imbunatateste(buna, ab, 0)[1] == []
+    # un scris în colțul de jos-dreapta (ca „pollinations.ai”) e găsit și tăiat
+    from PIL import ImageDraw as _D
+    cu_semn = buna.filter(ImageFilter.GaussianBlur(1)).copy()
+    dr = _D.Draw(cu_semn)
+    for i in range(12):
+        dr.text((w - 150 + i * 11, h - 14), "W", fill=(255, 255, 255))
+    ac = analizeaza(cu_semn)
+    assert ac["semne"] and "taie_colt" in ac["repara"], ac["semne"]
+    taiat, f2 = imbunatateste(cu_semn, ac, 0.5, pasi=["taie_colt"])
+    assert f2 == ["taie_colt"] and taiat.size == cu_semn.size and not analizeaza(taiat)["semne"]
+    assert not ab["semne"], ab["semne"]
+    # paleta și numele culorilor
+    nume = [p["ro"] for p in ab["paleta"]]
+    assert any("albastru" in n or "indigo" in n or "cyan" in n for n in nume), nume
+    # poza-model: o poză neon pe negru mută poza spre negru adânc și culori reci
+    neon = np.zeros((h, w, 3), np.float32)
+    neon[..., 2] = 60 * np.exp(-((xx - 240) ** 2 + (yy - 135) ** 2) / 8000) + 10
+    neon[(np.abs(xx - yy * 1.7) < 6)] = [0, 255, 230]
+    neon[(np.abs(xx + yy * 1.7 - 480) < 6)] = [255, 120, 0]
+    model = Image.fromarray(np.clip(neon, 0, 255).astype(np.uint8))
+    pot = potriveste(buna, model, 0.8)
+    assert np.asarray(pot, np.float32).mean() < np.asarray(buna, np.float32).mean() - 20
+    cuv = cuvinte_prompt(analizeaza(model))
+    assert "deep blacks" in cuv or "low-key" in cuv, cuv
+    # privirea cade lângă soare, iar foaia se face
+    assert abs(ab["privire"]["x"] - 1 / 3) < 0.2 and abs(ab["privire"]["y"] - 1 / 3) < 0.25, ab["privire"]
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        foaie(rea, Path(d) / "f.jpg", ref=model)
+        assert (Path(d) / "f.jpg").stat().st_size > 5000
+    # mare: 4K se analizează repede (pe copia mică)
+    import time
+    t = time.monotonic()
+    analizeaza(buna.resize((3840, 2160)))
+    assert time.monotonic() - t < 3, "analiza 4K trebuie să fie sub 3 s"
+    print(f"TEST OK: poza bună {ab['nota']}/100, poza ștearsă {ar['nota']} → reparată {an2['nota']} "
+          f"({', '.join(facut)}); poză-model neon → „{cuv[:60]}…”")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("poza", nargs="?")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--repara", metavar="IESIRE")
+    ap.add_argument("--referinta", metavar="MODEL", help="poza-model: culorile și lumina ei")
+    ap.add_argument("--putere", type=float, default=0.7)
+    ap.add_argument("--prompt", action="store_true", help="cuvinte pentru generatorul AI, din această poză")
+    ap.add_argument("--foaie", metavar="IESIRE")
+    ap.add_argument("--test", action="store_true")
+    a = ap.parse_args()
+    if a.test:
+        return test()
+    if not a.poza:
+        ap.error("spune poza (vezi --help)")
+    im = deschide(a.poza)
+    ref = deschide(a.referinta) if a.referinta else None
+    if a.foaie:
+        _, an, an2 = foaie(im, a.foaie, ref, a.putere)
+        print(f"{a.foaie}: {an['nota']} → {an2['nota']}/100")
+        return
+    an = analizeaza(im)
+    if a.prompt:
+        print(cuvinte_prompt(an))
+        return
+    if a.repara:
+        nou = potriveste(im, ref) if ref is not None else im
+        nou, facut = imbunatateste(nou, analizeaza(nou), a.putere)
+        nou.save(a.repara, quality=93, subsampling=0)
+        print(f"{a.repara}: {an['nota']} → {analizeaza(nou)['nota']}/100 ({', '.join(facut) or 'nimic de reparat'})")
+        return
+    print(json.dumps(an, ensure_ascii=False, indent=1) if a.json else text_ro(an))
+
+
+if __name__ == "__main__":
+    main()
