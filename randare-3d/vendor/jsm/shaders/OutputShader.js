@@ -64,7 +64,7 @@ const OutputShader = {
 
 				gl_FragColor.rgb = AgXToneMapping( gl_FragColor.rgb );
 
-			#elif defined( CUSTOM_TONE_MAPPING )
+			#elif defined( CUSTOM_TONE_MAPPING ) // Planora: culori vii (vezi js/editor.js)
 
 				gl_FragColor.rgb = CustomToneMapping( gl_FragColor.rgb );
 

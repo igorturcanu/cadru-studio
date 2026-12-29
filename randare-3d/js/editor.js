@@ -1638,6 +1638,8 @@ $$('.tool[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(
 // ACES (filtrul de ton folosit înainte) spălăcește culorile și trage roșul spre portocaliu.
 // „Culori vii” folosește curba neutră Khronos PBR Neutral (păstrează nuanța: roșul rămâne roșu,
 // verdele verde, albastrul albastru) plus puțină vibranță și contrast, ca detaliile să fie pronunțate.
+const VIVID_OK = THREE.ShaderChunk.tonemapping_pars_fragment.includes('vec3 CustomToneMapping( vec3 color ) { return color; }');
+if (!VIVID_OK) console.warn('Culori vii: three.js nu mai are locul pentru filtrul propriu; folosesc ACES.');
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
   'vec3 CustomToneMapping( vec3 color ) { return color; }',
   `vec3 CustomToneMapping( vec3 color ) {
@@ -1656,13 +1658,13 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
   color = clamp( color, 0.0, 1.0 );
   float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
   float s = max( color.r, max( color.g, color.b ) ) - min( color.r, min( color.g, color.b ) );
-  color = mix( vec3( l ), color, 1.0 + 0.3 * ( 1.0 - s ) * ( 1.0 - s ) );
+  color = clamp( mix( vec3( l ), color, 1.0 + 0.3 * ( 1.0 - s ) * ( 1.0 - s ) ), 0.0, 1.0 );
   vec3 pc = pow( max( color, 0.0 ), vec3( 0.4545 ) );
   pc = mix( pc, pc * pc * ( 3.0 - 2.0 * pc ), 0.22 );
   color = pow( pc, vec3( 2.2 ) );
   return clamp( color, 0.0, 1.0 );
 }`);
-const toneFor = () => (P.env.vivid === false ? THREE.ACESFilmicToneMapping : THREE.CustomToneMapping);
+const toneFor = () => (P.env.vivid === false || !VIVID_OK ? THREE.ACESFilmicToneMapping : THREE.CustomToneMapping);
 const host3 = $('#v3d');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -3528,7 +3530,6 @@ function bindProps(obj) {
       if (k === 'hour') { const hh = Math.floor(P.env.hour), mm = Math.round((P.env.hour - hh) * 60); const l = $('#hourLbl'); if (l) l.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
       if (['ceiling', 'roof', 'gutters', 'grass3d', 'roofCover', 'soclu', 'ancadrament', 'brau', 'cornisa'].includes(k)) rebuild3D();
       if (k === 'gutters') renderProps();
-      if (k === 'vivid') { renderer.toneMapping = toneFor(); invalidate(); }
       if (k === 'insulT') P.env.insulT = parseFloat(inp.value);
       if (k === 'structure' || k === 'insul' || k === 'insulT') delete P.env.layers; // alegerea nouă propune iar straturile
       // casa modulară vine cu fibră de lemn de 10 cm și planșeu din casete (peretele de ~35 cm din clip)

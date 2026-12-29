@@ -21,7 +21,7 @@ Sait de prezentare + editor web pentru randări 3D de case, construit după mode
 - **Bucătărie:** corp de bucătărie, insulă, coloană cuptor, corp suspendat, hotă; culori separate pentru fronturi și blat, 8 palete aplicabile pe toată bucătăria.
 - **Unelte noi:** ușă dublă, ușă glisantă, ușă de balcon, cote fixe pe plan, etichete text, scară, șemineu, calorifer.
 - **Acoperiș:** în două ape, în patru ape sau terasă, cu țiglă în mai multe culori.
-- **Culori vii** (implicit, bifă în „Lumină și ambient”): filtru de ton neutru care păstrează nuanța (roșul rămâne roșu, verdele verde, albastrul albastru), puțină vibranță și contrast pentru detalii, cer de zi albastru curat. Fără bifă revine filtrul vechi ACES. Se aplică și în randările foto și 360°.
+- **Culori vii** (implicit, bifă în „Lumină și ambient”): filtru de ton neutru care păstrează nuanța (roșul rămâne roșu, verdele verde, albastrul albastru), puțină vibranță și contrast pentru detalii, partea de sus a cerului de zi albastru curat (la apus rămâne caldă). Fără bifă revine filtrul vechi ACES. Se aplică și în randările foto, 360° și video. Atenție la actualizarea three.js: `vendor/jsm/postprocessing/OutputPass.js` și `shaders/OutputShader.js` au câte o ramură „CUSTOM_TONE_MAPPING” adăugată de noi.
 - **Calitate înaltă:** umbre de contact (ambient occlusion GTAO) în vederea live și în randare, lumină de mediu, tavan luminat în interior.
 - **Limbi:** română, engleză, rusă, franceză, germană (selector în antet, sau `?lang=en` / `ru` / `fr` / `de`). Textele sunt în `js/i18n-dict.js`.
 - **Niveluri:** parter și oricâte etaje; „Adaugă nivel deasupra” copiază pereții, ferestrele și camerele de dedesubt. Planul arată estompat nivelul de jos, iar „Toate nivelurile” arată casa întreagă.
