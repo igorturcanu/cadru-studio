@@ -34,7 +34,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lumini import deschide  # noqa: E402  (EXIF, profil de culoare → sRGB, maxim 8K)
+from lumini import deschide  # noqa: E402  (EXIF, profil de culoare → sRGB, refuză pozele uriașe în pixeli)
 
 LAT = 640          # analiza se face pe o copie de 640 px: aceleași concluzii, de zeci de ori mai repede
 
@@ -176,6 +176,7 @@ def analizeaza(im):
     """Tot ce vede Ochiul, plus nota (0–100), problemele și ce repară.
     Logo-ul dintr-un colț se scade din notă, dar focusul și adâncimea se măsoară fără el."""
     im = im.convert("RGB")
+    marime_reala = im.size
     if min(im.size) < 32:                      # poze minuscule: mărite, ca hărțile să aibă ce măsura
         k = 32 / min(im.size)
         im = im.resize((max(32, round(im.width * k)), max(32, round(im.height * k))))
@@ -240,7 +241,7 @@ def analizeaza(im):
     pal = paleta(a)
     rez = {
         "semne": semne,
-        "marime": f"{im.width}x{im.height}",
+        "marime": f"{marime_reala[0]}x{marime_reala[1]}",
         "paleta": pal, "armonie": armonie(pal),
         "gama": {"negru": round(float(p1), 1), "mijloc": round(float(p50), 1), "alb": round(float(p99), 1),
                  "intindere": round(gama, 1), "negru_ars": round(negru_ars, 3), "alb_ars": round(alb_ars, 3)},
