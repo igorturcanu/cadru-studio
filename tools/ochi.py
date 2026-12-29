@@ -370,6 +370,23 @@ def imbunatateste(im, an=None, putere=0.7, pasi=None):
     return out, facut
 
 
+def repara_sigur(im, an=None, putere=0.5):
+    """Repară, dar păstrează reparația doar dacă nota nu scade (altfel rămâne doar tăierea logo-ului, dacă era).
+    Întoarce (poza, pașii făcuți, nota de după)."""
+    im = im.convert("RGB")
+    an = an or analizeaza(im)
+    nou, facut = imbunatateste(im, an, putere)
+    if not facut:
+        return im, [], an["nota"]
+    nota = analizeaza(nou)["nota"]
+    if nota < an["nota"]:
+        if "taie_colt" in facut:
+            nou = taie_colt(im, an["semne"])
+            return nou, ["taie_colt"], analizeaza(nou)["nota"]
+        return im, [], an["nota"]
+    return nou, facut, nota
+
+
 def _ycc_stat(im):
     a = np.asarray(_mic(im, 320).convert("YCbCr"), np.float32).reshape(-1, 3)
     return a.mean(0), a.std(0) + 1e-3
@@ -521,6 +538,11 @@ def test():
     analizeaza(Image.new("RGB", (1, 1), (90, 120, 200)))
     rgba = buna.convert("RGBA")
     assert imbunatateste(rgba, analizeaza(rgba), 0.5)[0].mode == "RGB"
+    # repararea sigură nu lasă niciodată nota să scadă
+    for poza in (buna, rea, cu_semn):
+        a0 = analizeaza(poza)
+        _, _, n1 = repara_sigur(poza, a0)
+        assert n1 >= a0["nota"] or a0["semne"], (a0["nota"], n1)
     # paleta și numele culorilor
     nume = [p["ro"] for p in ab["paleta"]]
     assert any("albastru" in n or "indigo" in n or "cyan" in n for n in nume), nume

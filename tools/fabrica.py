@@ -821,6 +821,23 @@ def fals(work, n, secunde_piesa):
     return poze
 
 
+def ochi_pe_poza(tinta, repara, raport):
+    """Ochiul (tools/ochi.py) notează poza (culori, adâncime, focus, privire) în raport; cu `repara` o și repară blând."""
+    try:
+        import ochi
+        im = ochi.deschide(tinta)
+        an = ochi.analizeaza(im)
+        rand = {"poza": Path(tinta).name, "nota": an["nota"], "probleme": an["probleme"][:4]}
+        if repara and an["repara"]:
+            nou, facut, nota = ochi.repara_sigur(im, an, 0.5)   # reparația rămâne doar dacă nota nu scade
+            if facut:
+                nou.save(tinta, quality=94, subsampling=0)
+                rand.update(reparat=facut, nota_dupa=nota)
+        raport.setdefault("ochi", []).append(rand)
+    except Exception as e:   # Ochiul nu oprește fabrica
+        log(f"   Ochiul: {Path(tinta).name} nenotată ({e})")
+
+
 def ordine_frumoasa(bune):
     """Cea mai frumoasă poză prima, apoi în ordinea frumuseții (culori, claritate, lumină — tools/miniatura.py),
     ca primele secunde să-l atragă pe cel care deschide clipul."""
@@ -878,6 +895,7 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     bune = ordine_frumoasa(bune)
     for i, p in enumerate(bune):
         run(["ffmpeg", "-y", "-v", "error", "-i", p["fisier"], "-q:v", "2", imagini / f"img_{i:02d}.jpg"])
+        ochi_pe_poza(imagini / f"img_{i:02d}.jpg", a.ochi, raport)
     raport["media"] = [{"id": p["id"], "amprenta": p.get("amprenta")} for p in bune if p.get("id")]
 
     # o piesă nouă de pian (sau două, ca să avem de unde alege)
@@ -1124,20 +1142,8 @@ def main():
                 pasi = []
             if pasi:
                 raport.setdefault("lumini", []).append({"poza": tinta.name, "efecte": pasi})
-        if p.get("tip") != "clip":   # Ochiul: notează fiecare poză (culori, adâncime, focus); cu --ochi o și repară
-            try:
-                import ochi
-                im = ochi.deschide(tinta)
-                an = ochi.analizeaza(im)
-                rand = {"poza": tinta.name, "nota": an["nota"], "probleme": an["probleme"][:4]}
-                if a.ochi and an["repara"]:
-                    nou, facut = ochi.imbunatateste(im, an, 0.5)
-                    if facut:
-                        nou.save(tinta, quality=94, subsampling=0)
-                        rand.update(reparat=facut, nota_dupa=ochi.analizeaza(nou)["nota"])
-                raport.setdefault("ochi", []).append(rand)
-            except Exception as e:   # Ochiul nu oprește fabrica
-                log(f"   Ochiul: {tinta.name} nenotată ({e})")
+        if p.get("tip") != "clip":
+            ochi_pe_poza(tinta, a.ochi, raport)
     if a.stil:
         raport["stil"] = a.stil
     nr_clipuri = sum(1 for p in bune if p.get("tip") == "clip")

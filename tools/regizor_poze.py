@@ -320,8 +320,7 @@ def ochiul(im, ref=None, putere=0.5):
     Întoarce (poza, analiza de dinainte, ce s-a făcut, nota de după)."""
     import ochi
     an = ochi.analizeaza(im)
-    nou, facut = ochi.imbunatateste(im, an, putere)
-    nota = ochi.analizeaza(nou)["nota"] if facut else an["nota"]
+    nou, facut, nota = ochi.repara_sigur(im, an, putere)
     if ref is not None:      # nota se ia înainte: o poză-model întunecată nu trebuie să ceară „mai multă lumină”
         nou = ochi.potriveste(nou, ref, 0.5)
         facut.append("culorile pozei-model")
