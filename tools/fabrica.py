@@ -507,6 +507,25 @@ def fa_ascultare(video, d, dest, bucata=180):
          "-movflags", "+faststart", dest])
 
 
+def ureche_om(cale):
+    """Urechea „ca omul” (tools/urechea_om.py), în buclă închisă: ascultă, repară mixajul (salturi, pocnituri,
+    înalte ascuțite) și ascultă din nou, de cel mult 3 ori. Asprimea, monotonia și repetiția nu se pot repara
+    din mixaj: atunci piesa e respinsă și compozitorul încearcă alt seed. Dacă Urechea nu poate asculta,
+    piesa rămâne (nu oprim fabrica)."""
+    try:
+        import urechea_om
+        stil = MUZICA_STIL["stil"] if MUZICA_STIL["stil"] in urechea_om.LIMITE_OM else "calm"
+        tmp = cale.with_name(cale.stem + ".om" + cale.suffix)
+        v = urechea_om.asculta_si_repara(cale, tmp, stil)
+        if tmp.exists():
+            tmp.replace(cale)
+        log(f"   Urechea ca omul: {cale.name} nota {v['nota']} (pe treceri: {v['istorie_note']})")
+        return {"ok": v["ok"], "probleme": [p["text"] for p in v["probleme"]]}
+    except Exception as e:
+        log(f"   Urechea ca omul indisponibilă pentru {cale.name}: {str(e)[:150]}")
+        return {"ok": True, "probleme": []}
+
+
 def controleaza_piese(folder, ureche=True):
     """Durată, volum, tăceri; apoi agentul Urechea (tools/urechea.py): note rare, tărie, vârf, stereo."""
     piese = []
@@ -522,6 +541,9 @@ def controleaza_piese(folder, ureche=True):
                 # tăria și vârful se egalizează oricum după control; aici contează notele rare și stereo-ul ciudat
                 v = urechea.asculta(f, limite_urechea())
                 p["urechea"] = v["probleme"]
+                if v["ok"]:                             # ascultă și „ca omul”: repară mixajul pe loc
+                    v = ureche_om(f)
+                    p["urechea"] = v["probleme"]
                 if not v["ok"]:
                     p["ok"] = False
                     log(f"   Urechea respinge {f.name}: {'; '.join(v['probleme'])}")
@@ -697,6 +719,8 @@ def rezerva_muzicala(folder, n, secunde, bpm, tema=""):
                     except Exception as e:                # Urechea nu poate asculta: piesa rămâne, dar se notează
                         log(f"   Urechea indisponibilă pentru {dest.name}: {str(e)[:150]}")
                         v = {"ok": True, "probleme": []}
+                    if v["ok"]:
+                        v = ureche_om(dest)
                     if v["ok"]:
                         break
                     log(f"   Urechea: {dest.name} refăcută ({'; '.join(v['probleme'])})")

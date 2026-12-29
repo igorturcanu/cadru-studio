@@ -50,7 +50,8 @@ def masca_apa(img, apa_sus=None):
     r, g, b = f[..., 0], f[..., 1], f[..., 2]
     lum = (r + g + b) / 3
     albastru = (b > r + 25) & (b > 90) & (g > 0.3 * b)
-    spuma = (lum > 175) & (b >= r) & (np.abs(b - g) < 60)
+    sat = f.max(axis=2) - f.min(axis=2)
+    spuma = (lum > 150) & (sat < 55) & (b >= r - 15)               # apă albă/cenușie (cascadă, spumă), nu piele sau nisip
     h = img.shape[0]
     sus = int(h * (apa_sus if apa_sus is not None else 0.35))
     m = (albastru | spuma).astype(np.float32)
