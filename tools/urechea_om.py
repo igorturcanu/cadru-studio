@@ -246,7 +246,8 @@ def repara(cale, out, probleme, putere=1):
     if not fl:
         shutil.copyfile(cale, out)
         return False
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(cale), "-af", ",".join(fl), "-ar", "48000",
+    cal = ["-b:a", "192k"] if Path(out).suffix.lower() in (".mp3", ".m4a", ".aac", ".ogg") else []
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(cale), "-af", ",".join(fl), "-ar", "48000", *cal,
                     str(Path(out).resolve())], check=True)   # formatul îl dă extensia lui out
     return True
 

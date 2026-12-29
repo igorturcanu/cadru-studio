@@ -507,7 +507,7 @@ def fa_ascultare(video, d, dest, bucata=180):
          "-movflags", "+faststart", dest])
 
 
-URECHE_OM_FACUTE = set()   # o piesă trece o singură dată prin bucla de reparare
+URECHE_OM_FACUTE = set()   # piesele bune trec o singură dată prin bucla de reparare (cele respinse, din nou)
 
 
 def ureche_om(cale):
@@ -515,7 +515,11 @@ def ureche_om(cale):
     înalte ascuțite) și ascultă din nou, de cel mult 3 ori; păstrează varianta cea mai bună. Asprimea, monotonia
     și repetiția nu se pot repara din mixaj: atunci piesa e respinsă și compozitorul încearcă alt seed.
     Dacă Urechea nu poate asculta, piesa rămâne (nu oprim fabrica)."""
-    if str(cale) in URECHE_OM_FACUTE:
+    def cheie(f):                         # numele + mărimea + ora scrierii: o piesă rescrisă e ascultată din nou
+        st = f.stat()
+        return (str(f), st.st_size, st.st_mtime_ns)
+
+    if cheie(cale) in URECHE_OM_FACUTE:
         return {"ok": True, "probleme": []}
     tmp = cale.with_name(cale.stem + ".om" + cale.suffix)
     try:
@@ -524,7 +528,8 @@ def ureche_om(cale):
         v = urechea_om.asculta_si_repara(cale, tmp, stil)
         if v.get("reparata") and tmp.exists():
             tmp.replace(cale)
-        URECHE_OM_FACUTE.add(str(cale))
+        if v["ok"]:
+            URECHE_OM_FACUTE.add(cheie(cale))
         log(f"   Urechea ca omul: {cale.name} nota {v['nota']} (pe treceri: {v['istorie_note']})")
         return {"ok": v["ok"], "probleme": [p["text"] for p in v["probleme"]], "nota": v["nota"]}
     except Exception as e:
