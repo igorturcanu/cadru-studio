@@ -1393,6 +1393,7 @@
     "Lisabona": ["Lisbon", "Лиссабон", "Lisbonne", "Lissabon"],
     "Unghi de vedere": ["Camera view", "Ракурс", "Point de vue", "Blickwinkel"],
     "Vremea după fusul orar": ["Weather by time zone", "Погода по часовому поясу", "Météo selon le fuseau horaire", "Wetter nach Zeitzone"],
+    "Culori vii": ["Vivid colours", "Яркие цвета", "Couleurs vives", "Lebendige Farben"],
 };
   const D = { en: {}, ru: {}, fr: {}, de: {} };
   const order = ['en', 'ru', 'fr', 'de'];

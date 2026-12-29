@@ -1634,11 +1634,42 @@ function setTool(tl) {
 $$('.tool[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
 
 // ================= Scena 3D =================
+// ---------- Culori vii ----------
+// ACES (filtrul de ton folosit înainte) spălăcește culorile și trage roșul spre portocaliu.
+// „Culori vii” folosește curba neutră Khronos PBR Neutral (păstrează nuanța: roșul rămâne roșu,
+// verdele verde, albastrul albastru) plus puțină vibranță și contrast, ca detaliile să fie pronunțate.
+const VIVID_OK = THREE.ShaderChunk.tonemapping_pars_fragment.includes('vec3 CustomToneMapping( vec3 color ) { return color; }');
+if (!VIVID_OK) console.warn('Culori vii: three.js nu mai are locul pentru filtrul propriu; folosesc ACES.');
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
+  'vec3 CustomToneMapping( vec3 color ) { return color; }',
+  `vec3 CustomToneMapping( vec3 color ) {
+  color *= toneMappingExposure * 1.05;
+  float x = min( color.r, min( color.g, color.b ) );
+  float off = 0.5 * ( x < 0.08 ? x - 6.25 * x * x : 0.04 );
+  color -= off;
+  float peak = max( color.r, max( color.g, color.b ) );
+  if ( peak >= 0.76 ) {
+    float d = 0.24;
+    float np = 1.0 - d * d / ( peak + d - 0.76 );
+    color *= np / peak;
+    float g = 1.0 - 1.0 / ( 0.15 * ( peak - np ) + 1.0 );
+    color = mix( color, vec3( np ), g );
+  }
+  color = clamp( color, 0.0, 1.0 );
+  float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
+  float s = max( color.r, max( color.g, color.b ) ) - min( color.r, min( color.g, color.b ) );
+  color = clamp( mix( vec3( l ), color, 1.0 + 0.3 * ( 1.0 - s ) * ( 1.0 - s ) ), 0.0, 1.0 );
+  vec3 pc = pow( max( color, 0.0 ), vec3( 0.4545 ) );
+  pc = mix( pc, pc * pc * ( 3.0 - 2.0 * pc ), 0.22 );
+  color = pow( pc, vec3( 2.2 ) );
+  return clamp( color, 0.0, 1.0 );
+}`);
+const toneFor = () => (P.env.vivid === false || !VIVID_OK ? THREE.ACESFilmicToneMapping : THREE.CustomToneMapping);
 const host3 = $('#v3d');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.CustomToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
 host3.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -1717,7 +1748,8 @@ function lightsOn() {
 }
 
 let sceneCenter = new THREE.Vector3(5, 0, 3), sceneRadius = 10;
-function applyEnv() { invalidate();
+function applyEnv() {
+  renderer.toneMapping = toneFor(); invalidate();
   const { el, az, day } = sunState();
   const dir = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
   sun.position.copy(sceneCenter).addScaledVector(dir, sceneRadius * 2.5);
@@ -1733,8 +1765,10 @@ function applyEnv() { invalidate();
   hemi.color.set('#3a4d75').lerp(new THREE.Color('#cfe3f7'), day);
   const sc = sun.shadow.camera, r = sceneRadius * 1.3;
   sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 0.5; sc.far = sceneRadius * 6; sc.updateProjectionMatrix();
-  const top = new THREE.Color('#0b1426').lerp(new THREE.Color('#5d8fc9'), day);
-  const mid = new THREE.Color('#1c2740').lerp(new THREE.Color(warm < 0.6 && day > 0.05 ? '#f3b58a' : '#cfe1f1'), day);
+  // cu „Culori vii” cerul de zi e albastru curat, nu alb-cenușiu
+  const viv = P.env.vivid !== false;
+  const top = new THREE.Color('#0b1426').lerp(new THREE.Color(viv ? '#3a7ed8' : '#5d8fc9'), day);
+  const mid = new THREE.Color('#1c2740').lerp(new THREE.Color(warm < 0.6 && day > 0.05 ? '#f3b58a' : viv ? '#b2d2f2' : '#cfe1f1'), day);
   const bot = new THREE.Color('#141a22').lerp(new THREE.Color('#9fb08f'), day);
   if (scene.background) scene.background.dispose();
   scene.background = natureSky({ top: '#' + top.getHexString(), mid: '#' + mid.getHexString(), bottom: '#' + bot.getHexString(), sunDir: dir, sunColor: '#' + sun.color.getHexString(), day, cloudiness: P.env.clouds ?? 1 });
@@ -1744,7 +1778,7 @@ function applyEnv() { invalidate();
   scene.fog.color.copy(mid).lerp(bot, 0.35); scene.fog.near = Math.max(50, sceneRadius * 3.5); scene.fog.far = scene.fog.near + 200;
   baseLight.exposure = P.env.exposure * (0.85 + 0.35 * (1 - day));
   applyInterior(true);
-  ground.material.color.set('#ffffff').multiplyScalar(0.35 + 0.65 * day);
+  ground.material.color.set(viv ? '#f2f2e4' : '#ffffff').multiplyScalar(0.35 + 0.65 * day);
   if (lastLights !== lightsOn()) rebuild3D();
 }
 let lastLights = null;
@@ -3184,6 +3218,7 @@ function envHTML(collapsed) {
     <div class="field"><label>${t('Expunere')}</label><input type="range" data-env="exposure" min="0.4" max="2" step="0.05" value="${e.exposure}"></div>
     <div class="field"><label>${t('Lămpi')}</label><select data-env="lights"><option value="auto" ${e.lights === 'auto' ? 'selected' : ''}>${t('Automat (seara)')}</option><option value="on" ${e.lights === 'on' ? 'selected' : ''}>${t('Aprinse')}</option><option value="off" ${e.lights === 'off' ? 'selected' : ''}>${t('Stinse')}</option></select></div>
     <div class="field"><label>${t('Tavan mereu')}</label><input type="checkbox" data-env="ceiling" ${e.ceiling ? 'checked' : ''} style="justify-self:start"></div>
+    <div class="field"><label>${t('Culori vii')}</label><input type="checkbox" data-env="vivid" ${e.vivid !== false ? 'checked' : ''} style="justify-self:start"></div>
     <div class="field"><label>${t('Iarbă 3D')}</label><input type="checkbox" data-env="grass3d" ${e.grass3d !== false ? 'checked' : ''} style="justify-self:start"></div>
   </div>
   <div class="sec"><h3>${t('Acoperiș')}</h3>
