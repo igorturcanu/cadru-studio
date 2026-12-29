@@ -239,47 +239,67 @@ def repara(cale, out, probleme, putere=1):
     fl = []
     tipuri = {p["reparare"] for p in probleme}
     if "egalizare" in tipuri:
-        fl += [f"highshelf=f=5000:g=-{2 + 1.5 * putere}", f"lowpass=f={max(7000, 11000 - 1500 * putere)}"]
+        fl += [f"highshelf=f=4000:g=-{3 + 3 * putere}", f"lowpass=f={max(6000, 10000 - 1500 * putere)}"]
     if "comprimare" in tipuri:
         fl += [f"acompressor=threshold=-{20 + 2 * putere}dB:ratio={2 + putere}:attack=15:release=400:knee=6",
                "alimiter=limit=0.85:attack=5:release=200"]
     if not fl:
         shutil.copyfile(cale, out)
         return False
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(cale), "-af", ",".join(fl), "-ar", "44100",
-                    str(Path(out).resolve())], check=True)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(cale), "-af", ",".join(fl), "-ar", "48000",
+                    str(Path(out).resolve())], check=True)   # formatul îl dă extensia lui out
     return True
 
 
 def asculta_si_repara(cale, out, stil="calm", natura=None, incercari=3, natura_out=None):
     """Bucla închisă: ascultă → repară → ascultă din nou, de cel mult `incercari` ori.
+    Fiecare trecere pornește de la original, tot mai hotărât (putere 1, 2, 3), ca sunetul să nu treacă
+    prin compresor peste compresor. Se păstrează varianta cu nota cea mai mare (originalul, dacă nicio
+    reparare n-a ajutat); bucla se oprește când nu mai e nimic de reparat din mixaj.
     Natura (dacă e dată) se dă mai încet cu 3 dB la fiecare trecere, în natura_out.
-    Întoarce verdictul final + istoria (nota la fiecare trecere)."""
-    istorie = []
-    curent, nat = Path(cale), Path(natura) if natura else None
-    tmp = Path(out).with_suffix(".tmp.wav")
-    v = asculta(curent, stil, nat)
-    istorie.append(v["nota"])
-    for i in range(1, incercari + 1):
-        de_mixaj = [p for p in v["probleme"] if p["reparare"] in ("egalizare", "comprimare")]
-        nat_slab = any(p["reparare"] == "natura_mai_incet" for p in v["probleme"])
-        if not de_mixaj and not nat_slab:
-            break
-        if de_mixaj:
-            repara(curent, tmp, de_mixaj, putere=i)
-            shutil.move(tmp, out)
-            curent = Path(out)
-        if nat_slab and nat is not None and natura_out:
-            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(nat), "-af", "volume=-3dB",
-                            str(Path(natura_out).with_suffix(".tmp.wav").resolve())], check=True)
-            shutil.move(Path(natura_out).with_suffix(".tmp.wav"), natura_out)
-            nat = Path(natura_out)
-        v = asculta(curent, stil, nat)
-        istorie.append(v["nota"])
-    if curent != Path(out):
-        shutil.copyfile(curent, out)
-    v["istorie_note"] = istorie
-    return v
+    `out` se scrie în formatul dat de extensia lui. Întoarce verdictul final + istoria notelor."""
+    cale, out = Path(cale), Path(out)
+    nat = Path(natura) if natura else None
+    tmp = out.with_name(out.stem + ".tmp" + out.suffix)
+    tmp_nat = Path(natura_out).with_name(Path(natura_out).stem + ".tmp" + Path(natura_out).suffix) if natura_out else None
+    v = asculta(cale, stil, nat)
+    istorie, cel_mai_bun, sursa_buna = [v["nota"]], v, None
+    try:
+        for i in range(1, incercari + 1):
+            de_mixaj = [p for p in v["probleme"] if p["reparare"] in ("egalizare", "comprimare")]
+            nat_slab = any(p["reparare"] == "natura_mai_incet" for p in v["probleme"])
+            if not de_mixaj and not (nat_slab and nat is not None and natura_out):
+                break
+            sursa = cale
+            if de_mixaj:
+                repara(cale, tmp, de_mixaj, putere=i)
+                sursa = tmp
+            if nat_slab and nat is not None and natura_out:
+                subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(nat), "-af", "volume=-3dB",
+                                str(tmp_nat.resolve())], check=True)
+                shutil.move(tmp_nat, natura_out)
+                nat = Path(natura_out)
+            v = asculta(sursa, stil, nat)
+            istorie.append(v["nota"])
+            if v["nota"] > cel_mai_bun["nota"] or (nat_slab and v["nota"] >= cel_mai_bun["nota"]):
+                cel_mai_bun = v
+                if sursa == tmp:
+                    sursa_buna = out.with_name(out.stem + ".bun" + out.suffix)
+                    shutil.move(tmp, sursa_buna)
+        if sursa_buna:
+            shutil.move(sursa_buna, out)
+        elif cale.resolve() != out.resolve():
+            if cale.suffix.lower() == out.suffix.lower():
+                shutil.copyfile(cale, out)
+            else:
+                subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(cale), str(out.resolve())], check=True)
+    finally:
+        for f in (tmp, tmp_nat, out.with_name(out.stem + ".bun" + out.suffix)):
+            if f is not None and f.exists():
+                f.unlink()
+    cel_mai_bun["istorie_note"] = istorie
+    cel_mai_bun["reparata"] = sursa_buna is not None
+    return cel_mai_bun
 
 
 def _scrie(cale, x, sr=44100):
@@ -311,7 +331,7 @@ def test():
     for s in rng.uniform(8, 60, 12):
         k = int(s * sr)
         clic[k:k + 200] += 0.9 * np.hanning(200)
-    stralucitor = lin + 0.05 * rng.standard_normal(len(t))                     # sâsâit peste tot
+    stralucitor = lin + 0.025 * rng.standard_normal(len(t))                     # sâsâit peste tot
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         for nume, x in [("lin", lin), ("aspru", aspru), ("salt", salt), ("clic", clic), ("ascutit", stralucitor)]:
@@ -331,6 +351,11 @@ def test():
         _scrie(d / "nat.wav", 0.5 * rng.standard_normal(len(t)))
         r = asculta_si_repara(d / "lin.wav", d / "lin_rep.wav", natura=d / "nat.wav", natura_out=d / "nat_rep.wav")
         assert r["masuratori"]["natura"] > asculta(d / "lin.wav", natura=d / "nat.wav")["masuratori"]["natura"], r
+        r = asculta_si_repara(d / "lin.wav", d / "lin_copie.mp3")          # nimic de reparat: copia, ca mp3
+        tip = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name", "-of", "csv=p=0",
+                              str(d / "lin_copie.mp3")], capture_output=True, text=True).stdout.strip()
+        assert tip == "mp3" and not r["reparata"], (tip, r)
+        assert not list(d.glob("*.tmp.*")) and not list(d.glob("*.bun.*")), "fișiere temporare rămase"
     print("TEST OK: asprime, salturi, pocnituri, stralucire găsite; bucla le repară; natura dată mai încet")
 
 

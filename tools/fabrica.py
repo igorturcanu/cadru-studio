@@ -507,23 +507,31 @@ def fa_ascultare(video, d, dest, bucata=180):
          "-movflags", "+faststart", dest])
 
 
+URECHE_OM_FACUTE = set()   # o piesă trece o singură dată prin bucla de reparare
+
+
 def ureche_om(cale):
     """Urechea „ca omul” (tools/urechea_om.py), în buclă închisă: ascultă, repară mixajul (salturi, pocnituri,
-    înalte ascuțite) și ascultă din nou, de cel mult 3 ori. Asprimea, monotonia și repetiția nu se pot repara
-    din mixaj: atunci piesa e respinsă și compozitorul încearcă alt seed. Dacă Urechea nu poate asculta,
-    piesa rămâne (nu oprim fabrica)."""
+    înalte ascuțite) și ascultă din nou, de cel mult 3 ori; păstrează varianta cea mai bună. Asprimea, monotonia
+    și repetiția nu se pot repara din mixaj: atunci piesa e respinsă și compozitorul încearcă alt seed.
+    Dacă Urechea nu poate asculta, piesa rămâne (nu oprim fabrica)."""
+    if str(cale) in URECHE_OM_FACUTE:
+        return {"ok": True, "probleme": []}
+    tmp = cale.with_name(cale.stem + ".om" + cale.suffix)
     try:
         import urechea_om
         stil = MUZICA_STIL["stil"] if MUZICA_STIL["stil"] in urechea_om.LIMITE_OM else "calm"
-        tmp = cale.with_name(cale.stem + ".om" + cale.suffix)
         v = urechea_om.asculta_si_repara(cale, tmp, stil)
-        if tmp.exists():
+        if v.get("reparata") and tmp.exists():
             tmp.replace(cale)
+        URECHE_OM_FACUTE.add(str(cale))
         log(f"   Urechea ca omul: {cale.name} nota {v['nota']} (pe treceri: {v['istorie_note']})")
-        return {"ok": v["ok"], "probleme": [p["text"] for p in v["probleme"]]}
+        return {"ok": v["ok"], "probleme": [p["text"] for p in v["probleme"]], "nota": v["nota"]}
     except Exception as e:
         log(f"   Urechea ca omul indisponibilă pentru {cale.name}: {str(e)[:150]}")
         return {"ok": True, "probleme": []}
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def controleaza_piese(folder, ureche=True):
