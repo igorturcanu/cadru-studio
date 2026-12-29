@@ -527,6 +527,15 @@ def controleaza_piese(folder, ureche=True):
                     log(f"   Urechea respinge {f.name}: {'; '.join(v['probleme'])}")
             except Exception as e:                      # Urechea nu poate asculta: nu blocăm fabrica
                 log(f"   Urechea indisponibilă pentru {f.name}: {str(e)[:150]}")
+        if p["ok"] and ureche:
+            try:                                        # Creierul auditiv: sfaturi (timbru, asprime, tempo, repetiție), nu respinge
+                import creier_auditiv
+                an = creier_auditiv.analizeaza(f, MUZICA_STIL["stil"] if MUZICA_STIL["stil"] in creier_auditiv.STILURI else "calm")
+                j = creier_auditiv.judeca(an)
+                p["creier"] = {"scor": j["scor"], "probleme": [x["text"] for x in j["probleme"]], "sfaturi": j["sfaturi"]}
+                log(f"   Creierul auditiv: {f.name} {j['scor']}/100" + (f" · {j['probleme'][0]['text']}" if j["probleme"] else ""))
+            except Exception as e:
+                log(f"   Creierul auditiv indisponibil pentru {f.name}: {str(e)[:150]}")
         piese.append(p)
         ok = p["ok"]
         if not ok:

@@ -286,6 +286,44 @@ def controleaza(date):
     return True, "bună", im
 
 
+PRAG_OCHI = 72          # sub acest scor al Ochiului, generatorul mai primește o încercare, cu ce i-a lipsit pozei
+
+
+def cu_ochiul(im, cadru, genereaza, e_pollinations=False, log=print):
+    """Bucla închisă a Ochiului (tools/ochiul.py) pe o poză generată:
+    1. se uită la poză (lumină, culori, adâncime, focus, unde merge privirea);
+    2. dacă scorul e mic, cere generatorului încă o poză, cu promptul completat de Ochi, și o păstrează pe cea mai bună;
+    3. repară blând ce se poate pe pixeli (nivele, balansul de alb, saturație, claritate, vignetă), doar dacă iese mai bine.
+    Orice eroare aici lasă poza cum era: Ochiul ajută, nu oprește fabrica."""
+    try:
+        import ochiul
+        stil = "fantastic" if cadru.get("stil") else "natural"
+        j = ochiul.judeca(ochiul.vede(im, stil))
+        info = {"scor": j["scor"], "probleme": [x["text"] for x in j["probleme"]][:4]}
+        if j["scor"] < PRAG_OCHI and j["adaos_prompt"]:
+            prompt2 = cadru["prompt"] + ", " + ", ".join(j["adaos_prompt"])
+            if e_pollinations and not os.environ.get("POLLINATIONS_TOKEN"):
+                time.sleep(POLL_PAUZA)
+            try:
+                ok2, _, im2 = controleaza(genereaza(prompt2, cadru["samanta"] + 7))
+            except Exception as e:                  # a doua încercare e un bonus: dacă pică, rămâne prima poză
+                ok2, im2 = False, None
+                info["a_doua"] = f"n-a mers ({str(e)[:80]})"
+            if ok2:
+                s2 = ochiul.judeca(ochiul.vede(im2, stil))["scor"]
+                info["a_doua"] = s2
+                if s2 > j["scor"]:
+                    im, info["scor"], info["prompt_ochi"] = im2, s2, prompt2
+                    log(f"   cadrul {cadru['nr']}: Ochiul a cerut altă poză ({j['scor']} → {s2})")
+        im2, inainte, dupa, _ = ochiul.imbunatateste(im, stil)
+        if dupa > inainte:
+            im, info["reparat"] = im2, f"{inainte} → {dupa}"
+        info["scor_final"] = max(info["scor"], dupa)
+        return im, info
+    except Exception as e:
+        return im, {"eroare": str(e)[:120]}
+
+
 def amprenta(im):
     """Amprentă mică (8x8) ca să nu păstrăm două poze aproape la fel."""
     import numpy as np
@@ -359,7 +397,9 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
                     time.sleep(pauza * 2)
                     continue
                 bun, motiv, im = controleaza(date)
+                ochi = None
                 if bun:
+                    im, ochi = cu_ochiul(im, c, lambda pr, s_: fn(pr, gw, gh, s_), nume == "pollinations", log)
                     a = amprenta(im)
                     if any(bin(a ^ b).count("1") <= 6 for b in vazute):
                         bun, motiv = False, "seamănă prea mult cu altă poză"
@@ -370,7 +410,7 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
                 vazute.append(a)
                 la_marime(im, w, h).save(f, quality=93, subsampling=0)
                 bune.append({"fisier": f, "cadru": c["nr"], "coduri": c["coduri"], "generator": nume,
-                             "prompt": c["prompt"], "marita": im.width < w, "tip": "poza", "ai": True})
+                             "prompt": c["prompt"], "marita": im.width < w, "tip": "poza", "ai": True, "ochiul": ochi})
                 log(f"   cadrul {c['nr']}: {' '.join(c['coduri'])} → {f.name} ({nume})")
                 ok = True
                 break
@@ -537,6 +577,7 @@ def test():
         with tempfile.TemporaryDirectory() as d:
             bune, prob = genereaza_set(a[:3], d, 1280, 720, pauza=0, log=lambda *x: None)
             assert len(bune) == 3, prob
+            assert all(x["ochiul"] and "scor_final" in x["ochiul"] for x in bune), [x["ochiul"] for x in bune]
             assert Image.open(bune[0]["fisier"]).size == (1280, 720)
             assert foaie_contact(bune, Path(d) / "foaie.jpg")
     finally:
