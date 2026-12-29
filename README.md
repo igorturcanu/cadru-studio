@@ -168,6 +168,14 @@ Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc
 - **Apa care curge în poză** (`tools/apa_curge.py`, cinemagraf, gratuit, fără AI): găsește singur apa (albastru, turcoaz, spumă), o face să curgă în jos cu o unduire fină și sclipiri, iar stelele din cer sclipesc; restul pozei stă pe loc. Scoate o buclă video fără cusătură, bună pentru clipurile /worldinside, /cosmicnight, cascade și valuri: `python3 tools/apa_curge.py poza.jpg clip.mp4 --secunde 10` (verifică mereu cu `--masca m.png` ce a ales ca apă: poate prinde nori albi și nu găsește apa foarte întunecată; atunci `--apa-sus 0.5` sau `--masca-in zona.png`, pictată de tine, alb = apă). Test: `python3 tools/apa_curge.py --test`.
 - Ghidul pentru agenți: `.claude/skills/robot-foto/SKILL.md`. Teste: `python3 tools/lumini.py --test`, `python3 tools/coduri_prompt.py --test`.
 
+### Asistentul meu: toate uneltele, într-un singur loc (`tools/asistent.py`)
+- Issue „Asistent: Generează 8 poze cu un far; apoi Short cu pian și valuri” sau caseta 🧠 din Videoclipuri: Planificatorul
+  împarte cererea în pași și pornește robotul potrivit (fabrica, robotul foto, Fotograful, Dispecerul, Paznicul, Descoperiri,
+  site-ul canalului); paginile (Planora, Glas Studio) și Kitty (email, calendar, mementouri) primesc indicații.
+- Cele 5 niveluri din infograficul AI/GenAI/AGI/ASI/OI, făcute cinstit (AGI = planificator, ASI = buclă de verificare,
+  OI = Igor aprobă). „Asistent: ce propui?” citește rulările și propune îmbunătățiri, fără să schimbe singur nimic.
+- Lista: `agenti/asistent-catalog.md`. Teste: `python3 tools/asistent.py --verifica`.
+
 ### Dispecerul: toți agenții legați, dintr-un singur mesaj (`tools/dispecer.py`)
 - Issue cu titlul „Fă: Short cu aurora boreală, stil neon, pian și vânt” (sau Actions → Dispecer): agentul-șef împarte munca
   Fotografului, Coloristului, Iluminatorului, Muzicianului (cu Urechea), Sunetistului și Editorului; clipurile de 3 ore le dă Fabricii.

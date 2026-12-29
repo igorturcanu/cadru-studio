@@ -655,6 +655,27 @@ td.w{color:var(--muted);white-space:nowrap}
     <div class="vt-cats" id="vtCats"></div>
     <div class="vt-grid"><div class="vt-card" id="vtPlayer"></div><div class="vt-card" id="vtStats"></div><div class="vt-card" id="vtCheck"></div><div class="vt-card" id="vtTexte"></div></div>
   </section>
+  <section id="asBox" style="margin-top:16px">
+    <h3 style="margin:0 0 4px">🧠 Asistentul meu (toate uneltele, într-un loc)</h3>
+    <p class="note" style="margin:0 0 8px">Scrii ce vrei, chiar și mai multe lucruri deodată (despărțite prin „apoi”, „;” sau rânduri noi). Asistentul împarte cererea în pași și pornește pentru fiecare robotul potrivit: fabrica, robotul foto, Fotograful, Dispecerul, Paznicul, Descoperirile, site-ul canalului. Ce e de email, calendar sau mementouri îți spune să-i dai lui Kitty. Publicarea o aprobi tu.</p>
+    <textarea id="asCerere" rows="3" maxlength="1400" placeholder="ex. Generează 8 poze verticale cu un far pe stânci; apoi Short cu pian și valuri" style="width:100%"></textarea>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="primary" id="asTrimite">Trimite asistentului</button>
+      <button data-asex="Generează 8 poze verticale cu un far pe stânci; apoi Short cu pian și valuri">Poze + Short</button>
+      <button data-asex="Caută clipuri reale 4K cu cascade în pădure">Clipuri reale</button>
+      <button data-asex="Fă un clip lung de 3 ore cu un lac de munte la apus">Clip de 3 ore</button>
+      <button data-asex="prompt /godrays /lowangle /85mm pădure de pini în ceață">Prompt din coduri</button>
+      <button data-asex="Ce propui să îmbunătățim?">Ce propui?</button></div>
+    <details style="margin-top:8px"><summary>Cele 5 niveluri (din poza AI · GenAI · AGI · ASI · OI)</summary>
+      <ul class="note" style="margin:6px 0 0;padding-left:18px;overflow-wrap:anywhere">
+        <li><b>AI, reguli</b>: verifică linkuri și depozite străine, face prompturi din coduri. La fel de fiecare dată, fără AI.</li>
+        <li><b>GenAI, creează</b>: poze, muzică ascultată de Urechea, Short-uri, text animat, miniaturi, titluri și descrieri.</li>
+        <li><b>Planificatorul</b> (în poză AGI, care încă nu există): împarte cererea în pași și alege robotul.</li>
+        <li><b>Bucla de îmbunătățire</b> (în poză ASI, care nu există): verificator și reparator după fiecare etapă; „Ce propui?” citește rulările și spune ce cade des. Nu se schimbă singur.</li>
+        <li><b>Tu (OI)</b>: aprobi publicarea pe YouTube, banii și ștergerile.</li>
+      </ul>
+      <p class="note" style="margin:6px 0 0">Lista completă: <a href="https://github.com/igorturcanu/cadru-studio/blob/main/agenti/asistent-catalog.md" target="_blank" rel="noopener">agenti/asistent-catalog.md</a>.</p>
+    </details>
+  </section>
   <section id="faBox" style="margin-top:16px">
     <h3 style="margin:0 0 4px">🤖 Fă (toți agenții, dintr-un mesaj)</h3>
     <p class="note" style="margin:0 0 8px">Scrii ce vrei, iar Dispecerul pune la lucru Fotograful, Coloristul, Iluminatorul, Muzicianul, Sunetistul, Editorul, Animatorul și Specialistul YouTube. După fiecare etapă: verificator și reparator. Rezultatul vine aici, la „De aprobat”.</p>
@@ -2513,6 +2534,13 @@ $('#aprobGrid').addEventListener('click', e => { const b = e.target.closest('but
       aprobRefa = null; renderAprob(); toast('Apasă „Create” pe GitHub: agenții îl fac din nou (10–40 min).'); return; }
     open(GH_ISSUE + new URLSearchParams({ title: 'Refă: ' + tema, body: 'Tema: ' + tema + '\nCe să schimbe: ' + ce }), '_blank', 'noopener');
     aprobRefa = null; renderAprob(); toast('Apasă „Create” pe GitHub: fabrica începe din nou (2–4 ore).'); } });
+$('#asBox').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.asex){ $('#asCerere').value = b.dataset.asex; $('#asCerere').focus(); return; }
+  if (b.id === 'asTrimite'){ const c = ($('#asCerere').value || '').trim();
+    if (c.length < 5){ toast('Scrie pe scurt ce vrei să facă asistentul.'); return; }
+    const rand = c.split(/\n/)[0].replace(/\s+/g, ' ').slice(0, 200), rest = c.slice(c.split(/\n/)[0].length).trim();
+    open(GH_ISSUE + new URLSearchParams({ title: 'Asistent: ' + rand, body: rest.slice(0, 1200) }), '_blank', 'noopener');
+    toast('Apasă „Create” pe GitHub: în 1–2 minute primești în issue pașii și roboții porniți.'); } });
 $('#faBox').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.faex){ $('#faCerere').value = b.dataset.faex; $('#faCerere').focus(); return; }
   if (b.id === 'faTrimite'){ const c = ($('#faCerere').value || '').trim().replace(/\s+/g, ' ');
