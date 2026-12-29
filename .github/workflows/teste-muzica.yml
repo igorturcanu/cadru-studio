@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: ['tools/compune_muzica.py', 'tools/urechea.py', 'tools/taie_taceri.py', 'tools/test_robot_muzician.py', 'tools/fabrica.py', 'tools/construieste_samples.py',
             'tools/natura.py', 'tools/urechea_om.py', 'tools/apa_curge.py', 'tools/make_video.py', 'muzica/natura/**', 'muzica/samples/**', 'muzica/robot-muzician.json', '.github/workflows/teste-muzica.yml',
-            'tools/dispecer.py', 'tools/coloreaza.py', 'tools/lumini.py', 'tools/make_short.py', 'tools/miniatura.py', 'tools/trei_formate.py', 'agenti/dispecer.md', 'tools/youtube_urca.py', 'tools/separa_muzica.py', 'tools/regizor_poze.py', '.github/workflows/dispecer.yml', '.github/workflows/aprobare.yml', 'tools/reteta_stil.py', 'tools/animator.py', 'tools/hyperframes/**']
+            'tools/dispecer.py', 'tools/coloreaza.py', 'tools/lumini.py', 'tools/make_short.py', 'tools/miniatura.py', 'tools/trei_formate.py', 'agenti/dispecer.md', 'tools/youtube_urca.py', 'tools/separa_muzica.py', 'tools/regizor_poze.py', 'tools/ochi.py', '.github/workflows/dispecer.yml', '.github/workflows/aprobare.yml', 'tools/reteta_stil.py', 'tools/animator.py', 'tools/hyperframes/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,6 +33,7 @@ jobs:
           python3 tools/animator.py --test
           python3 tools/dispecer.py --verifica
           python3 tools/youtube_urca.py --verifica
+          python3 tools/ochi.py --test
           python3 tools/regizor_poze.py --test
           python3 tools/dispecer.py "Short cu lagună tropicală, culori vii, lumini, pian și valuri, trei formate" --test --fara-ai --out /tmp/dispecer
           python3 tools/dispecer.py "Învață din https://youtu.be/dQw4w9WgXcQ și fă un Short animat cu o fată care aleargă printre sticle" --test --fara-ai --fara-memorie --out /tmp/dispecer_animat

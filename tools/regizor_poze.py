@@ -303,9 +303,37 @@ def la_marime(im, w, h):
     return mare
 
 
-def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=print, buget=1500):
+PRAG_OCHI = 55          # sub această notă a Ochiului, cadrul se mai generează o dată, cu prompt reparat
+# ce adaugă robotul în prompt când Ochiul găsește o problemă (bucla „generează → critică → refă”)
+OCHI_IN_PROMPT = {
+    "niveluri": "full tonal range, deep blacks and bright clean highlights",
+    "dominanta": "neutral true-to-life white balance",
+    "vibranta": "rich vivid natural colors",
+    "claritate": "tack-sharp, intricate fine detail",
+    "adancime": "strong sense of depth with distinct foreground, midground and background",
+    "lumina_spre_privire": "the brightest light falls on the main subject",
+}
+
+
+def ochiul(im, ref=None, putere=0.5):
+    """Ochiul robotului pe o poză generată: taie logo-ul din colț, o notează și o repară blând.
+    Întoarce (poza, analiza de dinainte, ce s-a făcut, nota de după)."""
+    import ochi
+    an = ochi.analizeaza(im)
+    nou, facut = ochi.imbunatateste(im, an, putere)
+    nota = ochi.analizeaza(nou)["nota"] if facut else an["nota"]
+    if ref is not None:      # nota se ia înainte: o poză-model întunecată nu trebuie să ceară „mai multă lumină”
+        nou = ochi.potriveste(nou, ref, 0.5)
+        facut.append("culorile pozei-model")
+    return nou, an, facut, nota
+
+
+def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=print, buget=1500,
+                  ochi_activ=True, ref=None):
     """Generează pozele cadrelor. Întoarce lista de poze bune (dict) și lista de probleme.
-    Un generator care dă erori de 3 ori la rând e scos; după `buget` secunde se oprește (fabrica nu stă ore)."""
+    Un generator care dă erori de 3 ori la rând e scos; după `buget` secunde se oprește (fabrica nu stă ore).
+    Ochiul (tools/ochi.py) notează fiecare poză; sub PRAG_OCHI cadrul se refă o dată cu promptul reparat
+    și se păstrează poza cu nota mai mare. `ref` = poza-model (PIL) ale cărei culori și lumină se preiau."""
     start = time.monotonic()
     erori_la_rand = {}
     ultima_poll, asteptari = -1e9, 0
@@ -329,15 +357,17 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
         if f.exists():
             continue                           # același cadru de două ori: nu-l refacem
         ok = False
+        rezerva = None                         # (nota, poza, nume, prompt, analiza, făcut) a primei încercări slabe
         for nume, fn in gen:
             incercare = -1
+            prompt = c["prompt"]
             while incercare < 1:
                 incercare += 1
                 if nume == "pollinations" and not os.environ.get("POLLINATIONS_TOKEN"):
                     time.sleep(max(0, POLL_PAUZA - (time.monotonic() - ultima_poll)))   # fără cont: o cerere la ~15 s
                     ultima_poll = time.monotonic()
                 try:
-                    date = fn(c["prompt"], gw, gh, c["samanta"] + incercare)
+                    date = fn(prompt, gw, gh, c["samanta"] + incercare)
                 except urllib.error.HTTPError as e:
                     if e.code in (402, 429) and asteptari < 4:   # prea repede: așteptăm, nu e o eroare a generatorului
                         asteptari += 1
@@ -367,15 +397,40 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
                     probleme.append(f"cadrul {c['nr']} · {nume}: respinsă, {motiv}")
                     continue
                 erori_la_rand[nume] = 0
-                vazute.append(a)
+                an, facut, nota = None, [], None
+                if ochi_activ:
+                    try:
+                        im, an, facut, nota = ochiul(im, ref)
+                    except Exception as e:      # Ochiul nu oprește generarea; se vede în raport
+                        probleme.append(f"cadrul {c['nr']} · Ochiul: {str(e)[:120]}")
+                if nota is not None and nota < PRAG_OCHI and incercare == 0:
+                    rezerva = max(rezerva, (nota, im, nume, prompt, an, facut), key=lambda r: r[0] if r else -1)
+                    extra = [OCHI_IN_PROMPT[k] for k in an["repara"] if k in OCHI_IN_PROMPT]
+                    probleme.append(f"cadrul {c['nr']} · Ochiul: nota {nota}, refac cu „{', '.join(extra) or 'altă sămânță'}”")
+                    prompt = c["prompt"] + (", " + ", ".join(extra) if extra else "")
+                    continue
+                if rezerva and nota is not None and rezerva[0] > nota:
+                    nota, im, nume, prompt, an, facut = rezerva
+                rezerva = None
+                vazute.append(amprenta(im))
                 la_marime(im, w, h).save(f, quality=93, subsampling=0)
                 bune.append({"fisier": f, "cadru": c["nr"], "coduri": c["coduri"], "generator": nume,
-                             "prompt": c["prompt"], "marita": im.width < w, "tip": "poza", "ai": True})
-                log(f"   cadrul {c['nr']}: {' '.join(c['coduri'])} → {f.name} ({nume})")
+                             "prompt": prompt, "marita": im.width < w, "tip": "poza", "ai": True,
+                             **({"ochi": {"nota_inainte": an["nota"], "nota": nota, "reparat": facut,
+                                          "probleme": an["probleme"][:4]}} if an else {})})
+                log(f"   cadrul {c['nr']}: {' '.join(c['coduri'])} → {f.name} ({nume})"
+                    + (f" · Ochiul {an['nota']}→{nota}" if an else ""))
                 ok = True
                 break
             if ok:
                 break
+        if not ok and rezerva:                 # a doua încercare n-a mers: păstrăm prima poză, reparată cât s-a putut
+            nota, im, nume, prompt, an, facut = rezerva
+            vazute.append(amprenta(im))
+            la_marime(im, w, h).save(f, quality=93, subsampling=0)
+            bune.append({"fisier": f, "cadru": c["nr"], "coduri": c["coduri"], "generator": nume, "prompt": prompt,
+                         "marita": im.width < w, "tip": "poza", "ai": True,
+                         "ochi": {"nota_inainte": an["nota"], "nota": nota, "reparat": facut, "probleme": an["probleme"][:4]}})
         time.sleep(pauza)
     return bune, probleme
 
@@ -555,6 +610,40 @@ def test():
         assert len(b) == 2 and any("402" in p for p in pr), (b, pr)
     finally:
         generatoare, POLL_PAUZA = original, vechea_pauza
+    # bucla Ochiului: nota slabă → se refă o dată cu promptul reparat; se păstrează poza cu nota mai mare
+    global ochiul
+    vechiul_ochi, note, prompturi = ochiul, [], []
+
+    def ochi_fals(im, ref=None, putere=0.5):
+        n = note.pop(0)
+        return im, {"nota": n, "repara": ["vibranta", "claritate"], "probleme": ["culori stinse"]}, ["vibranta"], n + 5
+
+    def retine(prompt, w, h, samanta):
+        prompturi.append(prompt)
+        return fals(prompt, w, h, samanta)
+    generatoare = lambda ales="auto": [("fals", retine)]  # noqa: E731
+    ochiul = ochi_fals
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            note[:] = [30, 80]
+            b, pr = genereaza_set(a[:1], d, 640, 360, pauza=0, log=lambda *x: None)
+            assert len(b) == 1 and b[0]["ochi"]["nota"] == 85 and len(prompturi) == 2, (b, pr)
+            assert OCHI_IN_PROMPT["vibranta"] in prompturi[1] and OCHI_IN_PROMPT["vibranta"] not in prompturi[0]
+            assert any("Ochiul: nota 35" in p for p in pr), pr
+        with tempfile.TemporaryDirectory() as d:
+            note[:] = [40, 10]                 # a doua e mai slabă: rămâne prima
+            b, pr = genereaza_set(a[1:2], d, 640, 360, pauza=0, log=lambda *x: None)
+            assert len(b) == 1 and b[0]["ochi"]["nota"] == 45 and b[0]["prompt"] == a[1]["prompt"], b
+    finally:
+        generatoare, ochiul = original, vechiul_ochi
+    import ochi                                # Ochiul adevărat taie logo-ul „pollinations.ai” din colț
+    cu_logo = Image.open(io.BytesIO(fals("x", 960, 540, 3))).filter(__import__("PIL.ImageFilter").ImageFilter.GaussianBlur(2))
+    from PIL import ImageDraw
+    dr = ImageDraw.Draw(cu_logo)
+    for i in range(14):
+        dr.text((960 - 190 + i * 12, 540 - 20), "W", fill=(255, 255, 255))
+    nou, an, facut, nota = ochiul(cu_logo)
+    assert an["semne"] and "taie_colt" in facut and nou.size == cu_logo.size and not ochi.semne_in_colturi(nou), (an["semne"], facut)
     fis = REPO / "fabrica" / "robot-foto.json"
     if fis.exists():
         import tempfile
@@ -563,7 +652,8 @@ def test():
             assert json.loads(Path(t.name).read_text()) == json.loads(fis.read_text()), \
                 "fabrica/robot-foto.json e vechi: rulează python3 tools/regizor_poze.py --exporta"
     print(f"TEST OK: cadre variate ({len({c['coduri'][0] for c in a})} unghiuri, "
-          f"{len({c['coduri'][2] for c in a})} lumini), noapte, vertical, program, generator fals → 3 poze")
+          f"{len({c['coduri'][2] for c in a})} lumini), noapte, vertical, program, generator fals → 3 poze, "
+          f"Ochiul: refacere la notă slabă + logo tăiat")
 
 
 def main():
@@ -586,6 +676,8 @@ def main():
     ap.add_argument("--iluminator", action="store_true",
                     help="pune și efectul local de lumină al cadrului (lumini.py) pe pozele AI")
     ap.add_argument("--capturi", action="store_true", help="manualul: ce a învățat robotul din cele 20 de capturi")
+    ap.add_argument("--referinta", default="", help="poză-model: robotul îi ia culorile, lumina și cuvintele de prompt")
+    ap.add_argument("--fara-ochi", action="store_true", help="nu nota și nu repara pozele cu Ochiul (tools/ochi.py)")
     ap.add_argument("--test", action="store_true")
     a = ap.parse_args()
     if a.test:
@@ -620,9 +712,20 @@ def main():
     w, h = (3840, 2160) if a.calitate == "4k" else (1920, 1080)
     if a.vertical:
         w, h = h, w
+    ref = None
+    if a.referinta:
+        import ochi
+        try:
+            ref = ochi.deschide(a.referinta)
+        except Exception as e:
+            sys.exit(f"Poza-model nu se poate deschide: {e}")
+        cuv = ochi.cuvinte_prompt(ochi.analizeaza(ref))
+        for c in cadre:
+            c["prompt"] = f"{c['prompt']}, {cuv}"
+        print(f"Poza-model: {cuv}")
     print(f"Tema: {tema} · {len(cadre)} cadre · generatoare: {[g[0] for g in generatoare(a.generator)] or 'niciunul'}")
     t0 = time.monotonic()
-    bune, probleme = genereaza_set(cadre, a.dir, w, h, a.generator)
+    bune, probleme = genereaza_set(cadre, a.dir, w, h, a.generator, ochi_activ=not a.fara_ochi, ref=ref)
     rest = 1500 - (time.monotonic() - t0)              # tot jobul încape în cele 45 de minute de pe GitHub
     oprit = any(p.startswith(("niciun generator", "toate generatoarele")) for p in probleme)
     if len(bune) < len(cadre) and a.stil in cp.LUMI_FANTASTICE and rest > 120 and not oprit:
@@ -631,7 +734,7 @@ def main():
         lipsa = [{**c, "samanta": c["samanta"] + 7} for c in cadre if c["nr"] not in facute]
         print(f"Generatorul a dat {len(bune)} din {len(cadre)}; mai încerc {len(lipsa)} cadre în {rest:.0f} s "
               f"(fără poze reale la stilul {a.stil}).")
-        b2, p2 = genereaza_set(lipsa, a.dir, w, h, a.generator, buget=rest)
+        b2, p2 = genereaza_set(lipsa, a.dir, w, h, a.generator, buget=rest, ochi_activ=not a.fara_ochi, ref=ref)
         bune, probleme = sorted(bune + b2, key=lambda p: p["cadru"]), probleme + p2
     if a.iluminator:
         import lumini

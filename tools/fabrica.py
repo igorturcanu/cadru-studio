@@ -1006,6 +1006,9 @@ def main():
                     help="câte poze generează singur robotul foto (gratuit, FLUX) în fiecare clip; restul sunt reale")
     ap.add_argument("--lumina", default="", help="efecte de lumină ale Iluminatorului pe poze: auto, o rețetă "
                     "sau efecte cu virgulă (tools/lumini.py --lista)")
+    ap.add_argument("--ochi", action="store_true", default=os.environ.get("FABRICA_OCHI", "0").strip() == "1",
+                    help="Ochiul (tools/ochi.py) repară blând fiecare poză (niveluri, culori, claritate, logo în colț); "
+                         "fără el, doar notează pozele în raport")
     ap.add_argument("--muzica", choices=["auto", "calm", "somn", "terapeutic"], default="auto",
                     help="stilul robotului muzician: somn = foarte lin și încet; terapeutic = ambient (432/528 Hz din titlu); "
                          "auto = după titlu și temă")
@@ -1121,6 +1124,20 @@ def main():
                 pasi = []
             if pasi:
                 raport.setdefault("lumini", []).append({"poza": tinta.name, "efecte": pasi})
+        if p.get("tip") != "clip":   # Ochiul: notează fiecare poză (culori, adâncime, focus); cu --ochi o și repară
+            try:
+                import ochi
+                im = ochi.deschide(tinta)
+                an = ochi.analizeaza(im)
+                rand = {"poza": tinta.name, "nota": an["nota"], "probleme": an["probleme"][:4]}
+                if a.ochi and an["repara"]:
+                    nou, facut = ochi.imbunatateste(im, an, 0.5)
+                    if facut:
+                        nou.save(tinta, quality=94, subsampling=0)
+                        rand.update(reparat=facut, nota_dupa=ochi.analizeaza(nou)["nota"])
+                raport.setdefault("ochi", []).append(rand)
+            except Exception as e:   # Ochiul nu oprește fabrica
+                log(f"   Ochiul: {tinta.name} nenotată ({e})")
     if a.stil:
         raport["stil"] = a.stil
     nr_clipuri = sum(1 for p in bune if p.get("tip") == "clip")

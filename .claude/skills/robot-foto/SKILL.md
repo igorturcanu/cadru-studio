@@ -26,7 +26,13 @@ Fabrica: `python3 tools/fabrica.py --lumina auto` (sau o rețetă). Clipurile vi
 - `--zi AAAA-LL-ZZ` ia tema din `program-fabrica.json`; `--tema "…" --n 8 --genereaza [--vertical] [--stil /cod] [--iluminator]`; `--capturi` = ce s-a învățat din fiecare din cele 20 de capturi.
 - Lumi fantastice de noapte (capturile din 26 dec): `--stil /cosmicnight|/floatingworlds|/spacevista|/lavaocean|/lanternforest|/worldinside|/sacredglow|/povride`; fiecare cadru vine cu `sunet` (tools/natura.py) și `muzica` (modul robotului muzician), vezi `LUMI_FANTASTICE` în coduri_prompt.py și tabelul din agenti/prompturi-imagini.md.
 - Igor cere poze gata făcute cu un issue „Generează poze: …” (workflow `robot-foto.yml` → Release) sau din Cadru Studio › Galerie › Robot foto.
-- Fabrica: `--poze-ai N` / variabila `FABRICA_POZE_AI`.
+- Fabrica: `--poze-ai N` / variabila `FABRICA_POZE_AI`; `--ochi` / `FABRICA_OCHI=1` repară pozele cu Ochiul (altfel doar le notează în raport).
+
+## Ochiul (tools/ochi.py): verifică și repară ca un ochi de fotograf
+- `python3 tools/ochi.py poza.jpg` → nota 0–100, paleta cu nume și armonie, gama, dominanta, detaliile, focusul, adâncimea, unde cade privirea, logo în colț, ce trebuie reparat.
+- `--repara out.jpg [--putere 0.7]`, `--foaie foaie.jpg` (uită-te la ea!), `--referinta model.jpg` (culorile pozei-model), `--prompt` (cuvinte de prompt dintr-o poză-model), `--test`.
+- Regizorul îl folosește singur: notă sub `PRAG_OCHI` (55) → refacere o dată cu cuvintele din `OCHI_IN_PROMPT`; `--referinta`, `--fara-ochi`.
+- Pragurile sunt calibrate pe poze reale 4K și pe pozele Pollinations (detalii fine < 2,2, dominantă > 20 doar pe tonuri neutre). Dacă o poză bună primește notă mică, verifică întâi foaia, apoi pragul din `_verdict`.
 - Ghidul tehnic (capturile 17–20): `coduri_prompt.unghi_vedere(mm)`, `rezolutie(w, h)`, `senzor_info(nume)`.
 - După ce schimbi codurile sau listele regizorului: `python3 tools/regizor_poze.py --exporta` (altfel `--test` pică).
 
