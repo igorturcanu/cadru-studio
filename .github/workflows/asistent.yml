@@ -1,0 +1,81 @@
+# Asistentul meu: un singur loc pentru toate uneltele (tools/asistent.py).
+# Scrii o cerere, iar Planificatorul o împarte în pași și pornește robotul potrivit pentru fiecare:
+# fabrica, robotul foto, Fotograful, Dispecerul (Short, muzică, texte…), Paznicul, Descoperirile, site-ul canalului.
+# Ce e publicare, bani sau ștergeri se oprește la Igor. „Asistent: ce propui?” = bucla de îmbunătățire.
+# Pornești: un „issue” cu titlul „Asistent: Generează 8 poze cu un far; apoi Short cu pian și valuri”
+# (merge de pe telefon), caseta „🧠 Asistentul meu” din Cadru Studio, sau Actions → Asistentul meu → Run workflow.
+name: Asistentul meu
+
+on:
+  workflow_dispatch:
+    inputs:
+      cerere:
+        description: "Ce vrei (mai mulți pași: despărțiți prin „apoi”, „;” sau rânduri noi)"
+        required: true
+  issues:
+    types: [opened]
+  pull_request:
+    paths:
+      - "tools/asistent.py"
+      - ".github/workflows/asistent.yml"
+
+permissions:
+  contents: read
+  issues: write
+  actions: write          # pornește ceilalți roboți (gh workflow run) și le citește rulările (bucla de îmbunătățire)
+
+jobs:
+  teste:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/asistent.py --verifica
+
+  lucreaza:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' && github.event.issue.user.login == github.repository_owner &&
+       (startsWith(github.event.issue.title, 'Asistent:') || startsWith(github.event.issue.title, 'Asistent :')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: asistent-${{ github.event.issue.number || github.run_id }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gemini (gratuit, doar pentru cererile neclare)
+        run: python -m pip install -q google-genai
+      - name: Planificatorul împarte cererea și pornește roboții
+        env:
+          TITLU: ${{ github.event.issue.title }}
+          CORP: ${{ github.event.issue.body }}
+          CERERE_IN: ${{ github.event.inputs.cerere }}
+          GH_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          CERERE=$(python3 -c "
+          import os, re
+          c = os.environ.get('CERERE_IN') or re.sub(r'^Asistent\s*:\s*', '', os.environ.get('TITLU') or '')
+          corp = (os.environ.get('CORP') or '').strip()
+          print((c + ('\n' + corp if corp else ''))[:1500])")
+          python tools/asistent.py --porneste --out iesire -- "$CERERE" || echo "Unii pași nu au mers; vezi raportul."
+      - name: Răspuns pe issue
+        if: always() && github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            cat iesire/raport.md 2>/dev/null || echo "⚠️ Asistentul nu a reușit (jurnalul: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+            echo
+            echo "Roboții pornesc acum; fiecare trimite rezultatul lui (Release, issue sau „De aprobat” în Cadru Studio): ${{ github.server_url }}/${{ github.repository }}/actions"
+          } > mesaj.md
+          gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments -F body=@mesaj.md
+          gh api -X PATCH repos/${{ github.repository }}/issues/${{ github.event.issue.number }} -f state=closed

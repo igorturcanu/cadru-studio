@@ -12,6 +12,7 @@ Fiecare fișier spune cine e agentul, ce face, regulile lui și ce predă.
 | `povestitor-vizual.md` | Povestitorul vizual | Cadru → Scenarii, clipuri explicative, Planora video |
 | `controlor.md` | Controlorul (a doua părere) | fabrica (verdict în raport.md), orice livrare |
 | `dispecer.md` | Dispecerul (agentul-șef) | `tools/dispecer.py`, issue „Fă: …” |
+| `asistent-catalog.md` | **Asistentul meu**: toate uneltele, pe cele 5 niveluri (AI, GenAI, Planificator, Bucla, Igor) | `tools/asistent.py`, issue „Asistent: …”, caseta 🧠 din Cadru |
 
 ## Cum le folosește fabrica
 `tools/fabrica.py` citește secțiunea **„Reguli pentru fabrică”** din fișiere și o pune în cererea către Gemini:
@@ -20,6 +21,13 @@ Fiecare fișier spune cine e agentul, ce face, regulile lui și ce predă.
   (secțiunea „Controlorul”). E doar o a doua părere: nu oprește fabrica.
 
 Schimbi o regulă? Editezi fișierul aici (direct pe GitHub) și fabrica o ia de la următorul clip, fără cod.
+
+## Un singur loc: Asistentul meu (`tools/asistent.py`)
+Deasupra Dispecerului: **o cerere** (și mai mulți pași deodată) → **Planificatorul** o împarte → fiecare pas merge
+la robotul lui (fabrica, robotul foto, Fotograful, Dispecerul, Paznicul, Descoperiri, site-ul canalului), la o
+pagină (Planora, Glas Studio, Cadru) sau la Kitty (email, calendar, mementouri). Publicarea, banii și ștergerile se
+opresc la Igor. „Asistent: ce propui?” pornește bucla de îmbunătățire (citește rulările, propune, nu schimbă singur).
+Lista completă: [`asistent-catalog.md`](asistent-catalog.md). Testele: `python3 tools/asistent.py --verifica`.
 
 ## Echipa legată: Dispecerul (`tools/dispecer.py`)
 Ca într-un flux n8n cu agenți: **un mesaj** → **agentul-șef** → **sub-agenții, fiecare cu uneltele lui** → rezultatul.
