@@ -89,7 +89,7 @@ jobs:
         run: |
           # fără token: linkul e public; doar https, cel mult 20 MB, și trebuie să fie chiar o poză
           if curl -fsSL --proto '=https' --proto-redir '=https' --max-filesize 20000000 --max-time 60 -o model.img "$MODEL" \
-             && python3 -c "from PIL import Image; Image.open('model.img').verify()"; then
+             && python3 -c "from PIL import Image; im = Image.open('model.img', formats=['JPEG', 'PNG', 'WEBP']); assert im.width * im.height < 60_000_000; im.verify()"; then
             echo "Poza-model descărcată."
           else
             rm -f model.img; echo "::warning::Poza-model nu s-a putut descărca; merg fără ea."

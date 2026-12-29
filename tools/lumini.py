@@ -34,7 +34,9 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 def deschide(cale):
     """Poza în RGB, întoarsă corect după EXIF și trecută în sRGB dacă are profil de culoare."""
-    im = Image.open(cale)
+    im = Image.open(cale, formats=["JPEG", "PNG", "WEBP", "TIFF", "BMP", "MPO"])
+    if im.width * im.height > 120_000_000:   # „bombă” de pixeli: nici n-o decodăm (8K are ~33 milioane)
+        raise ValueError(f"poza e prea mare ({im.width}x{im.height})")
     im = ImageOps.exif_transpose(im)
     icc = im.info.get("icc_profile")
     if icc:

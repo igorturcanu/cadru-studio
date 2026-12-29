@@ -321,10 +321,10 @@ def ochiul(im, ref=None, putere=0.5):
     import ochi
     an = ochi.analizeaza(im)
     nou, facut = ochi.imbunatateste(im, an, putere)
-    if ref is not None:
+    nota = ochi.analizeaza(nou)["nota"] if facut else an["nota"]
+    if ref is not None:      # nota se ia înainte: o poză-model întunecată nu trebuie să ceară „mai multă lumină”
         nou = ochi.potriveste(nou, ref, 0.5)
         facut.append("culorile pozei-model")
-    nota = ochi.analizeaza(nou)["nota"] if facut else an["nota"]
     return nou, an, facut, nota
 
 

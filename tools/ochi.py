@@ -173,8 +173,14 @@ def _claritate_zone(l, n=6):
 
 
 def analizeaza(im):
-    """Tot ce vede Ochiul, plus nota (0–100), problemele și ce repară."""
-    m = _mic(im)
+    """Tot ce vede Ochiul, plus nota (0–100), problemele și ce repară.
+    Logo-ul dintr-un colț se scade din notă, dar focusul și adâncimea se măsoară fără el."""
+    im = im.convert("RGB")
+    if min(im.size) < 32:                      # poze minuscule: mărite, ca hărțile să aibă ce măsura
+        k = 32 / min(im.size)
+        im = im.resize((max(32, round(im.width * k)), max(32, round(im.height * k))))
+    semne = semne_in_colturi(im)
+    m = _mic(taie_colt(im, semne) if semne else im)
     a = np.asarray(m, np.float32)
     l = _lum(a)
     hsv = np.asarray(m.convert("HSV"), np.float32) / 255
@@ -232,7 +238,6 @@ def analizeaza(im):
     lumina_ochi = float((l[masca].mean() - l.mean()) / 255) if masca.any() else 0.0
 
     pal = paleta(a)
-    semne = semne_in_colturi(im)
     rez = {
         "semne": semne,
         "marime": f"{im.width}x{im.height}",
@@ -243,9 +248,9 @@ def analizeaza(im):
                     "dominanta_rosu_albastru": round(dom_rb, 1), "dominanta_verde": round(dom_g, 1)},
         "detalii": {"microcontrast": round(micro, 2), "zgomot": round(zgomot, 2)},
         "focus": {"zona": [int(zj), int(zi)], "raport": round(raport_focus, 1),
-                  "adancime_camp": raport_focus >= 5},
+                  "adancime_camp": bool(raport_focus >= 5)},
         "adancime": adanc,
-        "privire": {"x": round(float(px_), 2), "y": round(float(py_), 2), "pe_treimi": treime < 0.12,
+        "privire": {"x": round(float(px_), 2), "y": round(float(py_), 2), "pe_treimi": bool(treime < 0.12),
                     "lumina_duce_ochiul": round(lumina_ochi, 3)},
     }
     rez["probleme"], rez["repara"], rez["nota"] = _verdict(rez)
@@ -303,6 +308,7 @@ def _verdict(r):
 
 def imbunatateste(im, an=None, putere=0.7, pasi=None):
     """Repară ce a găsit analiza, cu măsură (putere 0–1.5). Întoarce poza nouă și pașii făcuți."""
+    im = im.convert("RGB")
     an = an or analizeaza(im)
     pasi = list(an["repara"]) if pasi is None else list(pasi)
     if putere <= 0 or not pasi:
@@ -509,6 +515,11 @@ def test():
     taiat, f2 = imbunatateste(cu_semn, ac, 0.5, pasi=["taie_colt"])
     assert f2 == ["taie_colt"] and taiat.size == cu_semn.size and not analizeaza(taiat)["semne"]
     assert not ab["semne"], ab["semne"]
+    # --json merge (fără tipuri numpy), poze minuscule și cu transparență nu pică
+    json.dumps(ab)
+    analizeaza(Image.new("RGB", (1, 1), (90, 120, 200)))
+    rgba = buna.convert("RGBA")
+    assert imbunatateste(rgba, analizeaza(rgba), 0.5)[0].mode == "RGB"
     # paleta și numele culorilor
     nume = [p["ro"] for p in ab["paleta"]]
     assert any("albastru" in n or "indigo" in n or "cyan" in n for n in nume), nume
