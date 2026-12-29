@@ -51,7 +51,7 @@ CODURI = {
                     "anamorfic, de cinema"),
     "/tiltshift": ("obiectiv", "tilt-shift lens, thin plane of focus, miniature model look", "machetă ★"),
     # --- lumină (captura 2 „light codes”, 11, 14)
-    "/godrays": ("lumina", "volumetric god rays streaming through trees and mist", "raze de soare ★"),
+    "/godrays": ("lumina", "volumetric god rays streaming through the trees, crystal clear air", "raze de soare ★"),
     "/volumetriclight": ("lumina", "volumetric light beams cutting through haze", "fascicule în ceață ★"),
     "/lightburst": ("lumina", "sun starburst with crisp rays and subtle lens ghosts", "stea de lumină ★"),
     "/lightleak": ("lumina", "warm analog light leak on the frame edge, orange and red film glow",

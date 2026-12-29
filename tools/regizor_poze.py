@@ -82,9 +82,18 @@ CEATA = re.compile(r"(?:\b(?:light|soft|thin|gentle|morning|early|rolling|low)\s
 
 def fara_ceata(text):
     """Igor vrea poze clare: scoate ceața/negura din descriere (și din programul fabricii)."""
-    t = CEATA.sub("", text)
+    pastrate = []                              # „no fog”, „haze-free” rămân: sunt chiar regula lui Igor
+
+    def pastreaza(m):
+        pastrate.append(m.group(0))
+        return f"\x01{len(pastrate) - 1}\x01"
+    t = re.sub(r"\b(?:no|without)\s+(?:mist|fog|haze)(?:\s+(?:or|and)\s+(?:mist|fog|haze))*\b|\b(?:mist|fog|haze)-free\b",
+               pastreaza, text, flags=re.I)
+    t = CEATA.sub("", t)
     t = re.sub(r"\b(cu|și|si)\s+(și|si)\b", r"\1", t)
     t = re.sub(r"\s+(with|and|cu|și|si)\s*(,|$)", r"\2", t)
+    t = re.sub(r"\s*,(\s*,)+", ",", t)
+    t = re.sub("\x01(\\d+)\x01", lambda m: pastrate[int(m.group(1))], t)
     return re.sub(r"\s{2,}", " ", t).strip(" ,")
 
 
@@ -174,6 +183,7 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil="", p
             prompt = prompt.replace("no people unless asked", "the character clearly visible and sharp, natural anatomy, "
                                     "expressive dynamic pose, one moment of motion")
             video = video.replace("no people unless asked", "the character moving naturally")
+        prompt, video = fara_ceata(prompt), fara_ceata(video)   # nici codurile nu aduc ceață (Igor: poze clare)
         prompt += ", " + ("9:16 vertical composition, subject in the upper third" if vertical else "16:9 landscape")
         cautare = " ".join(dict.fromkeys(w for w in [CAUTARE.get(u, ""), CAUTARE.get(lum, "")] if w))
         nucleu = re.split(r"\s+(?:with|surrounded|full of)\s+|,", fara_ceata(tema) or "landscape", maxsplit=1)[0]
@@ -527,6 +537,8 @@ def test():
     assert x == "a calm mountain lake with snowy peaks", x
     assert fara_ceata("misty pine forest at dawn") == "pine forest at dawn", fara_ceata("misty pine forest at dawn")
     assert fara_ceata("a river with fog") == "a river", fara_ceata("a river with fog")
+    assert fara_ceata("crystal clear, no fog, sharp") == "crystal clear, no fog, sharp", fara_ceata("crystal clear, no fog, sharp")
+    assert fara_ceata("lake, with fog, at dawn") == "lake, at dawn", fara_ceata("lake, with fog, at dawn")
     def stricat(prompt, w, h, samanta):
         stricat.n += 1
         raise RuntimeError("generator căzut")
@@ -543,6 +555,9 @@ def test():
     x = fara_ceata("lac de munte cu ceață și brazi")
     assert x == "lac de munte cu brazi", x
     assert "fog" not in plan_cadre("fog", 1, "x")[0]["prompt"].lower()
+    for tema_t in (t, "pine forest at sunrise", "mountain lake", "tropical beach"):   # nici codurile de lumină nu aduc ceață
+        for c in plan_cadre(tema_t, 8, "2026-12-29"):
+            assert not CEATA.search(c["prompt"]) and not CEATA.search(c["video"]), (c["coduri"], c["prompt"])
     assert "mist" not in plan_cadre("a lake with light morning mist and snowy peaks", 1, "x")[0]["prompt"]
     assert all("single continuous shot" in c["video"] and c["miscare"] in MISCARI_LINE for c in a)
     assert len({c["miscare"] for c in a}) >= 6, "mișcările video trebuie să varieze"
