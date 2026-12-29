@@ -174,6 +174,7 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil="", p
             prompt = prompt.replace("no people unless asked", "the character clearly visible and sharp, natural anatomy, "
                                     "expressive dynamic pose, one moment of motion")
             video = video.replace("no people unless asked", "the character moving naturally")
+        prompt, video = fara_ceata(prompt), fara_ceata(video)   # nici codurile nu aduc ceață (Igor: poze clare)
         prompt += ", " + ("9:16 vertical composition, subject in the upper third" if vertical else "16:9 landscape")
         cautare = " ".join(dict.fromkeys(w for w in [CAUTARE.get(u, ""), CAUTARE.get(lum, "")] if w))
         nucleu = re.split(r"\s+(?:with|surrounded|full of)\s+|,", fara_ceata(tema) or "landscape", maxsplit=1)[0]
@@ -543,6 +544,9 @@ def test():
     x = fara_ceata("lac de munte cu ceață și brazi")
     assert x == "lac de munte cu brazi", x
     assert "fog" not in plan_cadre("fog", 1, "x")[0]["prompt"].lower()
+    for tema_t in (t, "pine forest at sunrise", "mountain lake", "tropical beach"):   # nici codurile de lumină nu aduc ceață
+        for c in plan_cadre(tema_t, 8, "2026-12-29"):
+            assert not CEATA.search(c["prompt"]) and not CEATA.search(c["video"]), (c["coduri"], c["prompt"])
     assert "mist" not in plan_cadre("a lake with light morning mist and snowy peaks", 1, "x")[0]["prompt"]
     assert all("single continuous shot" in c["video"] and c["miscare"] in MISCARI_LINE for c in a)
     assert len({c["miscare"] for c in a}) >= 6, "mișcările video trebuie să varieze"

@@ -150,6 +150,40 @@ def semne_in_colturi(im):
     return gasite
 
 
+def benzi_margini(im):
+    """Benzi plate pe margine (generatorul lasă uneori o fâșie albă sau neagră sus/jos/în lateral):
+    rânduri aproape uniforme, urmate brusc de poza adevărată. Întoarce {latura: fracțiune} (ex. {"sus": 0.05})."""
+    l = _lum(np.asarray(_mic(im, 640), np.float32))
+    gasite = {}
+    for latura, linii in (("sus", l), ("jos", l[::-1]), ("stânga", l.T), ("dreapta", l.T[::-1])):
+        n = 0
+        while n < len(linii) * 0.15 and linii[n].std() < 3 and abs(linii[n].mean() - linii[0].mean()) < 4:
+            n += 1
+        if n >= max(2, len(linii) * 0.01) and n < len(linii) * 0.15:
+            urm = linii[n:n + 3]
+            if abs(urm.mean() - linii[:n].mean()) > 20:
+                gasite[latura] = round((n + 1) / len(linii), 3)
+    return gasite
+
+
+def taie_benzi(im, benzi):
+    """Taie benzile și păstrează proporția (taie la fel din cealaltă direcție, centrat), apoi revine la mărime."""
+    w, h = im.size
+    sus, jos = round(h * benzi.get("sus", 0)), round(h * benzi.get("jos", 0))
+    st, dr = round(w * benzi.get("stânga", 0)), round(w * benzi.get("dreapta", 0))
+    x0, y0, x1, y1 = st, sus, w - dr, h - jos
+    cw, ch = x1 - x0, y1 - y0
+    if cw / ch > w / h:                        # prea lată acum: tăiem din lateral
+        nw = round(ch * w / h)
+        x0 += (cw - nw) // 2
+        x1 = x0 + nw
+    else:
+        nh = round(cw * h / w)
+        y0 += (ch - nh) // 2
+        y1 = y0 + nh
+    return im.crop((x0, y0, x1, y1)).resize((w, h), Image.LANCZOS)
+
+
 def taie_colt(im, colturi, cat=0.07):
     """Taie colțul cu semnul, păstrând proporția (16:9 rămâne 16:9), apoi revine la mărimea inițială."""
     w, h = im.size
@@ -180,6 +214,9 @@ def analizeaza(im):
     if min(im.size) < 32:                      # poze minuscule: mărite, ca hărțile să aibă ce măsura
         k = 32 / min(im.size)
         im = im.resize((max(32, round(im.width * k)), max(32, round(im.height * k))))
+    benzi = benzi_margini(im)
+    if benzi:                                  # fâșia plată nu se socotește în culori, focus, adâncime
+        im = taie_benzi(im, benzi)
     semne = semne_in_colturi(im)
     m = _mic(taie_colt(im, semne) if semne else im)
     a = np.asarray(m, np.float32)
@@ -241,6 +278,7 @@ def analizeaza(im):
     pal = paleta(a)
     rez = {
         "semne": semne,
+        "benzi": benzi,
         "marime": f"{marime_reala[0]}x{marime_reala[1]}",
         "paleta": pal, "armonie": armonie(pal),
         "gama": {"negru": round(float(p1), 1), "mijloc": round(float(p50), 1), "alb": round(float(p99), 1),
@@ -260,6 +298,10 @@ def analizeaza(im):
 
 def _verdict(r):
     pr, rep, nota = [], [], 100.0
+    if r.get("benzi"):
+        pr.append(f"fâșie plată pe margine ({', '.join(r['benzi'])})")
+        rep.append("taie_benzi")
+        nota -= 30
     if r.get("semne"):
         pr.append(f"pare un logo sau un scris în colț ({', '.join(r['semne'])})")
         rep.append("taie_colt")
@@ -314,9 +356,12 @@ def imbunatateste(im, an=None, putere=0.7, pasi=None):
     pasi = list(an["repara"]) if pasi is None else list(pasi)
     if putere <= 0 or not pasi:
         return im, []
-    if pasi == ["taie_colt"] and not an.get("semne"):
+    if not (set(pasi) - {"taie_colt", "taie_benzi"}) and not an.get("semne") and not an.get("benzi"):
         return im, []
     facut = []
+    if "taie_benzi" in pasi and an.get("benzi"):
+        im = taie_benzi(im, an["benzi"])
+        facut.append("taie_benzi")
     if "taie_colt" in pasi and an.get("semne"):
         im = taie_colt(im, an["semne"])
         facut.append("taie_colt")
@@ -380,9 +425,10 @@ def repara_sigur(im, an=None, putere=0.5):
         return im, [], an["nota"]
     nota = analizeaza(nou)["nota"]
     if nota < an["nota"]:
-        if "taie_colt" in facut:
-            nou = taie_colt(im, an["semne"])
-            return nou, ["taie_colt"], analizeaza(nou)["nota"]
+        taieri = [p for p in facut if p in ("taie_benzi", "taie_colt")]
+        if taieri:                             # tăierile rămân oricum; restul reparației nu
+            nou, facut = imbunatateste(im, an, putere, pasi=taieri)
+            return nou, facut, analizeaza(nou)["nota"]
         return im, [], an["nota"]
     return nou, facut, nota
 
@@ -538,6 +584,15 @@ def test():
     analizeaza(Image.new("RGB", (1, 1), (90, 120, 200)))
     rgba = buna.convert("RGBA")
     assert imbunatateste(rgba, analizeaza(rgba), 0.5)[0].mode == "RGB"
+    # o fâșie albă sus (ca la generatorul gratuit) e găsită și tăiată, proporția rămâne
+    a_b = np.asarray(buna).copy()
+    a_b[:14] = 235
+    cu_banda = Image.fromarray(a_b)
+    an_b = analizeaza(cu_banda)
+    assert "sus" in an_b["benzi"] and "taie_benzi" in an_b["repara"], an_b["benzi"]
+    fara, f3 = imbunatateste(cu_banda, an_b, 0.5, pasi=["taie_benzi"])
+    assert f3 == ["taie_benzi"] and fara.size == cu_banda.size and not benzi_margini(fara)
+    assert not ab["benzi"], ab["benzi"]
     # repararea sigură nu lasă niciodată nota să scadă
     for poza in (buna, rea, cu_semn):
         a0 = analizeaza(poza)

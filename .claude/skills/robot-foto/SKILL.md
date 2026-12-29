@@ -32,7 +32,7 @@ Fabrica: `python3 tools/fabrica.py --lumina auto` (sau o rețetă). Clipurile vi
 - `python3 tools/ochi.py poza.jpg` → nota 0–100, paleta cu nume și armonie, gama, dominanta, detaliile, focusul, adâncimea, unde cade privirea, logo în colț, ce trebuie reparat.
 - `--repara out.jpg [--putere 0.7]`, `--foaie foaie.jpg` (uită-te la ea!), `--referinta model.jpg` (culorile pozei-model), `--prompt` (cuvinte de prompt dintr-o poză-model), `--test`.
 - Regizorul îl folosește singur: notă sub `PRAG_OCHI` (55) → refacere o dată cu cuvintele din `OCHI_IN_PROMPT`; `--referinta`, `--fara-ochi`.
-- Pragurile sunt calibrate pe poze reale 4K și pe pozele Pollinations (detalii fine < 2,2, dominantă > 20 doar pe tonuri neutre). Dacă o poză bună primește notă mică, verifică întâi foaia, apoi pragul din `_verdict`.
+- Pragurile sunt calibrate pe poze reale 4K și pe pozele Pollinations (detalii fine < 2,2, dominantă > 20 doar pe tonuri neutre). Fâșiile plate de pe margini (`benzi_margini`) și logo-ul din colț se taie înainte de orice măsurare. Ceața NU o recunoaște: se oprește din prompt (`fara_ceata` pe tot promptul, inclusiv pe codurile de lumină). Dacă o poză bună primește notă mică, verifică întâi foaia, apoi pragul din `_verdict`.
 - Ghidul tehnic (capturile 17–20): `coduri_prompt.unghi_vedere(mm)`, `rezolutie(w, h)`, `senzor_info(nume)`.
 - După ce schimbi codurile sau listele regizorului: `python3 tools/regizor_poze.py --exporta` (altfel `--test` pică).
 
