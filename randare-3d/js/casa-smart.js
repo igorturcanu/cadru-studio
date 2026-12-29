@@ -42,7 +42,7 @@ function loadState() {
 
 export function initCasaSmart(api) {
   // api: { project(), polyArea, orbitFrames(n,w,h), setScene(hour, lights), region(), openModal, toast }
-  let S = loadState(), frames = [], fi = 0, timer = null, clock = null, busy = false, again = false, captures = 0;
+  let S = loadState(), frames = [], fi = 0, timer = null, clock = null, busy = false, again = false, captures = 0, frameCount = 36; // cadre în rotirea globului (testele de pe GitHub folosesc mai puține)
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { api.toast(t('Setările panoului nu s-au putut păstra în browser.')); } };
   const body = $('#casaBody'), modal = $('#mCasa');
 
@@ -202,7 +202,7 @@ export function initCasaSmart(api) {
     if (busy) { again = true; return; }
     busy = true;
     const ld = $('#csLoad'); if (ld) ld.hidden = false;
-    try { const fresh = await api.orbitFrames(36, 560, 420); freeFrames(frames); frames = fresh; fi = 0; captures++; }
+    try { const fresh = await api.orbitFrames(frameCount, 560, 420); freeFrames(frames); frames = fresh; fi = 0; captures++; }
     catch (e) { console.error(e); api.toast(t('Casa 3D nu s-a putut pregăti pentru panou.')); }
     finally {
       busy = false; const l = $('#csLoad'); if (l) l.hidden = frames.length > 0; paint();
@@ -237,5 +237,5 @@ export function initCasaSmart(api) {
     else if (el.requestFullscreen) el.requestFullscreen().catch(() => api.toast(t('Ecranul întreg nu e permis aici.')));
     else api.toast(t('Ecranul întreg nu e permis aici.'));
   });
-  return { open, render, get frames() { return frames.length; }, get captures() { return captures; }, get busy() { return busy || again; }, get state() { return S; } };
+  return { open, render, get frames() { return frames.length; }, get captures() { return captures; }, get frameCount() { return frameCount; }, set frameCount(n) { frameCount = Math.max(4, Math.min(72, Math.round(n) || 36)); }, get busy() { return busy || again; }, get state() { return S; } };
 }
