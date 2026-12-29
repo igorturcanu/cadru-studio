@@ -29,7 +29,7 @@ Fac ceva nou: poze, muzică, voce, clipuri, Short-uri, miniaturi, titluri și de
 
 AGI încă nu există. Aici e partea reală din el: împarte o cerere mare în pași și alege departamentul.
 
-- **Planificatorul** (`tools/asistent.py`): împarte cererea după „apoi”, „;”, rânduri noi sau 1. 2. 3., dă fiecare pas departamentului potrivit (reguli locale; cu cheia gratuită Gemini și cererile neclare).
+- **Planificatorul** (`tools/asistent.py`): împarte cererea după „apoi”, „;” sau rânduri noi (și liste 1. 2. 3. pe rânduri separate), dă fiecare pas departamentului potrivit (reguli locale; cu cheia gratuită Gemini și cererile neclare).
 - **Dispecerul** (`tools/dispecer.py`): planul pe etape pentru poze, muzică, Short, texte.
 
 

@@ -81,6 +81,7 @@ def tema(cerere):
     t = re.sub(r"^\s*(?:un|o|niste|niște|\d{1,2}(?:\s+de)?)?\s*(?:poze|imagini|fotografii|cadre|clipuri|short(?:-uri)?|clip)"
                r"(?:\s+(?:verticale|orizontale|reale|libere|4k|8k|1080p))*\s*(?:cu|de|din|pentru|despre)?\s+", "", t, flags=re.I)
     t = re.sub(r"^(?:un|o|ni[sș]te)\s+", "", t.strip(" .,:;"), flags=re.I)
+    t = re.sub(r"\s+(?:cu|de|din|pe|la|si|și)$", "", t, flags=re.I)
     return t[:200] or cerere[:200]
 
 
@@ -249,6 +250,8 @@ def planifica(cerere, fara_ai=False):
         pasi.append(p)
     # Paznicul fără niciun autor/depozit în text nu are ce verifica: îl spunem, nu-l pornim gol
     for p in pasi:
+        if p["dep"] == "linkuri" and "https://" not in p["bucata"] and not re.search(r"toate|videos|toat[ae] linkuri", fara_diacritice(p["bucata"])):
+            p["lipsa"] = "Lipește linkul (care începe cu https://). Pentru toate clipurile din ultimele 14 zile scrie „verifică toate linkurile”."
         if p["dep"] == "paznic" and not p["param"].get("depozite"):
             p["lipsa"] = "Scrie depozitul ca autor/nume (de exemplu microsoft/markitdown) sau lipește linkul lui."
     return pasi, []
@@ -395,7 +398,7 @@ def catalog_md():
         L += [f"## {ic} {titlu}", "", desc, ""]
         deps = [d for d in DEPARTAMENTE if d["nivel"] == niv]
         if niv == "AGI":
-            L += ["- **Planificatorul** (`tools/asistent.py`): împarte cererea după „apoi”, „;”, rânduri noi sau 1. 2. 3., "
+            L += ["- **Planificatorul** (`tools/asistent.py`): împarte cererea după „apoi”, „;” sau rânduri noi (și liste 1. 2. 3. pe rânduri separate), "
                   "dă fiecare pas departamentului potrivit (reguli locale; cu cheia gratuită Gemini și cererile neclare).",
                   "- **Dispecerul** (`tools/dispecer.py`): planul pe etape pentru poze, muzică, Short, texte.", ""]
         if niv == "ASI":
@@ -462,6 +465,9 @@ def verifica():
        f"linkul lui Igor merge la verificatorul de linkuri: {p}")
     ok(numar("Fă 20 de poze cu munți", 8) == 16 and tema("Generează 6 de poze cu munți") == "munți", "„20 de poze”")
     ok(tema("Fă un clip lung de 3 ore cu un lac de munte") == "lac de munte", f"tema fabrica: {tema('Fă un clip lung de 3 ore cu un lac de munte')}")
+    p, _ = planifica("verifică linkul http://exemplu.ro", fara_ai=True)
+    ok(p[0].get("lipsa"), "fără https:// cere linkul, nu verifică tot")
+    ok(tema("Generează 4 poze /papercraft cu https://x.ro/a.jpg") == "/papercraft", "tema fără „cu” la final")
     ok(len(imparte("Short cu un vas de 1. clasa")) == 1, "cifra din frază nu taie cererea")
     ok(len(imparte("1. Short cu mare\n2. Generează 4 poze cu munți")) == 2, "lista 1. 2. pe rânduri")
     p, _ = planifica("prompt --lista", fara_ai=True)
