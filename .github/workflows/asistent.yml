@@ -21,8 +21,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
-  actions: write          # pornește ceilalți roboți (gh workflow run) și le citește rulările (bucla de îmbunătățire)
 
 jobs:
   teste:
@@ -41,6 +39,10 @@ jobs:
        (startsWith(github.event.issue.title, 'Asistent:') || startsWith(github.event.issue.title, 'Asistent :')))
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      actions: write      # pornește ceilalți roboți (gh workflow run) și le citește rulările (bucla de îmbunătățire)
     concurrency:
       group: asistent-${{ github.event.issue.number || github.run_id }}
       cancel-in-progress: false
@@ -52,7 +54,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Gemini (gratuit, doar pentru cererile neclare)
-        run: python -m pip install -q google-genai
+        run: python -m pip install -q "google-genai==3.12.0"
       - name: Planificatorul împarte cererea și pornește roboții
         env:
           TITLU: ${{ github.event.issue.title }}
@@ -75,7 +77,15 @@ jobs:
           {
             cat iesire/raport.md 2>/dev/null || echo "⚠️ Asistentul nu a reușit (jurnalul: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
             echo
-            echo "Roboții pornesc acum; fiecare trimite rezultatul lui (Release, issue sau „De aprobat” în Cadru Studio): ${{ github.server_url }}/${{ github.repository }}/actions"
+            if grep -q '🚀' iesire/raport.md 2>/dev/null; then
+              echo "Roboții porniți (🚀) lucrează acum. Rezultatul vine ca Release, la „De aprobat” în Cadru Studio sau în rezumatul rulării: ${{ github.server_url }}/${{ github.repository }}/actions"
+            fi
+            if grep -qE '❓|✋' iesire/raport.md 2>/dev/null; then
+              echo; echo "✍️ Pentru pașii cu ❓ sau ✋ deschide un issue nou „Asistent: …”, scris mai concret (aici nu mai citesc)."
+            fi
           } > mesaj.md
           gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments -F body=@mesaj.md
-          gh api -X PATCH repos/${{ github.repository }}/issues/${{ github.event.issue.number }} -f state=closed
+          # issue-ul rămâne deschis dacă ceva n-a fost înțeles (❓), lipsește (✋) sau a căzut (⚠️): scrii aici mai clar
+          if ! grep -qE '❓|✋|⚠️' iesire/raport.md 2>/dev/null && [ -f iesire/raport.md ]; then
+            gh api -X PATCH repos/${{ github.repository }}/issues/${{ github.event.issue.number }} -f state=closed
+          fi

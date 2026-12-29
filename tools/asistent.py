@@ -59,7 +59,7 @@ def fara_diacritice(s):
 # ----------------------------------------------------------------------------------------------------
 # Ce scoatem din cerere pentru roboți
 def numar(cerere, implicit, lo=1, hi=16):
-    m = re.search(r"\b(\d{1,2})\s*(?:poze|imagini|fotografii|cadre|photos|images)", fara_diacritice(cerere))
+    m = re.search(r"\b(\d{1,2})\s*(?:de\s+)?(?:poze|imagini|fotografii|cadre|photos|images)", fara_diacritice(cerere))
     n = int(m.group(1)) if m else implicit
     return max(lo, min(hi, n))
 
@@ -75,8 +75,10 @@ CUVINTE_COMANDA = re.compile(
 
 
 def tema(cerere):
-    t = CUVINTE_COMANDA.sub("", cerere.strip())
-    t = re.sub(r"^\s*(?:un|o|niste|niște|\d{1,2})?\s*(?:poze|imagini|fotografii|cadre|clipuri|short(?:-uri)?|clip)"
+    t = re.sub(r"https?://\S+", "", cerere)
+    t = CUVINTE_COMANDA.sub("", t.strip())
+    t = re.sub(r"^\s*(?:un |o )?(?:clip|video)(?:ul)?\s+(?:lung\s+)?(?:de\s+)?(?:3|trei)\s+ore\s*(?:cu|de|despre)?\s+", "", t, flags=re.I)
+    t = re.sub(r"^\s*(?:un|o|niste|niște|\d{1,2}(?:\s+de)?)?\s*(?:poze|imagini|fotografii|cadre|clipuri|short(?:-uri)?|clip)"
                r"(?:\s+(?:verticale|orizontale|reale|libere|4k|8k|1080p))*\s*(?:cu|de|din|pentru|despre)?\s+", "", t, flags=re.I)
     t = re.sub(r"^(?:un|o|ni[sș]te)\s+", "", t.strip(" .,:;"), flags=re.I)
     return t[:200] or cerere[:200]
@@ -119,11 +121,12 @@ DEPARTAMENTE = [
     {"id": "prompt", "nume": "Prompturi din coduri (/godrays, /lowangle…)", "nivel": "AI", "tip": "local",
      "ce": "transformă codurile scurte în prompt complet în engleză pentru generatoare de poze sau video (FLUX, Gemini, Veo, Kling)",
      "cuvinte": r"\bprompt|(?:^|\s)/[a-z]{3,}",
-     "cmd": lambda c: [PY, str(AICI / "coduri_prompt.py"), re.sub(r"^\s*(?:f[aă]-mi |scrie-mi |un )?prompt(?:ul)?\s*(?:pentru|cu)?\s*:?\s*", "", c, flags=re.I)[:400]] + (["--video"] if re.search(r"video|clip|veo|kling", fara_diacritice(c)) else [])},
+     "cmd": lambda c: [PY, str(AICI / "coduri_prompt.py")] + (["--video"] if re.search(r"video|clip|veo|kling", fara_diacritice(c)) else []) + ["--", re.sub(r"^\s*(?:f[aă]-mi |scrie-mi |un )?prompt(?:ul)?\s*(?:pentru|cu)?\s*:?\s*", "", c, flags=re.I)[:400]]},
     {"id": "linkuri", "nume": "Verificatorul de linkuri", "nivel": "AI", "tip": "local",
      "ce": "verifică dacă linkurile clipurilor se deschid (GitHub Releases, gofile, site) înainte să le trimiți cuiva",
-     "cuvinte": r"verific\w*.{0,20}link|linkuri(?:le)?|se deschide",
-     "cmd": lambda c: [PY, str(AICI / "verifica_linkuri.py"), "--zile", "14"] + re.findall(r"https?://\S+", c)[:5]},
+     "cuvinte": r"verific\w*.{0,20}link|linkuri(?:le)?|se deschide|/releases/|gofile\.io",
+     "cmd": lambda c: [PY, str(AICI / "verifica_linkuri.py")] + (
+         ["--zile=-1", "--"] + re.findall(r"https://[^\s<>\"']+", c)[:5] if re.search(r"https://", c) else ["--zile", "14"])},
     {"id": "paznic", "nume": "Paznicul (depozite și skill-uri străine)", "nivel": "AI", "tip": "workflow", "fisier": "paznic.yml",
      "ce": "citește un depozit GitHub străin fără să ruleze nimic din el și spune dacă e sigur (✅ / ⚠️ / 🛑)",
      "cuvinte": r"github\.com/[\w.-]+/[\w.-]+|verific\w*:?\s+(?:skill\w*\s+)?[\w.-]+/[\w.-]+|depozit|repo\b|e sigur|skill nou|plugin",
@@ -140,7 +143,7 @@ DEPARTAMENTE = [
      "param": lambda c: {}},
     {"id": "aprobare", "nume": "Publicarea pe YouTube", "nivel": "OI", "tip": "oi",
      "ce": "urcarea pe YouTube se face doar după ce te uiți tu: Cadru Studio › Videoclipuri › De aprobat › ✅ Aprob",
-     "cuvinte": r"public[aă]|urc[aă]|posteaz[aă]|pe youtube|upload",
+     "cuvinte": r"\b(?:public[aă]|urc[aă]|posteaz[aă]|upload)\b|\bpe youtube\b",
      "link": SITE + "#videoclipuri"},
     {"id": "planora", "nume": "Planora 3D (case 2D + 3D)", "nivel": "GenAI", "tip": "pagina",
      "ce": "desenezi casa, mobila, instalațiile (curent, apă, internet), casa inteligentă, poze 3D și filmări pentru Shorts",
@@ -171,10 +174,10 @@ STERGE = re.compile(r"\b([sș]terge\w*|elimin[aă] tot|delete)\b", re.I)
 # ----------------------------------------------------------------------------------------------------
 # 3. Planificatorul: împarte cererea în pași
 DESPARTITORI = re.compile(r"\s*(?:\n+|;|\s+(?:apoi|dup[aă] aceea|dup[aă] care|iar la urm[aă]|și apoi|si apoi|"
-                          r"și după|si dupa)\s+|(?:^|\s)\d[.)]\s+)\s*", re.I)
+                          r"și după|si dupa)\s+)\s*", re.I)
 
 
-CONECTORI = re.compile(r"^\s*(?:apoi|dup[aă] aceea|dup[aă] care|iar|și|si|la urm[aă])\s+", re.I)
+CONECTORI = re.compile(r"^\s*(?:\d{1,2}[.)]\s+)?(?:(?:apoi|dup[aă] aceea|dup[aă] care|iar|și|si|la urm[aă])\s+)?", re.I)
 
 
 def imparte(cerere):
@@ -182,7 +185,7 @@ def imparte(cerere):
     return [b for b in bucati if len(b) >= 3][:MAX_PASI] or ([cerere.strip()] if cerere.strip() else [])
 
 
-ORDINE_PRIORITATE = ["aprobare", "fabrica", "paznic", "linkuri", "descoperiri", "canal_site", "fotograf",
+ORDINE_PRIORITATE = ["aprobare", "fabrica", "linkuri", "paznic", "descoperiri", "canal_site", "fotograf",
                      "robot_foto", "prompt", "planora", "glas", "kitty", "cadru", "dispecer"]
 
 
@@ -453,6 +456,16 @@ def verifica():
     ok(dep_pentru("Pune un memento mâine la 9 pentru dentist")[0] == ["kitty"], "kitty memento")
     ok(dep_pentru("Desenează o bucătărie în Planora")[0] == ["planora"], "planora")
     ok(dep_pentru("Publică pe YouTube ultimul Short")[0] == ["aprobare"], "publicarea la Igor")
+    ok(dep_pentru("Caută poze reale cu un curcan")[0] == ["fotograf"], "„curcan” nu e „urcă”")
+    p, _ = planifica("Verifică dacă se deschide https://github.com/igorturcanu/cadru-studio/releases/tag/x", fara_ai=True)
+    ok([x["dep"] for x in p] == ["linkuri"] and p[0]["cmd"][-1].endswith("/tag/x") and "--zile=-1" in p[0]["cmd"],
+       f"linkul lui Igor merge la verificatorul de linkuri: {p}")
+    ok(numar("Fă 20 de poze cu munți", 8) == 16 and tema("Generează 6 de poze cu munți") == "munți", "„20 de poze”")
+    ok(tema("Fă un clip lung de 3 ore cu un lac de munte") == "lac de munte", f"tema fabrica: {tema('Fă un clip lung de 3 ore cu un lac de munte')}")
+    ok(len(imparte("Short cu un vas de 1. clasa")) == 1, "cifra din frază nu taie cererea")
+    ok(len(imparte("1. Short cu mare\n2. Generează 4 poze cu munți")) == 2, "lista 1. 2. pe rânduri")
+    p, _ = planifica("prompt --lista", fara_ai=True)
+    ok(p[0]["cmd"][-2] == "--", "textul promptului nu devine opțiune")
     ok(dep_pentru("prompt /godrays /lowangle misty pine forest")[0] == ["prompt"], "prompt din coduri")
     # Planificatorul: mai mulți pași
     d, _ = dep_pentru("Generează 6 poze cu un far pe stânci; apoi Short cu pian și valuri\nverifică microsoft/markitdown")
@@ -489,6 +502,16 @@ def verifica():
         ok(d["nume"] in cm, f"catalogul fără {d['nume']}")
         if d["tip"] == "workflow":
             ok((RADACINA / ".github" / "workflows" / d["fisier"]).exists(), f"lipsește robotul {d['fisier']}")
+    # Parametrii trimiși fiecărui robot trebuie să fie inputuri reale ale lui (altfel se strică în tăcere)
+    for d in DEPARTAMENTE:
+        if d["tip"] != "workflow":
+            continue
+        y = (RADACINA / ".github" / "workflows" / d["fisier"]).read_text(encoding="utf-8")
+        m = re.search(r"workflow_dispatch:\s*\n((?:\s{4,}.*\n)*)", y)
+        inputuri = set(re.findall(r"^\s{6}([a-z_]+):\s*$", m.group(1), re.M)) if m else None
+        ok(inputuri is not None, f"{d['fisier']} nu se poate porni cu workflow_dispatch")
+        exemplu = d["param"]("Generează 4 poze cu un lac github.com/a/b 7 zile")
+        ok(set(exemplu) <= (inputuri or set()), f"{d['fisier']}: parametri necunoscuți {set(exemplu) - (inputuri or set())}")
     if erori:
         print("❌ Asistentul:", len(erori), "greșeli")
         for e in erori:
@@ -522,7 +545,8 @@ def main():
     out = Path(a.out) if a.out else None
     if out:
         out.mkdir(parents=True, exist_ok=True)
-    if not a.invata and re.search(r"ce propui|imbunatat|ce merge prost|bucla de", fara_diacritice(a.cerere)):
+    if not a.invata and re.match(r"\s*(?:ce propui|ce (?:sa|ar trebui sa) imbunatat|imbunatatiri\b|ce merge prost|bucla de)",
+                                 fara_diacritice(a.cerere)):
         a.invata = True                                  # „Asistent: ce propui?” = bucla de îmbunătățire
     if a.invata:
         prop = invata(citeste_json(RADACINA / "fabrica" / "dispecer-istoric.json", []), rulari_github(),
