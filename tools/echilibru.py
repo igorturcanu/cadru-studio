@@ -33,6 +33,7 @@ FINAL_SOMN = 20 * 60          # ultimele 20 de minute
 # praguri (calibrate pe clipurile fabricii: zoom lent 0.02–0.05 %/cadru nu e tremur)
 PRAG_TREMUR = 0.25            # % din lățime, abatere medie a mișcării față de mișcarea lină
 PRAG_ORIZONT = 1.0            # grade
+ROTIRE_MAX = 4.0              # peste atât, --repara nu rotește singur (poate fi o pantă adevărată): decide omul
 PRAG_PE_RITM = 0.18           # o tăietură e „pe muzică” dacă e la cel mult 18 % dintr-o bătaie de o bătaie
 PRAG_ALBASTRU = 0.40          # B / (R+G+B) peste asta = lumină rece
 PRAG_LUMINA = 0.42            # luminozitate medie (0–1) peste asta = cadru strălucitor
@@ -44,7 +45,7 @@ def _f(p):
 
 
 def durata(p):
-    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", _f(p)],
+    r = subprocess.run(["ffprobe", "-v", "error", *INTRARE, "-show_entries", "format=duration", "-of", "csv=p=0", _f(p)],
                        capture_output=True, text=True, timeout=60)
     try:
         return float(r.stdout.strip())
@@ -52,19 +53,28 @@ def durata(p):
         raise SystemExit(f"{p}: nu e un clip pe care ffprobe îl poate citi ({r.stderr.strip()[:160]})")
 
 
-def _marime(p):
-    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
-                        "-of", "csv=p=0", _f(p)], capture_output=True, text=True, timeout=60)
-    w, h = (int(x) for x in r.stdout.strip().split(",")[:2])
-    return w, h
+INTRARE = ["-protocol_whitelist", "file"]      # un clip străin (ex. listă HLS) nu poate trage alte fișiere sau adrese
+_INALTIMI = {}
+
+
+def _inaltime(p, lat):
+    """Înălțimea cadrului micșorat la `lat`, așa cum îl dă ffmpeg (care ține cont de rotația din telefon)."""
+    cheie = (str(p), lat)
+    if cheie not in _INALTIMI:
+        r = subprocess.run(["ffmpeg", "-v", "error", *INTRARE, "-i", _f(p), "-frames:v", "1",
+                            "-vf", f"scale={lat}:-2:flags=area", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                           capture_output=True, timeout=120)
+        if not r.stdout:
+            raise SystemExit(f"{p}: nu are imagine (pistă video) pe care ffmpeg s-o poată citi")
+        _INALTIMI[cheie] = len(r.stdout) // lat
+    return _INALTIMI[cheie]
 
 
 def cadre(p, start, cat, fps=FPS, culoare=False, lat=LAT):
     """Cadrele dintre start și start+cat, micșorate la `lat` px (gri sau RGB), ca numpy (n, h, w[, 3])."""
-    w, h = _marime(p)
-    hh = max(2, round(lat * h / w / 2) * 2)
+    hh = _inaltime(p, lat)
     pix = "rgb24" if culoare else "gray"
-    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{cat:.3f}", "-i", _f(p),
+    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{cat:.3f}", *INTRARE, "-i", _f(p),
                         "-vf", f"fps={fps},scale={lat}:{hh}:flags=area", "-f", "rawvideo", "-pix_fmt", pix, "-"],
                        capture_output=True, timeout=600)
     k = 3 if culoare else 1
@@ -74,7 +84,7 @@ def cadre(p, start, cat, fps=FPS, culoare=False, lat=LAT):
 
 
 def sunet(p, start, cat):
-    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{cat:.3f}", "-i", _f(p),
+    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{cat:.3f}", *INTRARE, "-i", _f(p),
                         "-vn", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, timeout=600)
     return np.frombuffer(r.stdout[:len(r.stdout) // 4 * 4], np.float32)
 
@@ -96,7 +106,7 @@ def deplasare(a, b):
     fx, fy = sub(c[y], w, x), sub(c[:, x], h, y)
     fx = fx - w if fx > w / 2 else fx
     fy = fy - h if fy > h / 2 else fy
-    return -fx, -fy
+    return -fx, -fy, float(c[y, x])                   # al treilea: cât de sigură e potrivirea (mic la tăieturi)
 
 
 def tremur(fr, fps=FPS):
@@ -104,10 +114,19 @@ def tremur(fr, fps=FPS):
     Întoarce (tremur în % din lățime, mișcarea lină medie în % pe secundă)."""
     if len(fr) < 4:
         return 0.0, 0.0
-    d = np.array([deplasare(fr[i], fr[i + 1]) for i in range(len(fr) - 1)])
+    r = np.array([deplasare(fr[i], fr[i + 1]) for i in range(len(fr) - 1)])
+    d, sigur = r[:, :2], r[:, 2]
+    # la o tăietură două cadre diferite dau o „deplasare” la întâmplare: perechile nesigure se scot din calcul
+    dif = np.array([np.abs(fr[i] - fr[i + 1]).mean() for i in range(len(fr) - 1)])
+    rau = (sigur < 0.08) | (dif > max(12.0, 6 * np.median(dif)))
+    if rau.all():
+        return 0.0, 0.0
+    for j in (0, 1):
+        d[rau, j] = np.interp(np.flatnonzero(rau), np.flatnonzero(~rau), d[~rau, j])
     k = max(3, int(fps) | 1)
     lin = np.stack([np.convolve(np.pad(d[:, j], k // 2, mode="edge"), np.ones(k) / k, "valid") for j in (0, 1)], 1)
-    abatere = np.hypot(*(d - lin).T)
+    abatere = np.hypot(*(d - lin).T)[~rau]
+    abatere = np.sort(abatere)[:max(1, int(len(abatere) * 0.9))]   # media fără cele mai mari 10 % (scăpări rare)
     w = fr.shape[2]
     return float(np.mean(abatere) / w * 100), float(np.mean(np.hypot(*lin.T)) * fps / w * 100)
 
@@ -139,7 +158,18 @@ def unghi_orizont(g):
         v = int(np.convolve(hist, [1, 1, 1], "same").max())
         if v > cel_mai_bun:
             cel_mai_bun, ung_bun = v, u
-    if cel_mai_bun < w * 0.6:                          # linia trebuie să treacă prin cea mai mare parte a cadrului
+    if cel_mai_bun < w * 0.8:                          # un orizont trece prin aproape tot cadrul
+        return None
+    # și desparte două zone diferite (cer / apă, cer / câmp), nu e doar o creangă sau o țeavă
+    t = np.tan(np.radians(ung_bun))
+    r = ys - xs * t
+    hist = np.convolve(np.bincount((r - r.min()).astype(int)), [1, 1, 1], "same")
+    r0 = r.min() + int(np.argmax(hist))
+    xx = np.arange(w)
+    linie = r0 + xx * t
+    sus = [g[int(y) - k, x] for x, y in zip(xx, linie) for k in (4, 6, 8) if 0 <= int(y) - k < h]
+    jos = [g[int(y) + k, x] for x, y in zip(xx, linie) for k in (4, 6, 8) if 0 <= int(y) + k < h]
+    if not sus or not jos or abs(np.mean(sus) - np.mean(jos)) < 12:
         return None
     return float(-ung_bun)                             # în poză y crește în jos: „urcă spre dreapta” = pantă negativă
 
@@ -237,7 +267,8 @@ def lumina_finala(p, d, final=FINAL_SOMN, pas=10):
     """Ultimele `final` secunde: câte un cadru la `pas` s; albastru (B/(R+G+B)) și luminozitate (0–1)."""
     start = max(0.0, d - final)
     if d - start > 120:                       # clip lung (4K): câte un salt la fiecare moment, nu 20 de minute decodate
-        bucati = [cadre(p, t, 0.5, fps=2, culoare=True, lat=160)[:1] for t in np.arange(start, d - 1, max(pas, 20))]
+        pas = max(pas, 20)
+        bucati = [cadre(p, t, 0.5, fps=2, culoare=True, lat=160)[:1] for t in np.arange(start, d - 1, pas)]
         fr = np.concatenate([b for b in bucati if len(b)]) if any(len(b) for b in bucati) else np.zeros((0,))
     else:
         fr = cadre(p, start, d - start, fps=1 / pas, culoare=True, lat=160)
@@ -300,7 +331,8 @@ def analizeaza(p, somn=None):
            "taieturi": toate_t[:40], "tempo": round(float(np.median(tempouri)), 1) if tempouri else None}
     if len(toate_t) >= 2:
         interv = np.diff(toate_t)
-        interv = interv[interv < FEREASTRA]              # între ferestre nu e un interval adevărat
+        if len(ferestre(d)) > 1:
+            interv = interv[interv < FEREASTRA]          # între ferestre nu e un interval adevărat
         rez["scena_medie"] = round(float(interv.mean()), 1) if len(interv) else None
         rez["regularitate"] = round(float(interv.std() / interv.mean()), 2) if len(interv) > 1 else None
     rez["pe_muzica"] = round(float(np.mean([r <= PRAG_PE_RITM for r in rit])), 2) if rit else None
@@ -325,6 +357,7 @@ def verdict(r):
                       f"{240 / r['tempo']:.1f} s (taieturi_pe_ritm)")
     if r.get("regularitate") is not None and r["regularitate"] > 0.8:
         pr.append("scenele au lungimi foarte diferite (ritmul pare întâmplător)")
+        sf.append("dă scenelor lungimi apropiate, de exemplu câte 2–4 măsuri (taieturi_pe_ritm)")
     if r.get("scena_medie") is not None and r["scena_medie"] < 4 and r["somn"]:
         pr.append(f"scenele se schimbă prea des pentru un clip de somn (la {r['scena_medie']:.1f} s)")
         sf.append("la somn: scene de cel puțin 10–20 s și treceri lungi, moi")
@@ -341,8 +374,8 @@ def filtre_reparatie(r, d=None):
     lumină caldă și puțin mai slabă în ultimele 20 de minute la somn (trecere lină de 60 s)."""
     f = []
     if r["tremur"] is not None and r["tremur"] > PRAG_TREMUR:
-        f.append("deshake")
-    if r["orizont"] is not None and abs(r["orizont"]) > PRAG_ORIZONT:
+        f.append("deshake=rx=64:ry=64")                    # căutare mai largă (implicit 16 px, prea puțin la 4K)
+    if r["orizont"] is not None and PRAG_ORIZONT < abs(r["orizont"]) <= ROTIRE_MAX:
         u = math.radians(r["orizont"])                        # la ffmpeg, unghiul pozitiv rotește în sensul acelor
         z = abs(math.sin(u)) * 16 / 9 + abs(math.cos(u))        # cât mărim ca să nu apară colțuri negre
         f.append(f"rotate={u:.5f}:fillcolor=black,scale=iw*{z:.4f}:ih*{z:.4f},crop=iw/{z:.4f}:ih/{z:.4f}")
@@ -398,8 +431,8 @@ def test():
     W, H, fps, sec = 480, 270, 12, 24
     # o „lume” mare: cer, munți cu linie de orizont, apă texturată; 4 scene cu alte culori
     yy, xx = np.mgrid[0:H * 2, 0:W * 2].astype(np.float32)
-    def lume(nuanta, inclinare=0.0):
-        hz = H + np.tan(np.radians(inclinare)) * (xx - W)
+    def lume(nuanta, inclinare=0.0, sus=0):
+        hz = H + sus + np.tan(np.radians(inclinare)) * (xx - W)      # fiecare scenă cu altă geometrie (tăieturi adevărate)
         a = np.zeros((H * 2, W * 2, 3), np.float32)
         cer = yy < hz
         a[cer] = np.array([90, 140, 230]) * nuanta
@@ -412,7 +445,7 @@ def test():
     scena = 8 * beat
 
     def fa(tremura, inclinare, pe_bataie):
-        lumi = [lume(n, inclinare) for n in nuante]
+        lumi = [lume(n, inclinare, sus) for n, sus in zip(nuante, (0, -50, 40, -25))]
         fr = []
         decalaj = 0.0 if pe_bataie else 0.5 * beat
         for i in range(fps * sec):
@@ -476,6 +509,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("clip", nargs="?")
     ap.add_argument("--somn", action="store_true", default=None, help="verifică lumina din ultimele 20 de minute")
+    ap.add_argument("--fara-somn", dest="somn", action="store_false", help="nu verifica lumina finală (ex. „night” în nume)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--repara", metavar="IESIRE", help="scrie clipul reparat (re-encodare; la 3 ore 4K durează)")
     ap.add_argument("--test", action="store_true")

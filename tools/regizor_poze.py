@@ -419,8 +419,11 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
                         probleme.append(f"cadrul {c['nr']} · Ochiul: {str(e)[:120]}")
                 par = None
                 if A_DOUA_PARERE and incercare == 0 and nota is not None and nota >= PRAG_OCHI:
-                    import a_doua_parere
-                    par = a_doua_parere.parere(im)
+                    try:
+                        import a_doua_parere
+                        par = a_doua_parere.parere(im)
+                    except Exception as e:      # ca Ochiul: a doua părere nu oprește generarea
+                        probleme.append(f"cadrul {c['nr']} · a doua părere: {type(e).__name__}")
                     if par and par["verdict"] == "refa":
                         rezerva, pedeapsa = (nota, im, nume, prompt, an, facut), 30
                         probleme.append(f"cadrul {c['nr']} · a doua părere: {'; '.join(par['probleme'][:3])}; refac")

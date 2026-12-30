@@ -101,7 +101,12 @@ def fa_miniatura(im, tema, durata, calitate, vertical=False, cutii=None, ochi=Fa
     im = ImageOps.fit(im, (W, H), Image.LANCZOS, centering=(0.5, 0.45))
     if ochi:
         import ochi as _ochi
-        im, _, _ = _ochi.repara_sigur(im, putere=0.5)
+        an = _ochi.analizeaza(im)                 # fără vibranță: culorile le întărește oricum miniatura (Color 1.38)
+        pasi = [p for p in an["repara"] if p != "vibranta"]
+        if pasi:
+            nou, _ = _ochi.imbunatateste(im, an, 0.5, pasi)
+            if _ochi.analizeaza(nou)["nota"] >= an["nota"]:
+                im = nou
     # culori vii: saturație, contrast și puțină claritate (atrage privirea în lista YouTube)
     im = ImageEnhance.Color(im).enhance(1.38)
     im = ImageEnhance.Contrast(im).enhance(1.12)

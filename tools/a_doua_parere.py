@@ -17,6 +17,7 @@ import base64
 import io
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -26,7 +27,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 MODELE = [m for m in [os.environ.get("PARERE_MODEL"), "gemini-3.8-flash", "gemini-3.5-flash",
-                      "gemini-flash-latest", "gemini-2.5-flash"] if m]
+                      "gemini-flash-latest", "gemini-2.5-flash"] if m and re.fullmatch(r"[a-z0-9.\-]+", m)]
+COTA = {"plina": 0}           # câte modele au spus „cota de azi e plină”; după toate, nu mai întrebăm în rularea asta
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
 LATURA = 1024
 GRAV = {"mica": 1, "medie": 2, "mare": 3}
@@ -90,7 +92,7 @@ def parere(im, text_asteptat=None, timp=40):
     """Întreabă Gemini. text_asteptat: scrisul care TREBUIE să fie în poză (miniatură), ca să-l verifice literă
     cu literă. Întoarce dict (vezi citeste_raspuns) + "model", sau None când nu se poate (fără cheie, cotă, rețea)."""
     k = cheie()
-    if not k:
+    if not k or COTA["plina"] >= len(MODELE):
         return None
     extra = (f"The image is meant to show exactly this text: \"{text_asteptat}\". Flag any letter that differs. "
              if text_asteptat else "The image should contain NO text at all; any letters are a defect. ")
@@ -100,7 +102,10 @@ def parere(im, text_asteptat=None, timp=40):
             {"inline_data": {"mime_type": "image/jpeg", "data": _jpeg(im)}}]}],
         "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
     }).encode()
+    obosite = set()
     for model in [m for m in MODELE for _ in (0, 1)]:   # fiecare model de două ori (503 = Google ocupat o clipă)
+        if model in obosite:
+            continue
         cerere = urllib.request.Request(URL.format(model), data=corp, method="POST",
                                         headers={"Content-Type": "application/json", "x-goog-api-key": k})
         try:
@@ -117,6 +122,12 @@ def parere(im, text_asteptat=None, timp=40):
                 return None
             if e.code == 503:
                 time.sleep(3)
+            elif e.code == 429:                # cota gratuită a modelului e plină: nu-l mai încercăm azi
+                obosite.add(model)
+                COTA.setdefault("modele", set()).add(model)
+                COTA["plina"] = len(COTA["modele"])
+            else:
+                obosite.add(model)
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             print(f"   a doua părere: rețeaua nu răspunde ({str(e)[:80]})", file=sys.stderr)
             return None
@@ -158,6 +169,24 @@ def test():
     finally:
         os.environ.update({k: v for k, v in vechi.items() if v})
     assert "indisponibilă" in text_ro(None)
+    # cota plină (429) la toate modelele: o singură încercare pe model, apoi nicio cerere în restul rulării
+    cereri = []
+    def plin(req, timeout=0):
+        cereri.append(req.full_url)
+        raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, None)
+    vechi_open, vechi_cheie = urllib.request.urlopen, os.environ.get("GEMINI_API_KEY")
+    urllib.request.urlopen, os.environ["GEMINI_API_KEY"] = plin, "test-fals"
+    try:
+        assert parere(mare) is None and len(cereri) == len(MODELE), cereri
+        assert parere(mare) is None and len(cereri) == len(MODELE), "după cota plină nu se mai întreabă"
+    finally:
+        urllib.request.urlopen = vechi_open
+        COTA.clear()
+        COTA["plina"] = 0
+        if vechi_cheie is None:
+            os.environ.pop("GEMINI_API_KEY", None)
+        else:
+            os.environ["GEMINI_API_KEY"] = vechi_cheie
     print("TEST OK: răspunsul se citește, defectul mare cere refacere, fără cheie → None, poza pleacă la 1024 px")
 
 
