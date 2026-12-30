@@ -356,6 +356,69 @@ class Zen(unittest.TestCase):
             fabrica.MUZICA_SURSA.update(vechi[1])
 
 
+class Handpan(unittest.TestCase):
+    """Modul „Handpan” (învățat de la Malte Marten, Yatao): gama handpan-ului, fără goluri, instrumente reale CC0."""
+
+    def test_partitura_handpan(self):
+        r = cm.reguli("handpan")
+        for seed in range(1, 9):
+            p = cm.parametri(seed, None, "handpan")
+            self.assertIn(p["mod"], cm.MODURI_HANDPAN)
+            c = cm.Compozitor(p, random.Random(seed * 7919 + 1))
+            fraze = c.compune(120)
+            self.assertLessEqual(cm.pauza_maxima(c.note), r["pauza_max_sec"], f"seed {seed}")
+            gama = cm.MODURI_HANDPAN[p["mod"]]
+            straine = [n for n in c.note if n[1] == "handpan" and (n[2] - p["tonica"]) % 12 not in gama]
+            self.assertEqual(straine, [], f"seed {seed}: note de handpan din afara gamei")
+            self.assertEqual(fraze, sorted(fraze))
+            self.assertTrue(any(n[1] == "handpan" for n in c.note), f"seed {seed}: lipsește handpan-ul")
+
+    def test_instrumentele_lume_exista_si_sunt_acordate(self):
+        import construieste_samples as cs
+        for nume, minim in (("handpan", 12), ("nai", 10), ("didgeridoo", 1), ("bol", 1), ("clopotei_vant", 4)):
+            note = cm.instrument(nume)
+            self.assertGreaterEqual(len(note), minim, nume)
+        for nume in ("handpan", "nai"):
+            for midi, x in list(cm.instrument(nume).items())[:-1:3]:
+                self.assertLess(abs(cs.acord_masurat(x, midi)), 25, f"{nume} {midi}: notă falsă")
+
+    def test_piesa_trece_de_urechea(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "h.wav"
+            info = cm.compune(out, 3, secunde=100, stil="handpan")
+            v = urechea.asculta(out, urechea.LIMITE_HANDPAN)
+            self.assertTrue(v["ok"], v["probleme"])
+            self.assertIn("handpan", info["instrumente"])
+            self.assertIn("(handpan)", info["tonalitate"])
+
+    def test_spa_cu_bol(self):
+        p = next(cm.parametri(s, None, "terapeutic") for s in range(1, 60)
+                 if cm.PALETE_TERAPEUTIC[cm.parametri(s, None, "terapeutic")["paleta"]][3] == "bol")
+        c = cm.Compozitor(p, random.Random(5))
+        c.compune(120)
+        self.assertTrue(any(n[1] == "bol" for n in c.note), "paleta de spa trebuie să aibă bolul tibetan")
+
+    def test_fabrica_alege_handpan_si_credite(self):
+        import fabrica
+        self.assertEqual(fabrica.stil_muzica("auto", "Handpan Music for Meditation • Forest River"), "handpan")
+        self.assertEqual(fabrica.stil_muzica("auto", "Hang drum & didgeridoo"), "handpan")
+        self.assertEqual(fabrica.stil_muzica("auto", "Handpan 432 Hz healing"), "terapeutic")
+        self.assertEqual(fabrica.stil_muzica("auto", "Hanging gardens at dawn"), "calm")
+        vechi = dict(fabrica.MUZICA_STIL), dict(fabrica.MUZICA_SURSA)
+        try:
+            fabrica.MUZICA_STIL["stil"] = "handpan"
+            fabrica.MUZICA_SURSA.update({"sursa": "compozitor", "piese": [{"instrumente": ["handpan", "nai"]}]})
+            linie = fabrica.linie_muzica()
+            self.assertIn("GAMEDRIX974", linie)
+            self.assertIn("timohanes", linie)
+            self.assertNotIn("gazbooth", linie)
+            self.assertIn("handpan and pan flute", fabrica.ce_se_aude(3))
+        finally:
+            fabrica.MUZICA_STIL.update(vechi[0])
+            fabrica.MUZICA_SURSA.clear()
+            fabrica.MUZICA_SURSA.update(vechi[1])
+
+
 class Natura(unittest.TestCase):
     def test_tema_dupa_imagine(self):
         import natura

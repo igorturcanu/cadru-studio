@@ -28,9 +28,14 @@ alunecări între note (ca arcușul de erhu) și apogiaturi (ca degetele pe flau
 tremolo de guzheng în partea C, fundal cald continuu și sală mare. Instrumente: guzheng, xiao, erhu, flaut de
 bambus (toate înregistrări reale CC0, vezi muzica/samples/CREDITE.md), plus pian, harpă, violoncel.
 
+Modul „Handpan” (--stil handpan), învățat din clipurile lui Malte Marten și Yatao: ding-ul pe prima bătaie, figuri
+în șaisprezecimi pe gama celtică, kurd sau amara, tempo care respiră, uneori nai, violoncel sau pad deasupra și o
+dronă de didgeridoo. Modul „Terapeutic” are și palete de spa cu bol tibetan și clopoței de vânt (CC0, Freesound).
+
   python3 tools/compune_muzica.py out.wav --seed 7 --secunde 360
   python3 tools/compune_muzica.py somn.wav --seed 7 --secunde 360 --stil somn
   python3 tools/compune_muzica.py zen.wav --seed 7 --secunde 360 --stil zen
+  python3 tools/compune_muzica.py hp.wav --seed 7 --secunde 360 --stil handpan
   python3 tools/compune_muzica.py --plan "misty lake at dawn" --n 8 --secunde 360 --dir muzica/
 """
 import argparse
@@ -92,7 +97,18 @@ REGULI_ZEN = {
     "moduri": ["gong", "zhi", "yu", "gong", "shang"],
     "palete_interzise": [],
 }
-STILURI = ("calm", "somn", "terapeutic", "zen")
+# modul „Handpan” (învățat din clipurile cu handpan solo, handpan cu didgeridoo și nai): note care sună lung și
+# se suprapun, figuri curgătoare în șaisprezecimi în jurul notei de jos („ding”), sală de piatră medie
+REGULI_HANDPAN = {
+    "bpm_min": 62, "bpm_max": 76,
+    "pauza_max_sec": 1.2,
+    "lufs": -18, "varf_db": -1.5,
+    "reverb": 0.38, "sala_sec": 0.9,
+    "stralucire_db": 0, "taiere_sus_hz": 14000,
+    "moduri": ["celtic", "kurd", "celtic", "amara"],
+    "palete_interzise": [],
+}
+STILURI = ("calm", "somn", "terapeutic", "zen", "handpan")
 FRECVENTE = (174, 285, 396, 417, 432, 528, 639, 741, 852, 963)   # cele din titlurile de muzică „cu frecvențe”
 
 MODURI = {"major": [0, 2, 4, 5, 7, 9, 11], "minor": [0, 2, 3, 5, 7, 8, 10], "doric": [0, 2, 3, 5, 7, 9, 10],
@@ -100,6 +116,9 @@ MODURI = {"major": [0, 2, 4, 5, 7, 9, 11], "minor": [0, 2, 3, 5, 7, 8, 10], "dor
 # gamele pentatonice chinezești (cele cinci „moduri”): gong = luminos, zhi = deschis, yu = melancolic-blând, shang = arhaic
 MODURI_PENTA = {"gong": [0, 2, 4, 7, 9], "shang": [0, 2, 5, 7, 10], "jue": [0, 3, 5, 8, 10], "zhi": [0, 2, 5, 7, 9],
                 "yu": [0, 3, 5, 7, 10]}
+# gamele handpan-ului (față de nota de jos, „ding”): celtic = Re minor fără treapta a 6-a, kurd = minor natural,
+# amara = pentatonic minor (cele mai cântate la handpan; Malte Marten cântă des în Re celtic și Re kurd)
+MODURI_HANDPAN = {"celtic": [0, 2, 3, 5, 7, 10], "kurd": [0, 2, 3, 5, 7, 8, 10], "amara": [0, 3, 5, 7, 10]}
 # progresii de 4 acorduri (trepte, 0 = tonica); ultima măsură a părții se închide oricum pe dominantă
 PROGRESII = [[0, 4, 5, 3], [0, 5, 3, 4], [5, 3, 0, 4], [0, 3, 5, 4], [0, 2, 3, 4], [3, 4, 2, 5],
              [0, 3, 0, 4], [5, 4, 3, 4], [0, 4, 3, 3], [3, 0, 4, 5], [0, 5, 1, 4], [5, 3, 4, 0]]
@@ -128,13 +147,18 @@ PALETE_SOMN = [("pian_pasla", "pian_pasla", None, "pad_cald", "clopotei"),
                ("harpa", "pian_pasla", None, "pad_cald", "clarinet"),
                ("violoncel", "pian_pasla", None, "pad_cald", "pian_pasla")]
 # paletele modului „Terapeutic”: (notele rare de deasupra, clopoței sau harpă, corzile care cresc lin, -, -)
+# al 4-lea loc, dacă e „bol”: un bol tibetan lovit încet pe tonică la începutul unui acord din două (stilul „spa”)
 PALETE_TERAPEUTIC = [("pian_pasla", "clopotei", "corzi", None, None),
                      ("harpa", "clopotei", "viola", None, None),
                      ("pian", "clopotei", "corzi", None, None),
                      ("clopotei", "harpa", "corzi", None, None),
                      ("pian_pasla", "harpa", "viola", None, None),
                      ("flaut", "clopotei", "corzi", None, None),
-                     ("pian_pasla", "clopotei", None, None, None)]
+                     ("pian_pasla", "clopotei", None, None, None),
+                     ("pian_pasla", "clopotei_vant", "corzi", "bol", None),     # spa noaptea, lângă ocean
+                     ("harpa", "clopotei_vant", None, "bol", None),
+                     ("handpan", "clopotei", "corzi", None, None),
+                     ("nai", "clopotei_vant", "corzi", "bol", None)]
 # paletele modului „Zen”: (melodia, guzheng-ul sau ce curge dedesubt, basul, fundalul, instrumentul părții C)
 # Fără fundal electronic în cele mai multe: urechea (Gemini) a spus că padul sintetic face muzica „New Age”, nu
 # chinezească; continuitatea o dau corzile guzheng-ului care sună lung și sunetul apei de dedesubt.
@@ -146,7 +170,15 @@ PALETE_ZEN = [("flaut_bambus", "guzheng", None, None, "erhu"),
               ("guzheng", "guzheng", None, None, "xiao"),
               ("erhu", "pian_pasla", "violoncel", "pad_cald", "xiao"),
               ("flaut_bambus", "guzheng", "violoncel", None, "xiao")]
-PALETE_STIL = {"calm": PALETE, "somn": PALETE_SOMN, "terapeutic": PALETE_TERAPEUTIC, "zen": PALETE_ZEN}
+# paletele modului „Handpan”: (melodia, handpan-ul care curge, nota ținută de dedesubt, fundalul, partea C)
+PALETE_HANDPAN = [("handpan", "handpan", None, None, "handpan"),
+                  ("handpan", "handpan", "didgeridoo", None, "handpan"),
+                  ("nai", "handpan", None, None, "handpan"),
+                  ("nai", "handpan", "didgeridoo", None, "nai"),
+                  ("handpan", "handpan", None, "pad_cald", "nai"),
+                  ("violoncel", "handpan", None, None, "handpan")]
+PALETE_STIL = {"calm": PALETE, "somn": PALETE_SOMN, "terapeutic": PALETE_TERAPEUTIC, "zen": PALETE_ZEN,
+               "handpan": PALETE_HANDPAN}
 # arpegii de 8 optimi: indici în vocea acompaniamentului [bas, cvintă, rădăcină+8, terță+8, cvintă+8, rădăcină+16]
 ARPEGII = [[0, 1, 2, 3, 4, 3, 2, 1], [0, 2, 1, 2, 3, 2, 1, 2], [0, 1, 2, 1, 3, 1, 2, 1], [0, 2, 3, 4, 3, 2, 3, 2],
            [0, 1, 3, 2, 4, 2, 3, 1], [0, 2, 4, 2, 5, 2, 4, 2]]
@@ -158,14 +190,25 @@ RITMURI_SOMN = [[4, 4], [2, 2, 4], [4, 2, 2], [3, 1, 4], [2, 2, 2, 2], [6, 2], [
 CADENTE_SOMN = [[8], [6, 2], [4, 4]]
 ARPEGII_SOMN = [0, 3]                      # doar arpegiile line, fără aceeași notă repetată (se aude mai legat)
 SUSTINUTE = {"vioara", "violoncel", "contrabas", "flaut", "corn", "corzi", "viola", "clarinet", "pad_cald",
-             "erhu", "xiao", "flaut_bambus"}
+             "erhu", "xiao", "flaut_bambus", "nai"}
 # zen: progresii de note de bas (indici în gama pentatonică) și ritmurile melodiei, mai lente (note lungi care „respiră”)
 PROGRESII_ZEN = [[0, 4, 3, 0], [0, 3, 4, 0], [4, 3, 0, 0], [0, 1, 3, 4], [3, 4, 0, 0], [0, 4, 1, 3], [0, 0, 3, 4],
                  [4, 0, 3, 1]]
 RITMURI_ZEN = [[4, 2, 2], [6, 2], [2, 2, 4], [3, 1, 4], [4, 4], [2, 1, 1, 4], [4, 3, 1], [8]]
 CADENTE_ZEN = [[8], [6, 2], [4, 4]]
+# figurile handpan-ului pe o măsură de 16 șaisprezecimi: indici în notele gamei de deasupra ding-ului (0 = ding),
+# None = pauză scurtă (mâna respiră). Accentele cad pe 1 și pe 9, ca la un om care „leagănă” figura.
+FIGURI_HANDPAN = [[0, 3, 2, 4, None, 3, 5, 4, 1, 3, 2, 4, None, 5, 4, 3],
+                  [0, 2, 4, 3, 5, None, 4, 2, 1, 4, 3, 5, 4, None, 3, 2],
+                  [0, None, 3, 2, 4, 3, None, 5, 1, None, 4, 3, 5, 4, None, 2],
+                  [0, 4, 3, None, 2, 5, 4, 3, 1, 5, None, 4, 3, 6, 4, None]]
+PROGRESII_HANDPAN = [[0, 5, 3, 4], [0, 3, 5, 4], [0, 4, 5, 0], [5, 3, 0, 4], [0, 5, 4, 3]]
 # figurile guzheng-ului pe o măsură de 8 optimi: indici în notele gamei de deasupra basului
 FIGURI_ZEN = [[0, 2, 4, 3, 5, 4, 2, 3], [0, 3, 2, 4, 3, 5, 4, 2], [0, 2, 3, 5, 4, 3, 2, 1], [0, 4, 2, 5, 3, 6, 4, 2]]
+# instrumentele aduse de `construieste_samples.py --lume` (dacă lipsesc, modurile merg și fără ele)
+_DOSAR_SAMPLES = Path(__file__).resolve().parent.parent / "muzica" / "samples"
+INSTRUMENTE_LUME = ({d.name for d in _DOSAR_SAMPLES.iterdir() if d.is_dir()} if _DOSAR_SAMPLES.is_dir() else set()) \
+    & {"handpan", "nai", "didgeridoo", "bol", "clopotei_vant"}
 NOTE_NUME = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 _cache = {}
 
@@ -175,7 +218,8 @@ def reguli(stil="calm"):
     Cu stil="somn", peste ele vin regulile modului „Somn” (REGULI_SOMN și cheia "somn" din fișier)."""
     if stil not in STILURI:
         raise ValueError(f"stil necunoscut: {stil} (sunt: {', '.join(STILURI)})")
-    baza = {**REGULI_IMPLICITE, **{"somn": REGULI_SOMN, "terapeutic": REGULI_TERAPEUTIC, "zen": REGULI_ZEN}.get(stil, {})}
+    baza = {**REGULI_IMPLICITE, **{"somn": REGULI_SOMN, "terapeutic": REGULI_TERAPEUTIC, "zen": REGULI_ZEN,
+                                   "handpan": REGULI_HANDPAN}.get(stil, {})}
     if not REGULI_FISIER.exists():
         return dict(baza)
     try:
@@ -192,7 +236,8 @@ def reguli(stil="calm"):
             print(f"robot-muzician.json: „{stil}” trebuie să fie un obiect {{…}}; folosesc regulile implicite pentru {stil}")
             propriu = {}
         brut = propriu                        # în modurile somn/terapeutic contează doar cheia lor (restul e pentru calm)
-    return _verifica(brut, baza, PALETE_STIL[stil], MODURI_PENTA if stil == "zen" else MODURI)
+    return _verifica(brut, baza, PALETE_STIL[stil],
+                     MODURI_PENTA if stil == "zen" else MODURI_HANDPAN if stil == "handpan" else MODURI)
 
 
 def _verifica(brut, baza, palete, moduri_ok=MODURI):
@@ -317,6 +362,8 @@ def parametri(seed, r=None, stil="calm"):
          "progB": rnd.randrange(len(PROGRESII)), "progC": rnd.randrange(len(PROGRESII))}
     if stil == "somn":
         p["arpegiu"] = ARPEGII_SOMN[p["arpegiu"] % len(ARPEGII_SOMN)]
+    if stil == "handpan":                   # handpan-ul are notele lui (ding pe Re): doar ±2 semitonuri, să sune natural
+        p["tonica"] = 50 + rnd.choice((-2, -1, 0, 0, 0, 1, 2))
     return p
 
 
@@ -440,6 +487,7 @@ class Compozitor:
         se schimbă la 15–20 s, corzi care cresc și scad lin, fraze rare de 3–5 note moi deasupra și clopoței rari."""
         p, rnd = self.p, self.rnd
         mel_i, sclipire_i, corzi_i = self.palete[p["paleta"]][:3]
+        bol_i = len(self.palete[p["paleta"]]) > 3 and self.palete[p["paleta"]][3] == "bol" and "bol" in INSTRUMENTE_LUME
         prog = PROGRESII[p["progA"]] + PROGRESII[p["progB"]]
         ton = self.p["tonica"]
         drona = ton - 12 if ton - 12 >= 40 else ton
@@ -467,6 +515,9 @@ class Compozitor:
                                lungime=6.0 if mel_i not in SUSTINUTE else 2.5, atac=0.0 if mel_i not in SUSTINUTE else 0.4)
                     u += rnd.uniform(0.9, 1.7)
                 u += rnd.uniform(3.0, 6.0)
+            if bol_i and k % 2 == 0:                    # bolul tibetan: o lovitură lungă pe tonică, la două acorduri
+                self.scrie(t + rnd.uniform(0.5, 2.0), "bol", min((ton + 12 * o for o in range(-2, 4)), key=lambda x: abs(x - 73)),
+                           0.13, rnd.choice((-0.25, 0.25)), lungime=14.0)
             if sclipire_i and rnd.random() < 0.6:       # o sclipire de clopoței sau harpă, foarte încet
                 m0 = min(x for x in self.acord(grad)) + 24
                 for j, m in enumerate((m0, m0 + 7, m0 + 12)):
@@ -532,6 +583,19 @@ class Compozitor:
             note = note[::-1]
         for i, m in enumerate(note):
             self.scrie(t + i * 0.065, instr, m, vel * (1 - 0.5 * i / max(1, n)), -0.4 + 0.8 * i / max(1, n), lungime=4.0)
+
+    def rubato(self, t, masura, fraze_sec, cat=1.0):
+        """Tempo-ul respiră ca la un om (puțin mai lent la capăt de frază, puțin mai grăbit la mijloc); se aplică pe
+        timpul fiecărei note, cu o hartă continuă (nicio notă nu sare și nu se suprapune altfel)."""
+        pasi = np.arange(0.0, t + masura, masura / 4)
+        viteza = [1.0 + cat * (0.035 * math.sin(2 * math.pi * x / (8 * masura)) +
+                               (0.07 if (x % (4 * masura)) > 3.25 * masura else 0.0)) for x in pasi]
+        harta = np.concatenate([[0.0], np.cumsum(np.array(viteza[:-1]) * (masura / 4))])
+
+        def warp(x):
+            return float(np.interp(x, pasi, harta, right=harta[-1] + (x - pasi[-1]) * viteza[-1]))
+        self.note = [(warp(n[0]),) + n[1:] for n in self.note]
+        return [round(warp(x), 2) for x in fraze_sec], warp(t)
 
     def compune_zen(self, secunde):
         p, rnd = self.p, self.rnd
@@ -661,18 +725,7 @@ class Compozitor:
                 fraze_sec.append(round(t + (fi + 1) * 4 * masura, 2))
             t += 8 * masura
 
-        # rubato: tempo-ul respiră ca la un om (puțin mai lent la capăt de frază, puțin mai grăbit la mijloc);
-        # se aplică pe timpul fiecărei note, cu o hartă continuă (nicio notă nu sare și nu se suprapune altfel)
-        pasi = np.arange(0.0, t + masura, masura / 4)
-        viteza = [1.0 + 0.035 * math.sin(2 * math.pi * x / (8 * masura)) + (0.07 if (x % (4 * masura)) > 3.25 * masura
-                                                                             else 0.0) for x in pasi]
-        harta = np.concatenate([[0.0], np.cumsum(np.array(viteza[:-1]) * (masura / 4))])
-
-        def warp(x):
-            return float(np.interp(x, pasi, harta, right=harta[-1] + (x - pasi[-1]) * viteza[-1]))
-        self.note = [(warp(n[0]),) + n[1:] for n in self.note]
-        fraze_sec = [round(warp(x), 2) for x in fraze_sec]
-        t = warp(t)
+        fraze_sec, t = self.rubato(t, masura, fraze_sec)
 
         # final: guzheng-ul coboară încet, basul de tonică și un ultim acord lăsat să sune lung
         self.glissando(t, bas_pentru(0) + 12, 9, urca=False, vel=0.12)
@@ -686,12 +739,141 @@ class Compozitor:
         fraze_sec.append(round(t + 6, 2))
         return fraze_sec
 
+    # ------------------------------------------------------------------ modul Handpan
+    def gama_hp(self, jos, sus):
+        g = MODURI_HANDPAN[self.p["mod"]]
+        return [m for m in range(jos, sus + 1) if (m - self.p["tonica"]) % 12 in g]
+
+    def compune_handpan(self, secunde):
+        """Ca la Malte Marten / Yatao: ding-ul (nota de jos) pe 1, figuri în șaisprezecimi pe notele gamei, care se
+        leagă între ele (notele handpan-ului sună lung), o melodie care iese din figura de sus (sau nai/violoncel
+        deasupra), uneori un didgeridoo care ține tonica dedesubt și un bol la început de parte."""
+        p, rnd = self.p, self.rnd
+        mel_i, hp_i, drona_i, pad_i, c_i = self.palete[p["paleta"]]
+        ton = p["tonica"]
+        saisp = 15.0 / p["bpm"]
+        masura = 16 * saisp
+        sus_hp = self.gama_hp(ton + 1, ton + 26)                # notele „de pe tobă” deasupra ding-ului
+        figura = FIGURI_HANDPAN[p["arpegiu"] % len(FIGURI_HANDPAN)]
+        prog = {k: PROGRESII_HANDPAN[(p["progA"] + i) % len(PROGRESII_HANDPAN)] for i, k in enumerate("ABC")}
+        forma = ["A", "A2", "B", "A3", "C", "B2", "A4"]
+        n_parti = max(2, round((secunde - 4 * masura) / (8 * masura)))
+        parti = [forma[i % len(forma)] if i < len(forma) else ("A3" if i % 2 else "B2") for i in range(n_parti - 1)]
+        parti.append("A4")
+        reg = {"nai": (67, 86), "violoncel": (50, 69), "handpan": (ton + 12, ton + 26)}
+        fraze_sec, tema, t = [], {}, 0.0
+        mel = {k: (a + b) // 2 for k, (a, b) in reg.items()}
+
+        def masura_hp(t0, grad, vel, rar=False, accent_sus=1.0):
+            baza = self.gama_hp(ton, ton + 30)
+            dep = baza.index(min(baza, key=lambda m: abs(m - (ton + MODURI_HANDPAN[p["mod"]][grad % len(MODURI_HANDPAN[p["mod"]])]))))
+            self.scrie(t0, hp_i, ton, vel * 1.15 * rnd.uniform(0.92, 1.05), 0.0, lungime=masura * 1.5)     # ding
+            for k in range(1, 16):
+                idx = figura[k]
+                if idx is None or (rar and k % 2):
+                    continue
+                m = baza[min(len(baza) - 1, dep + idx)] if idx else ton
+                acc = 1.15 if k in (8, 12) else 0.8 if k % 2 else 1.0
+                pan = -0.35 if k % 2 else 0.35                        # mâna stângă / dreaptă
+                self.scrie(t0 + k * saisp + rnd.uniform(-0.012, 0.012), hp_i, m, vel * acc * rnd.uniform(0.82, 1.08),
+                           pan, lungime=masura)
+
+        def drona(t0, lung):
+            if drona_i:
+                d = ton - 12
+                while d > 40:
+                    d -= 12
+                self.scrie(t0, drona_i, d, 0.16, 0.0, lungime=lung, atac=2.5)
+
+        # intro: ding-ul singur, apoi figura rară, apoi plină; bolul deschide piesa
+        if "bol" in INSTRUMENTE_LUME:
+            self.scrie(0.0, "bol", ton + 12, 0.1, 0.0, lungime=12.0)
+        drona(0.0, 34.0)
+        u_drona = 30.0
+        for b in range(4):
+            masura_hp(t, prog["A"][b % 4], 0.22, rar=b < 2)
+            t += masura
+        for nr, parte in enumerate(parti):
+            cheie = parte[0]
+            grade = list(prog[cheie]) * 2
+            ultima = nr == len(parti) - 1
+            if ultima:
+                grade[-1] = 0
+            instr_mel = c_i if cheie == "C" else mel_i
+            v_hp = {"A": 0.2, "B": 0.23, "C": 0.19}[cheie]
+            for b in range(8):
+                t0 = t + b * masura
+                val = 0.88 + 0.2 * math.sin(math.pi * ((b % 4) + 0.5) / 4)      # crește spre mijlocul frazei, apoi scade
+                masura_hp(t0, grade[b], v_hp * val * (0.85 if ultima and b >= 6 else 1), rar=(cheie == "C" and b % 2 == 1))
+                if pad_i and b % 2 == 0:
+                    for j, m in enumerate((ton, ton + 7)):
+                        self.scrie(t0, pad_i, m, 0.06, -0.2 + 0.4 * j, lungime=2 * masura * 1.02, atac=1.5)
+                while drona_i and u_drona < t0 + masura:              # didgeridoo-ul se reia suprapus, fără cusături
+                    drona(u_drona, 34.0)
+                    u_drona += 30.0
+            # melodia (nai, violoncel sau handpan-ul sus): fraze lente pe gama handpan-ului
+            if instr_mel:
+                r_mel = reg.get(instr_mel, (ton + 12, ton + 26))
+                if cheie in tema and parte != cheie:
+                    fr = tema[cheie]
+                else:
+                    fr = []
+                    for fin in (False, True):
+                        note_reg = self.gama_hp(*r_mel) or sus_hp
+                        tinta_fin = ton if fin else ton + 7
+                        capat = min((m for m in note_reg if (m - tinta_fin) % 12 == 0), key=lambda m: abs(m - mel[instr_mel]),
+                                    default=note_reg[0])
+                        ritm = [rnd.choice(RITMURI_ZEN) for _ in range(3)] + [rnd.choice(CADENTE_ZEN)]
+                        f, o_tot, prec = [], 0, mel[instr_mel]
+                        varf = min(r_mel[1], max(prec, capat) + rnd.randint(3, 7))
+                        for bi, rit in enumerate(ritm):
+                            for j, du in enumerate(rit):
+                                x = o_tot / 32
+                                if bi == 3 and j == len(rit) - 1:
+                                    nou = capat
+                                else:
+                                    tinta = prec + (varf - prec) * x / 0.55 if x < 0.55 else varf + (capat - varf) * (x - 0.55) / 0.45
+                                    cand = [m for m in note_reg if 0 < abs(m - prec) <= 5] or note_reg
+                                    nou = min(cand, key=lambda m: abs(m - tinta) + rnd.uniform(0, 1.5))
+                                f.append((o_tot, du, nou))
+                                prec = nou
+                                o_tot += du
+                        mel[instr_mel] = prec
+                        fr.append(f)
+                    tema[cheie] = fr
+                optime = 2 * saisp
+                for fi, f in enumerate(fr):
+                    for i_n, (o, du, m) in enumerate(f):
+                        t_n = t + (fi * 32 + o) * optime + rnd.uniform(-0.015, 0.01)
+                        arc = math.sin(math.pi * (o + 1) / 33)
+                        vel = (0.4 if instr_mel != "handpan" else 0.3) * (0.85 + 0.2 * arc)
+                        lung = du * optime * (0.85 if i_n == len(f) - 1 else 1.1)
+                        if instr_mel == "handpan":
+                            self.scrie(t_n, "handpan", m, vel, 0.1, lungime=max(lung, masura))
+                        else:
+                            self.scrie(t_n, instr_mel, m, vel * 0.9, 0.12, lungime=lung, atac=0.12)
+                    fraze_sec.append(round(t + (fi + 1) * 4 * masura, 2))
+            else:
+                fraze_sec += [round(t + 4 * masura, 2), round(t + 8 * masura, 2)]
+            if cheie in ("B", "C") and "bol" in INSTRUMENTE_LUME:
+                self.scrie(t, "bol", ton + 12, 0.08, 0.0, lungime=10.0)
+            t += 8 * masura
+        fraze_sec, t = self.rubato(t, masura / 2, fraze_sec, cat=0.8)     # respirația omului care cântă
+        # final: ding-ul și acordul de tonică lăsate să sune
+        for j, m in enumerate((ton, ton + 7, ton + 12, ton + 15 if 3 in MODURI_HANDPAN[p["mod"]] else ton + 14)):
+            self.scrie(t + j * 0.35, hp_i, m, 0.24 - 0.03 * j, -0.3 + 0.2 * j, lungime=7.0)
+        drona(t, 8.0)
+        fraze_sec.append(round(t + 6, 2))
+        return fraze_sec
+
     def compune(self, secunde):
         p, rnd = self.p, self.rnd
         if p.get("stil") == "terapeutic":
             return self.compune_terapeutic(secunde)
         if p.get("stil") == "zen":
             return self.compune_zen(secunde)
+        if p.get("stil") == "handpan":
+            return self.compune_handpan(secunde)
         mel_i, acomp_i, bas_i, pad_i, c_i = self.palete[p["paleta"]]
         somn = self.somn
         optime = 30.0 / p["bpm"]
@@ -841,7 +1023,7 @@ def pauza_maxima(note):
 # Sunetul: mix, sală, mastering
 # ----------------------------------------------------------------------------------------------
 NIVEL = {"clopotei": 0.6, "marimba": 0.85, "pad_cald": 0.9, "guzheng": 0.95, "flaut_bambus": 0.85, "erhu": 0.95,
-         "xiao": 1.1}   # cât de tare sună fiecare instrument nou în mix
+         "xiao": 1.1, "handpan": 1.0, "nai": 0.85, "didgeridoo": 0.8, "bol": 0.7, "clopotei_vant": 0.45}   # cât de tare sună fiecare instrument nou în mix
 
 
 def randeaza(note, total):
@@ -851,7 +1033,7 @@ def randeaza(note, total):
         if instr == "pian":
             nume, ref = strat_pian(vel)
             a = nota(nume, midi, lung, atac) * (vel / ref) * 0.5
-        elif expr or instr in ("erhu", "xiao", "flaut_bambus"):     # stingere lentă, cu sau fără alunecare
+        elif expr or instr in ("erhu", "xiao", "flaut_bambus", "nai"):     # stingere lentă, cu sau fără alunecare
             a = nota_expresiva(instr, midi, lung, atac, **(expr or {})) * vel * 0.6 * NIVEL.get(instr, 1.0)
         else:
             a = nota(instr, midi, lung, atac) * vel * (0.6 if instr in SUSTINUTE else 0.75) * NIVEL.get(instr, 1.0)
@@ -972,7 +1154,8 @@ def compune(out, seed, secunde=360, stil="calm", frecventa=None, **forta):
     pal = c.palete[p["paleta"]]
     instrumente = list(dict.fromkeys([i for i in pal if i] + [i for i in ("harpa", "clopotei", "pian", "pad_cald") if i in folosite]))
     return {**p, "fisier": Path(out).name, "secunde": round(len(y) / SR),
-            "tonalitate": f"{NOTE_NUME[p['tonica'] % 12]} {p['mod']}" + (" (pentatonic)" if stil == "zen" else ""),
+            "tonalitate": f"{NOTE_NUME[p['tonica'] % 12]} {p['mod']}" + (" (pentatonic)" if stil == "zen" else
+                                                                       " (handpan)" if stil == "handpan" else ""),
             "instrumente": instrumente,
             "note": len(c.note), "note_pe_secunda": round(len(c.note) / max(1, total), 2),
             "pauza_max_sec": round(pmax, 2), "fraze_sec": fraze}
