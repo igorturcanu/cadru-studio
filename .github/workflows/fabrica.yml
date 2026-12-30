@@ -111,6 +111,9 @@ jobs:
           # Robotul foto (tools/regizor_poze.py): câte poze generează singur, gratuit (variabila de repo FABRICA_POZE_AI);
           # cheile gratuite opționale îl fac mai rapid, fără ele merge FLUX prin Pollinations
           FABRICA_POZE_AI: ${{ vars.FABRICA_POZE_AI }}
+          # Ochiul (tools/ochi.py) repară blând fiecare poză, doar dacă nota crește (Igor a zis „da” pe 30 dec 2026);
+          # variabila de repo FABRICA_OCHI=0 îl oprește
+          FABRICA_OCHI: ${{ vars.FABRICA_OCHI || '1' }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -191,6 +194,9 @@ jobs:
           # Robotul foto (tools/regizor_poze.py): câte poze generează singur, gratuit (variabila de repo FABRICA_POZE_AI);
           # cheile gratuite opționale îl fac mai rapid, fără ele merge FLUX prin Pollinations
           FABRICA_POZE_AI: ${{ vars.FABRICA_POZE_AI }}
+          # Ochiul (tools/ochi.py) repară blând fiecare poză, doar dacă nota crește (Igor a zis „da” pe 30 dec 2026);
+          # variabila de repo FABRICA_OCHI=0 îl oprește
+          FABRICA_OCHI: ${{ vars.FABRICA_OCHI || '1' }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
