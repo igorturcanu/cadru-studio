@@ -312,8 +312,8 @@ Răspunde DOAR cu JSON:
  "slug": "2-4 cuvinte în engleză cu cratimă, ex. misty-mountain-lake",
  "cautari": ["8 căutări scurte în engleză pentru Unsplash, toate pe aceeași temă, {unghi}"],
  "prompturi_poze": ["{nr_poze} descrieri în engleză pentru poze generate, fiecare alt moment/unghi al temei, cu adâncime (foreground, middle ground, background) și un mic detaliu viu (ex. bees over flowers, butterflies, birds, ripples on water), fără oameni și fără text"],
- "muzica": "prompt în engleză pentru Lyria: slow solo piano ..., fără tobe, fără voce",
- "bpm": 60,
+ "muzica": "prompt în engleză pentru Lyria: atmosfera temei pentru pian solo lin și calm, fără note înalte, fără tobe, fără voce",
+ "bpm": "un număr între 50 și 64",
  "sunet": "unul din: valuri, lac, parau, ploaie, furtuna, pasari, vant, greieri, foc, cascada, none (sunetul de natură care se potrivește cu ce se VEDE: valuri la mare/plajă, parau în pădure cu apă, foc la cabană, greieri noaptea)",
  "se_vede": "o propoziție în română: ce se vede",
  "titlu": "{regula_titlu}",
@@ -335,7 +335,7 @@ Răspunde DOAR cu JSON:
     else:
         raise RuntimeError(f"Planul tot conține o temă de sărbători („{gasit.group(0)}”); schimbă tema.")
     plan["sunet"] = sunet_potrivit(plan)
-    plan["bpm"] = int(plan.get("bpm") or 60)
+    plan["bpm"] = max(BPM_MIN, min(BPM_MAX, int(plan.get("bpm") or 60)))
     return plan
 
 
@@ -577,6 +577,12 @@ def controleaza_piese(folder, ureche=True):
 MUZICA_SURSA = {"sursa": "lyria", "piese": []}   # "compozitor" sau "samples" când se folosește rezerva
 MUZICA_STIL = {"stil": "calm", "frecventa": None}   # "somn" = foarte lin; "terapeutic" = ambient, cu frecvență (--muzica)
 PROMPT_SOMN = ", very soft and quiet sleep music, lullaby feel, gentle and slow, no accents, warm and dark tone"
+# Regula muzicii (cerută de Igor): lină, cu o melodie simplă și clară, fără note înalte sau ascuțite.
+# Se pune ca a doua frază la Lyria (pondere 0,5), lângă tema clipului; nu se aplică la stilul terapeutic (ambient).
+REGULI_MUZICA = ("very soft slow gentle solo piano for sleep with a simple clear flowing melody, "
+                 "low and middle register only, no high notes, no bright or piercing tones, "
+                 "quiet even dynamics, warm mellow sustained sound, long soft reverb")
+BPM_MIN, BPM_MAX = 50, 64                  # tempo lent
 PROMPT_STIL = {"somn": PROMPT_SOMN,
                "terapeutic": ", ambient meditation music, warm evolving pads, sparse soft piano and gentle bells, "
                              "slow chord changes, very long reverb, no beat, no drums"}
@@ -908,6 +914,7 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
         if MODEL_BUN.get("lyria"):
             mv.MUSIC_MODEL = MODEL_BUN["lyria"]
         mv.MUSIC_BPM = plan["bpm"]
+        mv.MUSIC_STYLE = "" if MUZICA_STIL["stil"] == "terapeutic" else REGULI_MUZICA
         mv.make_music(Namespace(music_dir=None, tracks=2, track_seconds=75))
     piese = [p for p in controleaza_piese(work / "muzica", ureche=not a.test) if p["ok"]]
     if not piese and not a.test:
@@ -1169,6 +1176,7 @@ def main():
             mv.MUSIC_MODEL = MODEL_BUN["lyria"]
             log("   muzica cu", mv.MUSIC_MODEL)
         mv.MUSIC_BPM = plan["bpm"]
+        mv.MUSIC_STYLE = "" if MUZICA_STIL["stil"] == "terapeutic" else REGULI_MUZICA
         mv.make_music(Namespace(music_dir=None, tracks=a.piese, track_seconds=a.secunde_piesa))
     piese = controleaza_piese(work / "muzica", ureche=not a.test)
     bune_p = [p for p in piese if p["ok"]]
