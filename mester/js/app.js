@@ -623,10 +623,16 @@ let promptInstalare = null;
 const instalata = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(e => console.warn('Fără mod offline:', e.message));
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); promptInstalare = e; $('#btnInstaleaza').hidden = false; });
-addEventListener('appinstalled', () => { $('#btnInstaleaza').hidden = true; toast('Meșter e instalat. Îl găsești pe ecranul principal.'); });
+// după instalare spunem clar unde a apărut iconița: Android o pune întâi în lista de aplicații,
+// iar pe ecranul principal doar dacă lansatorul are „Adaugă aplicațiile noi pe ecran” pornit.
+const GHID_DUPA_INSTALARE = '## Meșter e instalat. Unde îl găsești\n**Pe telefon sau tabletă Android:**\n1. Așteaptă 10-30 de secunde: Android face aplicația în fundal și arată o notificare „Meșter instalat” (sau „Aplicație adăugată”).\n2. Iconița verde **>_** cu numele **Meșter** apare în **lista de aplicații** (glisează în sus de pe ecranul principal și scrie „Meșter” în căutare).\n3. Ca s-o ai pe **ecranul principal**: în lista de aplicații ține apăsat pe Meșter și trage-l pe ecran (sau „Adaugă pe ecranul de pornire”).\n4. Dacă iconița are un mic semn Chrome în colț, e doar o scurtătură: șterge-o, actualizează Chrome din Magazin Play și instalează din nou din meniul ⋮ → **Instalează aplicația**.\n\nPe iPad/iPhone iconița apare direct pe ecranul principal, după „Partajează → Adaugă pe ecranul principal”. Pe calculator, Meșter apare în meniul Start (Windows) sau în Aplicații (Mac).';
+let ghidAratat = false;
+const aratGhidul = () => { if (ghidAratat) return; ghidAratat = true; adaugaMesaj('model', GHID_DUPA_INSTALARE); };
+addEventListener('appinstalled', () => { $('#btnInstaleaza').hidden = true; aratGhidul(); });
+if (instalata() && !sessionStorage.getItem('mester:salutApp')) { sessionStorage.setItem('mester:salutApp', '1'); setTimeout(() => toast('Ești în aplicația Meșter.'), 600); }
 if (!instalata()) $('#btnInstaleaza').hidden = false;
 $('#btnInstaleaza').onclick = async () => {
-  if (promptInstalare) { promptInstalare.prompt(); await promptInstalare.userChoice.catch(() => null); promptInstalare = null; return; }
+  if (promptInstalare) { promptInstalare.prompt(); const r = await promptInstalare.userChoice.catch(() => null); promptInstalare = null; if (r?.outcome === 'accepted') aratGhidul(); return; }
   adaugaMesaj('model', '## Instalează Meșter ca aplicație\n- **Android (Chrome):** meniul ⋮, apoi **Instalează aplicația** (sau „Adaugă pe ecranul de pornire”).\n- **iPad / iPhone (Safari):** butonul **Partajează**, apoi **Adaugă pe ecranul principal**.\n- **Calculator (Chrome sau Edge):** iconița de instalare din bara de adrese, sau meniul ⋮ → **Instalează Meșter**.\n\nDupă instalare se deschide ca o aplicație separată și merge și fără internet (doar modelul și GitHub au nevoie de internet).');
 };
 

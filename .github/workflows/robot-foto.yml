@@ -108,6 +108,9 @@ jobs:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          # a doua părere (Gemini gratuit): mâini, fețe, scris stricat; oprită cu variabila de repo A_DOUA_PARERE=0
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          A_DOUA_PARERE: ${{ vars.A_DOUA_PARERE || '1' }}
         run: |
           ARGS=("--tema=$TEMA" --n "$N" --genereaza --dir poze_robot)
           [ "$VERTICAL" = "da" ] && ARGS+=(--vertical)

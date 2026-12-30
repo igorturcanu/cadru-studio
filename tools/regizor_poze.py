@@ -313,6 +313,10 @@ def la_marime(im, w, h):
     return mare
 
 
+# A doua părere (tools/a_doua_parere.py, Gemini gratuit): mâini, fețe, scris stricat. Pornită cu A_DOUA_PARERE=1
+# și o cheie Gemini; la „refă” cadrul se mai generează o dată. Fără cheie sau cu cota plină: nu schimbă nimic.
+A_DOUA_PARERE = os.environ.get("A_DOUA_PARERE") == "1"
+PARERE_IN_PROMPT = "anatomically correct, natural proportions, no text, no letters, no watermark"
 PRAG_OCHI = 55          # sub această notă a Ochiului, cadrul se mai generează o dată, cu prompt reparat
 # ce adaugă robotul în prompt când Ochiul găsește o problemă (bucla „generează → critică → refă”)
 OCHI_IN_PROMPT = {
@@ -367,6 +371,7 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
             continue                           # același cadru de două ori: nu-l refacem
         ok = False
         rezerva = None                         # (nota, poza, nume, prompt, analiza, făcut) a primei încercări slabe
+        pedeapsa = 0                           # a doua părere a găsit un defect la rezervă: o socotim mai slabă
         for nume, fn in gen:
             incercare = -1
             prompt = c["prompt"]
@@ -412,21 +417,34 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
                         im, an, facut, nota = ochiul(im, ref)
                     except Exception as e:      # Ochiul nu oprește generarea; se vede în raport
                         probleme.append(f"cadrul {c['nr']} · Ochiul: {str(e)[:120]}")
+                par = None
+                if A_DOUA_PARERE and incercare == 0 and nota is not None and nota >= PRAG_OCHI:
+                    try:
+                        import a_doua_parere
+                        par = a_doua_parere.parere(im)
+                    except Exception as e:      # ca Ochiul: a doua părere nu oprește generarea
+                        probleme.append(f"cadrul {c['nr']} · a doua părere: {type(e).__name__}")
+                    if par and par["verdict"] == "refa":
+                        rezerva, pedeapsa = (nota, im, nume, prompt, an, facut), 30
+                        probleme.append(f"cadrul {c['nr']} · a doua părere: {'; '.join(par['probleme'][:3])}; refac")
+                        prompt = c["prompt"] + ", " + PARERE_IN_PROMPT
+                        continue
                 if nota is not None and nota < PRAG_OCHI and incercare == 0:
                     rezerva = max(rezerva, (nota, im, nume, prompt, an, facut), key=lambda r: r[0] if r else -1)
                     extra = [OCHI_IN_PROMPT[k] for k in an["repara"] if k in OCHI_IN_PROMPT]
                     probleme.append(f"cadrul {c['nr']} · Ochiul: nota {nota}, refac cu „{', '.join(extra) or 'altă sămânță'}”")
                     prompt = c["prompt"] + (", " + ", ".join(extra) if extra else "")
                     continue
-                if rezerva and nota is not None and rezerva[0] > nota:
+                if rezerva and nota is not None and rezerva[0] - pedeapsa > nota:
                     nota, im, nume, prompt, an, facut = rezerva
-                rezerva = None
+                rezerva, pedeapsa = None, 0
                 vazute.append(amprenta(im))
                 la_marime(im, w, h).save(f, quality=93, subsampling=0)
                 bune.append({"fisier": f, "cadru": c["nr"], "coduri": c["coduri"], "generator": nume,
                              "prompt": prompt, "marita": im.width < w, "tip": "poza", "ai": True,
                              **({"ochi": {"nota_inainte": an["nota"], "nota": nota, "reparat": facut,
-                                          "probleme": an["probleme"][:4]}} if an else {})})
+                                          "probleme": an["probleme"][:4]}} if an else {}),
+                             **({"a_doua_parere": par["probleme"][:4] or "nimic ciudat"} if par else {})})
                 log(f"   cadrul {c['nr']}: {' '.join(c['coduri'])} → {f.name} ({nume})"
                     + (f" · Ochiul {an['nota']}→{nota}" if an else ""))
                 ok = True
@@ -648,6 +666,22 @@ def test():
             note[:] = [40, 10]                 # a doua e mai slabă: rămâne prima
             b, pr = genereaza_set(a[1:2], d, 640, 360, pauza=0, log=lambda *x: None)
             assert len(b) == 1 and b[0]["ochi"]["nota"] == 45 and b[0]["prompt"] == a[1]["prompt"], b
+        # a doua părere (Gemini, aici falsă): „refă” la prima → se refă cu promptul anatomic; nota bună nu ajunge
+        global A_DOUA_PARERE
+        import a_doua_parere
+        vechea_parere, vechi_ad = a_doua_parere.parere, A_DOUA_PARERE
+        raspunsuri = [{"verdict": "refa", "probleme": ["mâini sau degete greșite (mare)"]},
+                      {"verdict": "bun", "probleme": []}]
+        a_doua_parere.parere, A_DOUA_PARERE = (lambda im, text_asteptat=None: raspunsuri.pop(0)), True
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                note[:], prompturi[:] = [80, 70], []
+                b, pr = genereaza_set(a[2:3], d, 640, 360, pauza=0, log=lambda *x: None)
+                assert len(b) == 1 and len(prompturi) == 2 and PARERE_IN_PROMPT in prompturi[1], (b, prompturi)
+                assert b[0]["ochi"]["nota"] == 75 and len(raspunsuri) == 1, (b, raspunsuri)   # a doua oară nu mai întreabă (cota)
+                assert any("a doua părere: mâini" in p for p in pr), pr
+        finally:
+            a_doua_parere.parere, A_DOUA_PARERE = vechea_parere, vechi_ad
     finally:
         generatoare, ochiul = original, vechiul_ochi
     import ochi                                # Ochiul adevărat taie logo-ul „pollinations.ai” din colț
@@ -667,7 +701,7 @@ def test():
                 "fabrica/robot-foto.json e vechi: rulează python3 tools/regizor_poze.py --exporta"
     print(f"TEST OK: cadre variate ({len({c['coduri'][0] for c in a})} unghiuri, "
           f"{len({c['coduri'][2] for c in a})} lumini), noapte, vertical, program, generator fals → 3 poze, "
-          f"Ochiul: refacere la notă slabă + logo tăiat")
+          f"Ochiul: refacere la notă slabă + logo tăiat, a doua părere: refacere la mâini greșite")
 
 
 def main():
