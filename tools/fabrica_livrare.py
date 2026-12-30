@@ -188,6 +188,8 @@ def main():
         "preview": url("previzualizare.mp4"),
         "listen": url("ascultare.mp4") if "ascultare.mp4" in nume else None,
         "download": descarcare,
+        # când clipul e pe gofile, copia pe bucăți din Release rămâne: robotul de linkuri o verifică în locul lui gofile
+        "rezerva": f"https://github.com/{repo}/releases/tag/{tag}" if parti and "gofile" in unde else None,
         "short": None,
         "youtube": None,
         "seen": (r.get("se_vede") or r["tema"]) + f" {r['poze']} poze, treceri lente variate, butoanele canalului la început, mijloc și final.",

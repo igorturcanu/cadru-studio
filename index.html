@@ -673,6 +673,7 @@ td.w{color:var(--muted);white-space:nowrap}
         <li><b>Planificatorul</b> (în poză AGI, care încă nu există): împarte cererea în pași și alege robotul.</li>
         <li><b>Bucla de îmbunătățire</b> (în poză ASI, care nu există): verificator și reparator după fiecare etapă; „Ce propui?” citește rulările și spune ce cade des. Nu se schimbă singur.</li>
         <li><b>Tu (OI)</b>: aprobi publicarea pe YouTube, banii și ștergerile.</li>
+        <li>Un pas neînțeles (❓)? Răspunzi în același issue doar cu acel pas, scris mai clar, și îl reia doar pe el. Luni dimineața asistentul scrie singur ce propune, în issue-ul „🔁 Asistentul: ce propun”.</li>
       </ul>
       <p class="note" style="margin:6px 0 0">Lista completă: <a href="https://github.com/igorturcanu/cadru-studio/blob/main/agenti/asistent-catalog.md" target="_blank" rel="noopener">agenti/asistent-catalog.md</a>.</p>
     </details>
@@ -2445,7 +2446,7 @@ async function renderStudio(){
   renderAprob(); renderVitrina();
   $('#vidStudio').innerHTML = studioList.length ? studioList.map((v, i) => `<div class="pcard"><div class="th">${v.thumb ? `<img src="${esc(v.thumb)}" alt="">` : '🎬'}</div><div class="bd"><b title="${esc(v.title)}">${esc(v.title)}</b>
     <span class="src">${esc(v.date || '')}${v.duration ? ' · ' + fmtLong(v.duration) : ''}${v.size ? ' · ' + esc(v.size) : ''}</span>${v.note ? `<span class="note">${esc(v.note)}</span>` : ''}
-    <div style="display:flex;gap:6px;flex-wrap:wrap">${v.preview ? `<button class="primary" data-splay="${i}" style="padding:4px 10px;font-size:12px">▶ Previzualizare</button>` : ''}${v.download ? `<a class="btn" href="${esc(v.download)}" target="_blank" rel="noopener" style="padding:4px 10px;font-size:12px">Descarcă ↗</a>` : '<span class="note">Linkul de descărcare vine în curând.</span>'}${v.short ? `<a href="${esc(v.short)}" target="_blank" rel="noopener" style="font-size:12px">Short ↗</a>` : ''}${v.youtube ? `<a href="${esc(v.youtube)}" target="_blank" rel="noopener" style="font-size:12px">Pe YouTube ↗</a>` : ''}</div></div></div>`).join('')
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${v.preview ? `<button class="primary" data-splay="${i}" style="padding:4px 10px;font-size:12px">▶ Previzualizare</button>` : ''}${v.expirat ? `<span class="note">${v.rezerva ? 'Linkul gofile a expirat; folosește copia de rezervă.' : 'Linkul gofile a expirat (nu există copie).'}</span>` : v.download ? `<a class="btn" href="${esc(v.download)}" target="_blank" rel="noopener" style="padding:4px 10px;font-size:12px">Descarcă ↗</a>` : '<span class="note">Linkul de descărcare vine în curând.</span>'}${v.rezerva ? `<a href="${esc(v.rezerva)}" target="_blank" rel="noopener" style="font-size:12px">Copia de rezervă ↗</a>` : ''}${v.short ? `<a href="${esc(v.short)}" target="_blank" rel="noopener" style="font-size:12px">Short ↗</a>` : ''}${v.youtube ? `<a href="${esc(v.youtube)}" target="_blank" rel="noopener" style="font-size:12px">Pe YouTube ↗</a>` : ''}</div></div></div>`).join('')
     : '<p class="note">Aici apar video-urile făcute de Claude (de exemplu cele de 3 ore). Momentan lista nu e disponibilă în această versiune.</p>';
 }
 /* ---------- Vitrina „Glob de cristal”: videoul ales într-un glob, categorii, player, cifre, verificare și texte de copiat ---------- */
@@ -2478,7 +2479,7 @@ function renderVitrina(){
   const lk = (u, t) => vtUrl(u) ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : '';
   $('#vtPlayer').innerHTML = v ? `<h4>🎬 Cinema</h4>${vtUrl(v.preview) ? `<video id="vtVid" controls playsinline preload="none" poster="${esc(vtUrl(v.thumb))}" src="${esc(v.preview)}"></video>` : (vtUrl(v.thumb) ? `<img class="vt-pimg" src="${esc(v.thumb)}" alt="">` : '')}
     <div class="vt-t">${v.stare === 'de_aprobat' ? '<span class="pill">De aprobat</span> ' : ''}${esc(v.title)}</div><span class="note">${esc(v.date || '')}${v.duration ? ' · ' + fmtLong(v.duration) : ''}${v.size ? ' · ' + esc(v.size) : ''} · ${vtIdx + 1}/${list.length}</span>
-    <div class="vt-acts">${lk(v.youtube, '▶ YouTube')}${lk(v.download, '⬇ Video')}${lk(v.short, '📱 Short')}</div>` : '<h4>🎬 Cinema</h4><p class="note">Niciun video în această categorie.</p>';
+    <div class="vt-acts">${lk(v.youtube, '▶ YouTube')}${v.expirat ? (v.rezerva ? '' : '<span class="note">Link expirat</span>') : lk(v.download, '⬇ Video')}${lk(v.rezerva, '🛟 Rezervă')}${lk(v.short, '📱 Short')}</div>` : '<h4>🎬 Cinema</h4><p class="note">Niciun video în această categorie.</p>';
   // câte videoclipuri pe săptămână, ultimele 8 săptămâni
   const wk = Array(8).fill(0), now = Date.now();
   for (const x of all) { const d = Date.parse(x.date); if (!d) continue; const w = Math.floor((now - d) / 6048e5); if (w >= 0 && w < 8) wk[7 - w]++; }
@@ -2514,7 +2515,7 @@ function renderAprob(){
     <b title="${esc(v.title)}">${esc(v.title)}</b>
     <span class="src">${esc(v.date || '')}${v.duration ? ' · ' + fmtLong(v.duration) : ''}${v.size ? ' · ' + esc(v.size) : ''}${v.resolution ? ' · ' + esc(String(v.resolution).toUpperCase()) : ''}</span>
     <span class="note">${f.ok === false ? '⚠️ Unele verificări n-au trecut: citește raportul.' : '✔ Toate verificările fabricii au trecut.'}</span>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">${v.preview ? `<button data-splay="${i}" style="padding:4px 10px;font-size:12px">▶ Previzualizare</button>` : ''}${lk(v.download, '⬇️ Descarcă')}${lk(f.miniatura || v.thumb, '🖼️ Miniatura')}${lk(f.poze, '🖼️ Poze')}${lk(f.raport, '📋 Raport')}${lk(f.texte, '📝 Texte')}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${v.preview ? `<button data-splay="${i}" style="padding:4px 10px;font-size:12px">▶ Previzualizare</button>` : ''}${v.expirat ? '' : lk(v.download, '⬇️ Descarcă')}${lk(v.rezerva, '🛟 Copia de rezervă')}${lk(f.miniatura || v.thumb, '🖼️ Miniatura')}${lk(f.poze, '🖼️ Poze')}${lk(f.raport, '📋 Raport')}${lk(f.texte, '📝 Texte')}</div>
     ${aprobRefa === i ? `<label class="f">Ce să schimbe fabrica?<textarea id="aprobCe" rows="3" placeholder="ex. poze mai luminoase, fără ceață, muzică mai lentă"></textarea></label>
       <div style="display:flex;gap:6px"><button class="primary" data-refatrimite="${i}" style="padding:4px 10px;font-size:12px">Trimite la fabrică</button><button data-refanu style="padding:4px 10px;font-size:12px">Renunță</button></div>`
     : `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="primary" data-aprob="${i}" style="padding:4px 10px;font-size:12px">✅ Aprob</button><button data-refa="${i}" style="padding:4px 10px;font-size:12px">↻ Refă</button></div>`}
