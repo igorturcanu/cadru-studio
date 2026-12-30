@@ -188,6 +188,59 @@ class FabricaSomn(unittest.TestCase):
             fabrica.MUZICA_SURSA.update(vechi[1])
 
 
+class UrecheaPeNatura(unittest.TestCase):
+    """Fabrica: Urechea ascultă mixajul muzică + natură și dă natura mai încet când acoperă melodia;
+    raportul arată nota fiecărei piese și de ce."""
+
+    def test_natura_prea_tare_se_da_mai_incet(self):
+        import fabrica
+        import make_video as mv
+        sr = 22050
+        t = np.arange(sr * 40) / sr
+        muz = sum(0.1 * np.sin(2 * np.pi * f * t) for f in (1046.5, 1318.5, 1568.0, 2093.0))
+        nat = 0.3 * np.random.default_rng(3).standard_normal(len(t))
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            a = d / "muzica.wav"
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-",
+                            str(a)], input=muz.astype(np.float32).tobytes(), check=True)
+            sub = []
+
+            def mix_fals(audio, kind, below_db):          # natura cu atât mai încet cu cât below_db e mai mare
+                sub.append(below_db)
+                out = d / f"mix_{below_db:g}.wav"
+                x = muz + nat * 10 ** (-(below_db - 6) / 20)
+                subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-",
+                                str(out)], input=x.astype(np.float32).tobytes(), check=True)
+                return out
+
+            vechi = getattr(mv, "add_ambient_fara_ureche", None), mv.add_ambient
+            try:
+                mv.add_ambient_fara_ureche = mix_fals
+                fabrica.NATURA_URECHE.clear()
+                fabrica.ambient_ascultat(a, "valuri", 6)
+            finally:
+                if vechi[0] is None:
+                    del mv.add_ambient_fara_ureche
+                else:
+                    mv.add_ambient_fara_ureche = vechi[0]
+                mv.add_ambient = vechi[1]
+            self.assertGreater(len(sub), 1, "natura prea tare trebuia dată mai încet")
+            self.assertEqual(sub, [6 + 3 * i for i in range(len(sub))])
+            self.assertEqual(fabrica.NATURA_URECHE["sub_db"], sub[-1])
+            self.assertEqual(fabrica.NATURA_URECHE["pornire_db"], 6)
+
+    def test_raportul_are_nota_si_motivul(self):
+        import fabrica
+        r = fabrica.randuri_urechea([
+            {"fisier": "a.wav", "ok": True, "nota_om": 90, "urechea": []},
+            {"fisier": "b.wav", "ok": False, "nota_om": 60, "urechea": ["note care se freacă"]},
+            {"fisier": "c.wav", "ok": False, "urechea": ["note rare"]}])
+        self.assertIn("| a.wav | 90 | ✅ | fără probleme |", r)
+        self.assertIn("| b.wav | 60 | ❌ respinsă | note care se freacă |", r)
+        self.assertIn("| c.wav | – | ❌ respinsă | note rare |", r)
+
+
 class Terapeutic(unittest.TestCase):
     """Modul „Terapeutic” (învățat din canalele de muzică terapeutică): ambient, note rare, fundal care nu tace."""
 
