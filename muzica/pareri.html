@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12141c">
+<title>Părerea ta despre muzica robotului</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+/* O singură treabă: asculți o mostră și spui „îmi place” sau „nu-mi place”. Părerea reglează Urechea robotului. */
+:root{--bg:#12141c;--panel:#1a1d28;--line:#2e3346;--fg:#e9e6df;--muted:#9a9cab;--accent:#f2a541;--danger:#e0746a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg)}
+body{font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding:20px max(16px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+main{max-width:760px;margin:0 auto}
+h1{font-size:clamp(22px,5vw,30px);line-height:1.2;margin:0 0 8px}
+p{margin:0 0 12px;color:var(--muted);max-width:62ch}
+a{color:var(--accent)}
+ol{list-style:none;margin:20px 0 0;padding:0;border-top:1px solid var(--line)}
+li{padding:16px 0;border-bottom:1px solid var(--line);display:grid;gap:10px;min-width:0}
+.nume{font-weight:600;overflow-wrap:anywhere}
+.nume small{display:block;font-weight:400;color:var(--muted)}
+audio{width:100%;height:44px}
+.butoane{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.butoane a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 16px;
+  border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--fg);background:var(--panel);font-weight:600}
+.butoane a.da:active,.butoane a.da:hover{border-color:var(--accent)}
+.butoane a.nu:active,.butoane a.nu:hover{border-color:var(--danger)}
+.butoane span{color:var(--muted);font-size:13px}
+.stare{margin-top:18px;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Muzica robotului: îți place?</h1>
+  <p>Ascultă câte o mostră de 45 de secunde și apasă „Îmi place” sau „Nu-mi place”. Se deschide pe GitHub un issue gata scris:
+     apeși doar „Submit”. Robotul măsoară mostra și își mută puțin limitele Urechii după părerea ta, apoi îți răspunde în issue ce a schimbat.</p>
+  <p>O mostră care nu-ți place, dar trecea, face Urechea mai strictă acolo unde mostra era la limită. Una care îți place, dar pica, o face mai îngăduitoare acolo unde pica.</p>
+  <ol id="lista"><li>Se încarcă mostrele…</li></ol>
+  <p class="stare" id="stare"></p>
+</main>
+<script>
+const REPO = "igorturcanu/cadru-studio";
+function link(fisier, semn) {
+  const titlu = `Părere muzică: ${semn} ${fisier}`;
+  const corp = "Părere trimisă de pe pagina muzica/pareri.html. Robotul o citește singur din titlu; nu e nevoie să scrii nimic aici.";
+  return `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(titlu)}&body=${encodeURIComponent(corp)}`;
+}
+function rand(m) {
+  const li = document.createElement("li");
+  const nume = document.createElement("div");
+  nume.className = "nume";
+  nume.textContent = m.titlu || m.fisier;
+  const mic = document.createElement("small");
+  mic.textContent = `${m.despre || ""} · stil ${m.stil}`;
+  nume.appendChild(mic);
+  const audio = document.createElement("audio");
+  audio.controls = true; audio.preload = "none"; audio.src = "pareri/" + encodeURIComponent(m.fisier);
+  const b = document.createElement("div");
+  b.className = "butoane";
+  for (const [semn, text, cls] of [["👍", "Îmi place", "da"], ["👎", "Nu-mi place", "nu"]]) {
+    const a = document.createElement("a");
+    a.href = link(m.fisier, semn); a.target = "_blank"; a.rel = "noopener"; a.className = cls;
+    a.textContent = `${semn} ${text}`;
+    b.appendChild(a);
+  }
+  li.append(nume, audio, b);
+  return li;
+}
+async function citeste(url) {
+  const r = await fetch(url, {cache: "no-store"});
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return r.json();
+}
+(async () => {
+  const ol = document.getElementById("lista");
+  try {
+    const lista = await citeste("pareri/lista.json");
+    ol.replaceChildren(...lista.map(rand));
+    document.getElementById("stare").textContent = "Răspunsul robotului (ce a măsurat și ce limită a mutat) apare în issue, cam într-un minut.";
+  } catch (e) {
+    ol.innerHTML = "";
+    const li = document.createElement("li");
+    li.textContent = "Nu am putut încărca lista mostrelor (" + e.message + "). Reîncarcă pagina.";
+    ol.appendChild(li);
+  }
+})();
+</script>
+</body>
+</html>

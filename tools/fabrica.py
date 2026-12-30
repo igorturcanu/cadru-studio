@@ -507,7 +507,7 @@ def fa_ascultare(video, d, dest, bucata=180):
          "-movflags", "+faststart", dest])
 
 
-URECHE_OM_FACUTE = set()   # piesele bune trec o singură dată prin bucla de reparare (cele respinse, din nou)
+URECHE_OM_FACUTE = {}   # piesele bune trec o singură dată prin bucla de reparare (cele respinse, din nou)
 
 
 def ureche_om(cale):
@@ -520,16 +520,16 @@ def ureche_om(cale):
         return (str(f), st.st_size, st.st_mtime_ns)
 
     if cheie(cale) in URECHE_OM_FACUTE:
-        return {"ok": True, "probleme": []}
+        return {"ok": True, "probleme": [], "nota": URECHE_OM_FACUTE[cheie(cale)]}
     tmp = cale.with_name(cale.stem + ".om" + cale.suffix)
     try:
         import urechea_om
         stil = MUZICA_STIL["stil"] if MUZICA_STIL["stil"] in urechea_om.LIMITE_OM else "calm"
-        v = urechea_om.asculta_si_repara(cale, tmp, stil)
+        v = urechea_om.asculta_si_repara(cale, tmp, stil, sari=("tarie",))   # tăria o egalizează fabrica oricum
         if v.get("reparata") and tmp.exists():
             tmp.replace(cale)
         if v["ok"]:
-            URECHE_OM_FACUTE.add(cheie(cale))
+            URECHE_OM_FACUTE[cheie(cale)] = v["nota"]
         log(f"   Urechea ca omul: {cale.name} nota {v['nota']} (pe treceri: {v['istorie_note']})")
         return {"ok": v["ok"], "probleme": [p["text"] for p in v["probleme"]], "nota": v["nota"]}
     except Exception as e:
@@ -537,6 +537,68 @@ def ureche_om(cale):
         return {"ok": True, "probleme": []}
     finally:
         tmp.unlink(missing_ok=True)
+
+
+NATURA_URECHE = {}                    # ce a auzit Urechea la mixajul muzică + natură (pentru raport)
+
+
+NATURA_SUB_MAX = 30                   # natura nu coboară mai jos de atât sub muzică (s-ar pierde de tot)
+
+
+def ambient_ascultat(audio, kind, below_db):
+    """make_video.add_ambient, ascultat de Urechea ca omul: dacă natura (valuri, ploaie, păsări) acoperă
+    melodia în banda 1–4 kHz, mixajul se reface cu natura exact atât mai încet cât trebuie (natura se scalează
+    liniar, deci fiecare dB în minus la natură e un dB în plus pentru melodie), plus 1 dB de siguranță;
+    cel mult două corecturi și niciodată mai jos de 30 dB sub muzică.
+    Muzica se măsoară singură (natura = mixaj − muzică), deci păsările nu scad nota melodiei."""
+    import math
+    import make_video as mv
+    original = mv.add_ambient_fara_ureche
+    out = original(audio, kind, below_db)
+    try:
+        import urechea_om
+        stil = MUZICA_STIL["stil"] if MUZICA_STIL["stil"] in urechea_om.LIMITE_OM else "calm"
+        lim = urechea_om.LIMITE_OM[stil]["natura_db"]
+        pornire = below_db
+        for corectura in range(3):
+            db = urechea_om.natura_in_mixaj(audio, out)
+            if not math.isfinite(db):             # muzica nu are nimic în 1–4 kHz: nu e ce măsura
+                log("   Urechea: muzica nu are destul în 1–4 kHz ca să compar natura cu ea; las mixajul așa")
+                break
+            NATURA_URECHE.update(stil=stil, peste_db=round(db, 1), limita=lim, sub_db=below_db,
+                                 pornire_db=pornire, ok=db >= lim)
+            nou = min(NATURA_SUB_MAX, below_db + math.ceil(lim - db + 1))
+            if db >= lim or corectura == 2 or nou <= below_db:
+                break
+            log(f"   Urechea: natura acoperă melodia (muzica doar cu {db:.1f} dB peste ea în 1–4 kHz); "
+                f"o pun la {nou:g} dB sub muzică")
+            below_db = nou
+            out = original(audio, kind, below_db)
+        log(f"   Urechea: natura la {below_db:g} dB sub muzică, melodia cu {NATURA_URECHE['peste_db']} dB "
+            f"peste ea în 1–4 kHz ({'bine' if NATURA_URECHE['ok'] else 'tot prea tare'}, cel puțin {lim:g})")
+    except Exception as e:                       # Urechea nu poate asculta: mixajul rămâne cum l-a făcut make_video
+        log(f"   Urechea nu a putut asculta natura: {str(e)[:150]}")
+    return out
+
+
+def pune_urechea_pe_natura():
+    """make_video.build cheamă add_ambient: îl înlocuim cu varianta ascultată (o singură dată)."""
+    import make_video as mv
+    if not hasattr(mv, "add_ambient_fara_ureche"):
+        mv.add_ambient_fara_ureche = mv.add_ambient
+        mv.add_ambient = ambient_ascultat
+
+
+def randuri_urechea(piese):
+    """Raportul pe înțeles: nota fiecărei piese la Urechea ca omul și de ce."""
+    r = []
+    for p in piese:
+        nota = p.get("nota_om")
+        motive = "; ".join(p.get("urechea") or []) or ("fără probleme" if nota is not None else
+                                                        "neascultată de Urechea ca omul (mod de probă sau eroare)")
+        stare = "✅" if p["ok"] else "❌ respinsă"
+        r.append(f"| {p['fisier']} | {nota if nota is not None else '–'} | {stare} | {motive} |")
+    return r
 
 
 def controleaza_piese(folder, ureche=True):
@@ -557,6 +619,8 @@ def controleaza_piese(folder, ureche=True):
                 if v["ok"]:                             # ascultă și „ca omul”: repară mixajul pe loc
                     v = ureche_om(f)
                     p["urechea"] = v["probleme"]
+                    if v.get("nota") is not None:
+                        p["nota_om"] = v["nota"]
                 if not v["ok"]:
                     p["ok"] = False
                     log(f"   Urechea respinge {f.name}: {'; '.join(v['probleme'])}")
@@ -1217,7 +1281,11 @@ def main():
                      endcard=str(endcard), end_seconds=25, zoom=0, effects=True, water=0, vivid=True,
                      images_dir=str(imagini), size=a.calitate["size"], fps=24, output=str(video), maxrate=a.maxrate,
                      crf=a.calitate["crf"])
+    pune_urechea_pe_natura()
     mv.build(args)
+    raport["urechea"] = {"piese": [{"fisier": p["fisier"], "nota": p.get("nota_om"), "ok": p["ok"],
+                                    "probleme": p.get("urechea") or []} for p in piese],
+                         "natura": dict(NATURA_URECHE)}
 
     # 6. control final
     total = int(a.hours * 3600)
@@ -1234,6 +1302,10 @@ def main():
     ciclu_a = work / "work" / ("audio_cycle_ambient.wav" if plan["sunet"] else "audio_cycle.wav")
     tac = tacere(ciclu_a) if ciclu_a.exists() else 0
     verifica("Fără tăceri în muzică", tac == 0, f"{tac} pauze de peste 3 s")
+    if NATURA_URECHE:
+        verifica("Natura nu acoperă melodia", NATURA_URECHE["ok"],
+                 f"melodia cu {NATURA_URECHE['peste_db']} dB peste natură în 1–4 kHz (bine: cel puțin "
+                 f"{NATURA_URECHE['limita']:g}), natura la {NATURA_URECHE['sub_db']:g} dB sub muzică")
     ciclu_v = work / "work" / "video_cycle.mp4"
     neg = cadre_negre(ciclu_v) if ciclu_v.exists() else 0
     verifica("Fără ecran negru", neg == 0, f"{neg} bucăți negre")
@@ -1305,12 +1377,17 @@ def main():
          f"**Durata:** {d / 3600:.2f} ore · **Mărimea:** {mar / 1e9:.2f} GB · **Ciclul care se repetă:** {ciclu / 60:.1f} min", "",
          "## Verificări", ""] + [("✅ " if v["ok"] else "❌ ") + f"**{v['nume']}** — {v['detalii']}" for v in raport["verificari"]] + [
          "", "## Muzica (un ciclu; se repetă până la final)", "", "| Piesa | Începe la | Durata | Volum înainte de egalizare |", "|---|---|---|---|"] + pornire + [
-         "", f"Între piese: dizolvare de 4 s. Sunet de natură: **{plan['sunet'] or 'fără'}**, la {args.ambient_db:g} dB sub muzică. "
+         "", f"Între piese: dizolvare de 4 s. Sunet de natură: **{plan['sunet'] or 'fără'}**, la {NATURA_URECHE.get('sub_db', args.ambient_db):g} dB sub muzică. "
          "Modul muzicii: **" + MUZICA_STIL["stil"] + (f", {MUZICA_STIL['frecventa']} Hz" if MUZICA_STIL["frecventa"] else "") + "**. "
          "Toate piesele egalizate la aceeași tărie (" + str({"somn": -21, "terapeutic": -20}.get(MUZICA_STIL["stil"], -18)) + " LUFS). Început: muzica intră lin în 3 s; final: se stinge în 8 s.", ""] + (
         ["Piese compuse de compozitorul propriu (fiecare altă tonalitate și alte instrumente):", ""] +
         [f"- {m['fisier']}: {m['tonalitate']}, {m['bpm']} BPM, {', '.join(m['instrumente'])}" for m in MUZICA_SURSA["piese"]] + [""]
         if MUZICA_SURSA["piese"] else []) + [
+         "## Urechea ca omul (nota din 100; trece de la 70)", "", "| Piesa | Nota | Stare | De ce |", "|---|---|---|---|"] + \
+        randuri_urechea(piese) + [""] + ([
+         f"Natura: Urechea a ascultat mixajul; natura a pornit la {NATURA_URECHE['pornire_db']:g} dB sub muzică și "
+         f"a rămas la {NATURA_URECHE['sub_db']:g} dB, melodia fiind cu {NATURA_URECHE['peste_db']} dB peste ea "
+         "în banda în care auzim cel mai bine (1–4 kHz).", ""] if NATURA_URECHE else []) + [
          "## Pozele și trecerile", "",
          f"{len(bune)} poze, câte {spi} s fiecare, treceri de {fade} s, pe rând: {', '.join(treceri)}. "
          "Butoanele canalului: la început (secunda 8), la mijloc și înainte de final; cadrul de final în ultimele 25 s.", ""]

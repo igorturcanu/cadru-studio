@@ -1,0 +1,9 @@
+[
+ {"fisier": "robot_nou_1.mp3", "titlu": "Robotul muzician 1", "stil": "calm", "despre": "pian în arpegii, harpă; stereo foarte larg"},
+ {"fisier": "robot_nou_2.mp3", "titlu": "Robotul muzician 2", "stil": "calm", "despre": "pian și corzi, tempo lin"},
+ {"fisier": "robot_nou_3.mp3", "titlu": "Robotul muzician 3", "stil": "calm", "despre": "pian și violoncel"},
+ {"fisier": "robot_nou_4.mp3", "titlu": "Robotul muzician 4", "stil": "calm", "despre": "pian, flaut, harpă"},
+ {"fisier": "somn_1.mp3", "titlu": "Somn 1", "stil": "somn", "despre": "pian moale cu pâslă și pad cald"},
+ {"fisier": "somn_2.mp3", "titlu": "Somn 2", "stil": "somn", "despre": "pian moale, violă"},
+ {"fisier": "somn_3.mp3", "titlu": "Somn 3", "stil": "somn", "despre": "pian moale, clopoței rari"}
+]

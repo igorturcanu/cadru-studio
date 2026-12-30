@@ -3,7 +3,7 @@ name: Teste robot muzician
 on:
   pull_request:
     paths: ['tools/compune_muzica.py', 'tools/urechea.py', 'tools/taie_taceri.py', 'tools/test_robot_muzician.py', 'tools/fabrica.py', 'tools/construieste_samples.py',
-            'tools/natura.py', 'tools/urechea_om.py', 'tools/apa_curge.py', 'tools/make_video.py', 'muzica/natura/**', 'muzica/samples/**', 'muzica/robot-muzician.json', '.github/workflows/teste-muzica.yml',
+            'tools/natura.py', 'tools/urechea_om.py', 'muzica/pareri/**', 'muzica/pareri-urechea/**', '.github/workflows/pareri-muzica.yml', 'tools/apa_curge.py', 'tools/make_video.py', 'muzica/natura/**', 'muzica/samples/**', 'muzica/robot-muzician.json', '.github/workflows/teste-muzica.yml',
             'tools/dispecer.py', 'tools/coloreaza.py', 'tools/lumini.py', 'tools/make_short.py', 'tools/miniatura.py', 'tools/trei_formate.py', 'agenti/dispecer.md', 'tools/youtube_urca.py', 'tools/separa_muzica.py', 'tools/regizor_poze.py', 'tools/ochi.py', '.github/workflows/dispecer.yml', '.github/workflows/aprobare.yml', 'tools/reteta_stil.py', 'tools/animator.py', 'tools/hyperframes/**', 'tools/a_doua_parere.py', 'tools/echilibru.py', '.github/workflows/robot-foto.yml']
   workflow_dispatch:
 permissions:
