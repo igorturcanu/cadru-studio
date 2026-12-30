@@ -1,6 +1,7 @@
 # Pagina muzica/pareri.html: „👍 Îmi place” / „👎 Nu-mi place” deschide un issue „Părere muzică: 👍 nume.mp3”.
-# Robotul măsoară mostra cu Urechea ca omul (tools/urechea_om.py), scrie părerea în muzica/pareri-urechea.json
-# (de acolo se reglează limitele urechii) și răspunde în issue ce s-a schimbat.
+# Robotul măsoară mostra cu Urechea ca omul (tools/urechea_om.py) și scrie părerea.
+# Câte un fișier pe părere (muzica/pareri-urechea/NR.json): clicurile apropiate rulează în paralel fără să se calce.
+# Urechea își reglează limitele din toate părerile și robotul răspunde în issue ce s-a schimbat.
 name: Părere muzică
 
 on:
@@ -10,10 +11,6 @@ on:
 permissions:
   contents: write
   issues: write
-
-concurrency:
-  group: pareri-urechea
-  cancel-in-progress: false
 
 jobs:
   parere:
@@ -29,7 +26,8 @@ jobs:
       - name: Ascultă mostra și reglează urechea
         env:
           TITLU: ${{ github.event.issue.title }}
-        run: python3 tools/urechea_om.py --din-issue "$TITLU" --raport-out parere.md
+          NR: ${{ github.event.issue.number }}
+        run: python3 tools/urechea_om.py --din-issue "$TITLU" --nr "$NR" --raport-out parere.md
       - name: Salvează părerea
         env:
           GH_TOKEN: ${{ github.token }}
@@ -39,9 +37,17 @@ jobs:
           git config http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH"
           git config user.name "fabrica-bot"
           git config user.email "fabrica-bot@users.noreply.github.com"
-          git add muzica/pareri-urechea.json
+          git add muzica/pareri-urechea/
           git commit -m "Părere muzică: issue $NR" || exit 0
-          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+          ok=""
+          for i in 1 2 3 4 5; do
+            if git pull --rebase -q && git push -q; then ok=1; break; fi
+            sleep $((i * 5))
+          done
+          if [ -z "$ok" ]; then
+            printf '\n⚠️ Părerea NU s-a salvat: push-ul pe GitHub a picat de 5 ori. Deschide din nou issue-ul de pe pagină.\n' >> parere.md
+            exit 1
+          fi
       - name: Răspunde în issue
         if: always()
         env:

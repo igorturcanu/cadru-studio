@@ -47,7 +47,7 @@ function link(fisier, semn) {
   const corp = "Părere trimisă de pe pagina muzica/pareri.html. Robotul o citește singur din titlu; nu e nevoie să scrii nimic aici.";
   return `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(titlu)}&body=${encodeURIComponent(corp)}`;
 }
-function rand(m, pareri) {
+function rand(m) {
   const li = document.createElement("li");
   const nume = document.createElement("div");
   nume.className = "nume";
@@ -65,13 +65,6 @@ function rand(m, pareri) {
     a.textContent = `${semn} ${text}`;
     b.appendChild(a);
   }
-  const ale = pareri.filter(p => p.fisier === m.fisier);
-  if (ale.length) {
-    const s = document.createElement("span");
-    const da = ale.filter(p => p.imi_place).length;
-    s.textContent = `Ai spus deja: ${da} × îmi place, ${ale.length - da} × nu-mi place`;
-    b.appendChild(s);
-  }
   li.append(nume, audio, b);
   return li;
 }
@@ -84,12 +77,8 @@ async function citeste(url) {
   const ol = document.getElementById("lista");
   try {
     const lista = await citeste("pareri/lista.json");
-    let pareri = [];
-    try { pareri = await citeste("pareri-urechea.json"); }
-    catch (e) { document.getElementById("stare").textContent = "Nu am putut citi părerile de până acum (" + e.message + ")."; }
-    ol.replaceChildren(...lista.map(m => rand(m, Array.isArray(pareri) ? pareri : [])));
-    if (Array.isArray(pareri) && pareri.length && !document.getElementById("stare").textContent)
-      document.getElementById("stare").textContent = `Păreri salvate până acum: ${pareri.length}.`;
+    ol.replaceChildren(...lista.map(rand));
+    document.getElementById("stare").textContent = "Răspunsul robotului (ce a măsurat și ce limită a mutat) apare în issue, cam într-un minut.";
   } catch (e) {
     ol.innerHTML = "";
     const li = document.createElement("li");

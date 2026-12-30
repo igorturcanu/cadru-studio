@@ -525,7 +525,7 @@ def ureche_om(cale):
     try:
         import urechea_om
         stil = MUZICA_STIL["stil"] if MUZICA_STIL["stil"] in urechea_om.LIMITE_OM else "calm"
-        v = urechea_om.asculta_si_repara(cale, tmp, stil)
+        v = urechea_om.asculta_si_repara(cale, tmp, stil, sari=("tarie",))   # tăria o egalizează fabrica oricum
         if v.get("reparata") and tmp.exists():
             tmp.replace(cale)
         if v["ok"]:
@@ -542,10 +542,16 @@ def ureche_om(cale):
 NATURA_URECHE = {}                    # ce a auzit Urechea la mixajul muzică + natură (pentru raport)
 
 
+NATURA_SUB_MAX = 30                   # natura nu coboară mai jos de atât sub muzică (s-ar pierde de tot)
+
+
 def ambient_ascultat(audio, kind, below_db):
     """make_video.add_ambient, ascultat de Urechea ca omul: dacă natura (valuri, ploaie, păsări) acoperă
-    melodia în banda 1–4 kHz, mixajul se reface cu natura mai încet cu 3 dB, de cel mult 3 ori.
+    melodia în banda 1–4 kHz, mixajul se reface cu natura exact atât mai încet cât trebuie (natura se scalează
+    liniar, deci fiecare dB în minus la natură e un dB în plus pentru melodie), plus 1 dB de siguranță;
+    cel mult două corecturi și niciodată mai jos de 30 dB sub muzică.
     Muzica se măsoară singură (natura = mixaj − muzică), deci păsările nu scad nota melodiei."""
+    import math
     import make_video as mv
     original = mv.add_ambient_fara_ureche
     out = original(audio, kind, below_db)
@@ -554,15 +560,16 @@ def ambient_ascultat(audio, kind, below_db):
         stil = MUZICA_STIL["stil"] if MUZICA_STIL["stil"] in urechea_om.LIMITE_OM else "calm"
         lim = urechea_om.LIMITE_OM[stil]["natura_db"]
         pornire = below_db
-        for incercare in range(4):
+        for corectura in range(3):
             db = urechea_om.natura_in_mixaj(audio, out)
             NATURA_URECHE.update(stil=stil, peste_db=round(db, 1), limita=lim, sub_db=below_db,
                                  pornire_db=pornire, ok=db >= lim)
-            if db >= lim or incercare == 3:
+            nou = min(NATURA_SUB_MAX, below_db + math.ceil(lim - db + 1))
+            if db >= lim or corectura == 2 or nou <= below_db:
                 break
-            below_db += 3
             log(f"   Urechea: natura acoperă melodia (muzica doar cu {db:.1f} dB peste ea în 1–4 kHz); "
-                f"o pun la {below_db:g} dB sub muzică")
+                f"o pun la {nou:g} dB sub muzică")
+            below_db = nou
             out = original(audio, kind, below_db)
         log(f"   Urechea: natura la {below_db:g} dB sub muzică, melodia cu {NATURA_URECHE['peste_db']} dB "
             f"peste ea în 1–4 kHz ({'bine' if NATURA_URECHE['ok'] else 'tot prea tare'}, cel puțin {lim:g})")

@@ -25,7 +25,7 @@ le poate repara, cu alt seed).
   python3 tools/urechea_om.py --test
 
 Părerea lui Igor reglează urechea: 👍/👎 pe o mostră (pagina muzica/pareri.html → issue „Părere muzică: …”)
-se scrie în muzica/pareri-urechea.json, iar limitele de mai jos se mută puțin după ea (cel mult 35% din scară):
+se scrie în muzica/pareri-urechea/NR.json, iar limitele de mai jos se mută puțin după ea (cel mult 10% pe părere):
 o piesă care nu-i place, dar a trecut, strânge limita de care era cea mai aproape; o piesă care îi place, dar a
 picat, lărgește limitele la care a picat.
 
@@ -72,57 +72,91 @@ LUNG_S = 600                          # peste 10 minute (clipuri de 1–3 ore): 
 
 # reglarea după părerile lui Igor: în ce parte e „bine” și cât de mult se poate muta limita
 LIMITE_BAZA = copy.deepcopy(LIMITE_OM)
-FISIER_PARERI = Path(__file__).resolve().parent.parent / "muzica" / "pareri-urechea.json"
+DOSAR_PARERI = Path(__file__).resolve().parent.parent / "muzica" / "pareri-urechea"   # câte un NR.json pe părere
 MASURA_LIMITA = {"salturi": "salt_db", "pocnituri": "pocnituri_pe_min", "stralucire": "stralucire_db",
                  "asprime": "asprime", "monotonie": "monotonie", "repetitie": "repetitie", "stereo": "stereo_min"}
 SUB = {"salt_db", "pocnituri_pe_min", "stralucire_db", "asprime", "repetitie"}   # bine = sub limită (monotonie, stereo: peste)
 SCARA = {"salt_db": 8.0, "pocnituri_pe_min": 2.0, "stralucire_db": 10.0, "asprime": 0.07, "monotonie": 0.015,
          "repetitie": 0.5, "stereo_min": 0.3}
 MUTARE_MAX = 0.35                    # cât se poate muta o limită față de cea de bază, din scară
+PAS_MAX = 0.10                       # cât o mută o singură părere, din scară
+PODEA = {"salt_db": 3.0, "pocnituri_pe_min": 0.25, "stralucire_db": -40.0, "asprime": 0.03,   # sub atât n-are sens
+         "repetitie": 0.15, "monotonie": 0.05, "stereo_min": 0.5}                            # (monotonie, stereo: peste)
 
 
 def _pica(cheie, val, lim):
     return val > lim if cheie in SUB else val < lim
 
 
+NUME_LIMITE = {"salt_db": "salturi de tărie (dB)", "pocnituri_pe_min": "lovituri pe minut",
+               "stralucire_db": "înalte (dB)", "asprime": "asprime", "monotonie": "schimbarea armoniei",
+               "repetitie": "repetiție", "stereo_min": "stereo (corelație minimă)"}
+
+
+def _ideal_jos(k, baza):
+    """Cât de jos (sau, pentru monotonie și stereo, cât de sus) are voie să ajungă o limită: cel mult 35% din scară
+    față de cea de bază și niciodată sub ce e fizic cu sens (0 pocnituri nu e o limită)."""
+    d = MUTARE_MAX * SCARA[k]
+    return (max(baza[k] - d, PODEA[k]) if k in SUB else min(baza[k] + d, PODEA[k]))
+
+
 def regleaza(pareri, baza=None):
     """Limitele după părerile lui Igor, luate pe rând (aceleași păreri dau mereu aceleași limite).
-    👎 la o piesă care trecea: limita de care era cea mai aproape se strânge cât s-o prindă.
-    👍 la o piesă care pica: limitele la care pica se lărgesc cât s-o lase să treacă.
-    Nicio limită nu pleacă mai mult de 35% din scară față de cea de bază."""
-    lim = copy.deepcopy(baza or LIMITE_BAZA)
+    👎 la o piesă care trecea: limita de care era cea mai aproape se strânge spre ea, dacă o poate prinde.
+    👍 la o piesă care pica: limitele la care pica se lărgesc spre ea.
+    O părere mută o limită cu cel mult 10% din scară (un clic greșit nu schimbă fabrica dintr-odată), iar nicio
+    limită nu pleacă mai mult de 35% din scară față de cea de bază sau dincolo de ce are sens (PODEA)."""
+    B0 = baza or LIMITE_BAZA
+    lim = copy.deepcopy(B0)
     for p in pareri:
         stil, m = p.get("stil"), p.get("masuratori", {})
-        if stil not in lim:
+        if stil not in lim or not isinstance(m, dict):
             continue
-        L, B = lim[stil], (baza or LIMITE_BAZA)[stil]
-        vals = {MASURA_LIMITA[k]: float(v) for k, v in m.items() if k in MASURA_LIMITA}
+        L, B = lim[stil], B0[stil]
+        try:
+            vals = {MASURA_LIMITA[k]: float(v) for k, v in m.items() if k in MASURA_LIMITA and v is not None}
+        except (TypeError, ValueError):
+            continue
         pica = [k for k, v in vals.items() if _pica(k, v, L[k])]
 
-        def muta(k, nou):
+        def muta(k, tinta):
+            pas = PAS_MAX * SCARA[k]
+            nou = min(L[k] + pas, max(L[k] - pas, tinta))
             d = MUTARE_MAX * SCARA[k]
-            L[k] = round(min(B[k] + d, max(B[k] - d, nou)), 4)
+            nou = min(B[k] + d, max(B[k] - d, nou))
+            nou = max(nou, PODEA[k]) if k in SUB else min(nou, PODEA[k])
+            L[k] = round(nou, 4)
 
         if not p.get("imi_place") and not pica and vals:
-            marja = {k: ((L[k] - v) if k in SUB else (v - L[k])) / SCARA[k] for k, v in vals.items()}
-            k = min(marja, key=marja.get)
-            muta(k, vals[k] - 0.02 * SCARA[k] if k in SUB else vals[k] + 0.02 * SCARA[k])
+            # doar măsurile pe care limita le poate prinde fără să treacă de marginea permisă
+            prinde = {k: v for k, v in vals.items()
+                      if (v - 0.02 * SCARA[k] >= _ideal_jos(k, B) if k in SUB else v + 0.02 * SCARA[k] <= _ideal_jos(k, B))}
+            if prinde:
+                marja = {k: ((L[k] - v) if k in SUB else (v - L[k])) / SCARA[k] for k, v in prinde.items()}
+                k = min(marja, key=marja.get)
+                muta(k, prinde[k] - 0.02 * SCARA[k] if k in SUB else prinde[k] + 0.02 * SCARA[k])
         elif p.get("imi_place") and pica:
             for k in pica:
                 muta(k, vals[k] + 0.02 * SCARA[k] if k in SUB else vals[k] - 0.02 * SCARA[k])
     return lim
 
 
-def citeste_pareri(fisier=None):
-    f = Path(fisier or FISIER_PARERI)
-    if not f.exists():
+def citeste_pareri(dosar=None):
+    """Toate părerile, câte un fișier pe părere (NR.json, NR = numărul issue-ului), în ordinea numerelor:
+    două clicuri apropiate nu se calcă pe același fișier."""
+    d = Path(dosar or DOSAR_PARERI)
+    if not d.is_dir():
         return []
-    try:
-        d = json.loads(f.read_text())
-    except ValueError as e:                    # fișier stricat: limitele de bază, dar se spune
-        print(f"pareri-urechea.json nu se poate citi ({e}); folosesc limitele de bază", file=sys.stderr)
-        return []
-    return d if isinstance(d, list) else []
+    rez = []
+    for f in sorted(d.glob("*.json"), key=lambda f: (int(f.stem) if f.stem.isdigit() else 10 ** 12, f.name)):
+        try:
+            x = json.loads(f.read_text())
+        except ValueError as e:                    # un fișier stricat se sare, dar se spune
+            print(f"{f.name} nu se poate citi ({e}); îl sar", file=sys.stderr)
+            continue
+        if isinstance(x, dict):
+            rez.append(x)
+    return rez
 
 
 LIMITE_OM.update(regleaza(citeste_pareri()))
@@ -131,9 +165,7 @@ LIMITE_OM.update(regleaza(citeste_pareri()))
 def ce_s_a_schimbat(lim=None):
     """Rânduri pe înțeles: ce limită s-a mutat față de cea de bază."""
     lim = lim or LIMITE_OM
-    nume = {"salt_db": "salturi de tărie (dB)", "pocnituri_pe_min": "lovituri pe minut",
-            "stralucire_db": "înalte (dB)", "asprime": "asprime", "monotonie": "schimbarea armoniei",
-            "repetitie": "repetiție", "stereo_min": "stereo (corelație minimă)"}
+    nume = NUME_LIMITE
     r = []
     for stil in LIMITE_BAZA:
         for k in SCARA:
@@ -160,22 +192,41 @@ def parere_din_titlu(titlu, dosar=None):
     return dosar / m.group(2), m.group(1) == "👍", mostra.get("stil", "calm")
 
 
-def adauga_parere(cale, imi_place, stil="calm", fisier=None):
-    """Măsoară mostra, scrie părerea în muzica/pareri-urechea.json și întoarce limitele noi."""
+def adauga_parere(cale, imi_place, stil="calm", dosar=None, nume=None):
+    """Măsoară mostra, scrie părerea în muzica/pareri-urechea/NUME.json și întoarce limitele noi + ce s-a mutat."""
     if stil not in LIMITE_BAZA:
         raise ValueError(f"stil necunoscut: {stil}")
+    nume = str(nume or datetime.datetime.now().strftime("%Y%m%d%H%M%S"))
+    if not re.fullmatch(r"[0-9]{1,14}", nume):
+        raise ValueError("numele părerii trebuie să fie un număr (al issue-ului)")
+    d = Path(dosar or DOSAR_PARERI)
+    inainte = regleaza(citeste_pareri(d))
+    LIMITE_OM.update(copy.deepcopy(inainte))
     v = asculta(cale, stil)
-    f = Path(fisier or FISIER_PARERI)
-    pareri = citeste_pareri(f)
-    pareri.append({"fisier": Path(cale).name, "stil": stil, "imi_place": bool(imi_place),
-                   "nota_atunci": v["nota"],
-                   "masuratori": {k: v["masuratori"][k] for k in MASURA_LIMITA if k in v["masuratori"]},
-                   "data": datetime.date.today().isoformat()})
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(pareri, ensure_ascii=False, indent=1) + "\n")
+    parere = {"fisier": Path(cale).name, "stil": stil, "imi_place": bool(imi_place), "nota_atunci": v["nota"],
+              "masuratori": {k: v["masuratori"][k] for k in MASURA_LIMITA if k in v["masuratori"]},
+              "data": datetime.date.today().isoformat()}
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{nume}.json").write_text(json.dumps(parere, ensure_ascii=False, indent=1) + "\n")
+    pareri = citeste_pareri(d)
     lim = regleaza(pareri)
     LIMITE_OM.update(lim)
-    return {"verdict_urechii": v, "limite": lim, "schimbari": ce_s_a_schimbat(lim), "pareri": len(pareri)}
+    mutate = [k for k in SCARA if lim[stil][k] != inainte[stil][k]]
+    if mutate:
+        acum = "Părerea a mutat: " + ", ".join(f"{NUME_LIMITE[k]} {inainte[stil][k]:g} → {lim[stil][k]:g}" for k in mutate) + "."
+    elif imi_place and v["ok"]:
+        acum = "Părerea se potrivea deja cu urechea: piesa trecea." + (
+            " Ce găsise (" + "; ".join(p["text"] for p in v["probleme"]) + ") repară singură." if v["probleme"] else "")
+    elif not imi_place and v["probleme"]:
+        acum = ("Urechea găsise deja ce nu e bine și repară singură: " + "; ".join(p["text"] for p in v["probleme"]) +
+                ". Nicio limită nu s-a mutat.")
+    elif not imi_place:
+        acum = ("Toate măsurile piesei sunt deja aproape de ideal, deci nicio limită nu o poate prinde fără să strice "
+                "alte piese. Poate nu-ți place melodia sau instrumentele: asta se schimbă în compozitor, nu în ureche.")
+    else:
+        acum = "Limitele erau deja la marginea permisă; nu le mai lărgesc."
+    return {"verdict_urechii": v, "limite": lim, "schimbari": ce_s_a_schimbat(lim), "pareri": len(pareri),
+            "acum": acum}
 
 
 def _f(cale):
@@ -215,11 +266,17 @@ def citeste(cale, sr=SR, secunde=None, stereo=False):
     return x if stereo else x[:, 0]
 
 
+def tarie(cale):
+    """O singură trecere ebur128: tăria pe termen scurt (LUFS, ferestre de 3 s, la 0,1 s) și tăria integrată."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-nostdin", "-i", _f(cale), "-af", "ebur128",
+                        "-f", "null", "-"], capture_output=True, text=True, timeout=1800).stderr
+    scurta = np.array([float(v) for v in re.findall(r"\bS:\s*(-?[\d.]+)", r)])
+    i = re.findall(r"I:\s+(-?[\d.]+) LUFS", r)
+    return scurta, (float(i[-1]) if i else None)
+
+
 def tarie_scurta(cale):
-    """Tăria pe termen scurt (LUFS, ferestre de 3 s, la 0,1 s), cum o arată ebur128."""
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(cale), "-af", "ebur128", "-f", "null", "-"],
-                       capture_output=True, text=True).stderr
-    return np.array([float(v) for v in re.findall(r"\bS:\s*(-?[\d.]+)", r)])
+    return tarie(cale)[0]
 
 
 def salturi(s):
@@ -385,10 +442,7 @@ def stereo(xs):
 
 def tarie_integrata(cale):
     """Tăria pe toată piesa (LUFS integrat, EBU R128)."""
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-i", _f(cale), "-af", "ebur128", "-f", "null", "-"],
-                       capture_output=True, text=True, timeout=1800).stderr
-    v = re.findall(r"I:\s+(-?[\d.]+) LUFS", r)
-    return float(v[-1]) if v else None
+    return tarie(cale)[1]
 
 
 def natura_peste(muzica, natura):
@@ -417,7 +471,7 @@ def _peste(xm, xn):
     return float(np.median(10 * np.log10((em[activ] + 1e-12) / (en[activ] + 1e-12))))
 
 
-def asculta(cale, stil="calm", natura=None):
+def asculta(cale, stil="calm", natura=None, sari=()):
     """Ascultă ca omul. Întoarce nota (0–100), măsurătorile, problemele și repararea pentru fiecare."""
     lim = LIMITE_OM.get(stil, LIMITE_OM["calm"])
     xs = citeste(cale, stereo=True)
@@ -426,8 +480,8 @@ def asculta(cale, stil="calm", natura=None):
     pe_sec = SR / 2048
     C = croma(X, f, pe_sec)
     ton, claritate_ton = tonalitate(C)
-    lufs = tarie_integrata(cale)
-    m = {"salturi": round(salturi(tarie_scurta(cale)), 1), "pocnituri": round(pocnituri(x), 2),
+    scurta, lufs = tarie(cale)
+    m = {"salturi": round(salturi(scurta), 1), "pocnituri": round(pocnituri(x), 2),
          "stralucire": round(stralucire(X, f), 1), "asprime": round(asprime(X, f), 3),
          "monotonie": round(monotonie(C), 4), "repetitie": round(repetitie(C), 2),
          "stereo": round(stereo(xs), 2), "lufs": round(lufs, 1) if lufs is not None else None,
@@ -457,7 +511,7 @@ def asculta(cale, stil="calm", natura=None):
         adauga("stereo", f"stereo prea larg (corelație {m['stereo']}, bine: peste {lim['stereo_min']}): în căști "
                          "sunetul „fuge” din cap, pe telefon (mono) se pierde")
     lo, hi = lim["lufs"]
-    if m["lufs"] is not None and not lo <= m["lufs"] <= hi:
+    if "tarie" not in sari and m["lufs"] is not None and not lo <= m["lufs"] <= hi:
         adauga("tarie", f"tăria e {m['lufs']} LUFS; pentru „{stil}” e bine între {lo:g} și {hi:g}")
     if natura and m["natura"] < lim["natura_db"]:
         adauga("natura", f"natura acoperă melodia: muzica e doar cu {m['natura']} dB peste ea în 1–4 kHz "
@@ -497,7 +551,7 @@ def repara(cale, out, probleme, putere=1, stil="calm"):
     return True
 
 
-def asculta_si_repara(cale, out, stil="calm", natura=None, incercari=3, natura_out=None):
+def asculta_si_repara(cale, out, stil="calm", natura=None, incercari=3, natura_out=None, sari=()):
     """Bucla închisă: ascultă → repară → ascultă din nou, de cel mult `incercari` ori.
     Fiecare trecere pornește de la original, tot mai hotărât (putere 1, 2, 3), ca sunetul să nu treacă
     prin compresor peste compresor. Se păstrează varianta cu nota cea mai mare (originalul, dacă nicio
@@ -508,11 +562,15 @@ def asculta_si_repara(cale, out, stil="calm", natura=None, incercari=3, natura_o
     nat = Path(natura) if natura else None
     tmp = out.with_name(out.stem + ".tmp" + out.suffix)
     tmp_nat = Path(natura_out).with_name(Path(natura_out).stem + ".tmp" + Path(natura_out).suffix) if natura_out else None
-    v = asculta(cale, stil, nat)
+    v = asculta(cale, stil, nat, sari)
     istorie, cel_mai_bun, sursa_buna = [v["nota"]], v, None
+    vazute = {}                            # tipurile de reparat din toate trecerile: o trecere nu strică ce a reparat alta
     try:
         for i in range(1, incercari + 1):
-            de_mixaj = [p for p in v["probleme"] if p["reparare"] in DE_MIXAJ]
+            for p in v["probleme"]:
+                if p["reparare"] in DE_MIXAJ:
+                    vazute.setdefault(p["problema"], p)
+            de_mixaj = list(vazute.values()) if any(p["reparare"] in DE_MIXAJ for p in v["probleme"]) else []
             nat_slab = any(p["reparare"] == "natura_mai_incet" for p in v["probleme"])
             if not de_mixaj and not (nat_slab and nat is not None and natura_out):
                 break
@@ -525,7 +583,7 @@ def asculta_si_repara(cale, out, stil="calm", natura=None, incercari=3, natura_o
                                 str(tmp_nat.resolve())], check=True)
                 shutil.move(tmp_nat, natura_out)
                 nat = Path(natura_out)
-            v = asculta(sursa, stil, nat)
+            v = asculta(sursa, stil, nat, sari)
             istorie.append(v["nota"])
             if v["nota"] > cel_mai_bun["nota"] or (nat_slab and v["nota"] >= cel_mai_bun["nota"]):
                 cel_mai_bun = v
@@ -619,7 +677,7 @@ def test():
         # părerile reglează limitele: 👎 la o piesă care trecea o strânge, 👍 la una care pica o lărgește
         m_lin = {k: v["lin"]["masuratori"][k] for k in MASURA_LIMITA}
         m_ascutit = {k: v["ascutit"]["masuratori"][k] for k in MASURA_LIMITA}
-        trece = dict(m_lin, repetitie=0.1, monotonie=0.05)
+        trece = dict(m_lin, repetitie=0.1, monotonie=0.05, salturi=6.5)    # trece, dar salturile sunt aproape de limită
         L = regleaza([{"stil": "calm", "imi_place": False, "masuratori": trece}])
         assert ce_s_a_schimbat(L), "un 👎 la o piesă care trecea trebuie să mute o limită"
         mutate = [k for k in SCARA if L["calm"][k] != LIMITE_BAZA["calm"][k]]
@@ -629,8 +687,23 @@ def test():
         L = regleaza([{"stil": "somn", "imi_place": True, "masuratori": dict(trece, salturi=40.0)}] * 5)
         assert L["somn"]["salt_db"] <= LIMITE_BAZA["somn"]["salt_db"] + MUTARE_MAX * SCARA["salt_db"] + 1e-9
         assert regleaza([{"stil": "necunoscut", "imi_place": False, "masuratori": trece}]) == LIMITE_BAZA
-        r = adauga_parere(d / "lin.wav", False, "calm", fisier=d / "pareri.json")
-        assert r["pareri"] == 1 and json.loads((d / "pareri.json").read_text())[0]["imi_place"] is False
+        r = adauga_parere(d / "lin.wav", False, "calm", dosar=d / "pareri", nume=7)
+        assert r["pareri"] == 1 and json.loads((d / "pareri" / "7.json").read_text())["imi_place"] is False, r
+        assert r["acum"], r
+        # 👎 la o piesă „somn” fără nicio pocnitură nu are voie să facă limita 0 sau negativă
+        ideal = {"salturi": 0.5, "pocnituri": 0.0, "stralucire": -70.0, "asprime": 0.015, "monotonie": 0.2,
+                 "repetitie": 0.0, "stereo": 0.7}
+        L = regleaza([{"stil": "somn", "imi_place": False, "masuratori": ideal}] * 20)
+        assert all((L["somn"][k] >= PODEA[k]) if k in SUB else (L["somn"][k] <= PODEA[k]) for k in SCARA), L["somn"]
+        assert L["somn"]["pocnituri_pe_min"] > 0, L["somn"]
+        # un singur clic mută o limită cu cel mult 10% din scară
+        L = regleaza([{"stil": "calm", "imi_place": False, "masuratori": dict(ideal, salturi=2.3, stralucire=-21.5)}])
+        assert all(abs(L["calm"][k] - LIMITE_BAZA["calm"][k]) <= PAS_MAX * SCARA[k] + 1e-9 for k in SCARA), L["calm"]
+        # părerile se citesc din câte un fișier, în ordinea numerelor; un fișier stricat se sare
+        (d / "pareri" / "12.json").write_text("{stricat")
+        (d / "pareri" / "3.json").write_text(json.dumps({"fisier": "x.mp3", "stil": "calm", "imi_place": True,
+                                                          "masuratori": {}}))
+        assert [x["fisier"] for x in citeste_pareri(d / "pareri")] == ["x.mp3", "lin.wav"]
         # stereo prea larg (stânga și dreapta fără legătură) → îngustat; prea încet → tăria potrivită stilului
         alt = np.roll(lin, int(1.75 * sr)) * 0.9 + 0.02 * rng.standard_normal(len(t))
         _scrie(d / "larg.wav", np.stack([lin, alt], axis=1))
@@ -684,6 +757,7 @@ def main():
     ap.add_argument("--parere", help="mostra la care Igor a dat 👍/👎 (cu --imi-place da|nu)")
     ap.add_argument("--imi-place", choices=["da", "nu"])
     ap.add_argument("--din-issue", metavar="TITLU", help="titlul issue-ului „Părere muzică: 👍/👎 nume.mp3”")
+    ap.add_argument("--nr", help="numărul issue-ului: părerea se scrie în muzica/pareri-urechea/NR.json")
     ap.add_argument("--raport-out", help="scrie aici, pe înțeles, ce s-a reglat (pentru issue)")
     ap.add_argument("--arata-reglaje", action="store_true", help="ce limite s-au mutat după păreri")
     ap.add_argument("--test", action="store_true")
@@ -705,14 +779,14 @@ def main():
     if a.parere:
         if not a.imi_place:
             ap.error("--parere cere și --imi-place da|nu")
-        r = adauga_parere(a.parere, a.imi_place == "da", a.stil)
+        r = adauga_parere(a.parere, a.imi_place == "da", a.stil, nume=a.nr)
         v = r["verdict_urechii"]
         text = [f"{'👍' if a.imi_place == 'da' else '👎'} **{Path(a.parere).name}** (stil {a.stil}): urechea îi dăduse "
                 f"nota {v['nota']}" + (": " + "; ".join(p["text"] for p in v["probleme"]) if v["probleme"] else
                                        ", fără probleme."), "",
-                f"Păreri salvate până acum: {r['pareri']}.", "",
-                "Limitele mutate față de cele de bază:" if r["schimbari"] else
-                "Nicio limită nu s-a mutat (părerea se potrivea deja cu urechea)."] + [f"- {x}" for x in r["schimbari"]]
+                r["acum"], "", f"Păreri salvate până acum: {r['pareri']}.", "",
+                "Toate limitele mutate până acum față de cele de bază:" if r["schimbari"] else
+                "Limitele sunt încă cele de bază."] + [f"- {x}" for x in r["schimbari"]]
         print("\n".join(text))
         if a.raport_out:
             Path(a.raport_out).write_text("\n".join(text) + "\n")
