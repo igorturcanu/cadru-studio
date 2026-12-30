@@ -227,6 +227,25 @@
   </div>
 </dialog>
 
+<!-- Pachet pentru YouTube: titlu, descriere, etichete, link (fiecare cu buton de copiere) -->
+<dialog id="dlg-pachet" class="mare">
+  <div class="dlg-antet"><h2>Pachet pentru YouTube</h2><button class="btn-icon" data-inchide>✕</button></div>
+  <p class="gri" id="pachet-nume" style="margin:0"></p>
+  <div class="formular">
+    <label>Titlu <input id="pachet-titlu" maxlength="100"></label>
+    <div><button class="btn mic sec" data-copiaza="pachet-titlu">Copiază titlul</button></div>
+    <label>Descriere <textarea id="pachet-descriere" rows="10"></textarea></label>
+    <div><button class="btn mic sec" data-copiaza="pachet-descriere">Copiază descrierea</button></div>
+    <label>Etichete (separate prin virgulă) <input id="pachet-etichete"></label>
+    <div><button class="btn mic sec" data-copiaza="pachet-etichete">Copiază etichetele</button></div>
+    <label>Link video <input id="pachet-link"></label>
+    <div><button class="btn mic sec" data-copiaza="pachet-link">Copiază linkul</button> <a class="btn mic" id="pachet-descarca" href="#" target="_blank" rel="noopener" download>⬇ Descarcă videoul</a></div>
+    <p class="gri mic-text" style="margin:0">Descarcă videoul pe tabletă, apoi în aplicația YouTube alege fișierul și lipește titlul, descrierea și etichetele de mai sus.</p>
+    <p class="gri mic-text" id="pachet-lipseste" style="margin:0"></p>
+  </div>
+  <div class="randuri"><button class="btn" data-inchide>Gata</button></div>
+</dialog>
+
 <!-- Proprietăți -->
 <dialog id="dlg-proprietati">
   <div class="dlg-antet"><h2>Proprietăți</h2><button class="btn-icon" data-inchide>✕</button></div>
