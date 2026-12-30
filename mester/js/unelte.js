@@ -1,7 +1,7 @@
 // Instrumentele pe care modelul le poate folosi. Fiecare are un nivel de risc:
 // citire (merge singur), editare și comandă (cer acordul după modul ales), rețea.
 import { normal, globRegex } from './fs.js';
-import { diferente } from './shell.js';
+import { diferente, imparte } from './shell.js';
 
 export const UNELTE = [
   { nume: 'citeste_fisier', scurt: 'Citește un fișier, cu rândurile numerotate.', eticheta: 'Citește', risc: 'citire', descriere: 'Citește un fișier din spațiul de lucru. Întoarce rândurile numerotate. Pentru fișiere mari dă de_la și linii.',
@@ -44,19 +44,36 @@ export function scheme(lista = UNELTE) {
 
 // ---- permisiuni ----
 // regulă: "terminal", "terminal(rm *)", "scrie_fisier(/docs/**)", "*"
-export function potriveste(regula, nume, args) {
+// Comenzile dintr-o linie de terminal, despărțite la ; && || | (fiecare se verifică separat)
+export function comenziDin(linie) {
+  let tok; try { tok = imparte(String(linie || '')); } catch { return { comenzi: [String(linie)], redirect: true }; }
+  const comenzi = []; let cur = []; let redirect = false;
+  for (const t of tok) {
+    if (typeof t === 'object') { if (t.op === '>' || t.op === '>>') { redirect = true; cur.push(t.op); continue; } if (cur.length) comenzi.push(cur.join(' ')); cur = []; }
+    else cur.push(t);
+  }
+  if (cur.length) comenzi.push(cur.join(' '));
+  return { comenzi, redirect };
+}
+const modelComanda = (m) => new RegExp('^' + m.split('*').map(x => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
+// regulă: "terminal", "terminal(rm *)", "scrie_fisier(/docs/**)", "citeste_pagina(https://site.ro/**)", "*"
+// mod „permis”: TOATE comenzile din linie trebuie să se potrivească (și fără > în fișiere);
+// mod „interzis”: ajunge ca ORICARE comandă să se potrivească.
+export function potriveste(regula, nume, args, fel = 'permis') {
   const m = String(regula).trim().match(/^([\w*]+)(?:\((.*)\))?$/);
   if (!m) return false;
   if (m[1] !== '*' && m[1] !== nume) return false;
   if (m[2] == null) return true;
-  const tinta = nume === 'terminal' ? String(args.comanda || '').trim() : String(args.cale || args.url || '');
-  const model = m[2];
-  if (nume === 'terminal') return new RegExp('^' + model.split('*').map(x => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$').test(tinta);
-  return globRegex(model).test(tinta);
+  if (nume === 'terminal') {
+    const { comenzi, redirect } = comenziDin(args.comanda); const re = modelComanda(m[2].trim());
+    const potr = comenzi.map(c => re.test(c.trim()) || re.test(c.trim() + ' '));
+    return fel === 'interzis' ? potr.some(Boolean) : (comenzi.length > 0 && potr.every(Boolean) && !redirect);
+  }
+  return globRegex(m[2]).test(String(args.cale || args.url || ''));
 }
 export function decide(mod, reguli, nume, args) {
   const u = unealta(nume); if (!u) return { rez: 'nu', motiv: 'Instrument necunoscut' };
-  if ((reguli.interzise || []).some(r => potriveste(r, nume, args))) return { rez: 'nu', motiv: 'Interzis de o regulă din Setări' };
+  if ((reguli.interzise || []).some(r => potriveste(r, nume, args, 'interzis'))) return { rez: 'nu', motiv: 'Interzis de o regulă din Setări' };
   if (u.risc === 'citire') return { rez: 'da' };
   if (mod === 'plan') return { rez: 'nu', motiv: 'Modul Plan: acum doar citești și scrii planul. Omul îl aprobă, apoi poți schimba fișiere.' };
   if ((reguli.permise || []).some(r => potriveste(r, nume, args))) return { rez: 'da' };
@@ -76,7 +93,13 @@ export function previzualizare(fs, nume, args) {
   try {
     if (nume === 'scrie_fisier') { const c = normal(args.cale, fs.cwd); const nou = String(args.continut ?? ''); if (!fs.fis.has(c)) return { titlu: 'Creează ' + c, dif: nou.split('\n').map(text => ({ tip: '+', text })) }; return { titlu: 'Înlocuiește ' + c, dif: diferente(fs.fis.get(c), nou) }; }
     if (nume === 'editeaza_fisier') { const c = normal(args.cale, fs.cwd); const v = fs.citeste(c); const nou = aplicaEditare(v, args); return { titlu: 'Editează ' + c, dif: diferente(v, nou) }; }
-    if (nume === 'terminal') return { titlu: 'Rulează comanda', cod: args.comanda, info: args.descriere };
+    if (nume === 'terminal') {
+      const { comenzi } = comenziDin(args.comanda); let cod = String(args.comanda || '');
+      if (comenzi.length > 1) cod += '\n\nAdică, pe rând:\n' + comenzi.map((c, i) => `${i + 1}. ${c}`).join('\n');
+      for (const c of comenzi) { const m = c.trim().match(/^(?:js|node)\s+(?!-e)(\S+)/); if (m && fs.fis.has(normal(m[1], fs.cwd))) cod += `\n\nCodul din ${normal(m[1], fs.cwd)} care va rula:\n` + fs.fis.get(normal(m[1], fs.cwd)).split('\n').slice(0, 60).join('\n'); }
+      const js = comenzi.some(c => /^(js|node)\b/.test(c.trim()));
+      return { titlu: 'Rulează comanda', cod, info: (args.descriere || '') + (js ? (args.descriere ? ' · ' : '') + 'JavaScript-ul nu vede cheile și fișierele aplicației și nu are internet.' : '') };
+    }
     if (nume === 'citeste_pagina') return { titlu: 'Citește pagina', cod: args.url };
   } catch (e) { return { titlu: nume, info: 'Nu pot arăta schimbarea: ' + e.message }; }
   return { titlu: nume, cod: JSON.stringify(args, null, 2) };

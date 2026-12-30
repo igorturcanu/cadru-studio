@@ -12,24 +12,28 @@ const dinB64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\
 const TEXT = /\.(js|mjs|cjs|ts|tsx|jsx|json|md|txt|html?|css|scss|py|sh|ya?ml|toml|xml|svg|csv|ini|cfg|env\.example|gitignore|java|kt|c|h|cpp|cs|go|rs|rb|php|sql|vue|svelte)$|(^|\/)(README|LICENSE|Makefile|Dockerfile|\.gitignore)$/i;
 
 export async function aduceDepozit(token, depozit, ramura, fs, progres = () => {}) {
-  const [owner, repo] = depozit.split('/'); if (!owner || !repo) throw new Error('Scrie depozitul ca autor/nume');
+  const [owner, repo, ...rest] = depozit.split('/'); if (!owner || !repo || rest.length || !/^[\w.-]+$/.test(owner) || !/^[\w.-]+$/.test(repo) || /^\.+$/.test(owner) || /^\.+$/.test(repo)) throw new Error('Scrie depozitul ca autor/nume');
   const info = await gh(token, `/repos/${owner}/${repo}`); ramura = ramura || info.default_branch;
   const ref = await gh(token, `/repos/${owner}/${repo}/git/ref/heads/${encodeURIComponent(ramura)}`);
   const arbore = await gh(token, `/repos/${owner}/${repo}/git/trees/${ref.object.sha}?recursive=1`);
   const alese = arbore.tree.filter(x => x.type === 'blob' && x.size < 300000 && TEXT.test(x.path) && !/(^|\/)(node_modules|vendor|dist|build)\//.test(x.path)).slice(0, 400);
-  fs.fis.clear(); fs.dosare = new Set(['/']); const origine = {};
-  let i = 0;
+  // fără token, textele vin de la raw.githubusercontent.com (nu consumă limita de 60 de cereri pe oră a API-ului)
+  const origine = {}; let i = 0;
   for (const x of alese) {
-    const blob = await gh(token, `/repos/${owner}/${repo}/git/blobs/${x.sha}`);
-    const t = dinB64(blob.content); fs.scrie('/' + x.path, t); origine['/' + x.path] = t;
-    progres(++i, alese.length);
+    let t;
+    if (token) t = dinB64((await gh(token, `/repos/${owner}/${repo}/git/blobs/${x.sha}`)).content);
+    else { const r = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${ref.object.sha}/${x.path.split('/').map(encodeURIComponent).join('/')}`); if (!r.ok) throw new Error(`Nu pot aduce ${x.path} (${r.status})`); t = await r.text(); }
+    origine['/' + x.path] = t; progres(++i, alese.length);
   }
+  // abia acum, când totul a venit, înlocuim fișierele
+  fs.fis.clear(); fs.dosare = new Set(['/']);
+  for (const [c, t] of Object.entries(origine)) fs.scrie(c, t);
   return { depozit, ramura, baza: ref.object.sha, origine, sarite: arbore.tree.filter(x => x.type === 'blob').length - alese.length, taiat: !!arbore.truncated };
 }
 
 export function schimbari(fs, legatura) {
   const rez = [];
-  for (const [c, t] of fs.fis) if (c.startsWith('/') && legatura.origine[c] !== t && !c.startsWith('/.mester/sesiuni')) rez.push({ cale: c, tip: c in legatura.origine ? 'schimbat' : 'nou' });
+  for (const [c, t] of fs.fis) if (c.startsWith('/') && legatura.origine[c] !== t) rez.push({ cale: c, tip: c in legatura.origine ? 'schimbat' : 'nou' });
   for (const c of Object.keys(legatura.origine)) if (!fs.fis.has(c)) rez.push({ cale: c, tip: 'sters' });
   return rez;
 }
@@ -46,7 +50,7 @@ export async function trimitePR(token, fs, legatura, titlu, descriere) {
   }
   const arbore = await gh(token, `/repos/${owner}/${repo}/git/trees`, { method: 'POST', body: JSON.stringify({ base_tree: commitBaza.tree.sha, tree }) });
   const commit = await gh(token, `/repos/${owner}/${repo}/git/commits`, { method: 'POST', body: JSON.stringify({ message: titlu, tree: arbore.sha, parents: [ref.object.sha] }) });
-  const nume = 'mester/' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+  const nume = 'mester/' + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '') + '-' + Math.random().toString(36).slice(2, 6);
   await gh(token, `/repos/${owner}/${repo}/git/refs`, { method: 'POST', body: JSON.stringify({ ref: 'refs/heads/' + nume, sha: commit.sha }) });
   const pr = await gh(token, `/repos/${owner}/${repo}/pulls`, { method: 'POST', body: JSON.stringify({ title: titlu, head: nume, base: legatura.ramura, body: descriere }) });
   for (const s of lista) { if (s.tip === 'sters') delete legatura.origine[s.cale]; else legatura.origine[s.cale] = fs.fis.get(s.cale); }

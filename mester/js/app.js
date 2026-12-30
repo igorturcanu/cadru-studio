@@ -1,7 +1,7 @@
 // Meșter: ecranul (discuția, panoul cu fișiere, aprobările, comenzile slash).
 import { Spatiu, normal, dbIa, dbPune } from './fs.js';
 import { Terminal } from './shell.js';
-import { UNELTE, NIVELURI, MODURI } from './unelte.js';
+import { UNELTE, NIVELURI, MODURI, comenziDin } from './unelte.js';
 import { FURNIZORI, listaModele } from './modele.js';
 import { Motor, citesteAgenti } from './motor.js';
 import { md, scapa } from './markdown.js';
@@ -16,6 +16,8 @@ const CFG_IMPLICIT = { furnizor: 'demo', cheie: '', model: '', adresa: '', token
 let cfg = { ...CFG_IMPLICIT };
 try { cfg = { ...CFG_IMPLICIT, ...JSON.parse(localStorage.getItem('mester:cfg') || '{}') }; } catch { /* setări stricate: pornim cu cele implicite */ }
 const salveazaCfg = () => localStorage.setItem('mester:cfg', JSON.stringify(cfg));
+if (!FURNIZORI[cfg.furnizor]) cfg.furnizor = 'demo';
+if (!['intreaba', 'editari', 'plan', 'automat'].includes(cfg.mod)) cfg.mod = 'intreaba';
 const cfgModel = () => ({ furnizor: cfg.furnizor, cheie: cfg.furnizor === 'gemini' ? cfg.cheie : cfg.cheieOpenai || '', model: cfg.model || FURNIZORI[cfg.furnizor].model, adresa: cfg.adresa });
 
 // ---------- spațiul de lucru ----------
@@ -66,8 +68,14 @@ function arataDif(dif) {
   return box;
 }
 function regulaMereu(a) {
-  if (a.nume === 'terminal') { const c = String(a.args.comanda || '').trim().split(/\s+/)[0]; return { regula: `terminal(${c} *)`, text: `Da, și nu mai întreba pentru comenzile „${c}” în această sesiune` }; }
-  if (a.nume === 'scrie_fisier' || a.nume === 'editeaza_fisier') return { regula: 'editari', text: 'Da, și acceptă toate editările în această sesiune' };
+  if (a.nume === 'terminal') {
+    const { comenzi, redirect } = comenziDin(a.args.comanda);
+    // pentru JavaScript, > în fișiere sau comenzi legate întrebăm de fiecare dată
+    if (comenzi.length !== 1 || redirect || /^(js|node)\b/.test(comenzi[0].trim())) return null;
+    const c = comenzi[0].trim().split(/\s+/)[0]; return { regula: `terminal(${c} *)`, text: `Da, și nu mai întreba pentru comenzile „${c}” în această sesiune` };
+  }
+  if (a.nume === 'scrie_fisier' || a.nume === 'editeaza_fisier') return { regula: ['scrie_fisier', 'editeaza_fisier'], text: 'Da, și acceptă toate editările în această sesiune' };
+  if (a.nume === 'citeste_pagina') { let h = ''; try { h = new URL(a.args.url).host; } catch { return null; } return { regula: `citeste_pagina(https://${h}/**)`, text: `Da, și nu mai întreba pentru ${h} în această sesiune` }; }
   return { regula: a.nume, text: 'Da, și nu mai întreba pentru asta în această sesiune' };
 }
 function aproba(a, prev, card) {
@@ -81,17 +89,22 @@ function aproba(a, prev, card) {
     const m = regulaMereu(a);
     const btn = el('div', 'rand-btn');
     const bDa = el('button', 'principal', '1 · Da'); bDa.type = 'button';
-    const bMereu = el('button', '', '2 · ' + scapa(m.text)); bMereu.type = 'button';
-    const bNu = el('button', '', '3 · Nu'); bNu.type = 'button';
-    btn.append(bDa, bMereu, bNu); box.appendChild(btn);
+    const bMereu = m ? el('button', '', '2 · ' + scapa(m.text)) : null; if (bMereu) bMereu.type = 'button';
+    const bNu = el('button', '', (m ? '3' : '2') + ' · Nu'); bNu.type = 'button';
+    btn.append(...[bDa, bMereu, bNu].filter(Boolean)); box.appendChild(btn);
     const motiv = el('input'); motiv.placeholder = 'Opțional: spune-i ce să facă altfel, apoi apasă Nu'; box.appendChild(motiv);
-    card.appendChild(box); jos(); bDa.focus();
+    box.tabIndex = -1; card.appendChild(box); jos(); box.focus({ preventScroll: true }); const armat = Date.now() + 400;
     const gata = (r) => { motor._renunta = null; box.remove(); document.removeEventListener('keydown', taste); ok(r); };
     bDa.onclick = () => gata({ rez: 'da' });
     bNu.onclick = () => gata({ rez: 'nu', motiv: motiv.value.trim() });
-    bMereu.onclick = () => { if (m.regula === 'editari') { seteazaMod('editari'); gata({ rez: 'da' }); } else gata({ rez: 'mereu', regula: m.regula }); };
+    if (bMereu) bMereu.onclick = () => gata({ rez: 'mereu', regula: m.regula });
     motiv.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); bNu.click(); } });
-    const taste = (e) => { if (document.activeElement === motiv || document.activeElement === $('#intrare')) return; if (e.key === '1') bDa.click(); if (e.key === '2') bMereu.click(); if (e.key === '3') bNu.click(); };
+    // tastele 1/2/3 doar când nu scrii nicăieri, fără ferestre deschise, și după o mică pauză (să nu aprobi din greșeală)
+    const taste = (e) => {
+      if (Date.now() < armat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target.closest?.('input,textarea,select,[contenteditable]') || document.querySelector('dialog[open]')) return;
+      const b = { 1: bDa, 2: bMereu || bNu, 3: bMereu ? bNu : null }[e.key]; if (b) { e.preventDefault(); b.click(); }
+    };
     document.addEventListener('keydown', taste);
     motor._renunta = () => gata({ rez: 'nu', motiv: 'Omul a oprit lucrul.' });
   });
@@ -267,7 +280,7 @@ async function comanda(linie) {
     case 'model': if (arg) { cfg.model = arg; salveazaCfg(); arataModel(); adaugaMesaj('sistem', 'Model: ' + arg); } else deschideSetari(); return;
     case 'setari': case 'config': return deschideSetari();
     case 'instrumente': case 'unelte': adaugaMesaj('model', '## Partea 1: instrumentele tale\n' + UNELTE.map(u => `- **${u.eticheta}** (${NIVELURI[u.risc].toLowerCase()}): ${u.descriere}`).join('\n') + '\n\nCele de citire merg singure. Editarea, comenzile și internetul cer acordul tău, după modul ales.'); return;
-    case 'agenti': { const a = citesteAgenti(fs); adaugaMesaj('model', '## Subagenți\n' + Object.values(a).map(x => `- **${x.nume}**${x.propriu ? ' (al tău)' : ''}: ${x.descriere} _Instrumente: ${x.unelte.join(', ')}_`).join('\n') + '\n\nFaci unul nou cu un fișier în `/.mester/agenti/nume.md` (vezi recenzent.md). Meșter îl folosește singur, sau îi spui: „folosește subagentul recenzent pentru /exemplu”.'); return; }
+    case 'agenti': { const a = citesteAgenti(fs, neaprobat); adaugaMesaj('model', '## Subagenți\n' + Object.values(a).map(x => `- **${x.nume}**${x.propriu ? ' (al tău)' : ''}: ${x.descriere} _Instrumente: ${x.unelte.join(', ')}_`).join('\n') + '\n\nFaci unul nou cu un fișier în `/.mester/agenti/nume.md` (vezi recenzent.md). Meșter îl folosește singur, sau îi spui: „folosește subagentul recenzent pentru /exemplu”.'); return; }
     case 'comenzi': { const l = comenziProprii(); adaugaMesaj('model', l.length ? '## Comenzile tale\n' + l.map(([n, d, f]) => `- \`/${n}\`: ${d} (${f})`).join('\n') + '\n\nO comandă nouă = un fișier `/.mester/comenzi/nume.md`. `$ARGUMENTE` se înlocuiește cu ce scrii după comandă.' : 'Nu ai comenzi proprii. Fă un fișier /.mester/comenzi/nume.md.'); return; }
     case 'permisiuni': adaugaMesaj('model', `## Permisiuni\n- Mod: **${MODURI.find(x => x.id === cfg.mod).nume}**\n- Permise mereu: ${cfg.permise.map(x => '`' + x + '`').join(', ') || 'niciuna'}\n- Permise în sesiune: ${motor.sesiuneaPermise.map(x => '`' + x + '`').join(', ') || 'niciuna'}\n- Interzise: ${cfg.interzise.map(x => '`' + x + '`').join(', ') || 'niciuna'}\n\nLe schimbi în Setări.`); return;
     case 'memorie': case 'memory': if (!fs.fis.has('/MESTER.md')) fs.scrie('/MESTER.md', SEMINTE['/MESTER.md']); deschideFisier('/MESTER.md'); return;
@@ -279,7 +292,7 @@ async function comanda(linie) {
       if (!arg) return adaugaMesaj('sistem', 'Scrie: /depozit autor/nume [ramura]. Pentru depozite private pune tokenul în Setări.');
       if (fs.fis.size && !confirm('Fișierele din spațiul „' + fs.nume + '” se înlocuiesc cu cele din depozit. Continui? (Poți folosi /spatiu nume ca să păstrezi spațiul curent.)')) return;
       const [dep, ram] = arg.split(/\s+/); stare('Aduc depozitul…');
-      try { legatura = await aduceDepozit(cfg.token, dep, ram, fs, (i, n) => stare(`Aduc fișierele ${i}/${n}…`)); await dbPune('gh:' + fs.nume, legatura); actualizeazaArbore(); adaugaMesaj('sistem', `Am adus ${Object.keys(legatura.origine).length} fișiere din ${legatura.depozit} (ramura ${legatura.ramura})` + (legatura.sarite ? `; am sărit ${legatura.sarite} (binare, mari sau peste 400)` : '') + '. Când termini, /trimite titlu face pull request-ul.'); }
+      try { legatura = await aduceDepozit(cfg.token, dep, ram, fs, (i, n) => stare(`Aduc fișierele ${i}/${n}…`)); await dbPune('gh:' + fs.nume, legatura); actualizeazaArbore(); verificaStraine(); adaugaMesaj('sistem', `Am adus ${Object.keys(legatura.origine).length} fișiere din ${legatura.depozit} (ramura ${legatura.ramura})` + (legatura.sarite ? `; am sărit ${legatura.sarite} (binare, mari sau peste 400)` : '') + '. Când termini, /trimite titlu face pull request-ul.'); }
       catch (e) { adaugaMesaj('eroare', e.message); } finally { stare(''); } return;
     }
     case 'schimbari': case 'diff': { if (!legatura) return adaugaMesaj('sistem', 'Nu e adus niciun depozit. Folosește /depozit autor/nume.'); const s = schimbari(fs, legatura); adaugaMesaj('sistem', s.length ? s.map(x => `${x.tip}: ${x.cale}`).join('\n') : 'Nicio schimbare față de ' + legatura.depozit); return; }
@@ -298,6 +311,18 @@ async function comanda(linie) {
   const proprie = comenziProprii().find(x => x[0] === c);
   if (proprie) { const t = fs.fis.get(proprie[2]).replace(/^---\n[\s\S]*?\n---\n?/, '').replace(/\$ARGUMENTE|\$ARGUMENTS/g, arg); return trimite(t, '/' + c + (arg ? ' ' + arg : '')); }
   adaugaMesaj('sistem', `Nu știu comanda /${c}. Scrie /ajutor.`);
+}
+
+// MESTER.md și agenții veniți dintr-un depozit nu devin reguli până nu-i confirmi tu
+function neaprobat(c) { return !!(legatura && !legatura.aprobat && c in legatura.origine && legatura.origine[c] === fs.fis.get(c)); }
+function verificaStraine() {
+  const straine = Object.keys(legatura?.origine || {}).filter(c => c === '/MESTER.md' || c.startsWith('/.mester/agenti/'));
+  if (!straine.length || legatura.aprobat) return;
+  const box = el('div', 'intrebare');
+  box.innerHTML = `<p>Depozitul are reguli pentru asistent (${straine.map(scapa).join(', ')}). Până nu le citești și le confirmi, Meșter nu le urmează, ca să nu poată cineva strecura instrucțiuni prin ele.</p>`;
+  const r = el('div', 'rand-btn'); const b1 = el('button', '', 'Deschide MESTER.md'); b1.type = 'button'; const b2 = el('button', 'principal', 'Le-am citit, folosește-le'); b2.type = 'button';
+  b1.onclick = () => deschideFisier(straine[0]); b2.onclick = async () => { legatura.aprobat = true; await dbPune('gh:' + fs.nume, legatura); box.remove(); adaugaMesaj('sistem', 'Regulile din depozit sunt acum folosite.'); };
+  r.append(b1, b2); box.appendChild(r); mesaje.appendChild(box); jos();
 }
 
 // ---------- trimiterea ----------
@@ -400,19 +425,22 @@ async function deschideSesiune(id) {
   const s = await dbIa('ses:' + id); if (!s) return toast('Nu mai găsesc discuția.');
   sesiune = s; motor.istoric = s.istoric || []; motor.tokeni = s.tokeni || { intrare: 0, iesire: 0 }; motor.puncte = []; motor.citite.clear();
   mesaje.innerHTML = ''; adaugaMesaj('sistem', 'Continui discuția: ' + (s.titlu || ''));
+  deseneazaIstoric();
+  arataSarciniTacut(s.sarcini || []); actualizeazaContor();
+}
+function deseneazaIstoric() {
   for (const m of motor.istoric) {
     if (m.rol === 'om') adaugaMesaj('om', m.text.length > 1500 ? m.text.slice(0, 1500) + '…' : m.text);
     else if (m.rol === 'model') { if (m.text) adaugaMesaj('model', m.text); (m.apeluri || []).forEach(a => { const c = cardUnealta(a, UNELTE.find(u => u.nume === a.nume)); c.dataset.id = a.id; }); }
     else if (m.rol === 'rezultate') m.rezultate.forEach(r => { const c = mesaje.querySelector(`.unealta[data-id="${CSS.escape(r.id)}"]`); if (c) rezultatUnealta(c, r.text, r.eroare); });
   }
-  arataSarciniTacut(s.sarcini || []); actualizeazaContor();
 }
 async function arataIstoric() {
   const lista = (await dbIa('sesiuni:' + fs.nume)) || [];
   alegeDinLista('Discuții vechi', lista.map(x => ({ text: x.titlu, info: new Date(x.ora).toLocaleString('ro-RO'), fa: () => deschideSesiune(x.id) })), 'Încă nu ai discuții salvate în acest spațiu.');
 }
 function arataPuncte() {
-  alegeDinLista('Revino la un mesaj', motor.puncte.map((p, i) => ({ text: p.text.slice(0, 90), info: new Date(p.ora).toLocaleTimeString('ro-RO') + ' · fișierele revin cum erau înainte de acest mesaj', fa: () => { const x = motor.revino(i); mesaje.innerHTML = ''; adaugaMesaj('sistem', 'Am revenit la momentul dinainte de: ' + x.text.slice(0, 120) + '. Fișierele sunt cum erau atunci.'); ta.value = x.text; potrivesteInaltimea(); actualizeazaArbore(); } })).reverse(), 'Nu e încă niciun mesaj în această discuție.');
+  alegeDinLista('Revino la un mesaj', motor.puncte.map((p, i) => ({ text: p.text.slice(0, 90), info: new Date(p.ora).toLocaleTimeString('ro-RO') + ' · fișierele revin cum erau înainte de acest mesaj', fa: () => { const x = motor.revino(i); mesaje.innerHTML = ''; deseneazaIstoric(); salveazaSesiune(); adaugaMesaj('sistem', 'Am revenit la momentul dinainte de: ' + x.text.slice(0, 120) + '. Fișierele sunt cum erau atunci.'); ta.value = x.text; potrivesteInaltimea(); actualizeazaArbore(); } })).reverse(), 'Nu e încă niciun mesaj în această discuție.');
 }
 function alegeDinLista(titlu, elemente, gol) {
   $('#listaTitlu').textContent = titlu; const c = $('#listaCorp'); c.innerHTML = '';
@@ -447,10 +475,10 @@ async function porneste() {
   fs.laSchimbare = () => { clearTimeout(porneste._t); porneste._t = setTimeout(actualizeazaArbore, 150); };
   motor = new Motor({
     fs, terminal, cfg: cfgModel, mod: () => cfg.mod, reguli: () => ({ permise: cfg.permise, interzise: cfg.interzise }),
-    ui: { mesaj: adaugaMesaj, unealta: (a, u) => { const c = cardUnealta(a, u); c.dataset.id = a.id; return c; }, rezultat: rezultatUnealta, aproba, intreaba: intreabaOm, sarcini: arataSarcini, stare },
+    neaprobat, ui: { mesaj: adaugaMesaj, unealta: (a, u) => { const c = cardUnealta(a, u); c.dataset.id = a.id; return c; }, rezultat: rezultatUnealta, aproba, intreaba: intreabaOm, sarcini: arataSarcini, stare },
   });
   window.mester = { fs, motor, terminal, cfg: () => cfg }; // pentru teste și pentru cei curioși
-  seteazaMod(cfg.mod); arataModel(); actualizeazaArbore(); sesiuneNoua();
+  seteazaMod(cfg.mod); arataModel(); actualizeazaArbore(); sesiuneNoua(); verificaStraine();
   ta.focus();
 }
 porneste();

@@ -31,7 +31,10 @@ function laGemini(istoric) {
     else if (m.rol === 'model') c.push({ role: 'model', parts: m.raw?.gemini || [...(m.text ? [{ text: m.text }] : []), ...(m.apeluri || []).map(a => ({ functionCall: { name: a.nume, args: a.args } }))] });
     else if (m.rol === 'rezultate') c.push({ role: 'user', parts: m.rezultate.map(r => ({ functionResponse: { name: r.nume, ...(r.gid ? { id: r.gid } : {}), response: r.eroare ? { eroare: r.text } : { rezultat: r.text } } })) });
   }
-  return c;
+  // Gemini vrea roluri care alternează: unim rândurile „user” care vin unul după altul
+  const unit = [];
+  for (const x of c) { const u = unit[unit.length - 1]; if (u && u.role === x.role && x.role === 'user') u.parts = [...u.parts, ...x.parts]; else unit.push({ role: x.role, parts: [...x.parts] }); }
+  return unit;
 }
 async function gemini(cfg, { sistem, istoric, unelte, semnal }) {
   const model = (cfg.model || FURNIZORI.gemini.model).replace(/^models\//, '');
