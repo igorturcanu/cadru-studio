@@ -6,7 +6,7 @@ import { FURNIZORI, listaModele } from './modele.js';
 import { Motor, citesteAgenti } from './motor.js';
 import { md, scapa } from './markdown.js';
 import { faZip } from './zip.js';
-import { aduceDepozit, schimbari, trimitePR } from './github.js';
+import { aduceDepozit, schimbari, trimitePR, listaDepozite } from './github.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -18,7 +18,7 @@ try { cfg = { ...CFG_IMPLICIT, ...JSON.parse(localStorage.getItem('mester:cfg') 
 const salveazaCfg = () => localStorage.setItem('mester:cfg', JSON.stringify(cfg));
 if (!FURNIZORI[cfg.furnizor]) cfg.furnizor = 'demo';
 if (!['intreaba', 'editari', 'plan', 'automat'].includes(cfg.mod)) cfg.mod = 'intreaba';
-const cfgModel = () => ({ furnizor: cfg.furnizor, cheie: cfg.furnizor === 'gemini' ? cfg.cheie : cfg.cheieOpenai || '', model: cfg.model || FURNIZORI[cfg.furnizor].model, adresa: cfg.adresa });
+const cfgModel = () => ({ furnizor: cfg.furnizor, cheie: cfg.furnizor === 'gemini' ? cfg.cheie : cfg.cheieOpenai || '', model: cfg.model || FURNIZORI[cfg.furnizor].model, adresa: cfg.adresa, ...(cfg.pauze ? { pauze: cfg.pauze } : {}) });
 
 // ---------- spațiul de lucru ----------
 const fs = new Spatiu(cfg.spatiu);
@@ -39,7 +39,7 @@ const mesaje = $('#mesaje');
 const jos = () => { mesaje.scrollTop = mesaje.scrollHeight; };
 function adaugaMesaj(tip, text) {
   const d = el('div', 'msg ' + tip);
-  if (tip === 'model') d.innerHTML = md(text); else d.textContent = text;
+  if (tip === 'model') { d.innerHTML = md(text); if ('speechSynthesis' in window) { const b = el('button', 'asculta', 'Ascultă'); b.type = 'button'; b.onclick = () => citesteCuVoce(d, b); d.appendChild(b); } } else d.textContent = text;
   mesaje.appendChild(d); jos(); return d;
 }
 mesaje.addEventListener('click', (e) => {
@@ -157,14 +157,15 @@ function actualizeazaArbore() {
   }
 }
 function deschideFisier(c) {
-  const d = $('#dlgFisier'); $('#fisTitlu').textContent = c; $('#fisText').value = fs.fis.get(c) ?? ''; d.dataset.cale = c;
+  const d = $('#dlgFisier'); $('#fisTitlu').textContent = c; $('#fisText').value = fs.fis.get(c) ?? ''; d.dataset.cale = c; $('#fisVezi').hidden = !/\.html?$/i.test(c);
   d.showModal();
 }
 $('#dlgFisier').addEventListener('close', () => {
   const d = $('#dlgFisier'); if (d.returnValue !== 'salveaza') return;
+  if (d.dataset.cale === '::globala') { localStorage.setItem('mester:memorie-globala', $('#fisText').value); toast('Memoria pentru toate proiectele e salvată.'); return; }
   fs.scrie(d.dataset.cale, $('#fisText').value); motor.citite.delete(d.dataset.cale); actualizeazaArbore(); toast('Salvat ' + d.dataset.cale);
 });
-$('#fisSterge').onclick = () => { const c = $('#dlgFisier').dataset.cale; if (!confirm('Șterg ' + c + '?')) return; fs.sterge(c); $('#dlgFisier').close(); actualizeazaArbore(); };
+$('#fisSterge').onclick = () => { const c = $('#dlgFisier').dataset.cale; if (c === '::globala') return; if (!confirm('Șterg ' + c + '?')) return; fs.sterge(c); $('#dlgFisier').close(); actualizeazaArbore(); };
 $('#btnFisNou').onclick = () => { const n = prompt('Numele fișierului (ex. /src/app.js):', '/nou.js'); if (!n) return; const c = normal(n); if (!fs.fis.has(c)) fs.scrie(c, ''); actualizeazaArbore(); deschideFisier(c); };
 async function incarcaFisiere(lista) {
   let n = 0;
@@ -174,10 +175,12 @@ async function incarcaFisiere(lista) {
 $('#inFisiere').onchange = (e) => incarcaFisiere([...e.target.files]);
 $('#inDosar').onchange = (e) => incarcaFisiere([...e.target.files]);
 $('#btnZip').onclick = () => { const b = faZip([...fs.fis]); const a = el('a'); a.href = URL.createObjectURL(b); a.download = `mester-${fs.nume}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
-document.querySelectorAll('.file button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.file button').forEach(x => x.classList.toggle('activ', x === b));
-  document.querySelectorAll('.p').forEach(p => { p.hidden = p.id !== 'p-' + b.dataset.p; });
-});
+function arataTab(nume) {
+  document.querySelectorAll('.file button').forEach(x => x.classList.toggle('activ', x.dataset.p === nume));
+  document.querySelectorAll('.p').forEach(p => { p.hidden = p.id !== 'p-' + nume; });
+  if (matchMedia('(max-width:820px)').matches) $('#panou').classList.add('deschis');
+}
+document.querySelectorAll('.file button').forEach(b => b.onclick = (e) => { e.stopPropagation(); arataTab(b.dataset.p); });
 $('#btnPanou').onclick = () => $('#panou').classList.toggle('deschis');
 document.addEventListener('click', (e) => { const p = $('#panou'); if (p.classList.contains('deschis') && !p.contains(e.target) && e.target !== $('#btnPanou') && !e.target.closest('dialog')) p.classList.remove('deschis'); });
 
@@ -230,6 +233,7 @@ $('#btnModele').onclick = async () => {
 // ---------- comenzi slash ----------
 const COMENZI = [
   ['ajutor', 'Ce poate face Meșter și cum îl folosești'],
+  ['proiecte', 'Toate proiectele tale: deschide unul dintr-o apăsare'],
   ['curata', 'Discuție nouă (fișierele rămân)'],
   ['compact', 'Rezumă discuția ca să încapă mai mult'],
   ['istoric', 'Deschide o discuție mai veche'],
@@ -242,6 +246,8 @@ const COMENZI = [
   ['comenzi', 'Comenzile tale din .mester/comenzi'],
   ['permisiuni', 'Ce e permis și interzis acum'],
   ['memorie', 'Deschide MESTER.md (regulile proiectului)'],
+  ['memorie-globala', 'Regulile tale pentru TOATE proiectele'],
+  ['vezi', 'Previzualizează o pagină: /vezi /cale/pagina.html'],
   ['init', 'Meșter citește proiectul și scrie MESTER.md'],
   ['cost', 'Câți tokeni s-au folosit'],
   ['fisiere', 'Arborele de fișiere'],
@@ -272,6 +278,7 @@ async function comanda(linie) {
   const [c, ...rest] = linie.slice(1).split(' '); const arg = rest.join(' ').trim();
   switch (c) {
     case 'ajutor': case 'help': adaugaMesaj('model', ajutorText()); return;
+    case 'proiecte': case 'proiect': arataTab('proiecte'); adaugaMesaj('model', '## Proiectele tale\n' + toateProiectele().map(x => `- **${x.nume}** (\`${x.depozit}\`${x.privat ? ', privat' : ''}): ${x.descriere || ''}`).join('\n') + '\n\nLe deschizi din panoul **Proiecte** (butonul „Deschide”). Fiecare proiect are spațiul lui de lucru, cu fișierele și discuțiile lui.'); return;
     case 'curata': case 'clear': case 'nou': await salveazaSesiune(); sesiuneNoua(); return;
     case 'compact': { if (cfg.furnizor === 'demo') return adaugaMesaj('sistem', 'Rezumatul are nevoie de un model adevărat (Setări).'); stare('Rezum discuția…'); try { const r = await motor.compacteaza(arg); mesaje.innerHTML = ''; adaugaMesaj('sistem', 'Discuția a fost rezumată. Continuăm de aici.'); adaugaMesaj('model', r); await salveazaSesiune(); } catch (e) { adaugaMesaj('eroare', e.message); } finally { stare(''); } return; }
     case 'istoric': case 'resume': return arataIstoric();
@@ -283,6 +290,8 @@ async function comanda(linie) {
     case 'agenti': { const a = citesteAgenti(fs, neaprobat); adaugaMesaj('model', '## Subagenți\n' + Object.values(a).map(x => `- **${x.nume}**${x.propriu ? ' (al tău)' : ''}: ${x.descriere} _Instrumente: ${x.unelte.join(', ')}_`).join('\n') + '\n\nFaci unul nou cu un fișier în `/.mester/agenti/nume.md` (vezi recenzent.md). Meșter îl folosește singur, sau îi spui: „folosește subagentul recenzent pentru /exemplu”.'); return; }
     case 'comenzi': { const l = comenziProprii(); adaugaMesaj('model', l.length ? '## Comenzile tale\n' + l.map(([n, d, f]) => `- \`/${n}\`: ${d} (${f})`).join('\n') + '\n\nO comandă nouă = un fișier `/.mester/comenzi/nume.md`. `$ARGUMENTE` se înlocuiește cu ce scrii după comandă.' : 'Nu ai comenzi proprii. Fă un fișier /.mester/comenzi/nume.md.'); return; }
     case 'permisiuni': adaugaMesaj('model', `## Permisiuni\n- Mod: **${MODURI.find(x => x.id === cfg.mod).nume}**\n- Permise mereu: ${cfg.permise.map(x => '`' + x + '`').join(', ') || 'niciuna'}\n- Permise în sesiune: ${motor.sesiuneaPermise.map(x => '`' + x + '`').join(', ') || 'niciuna'}\n- Interzise: ${cfg.interzise.map(x => '`' + x + '`').join(', ') || 'niciuna'}\n\nLe schimbi în Setări.`); return;
+    case 'memorie-globala': return deschideMemorieGlobala();
+    case 'vezi': case 'preview': { const c = normal(arg || '/index.html'); if (!fs.fis.has(c)) return adaugaMesaj('sistem', 'Nu există ' + c + '. Scrie /vezi /cale/pagina.html'); return vedePagina(c); }
     case 'memorie': case 'memory': if (!fs.fis.has('/MESTER.md')) fs.scrie('/MESTER.md', SEMINTE['/MESTER.md']); deschideFisier('/MESTER.md'); return;
     case 'init': return trimite('Citește proiectul (structura, fișierele principale, cum se rulează) și scrie sau actualizează /MESTER.md: pe scurt ce face proiectul, unde e codul important, cum se testează și regulile de lucru. Păstrează regulile care există deja în MESTER.md.');
     case 'cost': adaugaMesaj('sistem', `Tokeni în această discuție: ${motor.tokeni.intrare} trimiși, ${motor.tokeni.iesire} primiți. Ultimul mesaj a avut ${motor.ultimContext || 0} tokeni de context. Cu o cheie gratuită nu plătești nimic; contează doar limitele pe minut și pe zi.`); return;
@@ -336,7 +345,9 @@ async function trimite(text, afisat) {
   if (noteTerminal.length) { pentruModel = noteTerminal.join('\n\n') + '\n\n' + pentruModel; noteTerminal = []; }
   adaugaMesaj('om', afisat || text);
   if (!sesiune.titlu) sesiune.titlu = (afisat || text).slice(0, 70);
+  const inainte = fs.instantaneu();
   await motor.trimiteOm(pentruModel);
+  if (!motor.ac.signal.aborted) arataUrmatori(inainte);
   if (cfg.mod === 'plan' && !motor.ac.signal.aborted && motor.istoric.at(-1)?.rol === 'model') arataAprobaPlan();
   await salveazaSesiune();
 }
@@ -360,6 +371,10 @@ $('#compune').addEventListener('submit', async (e) => {
     else { rezultatUnealta(card, (r.iesire || '(fără ieșire)') + (r.cod ? `\n[cod ${r.cod}]` : ''), r.cod !== 0); card.open = true; }
     noteTerminal.push(`Am rulat eu în terminal: \`${cmd}\`\nIeșirea:\n\`\`\`\n${(r.iesire || '').slice(0, 8000)}\n\`\`\``);
     return;
+  }
+  if (text.startsWith('##')) {
+    const regula = text.slice(2).trim(); localStorage.setItem('mester:memorie-globala', memorieGlobala().replace(/\n*$/, '\n') + '- ' + regula + '\n');
+    adaugaMesaj('sistem', 'Am adăugat în memoria pentru toate proiectele: ' + regula); return;
   }
   if (text.startsWith('#')) {
     const regula = text.slice(1).trim(); const vechi = fs.fis.get('/MESTER.md') || '# Memoria proiectului\n';
@@ -456,15 +471,162 @@ async function bunVenit() {
   d.innerHTML = `<h1>Meșter, asistentul tău de cod în română</h1>
   <p>Îi spui ce vrei („fă o pagină cu un formular”, „găsește de ce nu merge butonul”), iar el citește fișierele, scrie cod, rulează JavaScript și îți cere voie înainte să schimbe ceva. Fișierele stau în acest browser; cu <code>/depozit</code> aduci un proiect de pe GitHub și cu <code>/trimite</code> faci pull request.</p>
   <p>${cfg.furnizor === 'demo' ? 'Acum merge <b>modelul demo</b>, fără cheie, doar cu comenzi simple. Pentru discuții adevărate pune o cheie gratuită Gemini în <b>Setări</b>.' : 'Model: <b>' + scapa(cfgModel().model) + '</b>.'}</p>
+  <h2>Proiectele tale</h2>
+  <p>Toate proiectele tale (Cadru Studio, Planora, Cristina Collection, Madi Popescu, AI Personal și celelalte) sunt în panoul <b>Proiecte</b>. Apeși „Deschide” și lucrezi direct pe proiect; când termini, <code>/trimite</code> face pull request-ul. ${legatura ? 'Acum e deschis: <b>' + scapa(legatura.depozit + (legatura.dosar ? '/' + legatura.dosar : '')) + '</b>.' : ''}</p>
+  <div class="rand-btn"><button type="button" id="btnVeziProiecte">Vezi proiectele</button></div>
   <h2>Partea 1: instrumentele tale</h2>
   <div class="tabel"><table>${UNELTE.map(u => `<tr><td>${u.eticheta}</td><td>${scapa(u.scurt)}</td><td>${NIVELURI[u.risc]}</td></tr>`).join('')}</table></div>
   <h2>Încearcă</h2>
   <div class="rand-btn" id="incercari"></div>`;
   mesaje.appendChild(d);
+  d.querySelector('#btnVeziProiecte').onclick = (e) => { e.stopPropagation(); arataTab('proiecte'); };
   const exemple = cfg.furnizor === 'demo' ? ['citește /exemplu/salut.js', 'rulează js /exemplu/salut.js', 'caută salut', '/ajutor'] : ['Explică-mi ce face /exemplu/salut.js', 'Fă /exemplu/pagina.html mai frumoasă, cu un buton care numără apăsările', '/init', '/ajutor'];
   if (lista.length) exemple.push('/istoric');
   exemple.forEach(t => { const b = el('button', '', scapa(t)); b.type = 'button'; b.onclick = () => { ta.value = t; $('#compune').requestSubmit(); }; d.querySelector('#incercari').appendChild(b); });
 }
+
+// ---------- voce: citire cu voce și dictare (gratuit, din browser) ----------
+function citesteCuVoce(d, b) {
+  if (speechSynthesis.speaking) { speechSynthesis.cancel(); b.textContent = 'Ascultă'; return; }
+  const text = [...d.childNodes].filter(n => !n.classList?.contains('asculta') && !n.classList?.contains('bloc-cod')).map(n => n.textContent).join('. ').replace(/[`*#_]/g, '');
+  const u = new SpeechSynthesisUtterance(text.slice(0, 4000)); u.lang = 'ro-RO';
+  const v = speechSynthesis.getVoices().find(x => /^ro/i.test(x.lang)); if (v) u.voice = v;
+  u.onend = () => { b.textContent = 'Ascultă'; }; b.textContent = 'Oprește vocea'; speechSynthesis.speak(u);
+}
+const Recunoastere = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (Recunoastere) {
+  const bd = $('#btnDicteaza'); bd.hidden = false; let rec = null;
+  bd.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    rec = new Recunoastere(); rec.lang = 'ro-RO'; rec.interimResults = false; rec.continuous = true;
+    const inceput = ta.value;
+    rec.onresult = (e) => { const t = [...e.results].map(r => r[0].transcript).join(' '); ta.value = (inceput ? inceput + ' ' : '') + t; potrivesteInaltimea(); };
+    rec.onerror = (e) => toast('Dictarea nu merge: ' + (e.error === 'not-allowed' ? 'dă voie la microfon' : e.error));
+    rec.onend = () => { rec = null; bd.textContent = 'Dictează'; bd.classList.remove('asculta-acum'); ta.focus(); };
+    rec.start(); bd.textContent = 'Gata'; bd.classList.add('asculta-acum');
+  };
+}
+
+// ---------- previzualizarea paginilor HTML ----------
+function paginaCuResurse(cale) {
+  let h = fs.fis.get(cale) || ''; const dosar = cale.slice(0, cale.lastIndexOf('/')) || '/';
+  const local = (u) => !/^([a-z]+:|\/\/|#|data:)/i.test(u);
+  h = h.replace(/<link\b[^>]*href=["']([^"']+\.css)["'][^>]*>/gi, (m, u) => { const c = normal(u, dosar); return local(u) && fs.fis.has(c) ? `<style>/* ${c} */\n${fs.fis.get(c).replace(/<\/style/gi, '<\\/style')}</style>` : m; });
+  h = h.replace(/<script\b([^>]*)\bsrc=["']([^"']+\.m?js)["']([^>]*)><\/script>/gi, (m, a, u, b) => { const c = normal(u, dosar); return local(u) && fs.fis.has(c) ? `<script${a}${b}>/* ${c} */\n${fs.fis.get(c).replace(/<\/script/gi, '<\\/script')}</script>` : m; });
+  return h;
+}
+function vedePagina(cale) {
+  $('#paginaTitlu').textContent = 'Pagina ' + cale; $('#paginaCadru').srcdoc = paginaCuResurse(cale);
+  $('#dlgPagina').dataset.cale = cale; if (!$('#dlgPagina').open) $('#dlgPagina').showModal();
+}
+$('#paginaReimprospateaza').onclick = () => vedePagina($('#dlgPagina').dataset.cale);
+$('#fisVezi').onclick = () => { const c = $('#dlgFisier').dataset.cale; if (c === '::globala') return; fs.scrie(c, $('#fisText').value); $('#dlgFisier').close(); vedePagina(c); };
+
+// ---------- memoria pentru toate proiectele ----------
+const memorieGlobala = () => localStorage.getItem('mester:memorie-globala') || '';
+function deschideMemorieGlobala() {
+  const d = $('#dlgFisier'); $('#fisTitlu').textContent = 'Memoria pentru toate proiectele';
+  $('#fisText').value = memorieGlobala() || '# Regulile mele pentru toate proiectele\n\n- Răspunde în română.\n'; d.dataset.cale = '::globala'; $('#fisVezi').hidden = true; d.showModal();
+}
+
+// ---------- pașii următori, după o lucrare ----------
+function arataUrmatori(inainte) {
+  const schimbate = [...fs.fis.keys()].filter(c => inainte.fis[c] !== fs.fis.get(c)); const sterse = Object.keys(inainte.fis).filter(c => !fs.fis.has(c));
+  if (!schimbate.length && !sterse.length) return;
+  const box = el('div', 'rand-btn urmatori'); box.appendChild(el('span', '', `Am schimbat ${schimbate.length + sterse.length} fișiere. Pașii următori:`));
+  const btn = (t, f) => { const b = el('button', '', scapa(t)); b.type = 'button'; b.onclick = () => { f(); }; box.appendChild(b); };
+  btn('Verifică lucrarea', () => { box.remove(); trimite('Pornește subagentul verificator ca să verifice ce ai schimbat acum (' + [...schimbate, ...sterse].join(', ') + '): să ruleze ce se poate rula și să caute greșeli. Apoi repară ce găsește și spune-mi pe scurt.', 'Verifică lucrarea'); });
+  btn('Arată schimbările', () => adaugaMesaj('sistem', [...schimbate.map(c => (c in inainte.fis ? 'schimbat: ' : 'nou: ') + c), ...sterse.map(c => 'șters: ' + c)].join('\n')));
+  const html = schimbate.find(c => /\.html?$/i.test(c)); if (html) btn('Vezi pagina', () => vedePagina(html));
+  if (legatura) btn('Trimite pe GitHub (PR)', () => { ta.value = '/trimite '; ta.focus(); });
+  mesaje.appendChild(box); jos();
+}
+
+// ---------- proiectele tale ----------
+let PROIECTE = [];
+const proiecteProprii = () => { try { return JSON.parse(localStorage.getItem('mester:proiecte') || '[]'); } catch { return []; } };
+function toateProiectele() {
+  const v = new Map(PROIECTE.map(x => [x.depozit.toLowerCase(), x]));
+  for (const x of proiecteProprii()) { const k = x.depozit.toLowerCase(); v.set(k, { ...x, ...(v.get(k) || {}) }); }
+  return [...v.values()];
+}
+const numeSpatiu = (depozit, dosar) => (depozit.split('/')[1] + (dosar && dosar !== '/' ? '-' + dosar : '')).replace(/[^\w.-]/g, '-').slice(0, 60);
+function arataProiecte() {
+  const box = $('#listaProiecte'); box.innerHTML = '';
+  $('#proiectActiv').textContent = legatura ? 'Deschis acum: ' + legatura.depozit + (legatura.dosar ? '/' + legatura.dosar : '') : 'Niciun proiect deschis (lucrezi în spațiul „' + fs.nume + '”).';
+  for (const x of toateProiectele()) {
+    const activ = legatura && legatura.depozit.toLowerCase() === x.depozit.toLowerCase();
+    const d = el('div', 'proiect' + (activ ? ' activ' : ''));
+    d.innerHTML = `<h3>${scapa(x.nume || x.depozit)}${x.privat ? '<small>privat</small>' : ''}</h3><p>${scapa(x.descriere || x.depozit)}</p>`;
+    const r = el('div', 'rand-btn');
+    const b = el('button', 'deschide', activ && !legatura.dosar ? 'Deschis' : 'Deschide'); b.type = 'button'; b.onclick = () => deschideProiect(x.depozit, '');
+    r.appendChild(b);
+    if (x.site && /^https:\/\//.test(x.site)) { const a = el('a', '', 'Site ↗'); a.href = x.site; a.target = '_blank'; a.rel = 'noopener'; r.appendChild(a); }
+    const g = el('a', '', 'GitHub ↗'); g.href = 'https://github.com/' + x.depozit; g.target = '_blank'; g.rel = 'noopener'; r.appendChild(g);
+    d.appendChild(r);
+    if (x.aplicatii?.length) {
+      const det = el('details'); det.appendChild(el('summary', '', `Aplicațiile din el (${x.aplicatii.length})`));
+      for (const ap of x.aplicatii) {
+        const rr = el('div', 'rand-btn'); const bb = el('button', '', 'Deschide ' + scapa(ap.nume)); bb.type = 'button'; bb.onclick = () => deschideProiect(x.depozit, ap.dosar === '/' ? '' : ap.dosar);
+        rr.appendChild(bb); if (ap.site) { const a = el('a', '', 'Site ↗'); a.href = ap.site; a.target = '_blank'; a.rel = 'noopener'; rr.appendChild(a); }
+        det.appendChild(rr);
+      }
+      d.appendChild(det);
+    }
+    box.appendChild(d);
+  }
+}
+async function deschideProiect(depozit, dosar) {
+  const nume = numeSpatiu(depozit, dosar);
+  if (nume === fs.nume && legatura) { toast('Proiectul e deja deschis.'); $('#panou').classList.remove('deschis'); return; }
+  if (motor.lucreaza) return toast('Așteaptă să termine lucrul curent (sau apasă Oprește).');
+  await salveazaSesiune(); await fs.salveaza();
+  localStorage.setItem('mester:deschide', JSON.stringify({ depozit, dosar, nume }));
+  cfg.spatiu = nume; salveazaCfg(); location.reload();
+}
+async function continuaDeschiderea() {
+  let p = null; try { p = JSON.parse(localStorage.getItem('mester:deschide') || 'null'); } catch { /* nimic de continuat */ }
+  if (!p || p.nume !== fs.nume) return;
+  localStorage.removeItem('mester:deschide');
+  if (legatura && legatura.depozit === p.depozit) return;
+  stare('Deschid ' + p.depozit + '…');
+  try {
+    legatura = await aduceDepozit(cfg.token, p.depozit, '', fs, (i, n) => stare(`Aduc fișierele ${i}/${n}…`), p.dosar);
+    await dbPune('gh:' + fs.nume, legatura);
+    $('#numeSpatiu').textContent = fs.nume + ' · ' + legatura.depozit;
+    actualizeazaArbore(); arataProiecte();
+    adaugaMesaj('sistem', `Am deschis ${p.depozit}${p.dosar ? '/' + p.dosar : ''}: ${Object.keys(legatura.origine).length} fișiere` + (legatura.sarite ? ` (am sărit ${legatura.sarite}: binare, mari sau peste 400; deschide o aplicație anume din el ca să le ai pe toate ale ei)` : '') + '. Spune-mi ce vrei să schimbi; la final /trimite face pull request-ul.');
+    verificaStraine();
+  } catch (e) {
+    adaugaMesaj('eroare', 'Nu pot deschide ' + p.depozit + ': ' + e.message + (cfg.token ? '' : ' Pentru proiectele private pune tokenul GitHub în Setări.'));
+  } finally { stare(''); }
+}
+$('#btnToateDepozitele').onclick = async () => {
+  const b = $('#btnToateDepozitele'); b.textContent = 'Caut…';
+  try {
+    const l = await listaDepozite(cfg.token); const vechi = proiecteProprii(); const v = new Map(vechi.map(x => [x.depozit.toLowerCase(), x]));
+    l.forEach(x => v.set(x.depozit.toLowerCase(), { ...x, ...(v.get(x.depozit.toLowerCase()) || {}) }));
+    localStorage.setItem('mester:proiecte', JSON.stringify([...v.values()])); arataProiecte(); toast(`Am găsit ${l.length} depozite.`);
+  } catch (e) { toast(e.message); } finally { b.textContent = 'Toate depozitele mele'; }
+};
+$('#btnAdaugaProiect').onclick = () => {
+  const d = (prompt('Depozitul GitHub (autor/nume):', 'igorturcanu/') || '').trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '');
+  if (!/^[\w.-]+\/[\w.-]+$/.test(d)) { if (d) toast('Scrie depozitul ca autor/nume.'); return; }
+  const l = proiecteProprii(); if (!l.some(x => x.depozit.toLowerCase() === d.toLowerCase())) l.push({ depozit: d, nume: d.split('/')[1], descriere: '' });
+  localStorage.setItem('mester:proiecte', JSON.stringify(l)); arataProiecte();
+};
+
+// ---------- aplicație instalabilă ----------
+let promptInstalare = null;
+const instalata = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(e => console.warn('Fără mod offline:', e.message));
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); promptInstalare = e; $('#btnInstaleaza').hidden = false; });
+addEventListener('appinstalled', () => { $('#btnInstaleaza').hidden = true; toast('Meșter e instalat. Îl găsești pe ecranul principal.'); });
+if (!instalata()) $('#btnInstaleaza').hidden = false;
+$('#btnInstaleaza').onclick = async () => {
+  if (promptInstalare) { promptInstalare.prompt(); await promptInstalare.userChoice.catch(() => null); promptInstalare = null; return; }
+  adaugaMesaj('model', '## Instalează Meșter ca aplicație\n- **Android (Chrome):** meniul ⋮, apoi **Instalează aplicația** (sau „Adaugă pe ecranul de pornire”).\n- **iPad / iPhone (Safari):** butonul **Partajează**, apoi **Adaugă pe ecranul principal**.\n- **Calculator (Chrome sau Edge):** iconița de instalare din bara de adrese, sau meniul ⋮ → **Instalează Meșter**.\n\nDupă instalare se deschide ca o aplicație separată și merge și fără internet (doar modelul și GitHub au nevoie de internet).');
+};
 
 // ---------- pornire ----------
 async function porneste() {
@@ -475,10 +637,12 @@ async function porneste() {
   fs.laSchimbare = () => { clearTimeout(porneste._t); porneste._t = setTimeout(actualizeazaArbore, 150); };
   motor = new Motor({
     fs, terminal, cfg: cfgModel, mod: () => cfg.mod, reguli: () => ({ permise: cfg.permise, interzise: cfg.interzise }),
-    neaprobat, ui: { mesaj: adaugaMesaj, unealta: (a, u) => { const c = cardUnealta(a, u); c.dataset.id = a.id; return c; }, rezultat: rezultatUnealta, aproba, intreaba: intreabaOm, sarcini: arataSarcini, stare },
+    neaprobat, globala: memorieGlobala, ui: { mesaj: adaugaMesaj, unealta: (a, u) => { const c = cardUnealta(a, u); c.dataset.id = a.id; return c; }, rezultat: rezultatUnealta, aproba, intreaba: intreabaOm, sarcini: arataSarcini, stare },
   });
   window.mester = { fs, motor, terminal, cfg: () => cfg }; // pentru teste și pentru cei curioși
-  seteazaMod(cfg.mod); arataModel(); actualizeazaArbore(); sesiuneNoua(); verificaStraine();
+  try { const r = await fetch('proiecte.json'); if (r.ok) PROIECTE = (await r.json()).proiecte || []; } catch (e) { console.warn('Nu pot citi proiecte.json:', e.message); }
+  seteazaMod(cfg.mod); arataModel(); actualizeazaArbore(); sesiuneNoua(); arataProiecte(); verificaStraine();
+  await continuaDeschiderea();
   ta.focus();
 }
 porneste();

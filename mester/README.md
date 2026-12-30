@@ -4,6 +4,21 @@ Deschide: https://igorturcanu.github.io/cadru-studio/mester/ (merge pe tabletă,
 
 Îi scrii ce vrei („fă o pagină cu un formular”, „de ce nu merge butonul?”), iar Meșter citește fișierele, scrie cod, rulează JavaScript, ține o listă de pași și îți cere voie înainte să schimbe ceva. Totul în browser: fișierele stau în IndexedDB, cheile în localStorage, nimic pe un server al nostru.
 
+## Proiectele tale
+Panoul **Proiecte** (sau `/proiecte`) are toate depozitele lui Igor: Cadru Studio (cu aplicațiile din el: Planora 3D, Glas Studio, muzică, Depou, site-ul canalului, Meșter), AI Personal, Madi Popescu, Cristina Collection, MobCheck, Ecou, Câștig și cele vechi. „Deschide” face un spațiu de lucru separat pentru proiect și aduce fișierele; „Toate depozitele mele” citește lista întreagă de pe GitHub cu tokenul din Setări (și pe cele private). Lista de bază e în `proiecte.json` (se editează fără cod).
+
+## Aplicație instalabilă
+Butonul **Instalează** (sau meniul browserului: Android „Instalează aplicația”, iPad/iPhone „Partajează → Adaugă pe ecranul principal”, calculator iconița din bara de adrese). Merge și fără internet (`sw.js` ține copia), doar modelul și GitHub au nevoie de rețea.
+
+## Ce are în plus față de Claude Code
+- **Previzualizare**: „Vezi pagina” (sau `/vezi /cale.html`) deschide pagina într-un cadru izolat, cu CSS-ul și JavaScript-ul din spațiul de lucru.
+- **Voce**: „Dictează” (vorbești în română, Web Speech) și „Ascultă” la fiecare răspuns (citire cu voce, din browser).
+- **Reîncercare automată** la limita gratuită (429) sau erori de server: 3 încercări cu pauză, ultima pe `gemini-flash-lite-latest`.
+- **Memorie pentru toate proiectele**: `/memorie-globala` sau un rând care începe cu `##`.
+- **Pașii următori** după fiecare lucrare: Verifică lucrarea (subagentul verificator), Arată schimbările, Vezi pagina, Trimite pe GitHub.
+- Merge pe tabletă și telefon, fără instalare de programe și fără cont plătit.
+Ce NU are (sincer): un calculator adevărat sub el (git, python, npm, teste reale de server), căutare Google, și modelele gratuite sunt mai slabe decât cele din Claude Code.
+
 ## Modelul (doar variante gratuite)
 - **Google Gemini**: cheie gratuită din [AI Studio](https://aistudio.google.com/apikey). Implicit `gemini-flash-latest` (numele se ține singur la zi); butonul „Arată modelele” din Setări le listează pe toate.
 - **Compatibil OpenAI**: [OpenRouter](https://openrouter.ai/keys) cu `openrouter/free` (alege singur un model gratuit care știe instrumente), Groq, sau Ollama pe calculator (`http://localhost:11434/v1`).
@@ -26,7 +41,7 @@ Nu există în browser: git, python, npm, căutare Google.
 Întreabă (implicit) · Acceptă editările · Plan (doar citește, apoi butonul „Aprobă planul”) · Automat. În Setări pui reguli „permise mereu” și „interzise mereu”, ex. `terminal(ls *)`, `terminal(rm *)`, `scrie_fisier(/docs/**)`. Interzisele câștigă mereu.
 
 ## Comenzi
-`/ajutor /curata /compact /istoric /revino /mod /model /setari /instrumente /agenti /comenzi /permisiuni /memorie /init /cost /fisiere /spatiu /depozit /schimbari /trimite /export`. Comenzile tale: fișiere `/.mester/comenzi/nume.md` (cu `$ARGUMENTE`).
+`/ajutor /proiecte /vezi /memorie-globala /curata /compact /istoric /revino /mod /model /setari /instrumente /agenti /comenzi /permisiuni /memorie /init /cost /fisiere /spatiu /depozit /schimbari /trimite /export`. Comenzile tale: fișiere `/.mester/comenzi/nume.md` (cu `$ARGUMENTE`).
 Scurtături: `!comandă` (terminal direct), `#regulă` (în MESTER.md), `@/cale` (fișier în mesaj), Esc oprește, ↑ mesajul trecut.
 
 `MESTER.md` e memoria proiectului: Meșter o citește la fiecare mesaj. `/revino` întoarce discuția **și** fișierele la un mesaj de dinainte.

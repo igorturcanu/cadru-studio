@@ -132,3 +132,17 @@ code,pre{font-family:var(--mono);font-size:13px}
   #btnModel{display:none}
   .mod-eticheta{display:none}
 }
+.proiect{border-bottom:1px solid var(--linie);padding:8px 0}
+.proiect h3{margin:0;font-size:14px;overflow-wrap:anywhere}
+.proiect h3 small{color:var(--sters);font-weight:400;margin-left:6px}
+.proiect p{margin:2px 0 6px;color:var(--sters);font-size:13px}
+.proiect.activ h3{color:var(--accent)}
+.proiect .rand-btn a{font-size:13px;padding:6px 4px;min-height:36px;display:inline-flex;align-items:center}
+.proiect details{font-size:13px}
+.proiect details summary{cursor:pointer;color:var(--sters);min-height:32px;display:flex;align-items:center}
+#btnInstaleaza{border-color:var(--accent);color:var(--accent)}
+#paginaCadru{flex:1;width:100%;border:1px solid var(--linie);border-radius:var(--r);background:#fff}
+.urmatori{max-width:860px;margin:6px auto}
+.urmatori span{color:var(--sters);font-size:13px;margin-right:4px}
+.asculta{font-size:12px;min-height:30px;padding:2px 10px;margin-top:4px;color:var(--sters)}
+#btnDicteaza.asculta-acum{border-color:var(--pericol);color:var(--pericol)}

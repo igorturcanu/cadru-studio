@@ -11,13 +11,15 @@ export const FURNIZORI = {
 async function cerere(url, opt, semnal) {
   let r;
   try { r = await fetch(url, { ...opt, signal: semnal }); }
-  catch (e) { if (e.name === 'AbortError') throw e; throw new Error('Nu pot ajunge la model (internet sau adresă greșită).'); }
+  catch (e) { if (e.name === 'AbortError') throw e; const x = new Error('Nu pot ajunge la model (internet sau adresă greșită).'); x.reincearca = true; throw x; }
   const text = await r.text(); let j = null; try { j = JSON.parse(text); } catch { /* răspuns care nu e JSON */ }
   if (!r.ok) {
     const m = j?.error?.message || j?.message || text.slice(0, 300);
-    if (r.status === 429) throw new Error('Limita gratuită s-a umplut pentru moment (429). Așteaptă un minut sau alege alt model. ' + m);
-    if (r.status === 401 || r.status === 403) throw new Error('Cheia nu e bună sau nu are voie la acest model (' + r.status + '). ' + m);
-    throw new Error(`Modelul a răspuns ${r.status}: ${m}`);
+    let x;
+    if (r.status === 429) x = new Error('Limita gratuită s-a umplut pentru moment (429). Așteaptă un minut sau alege alt model. ' + m);
+    else if (r.status === 401 || r.status === 403) x = new Error('Cheia nu e bună sau nu are voie la acest model (' + r.status + '). ' + m);
+    else x = new Error(`Modelul a răspuns ${r.status}: ${m}`);
+    x.status = r.status; x.reincearca = r.status === 429 || r.status >= 500; throw x;
   }
   if (!j) throw new Error('Răspuns ciudat de la model (nu e JSON).');
   return j;
@@ -93,10 +95,24 @@ async function demo(cfg, { istoric }) {
   return { text: 'Sunt modelul **demo**: înțeleg doar comenzi simple, ca să vezi cum merg instrumentele:\n\n- `citește /MESTER.md`\n- `creează /salut.js cu console.log(2+2)`\n- `caută salut`\n- `rulează js /salut.js`\n- `înlocuiește "2+2" cu "3*3" în /salut.js`\n- `listează`, `fă un plan`\n\nPentru o discuție adevărată (scrie cod, repară, explică) pune o cheie gratuită Gemini în **Setări**.', apeluri: [], tokeni: { intrare: 0, iesire: 0 } };
 }
 
-export async function trimite(cfg, cerereModel) {
+// Reîncercare automată la limită (429), la erori de server (5xx) și la internet căzut: așteaptă din ce în ce mai mult,
+// iar la Gemini, la ultima încercare, trece pe modelul „lite” (are limita lui separată).
+export const MODEL_REZERVA_GEMINI = 'gemini-flash-lite-latest';
+export async function trimite(cfg, cerereModel, laReincercare = () => {}) {
   if (cfg.furnizor === 'demo') return demo(cfg, cerereModel);
   if (!cfg.cheie && cfg.furnizor === 'gemini') throw new Error('Lipsește cheia Gemini. Deschide Setări și pune cheia gratuită din AI Studio.');
-  return cfg.furnizor === 'openai' ? openai(cfg, cerereModel) : gemini(cfg, cerereModel);
+  const pauze = cfg.pauze || [3000, 8000, 20000];
+  for (let i = 0; ; i++) {
+    const c = { ...cfg };
+    if (i === pauze.length && i > 0 && c.furnizor === 'gemini' && !/lite/.test(c.model || '')) c.model = MODEL_REZERVA_GEMINI;
+    try { return await (c.furnizor === 'openai' ? openai(c, cerereModel) : gemini(c, cerereModel)); }
+    catch (e) {
+      if (!e.reincearca || i >= pauze.length || cerereModel.semnal?.aborted) throw e;
+      const ms = pauze[i]; const urm = i + 1 === pauze.length && c.furnizor === 'gemini' && !/lite/.test(c.model || '') ? ` cu ${MODEL_REZERVA_GEMINI}` : '';
+      laReincercare(`${e.status === 429 ? 'Limita gratuită s-a umplut' : 'Modelul nu răspunde'}. Încerc din nou${urm} peste ${Math.round(ms / 1000)} s (${i + 1}/${pauze.length})…`);
+      await new Promise((ok, rau) => { const t = setTimeout(ok, ms); cerereModel.semnal?.addEventListener('abort', () => { clearTimeout(t); rau(Object.assign(new Error('Oprit'), { name: 'AbortError' })); }, { once: true }); });
+    }
+  }
 }
 
 export async function listaModele(cfg) {
