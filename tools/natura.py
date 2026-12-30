@@ -45,11 +45,13 @@ SUNETE = {
 CUVINTE = [
     ("furtuna", r"thunder|storm|furtun|tunet"),
     ("ploaie", r"rain|ploai|drizzle|burni"),
-    ("fantana_bambus", r"bamboo|bambus|\bzen\b|tsukubai|fountain|f[aâ]nt[aâ]n|japanese garden|chinese garden|temple|templu|"
-                       r"guzheng|erhu|\bspa\b|healing piano"),
     ("cascada", r"waterfall|cascad"),
     ("valuri", r"ocean|sea\b|beach|wave|coast|shore|island|tropical|lagoon|bay\b|ocean|mare\b|plaj|valur|insul"),
     ("lac", r"lake|pond|lac\b|lacul|iaz"),
+    # fântâna de bambus doar când chiar se vede una (sau o grădină zen); o fântână de marmură sau din piață nu e ea
+    ("fantana_bambus", r"tsukubai|shishi.?odoshi|bamboo (water )?fountain|fountain.{0,40}bamboo|bamboo.{0,40}fountain|"
+                       r"bambus.{0,40}f[aâ]nt[aâ]n|f[aâ]nt[aâ]n.{0,40}bambus|zen garden|gr[aă]din[aă] zen|"
+                       r"\bzen\b.{0,40}(fountain|f[aâ]nt[aâ]n)|(fountain|f[aâ]nt[aâ]n).{0,40}\bzen\b"),
     ("parau", r"stream|river|brook|creek|pârâu|parau|râu|rau\b|izvor"),
     ("foc", r"\bfire\b|fireplace|campfire|bonfire|cabin|hearth|cozy|candle|foc\b|șemineu|semineu|caban"),
     ("greieri", r"night|moon|\bstars?\b|starry|noapte|lună|luna\b|stele"),

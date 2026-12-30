@@ -118,8 +118,9 @@ def asculta(cale, limite=None):
 
 
 if __name__ == "__main__":
-    alese = LIMITE_SOMN if "--somn" in sys.argv[1:] else LIMITE_TERAPEUTIC if "--terapeutic" in sys.argv[1:] else None
-    rez = [asculta(f, alese) for f in sys.argv[1:] if f not in ("--somn", "--terapeutic")]
+    alese = (LIMITE_SOMN if "--somn" in sys.argv[1:] else LIMITE_TERAPEUTIC if "--terapeutic" in sys.argv[1:]
+             else LIMITE_ZEN if "--zen" in sys.argv[1:] else None)
+    rez = [asculta(f, alese) for f in sys.argv[1:] if f not in ("--somn", "--terapeutic", "--zen")]
     for r in rez:
         print(json.dumps(r, ensure_ascii=False))
     sys.exit(0 if all(r["ok"] for r in rez) else 1)

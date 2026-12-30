@@ -103,8 +103,6 @@ UNELTE = {
     "fabrica": {"agent": "Fabrica", "descriere": "clipul lung de 3 ore cap-coadă (durează 1-2 ore)",
                 "param": {"tema": "text", "stil": "stil de culoare opțional", "muzica": "auto|calm|somn|terapeutic|zen"}},
 }
-# muzică zen chinezească: flaut de bambus, erhu, guzheng (stilul „zen” al robotului muzician)
-ZEN_RX = r"\bzen\b|chinez|chinese|bambus|bamboo|guzheng|erhu|\bdizi\b|\bxiao\b|orient|asiat|templu|temple"
 # Ordinea în care pot merge pașii (fiecare unealtă folosește ce au lăsat cele dinainte)
 ORDINE = ["reteta", "poze", "poze_reale", "culori", "lumini", "muzica", "separa", "natura", "mixaj",
           "short", "animatie", "miniatura", "trei_formate", "texte", "fabrica"]
@@ -120,7 +118,9 @@ CUVINTE_NATURA = {"valuri": r"valur|ocean|mare\b|plaj|lagun|wave|beach|sea", "pl
                   "parau": r"par[aă]u|izvor|stream|creek|river|r[aâ]u\b", "cascada": r"cascad|waterfall",
                   "pasari": r"p[aă]s[aă]r|bird", "vant": r"v[aâ]nt|wind", "greieri": r"greier|cricket|noapte de var",
                   "foc": r"\bfoc\b|semineu|fire|campfire", "furtuna": r"furtun|tunet|storm|thunder", "lac": r"\blac|lake",
-                  "fantana_bambus": r"f[aâ]nt[aâ]n|fountain|bambus|bamboo|\bzen\b|tsukubai"}
+                  "fantana_bambus": r"tsukubai|shishi.?odoshi|bamboo (water )?fountain|fountain.{0,40}bamboo|bamboo.{0,40}fountain|"
+                                    r"bambus.{0,40}f[aâ]nt[aâ]n|f[aâ]nt[aâ]n.{0,40}bambus|zen garden|gr[aă]din[aă] zen|"
+                                    r"\bzen\b.{0,40}(fountain|f[aâ]nt[aâ]n)|(fountain|f[aâ]nt[aâ]n).{0,40}\bzen\b"}
 TRADUCERI = {"lagun": "lagoon", "tropical": "tropical", "munt": "mountain", "lac": "lake", "padur": "forest",
              "cascad": "waterfall", "plaj": "beach", "valur": "waves", "mare": "sea", "ocean": "ocean", "apus": "sunset",
              "rasarit": "sunrise", "aurora": "northern lights", "zapad": "snow", "iarn": "winter", "toamn": "autumn",
@@ -171,8 +171,9 @@ def planifica_reguli(cerere):
         stil = next((s for s in STILURI_CULOARE if re.search(r"\b" + s + r"\b", t)), "")
         if stil:
             p["stil"] = stil
-        p["muzica"] = ("zen" if re.search(ZEN_RX, t) else "somn" if "somn" in t or "sleep" in t
-                       else "terapeutic" if "terapeutic" in t else "auto")
+        import fabrica
+        ales = fabrica.stil_din_text(t)          # aceeași regulă ca în fabrică; calm = fabrica alege singură din titlu
+        p["muzica"] = "auto" if ales == "calm" else ales
         return [{"unealta": "fabrica", "param": p}]
     vrea_short = bool(re.search(r"\bshorts?\b|reel|tiktok|58 ?s", t))
     yt = reteta_stil.linkuri_din(cerere)
@@ -208,8 +209,8 @@ def planifica_reguli(cerere):
         if re.search(r"lumin|raze|efecte|bokeh|stralucir", t):
             pasi.append({"unealta": "lumini", "param": {"putere": 1.0}})
     if not doar_poze:
-        stil_m = ("zen" if re.search(ZEN_RX, t) else "somn" if re.search(r"somn|sleep|adormi", t)
-                  else "terapeutic" if re.search(r"terapeut|\d{3} ?hz", t) else "calm")
+        import fabrica
+        stil_m = fabrica.stil_din_text(t)           # aceeași regulă ca în fabrică (zen, terapeutic, somn, calm)
         pm = {"stil": stil_m, "secunde": 70 if vrea_short else int(re.search(r"(\d+)\s*(?:de\s+)?min", t).group(1)) * 60
               if re.search(r"(\d+)\s*(?:de\s+)?min", t) else 180}
         f = re.search(r"(\d{3}) ?hz", t)

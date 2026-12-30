@@ -331,14 +331,23 @@ class Zen(unittest.TestCase):
         self.assertEqual(fabrica.stil_muzica("auto", "Mossy Waterfall 528 Hz Healing Music"), "terapeutic")
         self.assertEqual(natura.alege("Peaceful Bamboo Fountain Sounds & Healing Piano"), "fantana_bambus")
         self.assertEqual(natura.alege("Mossy waterfall in the forest"), "cascada")
+        # o cascadă sau o fântână de marmură nu primește sunetul fântânii de bambus (descrierea ar minți)
+        self.assertEqual(natura.alege("cascadă sub lună cu fântână de marmură"), "cascada")
+        self.assertEqual(natura.alege("Japanese garden with koi pond"), "lac")
+        self.assertEqual(natura.alege("Zen garden with bamboo"), "fantana_bambus")
+        # stilul cerut câștigă în fața peisajului; „orientare” nu e „oriental”
+        self.assertEqual(fabrica.stil_muzica("auto", "Bamboo forest sleep music"), "somn")
+        self.assertEqual(fabrica.stil_muzica("auto", "Lake with vertical orientation"), "calm")
+        self.assertEqual(fabrica.stil_muzica("auto", "Bamboo Forest • Relaxing Music"), "zen")
         vechi = dict(fabrica.MUZICA_STIL), dict(fabrica.MUZICA_SURSA)
         try:
             fabrica.MUZICA_STIL["stil"] = "zen"
-            self.assertIn("bamboo flute", fabrica.ce_se_aude(4))
             fabrica.MUZICA_SURSA.update({"sursa": "compozitor", "piese": [{"instrumente": ["flaut_bambus", "guzheng"]}]})
             linie = fabrica.linie_muzica()
             self.assertIn("Simone Piervergili", linie)
             self.assertIn("Pufermufin", linie)
+            self.assertNotIn("xiao", linie)                # doar instrumentele din piesă
+            self.assertIn("bamboo flute and guzheng", fabrica.ce_se_aude(4))
             self.assertNotIn("Salamander", linie)          # fără pian, fără creditul pianului
             self.assertNotIn("VSCO", linie)
         finally:

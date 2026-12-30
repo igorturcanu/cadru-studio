@@ -62,15 +62,20 @@ def deseneaza_fluture(marime, specie, faza):
     for semn in (-1, 1):
         def p(x, y):
             return (cx + semn * x * deschidere * L, cy + y * L)
-        aripa_sus = neted([p(0.03, -0.04), p(0.12, -0.30), p(0.30, -0.44), p(0.46, -0.38), p(0.44, -0.16), p(0.22, -0.04)])
-        aripa_jos = neted([p(0.03, 0.02), p(0.26, 0.02), p(0.38, 0.14), p(0.30, 0.32), p(0.14, 0.38), p(0.04, 0.18)])
+        # aripa de sus: mare, triunghiulară, cu vârful sus-afară; cea de jos: mai mică și rotundă, cu o crestătură între ele
+        aripa_sus = neted([p(0.025, -0.03), p(0.10, -0.24), p(0.27, -0.40), p(0.47, -0.45), p(0.48, -0.33),
+                           p(0.41, -0.15), p(0.24, -0.05), p(0.08, 0.0)])
+        aripa_jos = neted([p(0.03, 0.04), p(0.17, 0.05), p(0.29, 0.10), p(0.31, 0.21), p(0.22, 0.31), p(0.11, 0.33),
+                           p(0.04, 0.20)])
         for aripa, culoare in ((aripa_jos, jos), (aripa_sus, sus)):
             d.polygon(aripa, fill=margine + (255,))
             mx = sum(x for x, _ in aripa) / len(aripa)
             my = sum(y for _, y in aripa) / len(aripa)
             for k, f in ((0.86, 0.78), (0.7, 0.92), (0.5, 1.0)):           # straturi: întuneric la bază, lumină în mijloc
                 d.polygon([(mx + (x - mx) * k, my + (y - my) * k) for x, y in aripa], fill=inchis(culoare, f))
-        for x, y, r in ((0.40, -0.36, 0.016), (0.44, -0.27, 0.013), (0.30, 0.30, 0.013), (0.35, 0.20, 0.011)):
+        for a, b in ((p(0.04, -0.02), p(0.38, -0.36)), (p(0.04, -0.02), p(0.36, -0.16)), (p(0.04, 0.04), p(0.24, 0.25))):
+            d.line([a, b], fill=inchis(margine, 1.0)[:3] + (110,), width=max(1, L // 160))   # nervurile aripilor
+        for x, y, r in ((0.44, -0.40, 0.014), (0.45, -0.32, 0.012), (0.24, 0.28, 0.012), (0.29, 0.19, 0.010)):
             a, b = p(x, y)
             rr = r * L * max(0.45, deschidere)
             d.ellipse([a - rr, b - rr, a + rr, b + rr], fill=pete + (235,))
@@ -193,6 +198,7 @@ def adauga_fluturi(intrare, iesire, secunde=None, nr=3, marime=0.07, seed=1, fps
                            stdin=subprocess.PIPE)
     n = int(round(durata * fps))
     marime_cadru = W * H * 3
+    scrise = 0
     try:
         for i in range(n):
             if sursa:
@@ -213,6 +219,7 @@ def adauga_fluturi(intrare, iesire, secunde=None, nr=3, marime=0.07, seed=1, fps
                     sprite[k] = deseneaza_fluture(f.marime, f.specie, k[2] / FAZE)
                 lipeste(cadru, sprite[k].rotate(unghi, resample=Image.BICUBIC, expand=True), x, y)
             enc.stdin.write(cadru.tobytes())
+            scrise += 1
     finally:
         enc.stdin.close()
         enc.wait()
@@ -221,6 +228,8 @@ def adauga_fluturi(intrare, iesire, secunde=None, nr=3, marime=0.07, seed=1, fps
             sursa.wait()
     if enc.returncode != 0:
         raise RuntimeError("ffmpeg nu a putut scrie clipul cu fluturi")
+    if sursa and sursa.returncode != 0 and scrise < n - 2:      # clipul de intrare s-a citit doar pe jumătate
+        raise RuntimeError(f"ffmpeg s-a oprit la citirea clipului ({scrise} din {n} cadre)")
     return {"fisier": str(iesire), "fluturi": len(fluturi), "secunde": round(durata, 1), "marime": [W, H]}
 
 

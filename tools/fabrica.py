@@ -682,7 +682,12 @@ def ce_se_aude(n_piese):
     if MUZICA_STIL["stil"] == "somn":
         return f"very soft, slow original sleep music ({n_piese} pieces)"
     if MUZICA_STIL["stil"] == "zen":
-        return f"original calm Chinese-style zen music: bamboo flute, erhu and guzheng ({n_piese} pieces)"
+        folosite = {i for p in MUZICA_SURSA.get("piese", []) for i in p.get("instrumente", [])} \
+            if MUZICA_SURSA.get("sursa") == "compozitor" else set()
+        asia = [n for i, n in (("flaut_bambus", "bamboo flute"), ("xiao", "xiao flute"), ("erhu", "erhu"),
+                                ("guzheng", "guzheng")) if i in folosite] or ["bamboo flute", "erhu", "guzheng"]
+        lista = ", ".join(asia[:-1]) + " and " + asia[-1] if len(asia) > 1 else asia[0]
+        return f"original calm Chinese-style zen music: {lista} ({n_piese} pieces)"
     return f"slow, gentle original piano ({n_piese} pieces)"
 
 
@@ -707,19 +712,34 @@ def frecventa_din(*texte):
     return None
 
 
+# muzica zen: cuvintele care cer muzica (câștigă mereu, afară de o frecvență în titlu) și cuvintele de peisaj
+# (bambus, templu), care aleg zen doar dacă nu s-a cerut alt stil („pădure de bambus, muzică de somn” rămâne somn)
+ZEN_MUZICA = (r"\bzen\b|chinese|\bchina\b|chinez|guzheng|erhu|\bdizi\b|\bxiao\b|guqin|bamboo flute|flaut de bambus|"
+              r"flaut din bambus|\boriental\b|\basian\b|\basiatic")
+ZEN_PEISAJ = r"bamboo|bambus|\btemple|\btemplu|pagod"
+
+
+def stil_din_text(*texte):
+    """Stilul muzicii după cuvintele din titlu, temă sau cerere (folosit de fabrică și de Dispecer)."""
+    text = " ".join(t or "" for t in texte)
+    f = frecventa_din(text)
+    terapeutic = bool(f or re.search(r"meditat|healing|therap|terapeut|chakra|solfeggio|reiki|vindec|\b\d{3} ?hz\b",
+                                     text, re.I))
+    somn = bool(re.search(r"sleep|somn|lullaby|bedtime|adormi", text, re.I))
+    if re.search(ZEN_MUZICA, text, re.I) and not f:
+        return "zen"
+    if re.search(ZEN_PEISAJ, text, re.I) and not terapeutic and not somn:
+        return "zen"
+    return "terapeutic" if terapeutic else "somn" if somn else "calm"
+
+
 def stil_muzica(alegere, *texte):
-    """--muzica auto: „Zen” când titlul sau tema vorbesc de muzică chinezească sau zen (bamboo flute, guzheng, erhu,
-    zen garden, temple), „Terapeutic” când vorbesc de frecvențe sau meditație (528 Hz, healing, meditation),
-    „Somn” când vorbesc de somn (sleep, somn, lullaby), altfel calm."""
+    """--muzica auto: „Zen” când titlul sau tema cer muzică chinezească sau zen (bamboo flute, guzheng, erhu) ori
+    arată doar un peisaj zen (bambus, templu) fără alt stil cerut, „Terapeutic” la frecvențe sau meditație
+    (528 Hz, healing, meditation), „Somn” la somn (sleep, somn, lullaby), altfel calm."""
     if alegere in ("calm", "somn", "terapeutic", "zen"):
         return alegere
-    text = " ".join(t or "" for t in texte)
-    if re.search(r"\bzen\b|chinese|china|chinez|bamboo flute|guzheng|erhu|\bdizi\b|\bxiao\b|guqin|oriental|asian|"
-                 r"temple|templu|pagod|bambus", text, re.I) and not frecventa_din(text):
-        return "zen"
-    if frecventa_din(text) or re.search(r"meditat|healing|therap|terapeut|chakra|solfeggio|reiki|vindec", text, re.I):
-        return "terapeutic"
-    return "somn" if re.search(r"sleep|somn|lullaby|bedtime", text, re.I) else "calm"
+    return stil_din_text(*texte)
 
 
 def limite_urechea():
@@ -856,12 +876,11 @@ def linie_muzica():
         if set(instr) & {"harpa", "vioara", "violoncel", "contrabas", "flaut", "corn", "corzi", "pian_pasla", "viola",
                          "clarinet", "marimba", "clopotei"}:
             surse.append("VSCO 2 Community Edition by Versilian Studios (CC0, versilian-studios.com/vsco-community)")
-        asia = {"guzheng": "guzheng by Pufermufin (Freesound) and xiao from XSXB-Band-Samples by sparklecatta-lang",
-                "xiao": "", "erhu": "erhu samples from sfzinstruments (CC0)",
+        asia = {"guzheng": "guzheng by Pufermufin (Freesound, CC0) via XSXB-Band-Samples by sparklecatta-lang",
+                "xiao": "xiao flute from the Versilian Community Sample Library by Versilian Studios (CC0) via XSXB-Band-Samples",
+                "erhu": "erhu samples from sfzinstruments (CC0)",
                 "flaut_bambus": "bamboo flute samples by Simone Piervergili (CC0)"}
-        if set(instr) & {"guzheng", "xiao"}:
-            surse.append(asia["guzheng"] + " (CC0)")
-        surse += [asia[i] for i in ("erhu", "flaut_bambus") if i in instr]
+        surse += [asia[i] for i in ("guzheng", "xiao", "erhu", "flaut_bambus") if i in instr]
         if "chitara" in instr:
             surse.append("tonejs-instruments guitar by Nicholaus Brosowsky (CC BY 3.0, samples edited)")
         return ("🎵 Music: original compositions for Sounds and Dreamscapes (" + lista + "), played with samples from "
