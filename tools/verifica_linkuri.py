@@ -122,10 +122,28 @@ def linkuri(zile):
                 continue
             f = v.get("fabrica") or {}
             for k in chei:
-                yield v.get("title", v.get("id")), zi, k, v.get(k)
+                u = v.get(k)
+                if u and "gofile.io" in u and v.get("expirat"):
+                    continue                    # știm deja: gofile l-a mutat în „cold storage” și nu există copie
+                if k == "download" and u and "gofile.io" in u and v.get("rezerva"):
+                    u = (u, v["rezerva"])       # gofile expiră după câteva zile; copia din GitHub Releases rămâne
+                yield v.get("title", v.get("id")), zi, k, u
             for k in ("texte", "raport"):
                 if f.get(k) and fis == "videos.json":
                     yield v.get("title", v.get("id")), zi, k, f[k]
+
+
+def verifica_cu_rezerva(u):
+    """u e un link, sau (gofile, rezervă): dacă gofile nu mai merge, contează copia din GitHub Releases."""
+    if not isinstance(u, tuple):
+        return verifica(u)
+    ok, det = verifica(u[0])
+    if ok is not False:
+        return ok, det
+    ok2, det2 = verifica(u[1])
+    if ok2:
+        return True, f"{det}; copia de rezervă merge: {u[1]}"
+    return False, f"{det}; nici copia de rezervă: {det2}"
 
 
 def main():
@@ -134,13 +152,19 @@ def main():
     ap.add_argument("--raport", default="")
     ap.add_argument("url", nargs="*")
     a = ap.parse_args()
-    rezultate = [(t, z, k, u) + verifica(u) for t, z, k, u in linkuri(a.zile) if u]
+    rezultate = [(t, z, k, u[0] if isinstance(u, tuple) else u) + verifica_cu_rezerva(u)
+                 for t, z, k, u in linkuri(a.zile) if u]
+    expirate = [v.get("title", "?")[:60] for fis in ("videos.json",) if (REPO / fis).exists()
+                for v in json.loads((REPO / fis).read_text()) if v.get("expirat")]
     rezultate += [("Link dat de mână", "", "link", u) + verifica(u) for u in a.url]
     rele = [r for r in rezultate if r[4] is False]
     rand = [f"| {'✅' if ok else '⚠️' if ok is None else '❌'} | {z} | {t[:60]} | {k} | {u} | {det} |" for t, z, k, u, ok, det in rezultate]
     text = (f"## Verificarea linkurilor ({sum(1 for r in rezultate if r[4])} merg, {len(rele)} nu merg, "
             f"{sum(1 for r in rezultate if r[4] is None)} neverificate)\n\n"
             "| | Zi | Clip | Ce | Link | Rezultat |\n|---|---|---|---|---|---|\n" + "\n".join(rand) + "\n")
+    if expirate:
+        text += ("\nℹ️ Expirate pe gofile, fără copie de rezervă (nu mai dau alarmă pentru ele): "
+                 + "; ".join(expirate) + "\n")
     print(text)
     if a.raport:
         Path(a.raport).write_text(text)

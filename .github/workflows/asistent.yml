@@ -4,9 +4,13 @@
 # Ce e publicare, bani sau ștergeri se oprește la Igor. „Asistent: ce propui?” = bucla de îmbunătățire.
 # Pornești: un „issue” cu titlul „Asistent: Generează 8 poze cu un far; apoi Short cu pian și valuri”
 # (merge de pe telefon), caseta „🧠 Asistentul meu” din Cadru Studio, sau Actions → Asistentul meu → Run workflow.
+# Un pas neînțeles (❓) sau incomplet (✋)? Răspunzi cu un comentariu în același issue doar cu pașii aceia: îi reia doar pe ei.
+# Luni dimineața, singur: bucla de îmbunătățire („ce propun”) într-un issue „🔁 Asistentul: ce propun”.
 name: Asistentul meu
 
 on:
+  schedule:
+    - cron: "30 6 * * 1"          # luni, 08:30 ora Moldovei iarna
   workflow_dispatch:
     inputs:
       cerere:
@@ -14,6 +18,8 @@ on:
         required: true
   issues:
     types: [opened]
+  issue_comment:
+    types: [created]
   pull_request:
     paths:
       - "tools/asistent.py"
@@ -32,10 +38,42 @@ jobs:
           persist-credentials: false
       - run: python3 tools/asistent.py --verifica
 
+  saptamanal:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: read       # citește rulările roboților (doar citire)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Bucla de îmbunătățire (doar propune)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/asistent.py --invata --out iesire
+      - name: Issue-ul „ce propun” (unul singur, cu un comentariu pe săptămână)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLU="🔁 Asistentul: ce propun"
+          { echo "Săptămâna $(date +%d.%m.%Y)"; echo; cat iesire/raport.md; echo; echo "Vrei să reparăm ceva de aici? Spune-i lui Claude în proiect sau scrie un issue „Asistent: …”."; } > corp.md
+          NR=$(gh api "repos/${{ github.repository }}/issues?state=open&per_page=100" --jq ".[] | select(.title == \"$TITLU\") | .number" | head -1)
+          if [ -n "$NR" ]; then
+            gh api repos/${{ github.repository }}/issues/$NR/comments -F body=@corp.md --jq .html_url
+          else
+            gh api repos/${{ github.repository }}/issues -f title="$TITLU" -F body=@corp.md --jq .html_url
+          fi
+
   lucreaza:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'issues' && github.event.issue.user.login == github.repository_owner &&
+       (startsWith(github.event.issue.title, 'Asistent:') || startsWith(github.event.issue.title, 'Asistent :'))) ||
+      (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+       github.event.issue.state == 'open' && github.event.comment.user.login == github.repository_owner &&
        (startsWith(github.event.issue.title, 'Asistent:') || startsWith(github.event.issue.title, 'Asistent :')))
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -60,17 +98,21 @@ jobs:
           TITLU: ${{ github.event.issue.title }}
           CORP: ${{ github.event.issue.body }}
           CERERE_IN: ${{ github.event.inputs.cerere }}
+          COMENTARIU: ${{ github.event.comment.body }}
           GH_TOKEN: ${{ github.token }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           CERERE=$(python3 -c "
           import os, re
-          c = os.environ.get('CERERE_IN') or re.sub(r'^Asistent\s*:\s*', '', os.environ.get('TITLU') or '')
-          corp = (os.environ.get('CORP') or '').strip()
-          print((c + ('\n' + corp if corp else ''))[:1500])")
+          if os.environ.get('COMENTARIU'):     # răspuns în issue: reia doar pașii scriși în comentariu
+              print(os.environ['COMENTARIU'].strip()[:1500])
+          else:
+              c = os.environ.get('CERERE_IN') or re.sub(r'^Asistent\s*:\s*', '', os.environ.get('TITLU') or '')
+              corp = (os.environ.get('CORP') or '').strip()
+              print((c + ('\n' + corp if corp else ''))[:1500])")
           python tools/asistent.py --porneste --out iesire -- "$CERERE" || echo "Unii pași nu au mers; vezi raportul."
       - name: Răspuns pe issue
-        if: always() && github.event_name == 'issues'
+        if: always() && (github.event_name == 'issues' || github.event_name == 'issue_comment')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -78,10 +120,10 @@ jobs:
             cat iesire/raport.md 2>/dev/null || echo "⚠️ Asistentul nu a reușit (jurnalul: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
             echo
             if grep -q '🚀' iesire/raport.md 2>/dev/null; then
-              echo "Roboții porniți (🚀) lucrează acum. Rezultatul vine ca Release, la „De aprobat” în Cadru Studio sau în rezumatul rulării: ${{ github.server_url }}/${{ github.repository }}/actions"
+              echo "Roboții porniți (🚀) lucrează acum: linkul de lângă fiecare duce direct la rularea lui. Rezultatul vine ca Release, la „De aprobat” în Cadru Studio sau în rezumatul rulării."
             fi
             if grep -qE '❓|✋' iesire/raport.md 2>/dev/null; then
-              echo; echo "✍️ Pentru pașii cu ❓ sau ✋ deschide un issue nou „Asistent: …”, scris mai concret (aici nu mai citesc)."
+              echo; echo "✍️ Pentru pașii cu ❓ sau ✋ răspunde aici, cu un comentariu care are doar acei pași, scriși mai concret: îi reiau doar pe ei."
             fi
           } > mesaj.md
           gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments -F body=@mesaj.md

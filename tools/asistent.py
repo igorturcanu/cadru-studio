@@ -266,13 +266,35 @@ def porneste_workflow(fisier, param, simulare=False):
             cmd += ["-f", f"{k}={v}"]
     if simulare:
         return True, "(simulare) " + " ".join(cmd[:4])
+    inceput = time.time()
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as e:
         return False, f"nu am putut porni: {e}"
     if r.returncode != 0:
         return False, (r.stderr or r.stdout).strip()[:300]
-    return True, f"pornit: https://github.com/{REPO}/actions/workflows/{fisier}"
+    return True, "pornit: " + (link_rulare(fisier, inceput, r.stdout + r.stderr) or
+                               f"https://github.com/{REPO}/actions/workflows/{fisier}")
+
+
+def link_rulare(fisier, inceput, iesire="", asteapta=20):
+    """Linkul direct la rularea abia pornită (ca Igor să vadă exact robotul lui, nu lista tuturor)."""
+    m = re.search(r"https://github\.com/\S+/actions/runs/\d+", iesire or "")
+    if m:
+        return m.group(0)
+    prag = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(inceput - 5))
+    for _ in range(max(1, asteapta // 4)):
+        time.sleep(4)
+        try:
+            r = subprocess.run(["gh", "api", f"repos/{REPO}/actions/workflows/{fisier}/runs?event=workflow_dispatch&per_page=5",
+                                "--jq", f'[.workflow_runs[] | select(.created_at >= "{prag}") | .html_url] | first // ""'],
+                               capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        url = r.stdout.strip()
+        if r.returncode == 0 and url.startswith("https://"):
+            return url
+    return ""
 
 
 def ruleaza_local(cmd, timp=240):
@@ -288,7 +310,7 @@ def executa(pasi, porneste=False, simulare=False):
     for p in pasi:
         dep = DEP.get(p["dep"]) if p["dep"] else None
         if not dep:
-            p["stare"], p["detalii"] = "❓", ("Nu am înțeles la ce departament merge. Scrie mai concret, de ex. "
+            p["stare"], p["detalii"] = "❓", ("Nu am înțeles la ce departament merge. Răspunde cu acest pas scris mai concret, de ex. "
                                              "„Generează 8 poze cu…”, „Short cu…”, „Verifică autor/depozit”.")
         elif p.get("lipsa"):
             p["stare"], p["detalii"] = "✋", p["lipsa"]
@@ -424,6 +446,9 @@ def catalog_md():
           "## Cum îl folosești", "",
           "- Din telefon: issue cu titlul **„Asistent: …”** sau caseta **🧠 Asistentul meu** din Cadru Studio › Videoclipuri.",
           "- Mai mulți pași deodată: „Generează 8 poze verticale cu aurora boreală; apoi Short cu pian și vânt”.",
+          "- Un pas neînțeles (❓) sau incomplet (✋): răspunzi în același issue cu un comentariu doar cu acei pași; îi reia doar pe ei.",
+          "- Lângă fiecare robot pornit (🚀) e linkul direct la rularea lui.",
+          "- Luni dimineața, singur: bucla de îmbunătățire scrie în issue-ul „🔁 Asistentul: ce propun”.",
           "- Kitty: spune-i aceeași cerere; pentru fabrică și poze ea îți dă titlul de issue „Asistent: …”.", ""]
     return "\n".join(L)
 
@@ -501,6 +526,8 @@ def verifica():
     ok(any("„poze”" in x for x in pr) and any("Fabrica" in x for x in pr) and any("De aprobat" in x for x in pr),
        f"propuneri: {pr}")
     ok(not any("muzica" in x for x in pr), "nu propune pentru ce merge")
+    ok(link_rulare("x.yml", time.time(), "Created … https://github.com/a/b/actions/runs/123\n") ==
+       "https://github.com/a/b/actions/runs/123", "linkul direct din ieșirea lui gh")
     ok(invata() == ["Nimic nu cade des în ultimele rulări. Nu propun schimbări acum."], "fără istoric")
     # Catalogul acoperă fiecare departament și fiecare robot există
     cm = catalog_md()

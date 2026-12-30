@@ -178,7 +178,14 @@ Lângă „Export” e alegerea aspectului: **✨ Crom** (implicit: negru adânc
   site-ul canalului); paginile (Planora, Glas Studio) și Kitty (email, calendar, mementouri) primesc indicații.
 - Cele 5 niveluri din infograficul AI/GenAI/AGI/ASI/OI, făcute cinstit (AGI = planificator, ASI = buclă de verificare,
   OI = Igor aprobă). „Asistent: ce propui?” citește rulările și propune îmbunătățiri, fără să schimbe singur nimic.
+- Pas neînțeles (❓/✋): comentariu în același issue doar cu acel pas, și îl reia doar pe el. Lângă fiecare robot pornit e linkul
+  direct la rularea lui. Luni dimineața scrie singur ce propune, în issue-ul „🔁 Asistentul: ce propun”.
 - Lista: `agenti/asistent-catalog.md`. Teste: `python3 tools/asistent.py --verifica`.
+
+### Robotul de linkuri și gofile
+- gofile mută clipurile în „cold storage” după câteva zile. Fabrica pune în `videos.json` câmpul `rezerva` (Release-ul cu
+  bucățile de sub 2 GiB): când gofile nu mai merge, robotul verifică rezerva, iar Cadru arată butonul „Copia de rezervă”.
+- Clipurile vechi fără copie au câmpul `expirat` (motivul): robotul nu mai dă alarmă pentru ele, iar Cadru scrie că linkul a expirat.
 
 ### Dispecerul: toți agenții legați, dintr-un singur mesaj (`tools/dispecer.py`)
 - Issue cu titlul „Fă: Short cu aurora boreală, stil neon, pian și vânt” (sau Actions → Dispecer): agentul-șef împarte munca

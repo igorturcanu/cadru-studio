@@ -64,4 +64,7 @@ Publicarea pe YouTube, banii, ștergerile și mesajele trimise oamenilor le apro
 
 - Din telefon: issue cu titlul **„Asistent: …”** sau caseta **🧠 Asistentul meu** din Cadru Studio › Videoclipuri.
 - Mai mulți pași deodată: „Generează 8 poze verticale cu aurora boreală; apoi Short cu pian și vânt”.
+- Un pas neînțeles (❓) sau incomplet (✋): răspunzi în același issue cu un comentariu doar cu acei pași; îi reia doar pe ei.
+- Lângă fiecare robot pornit (🚀) e linkul direct la rularea lui.
+- Luni dimineața, singur: bucla de îmbunătățire scrie în issue-ul „🔁 Asistentul: ce propun”.
 - Kitty: spune-i aceeași cerere; pentru fabrică și poze ea îți dă titlul de issue „Asistent: …”.
