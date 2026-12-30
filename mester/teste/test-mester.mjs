@@ -365,6 +365,9 @@ await test('aplicație instalabilă: manifest, iconițe, mod offline, buton Inst
   asigura(!m.lipsa.length, 'fișiere din sw.js care lipsesc: ' + m.lipsa.join(', '));
   asigura(await p.isVisible('#btnInstaleaza'), 'butonul Instalează nu apare');
   await p.click('#btnInstaleaza'); asigura((await p.textContent('.mesaje')).includes('Adaugă pe ecranul principal'), 'nu arată cum se instalează');
+  await p.evaluate(() => { dispatchEvent(new Event('appinstalled')); dispatchEvent(new Event('appinstalled')); });
+  asigura((await p.textContent('.mesaje')).split('Unde îl găsești').length === 2, 'ghidul apare de două ori');
+  asigura((await p.textContent('.mesaje')).includes('lista de aplicații') && !(await p.isVisible('#btnInstaleaza')), 'după instalare nu spune unde e iconița');
   await p.context().close();
 });
 
