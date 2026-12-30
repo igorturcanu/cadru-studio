@@ -73,6 +73,12 @@ MUSIC_PROMPT = (
     "warm soft pad underneath, peaceful and hopeful, no drums, no vocals"
 )
 MUSIC_BPM = 60
+# Muzică lină, fără note ascuțite (cerut de Igor: „sună rar, melodia nu se potrivește”). Valori 0–1 pentru Lyria:
+# densitate mai mică = mai puține note deodată; luminozitate mai mică = mai puține înalte; fără tobe.
+MUSIC_STYLE = ""            # a doua frază, cu pondere mai mică decât tema (o pune fabrica)
+MUSIC_DENSITY = 0.5
+MUSIC_BRIGHTNESS = 0.4
+MUSIC_TEMPERATURE = 0.9
 
 WORK = Path("work")
 IMG_DIR = WORK / "images"
@@ -172,11 +178,14 @@ async def _lyria_track(client, out_path, seconds):
         wf.setsampwidth(width)
         wf.setframerate(sample_rate)
         async with client.aio.live.music.connect(model=MUSIC_MODEL) as session:
-            await session.set_weighted_prompts(
-                prompts=[types.WeightedPrompt(text=MUSIC_PROMPT, weight=1.0)]
-            )
+            prompts = [types.WeightedPrompt(text=MUSIC_PROMPT, weight=1.0)]
+            if MUSIC_STYLE:
+                prompts.append(types.WeightedPrompt(text=MUSIC_STYLE, weight=0.5))
+            await session.set_weighted_prompts(prompts=prompts)
             await session.set_music_generation_config(
-                config=types.LiveMusicGenerationConfig(bpm=MUSIC_BPM, temperature=1.0)
+                config=types.LiveMusicGenerationConfig(
+                    bpm=MUSIC_BPM, temperature=MUSIC_TEMPERATURE, density=MUSIC_DENSITY,
+                    brightness=MUSIC_BRIGHTNESS, mute_drums=True)
             )
             await session.play()
             async for msg in session.receive():
