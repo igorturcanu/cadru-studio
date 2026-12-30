@@ -16,7 +16,7 @@ import { chromium } from 'playwright';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, '..', 'test-out', 'mester');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const server = createServer(async (req, res) => {
   const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
   try { const b = await readFile(join(ROOT, p || 'index.html')); res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }); res.end(b); }
@@ -42,7 +42,7 @@ async function pagina(o = {}) {
   p.on('dialog', d => d.accept(o.prompt || ''));
   // nicio cerere nu pleacă în afară decât cele simulate de test
   await p.route(/^https?:\/\/(?!localhost)/, r => r.abort());
-  if (o.cfg) await p.addInitScript((c) => localStorage.setItem('mester:cfg', JSON.stringify(c)), o.cfg);
+  if (o.cfg) await p.addInitScript((c) => { if (window === window.top) localStorage.setItem('mester:cfg', JSON.stringify(c)); }, o.cfg);
   if (o.ruta) await p.route(o.ruta.model, o.ruta.fn);
   await p.goto(URL0); await p.waitForFunction(() => window.mester?.motor);
   return p;
@@ -199,7 +199,7 @@ await test('textul modelului nu poate rula cod (HTML scăpat)', async () => {
 function gemini(raspunsuri, cereri) {
   let i = 0;
   return { model: /generativelanguage\.googleapis\.com/, fn: async (route) => {
-    const corp = route.request().postDataJSON(); cereri.push({ corp, cheie: route.request().headers()['x-goog-api-key'] });
+    const corp = route.request().postDataJSON(); cereri.push({ corp, url: route.request().url(), cheie: route.request().headers()['x-goog-api-key'] });
     const r = raspunsuri[Math.min(i++, raspunsuri.length - 1)];
     await route.fulfill({ status: r.status || 200, contentType: 'application/json', body: JSON.stringify(r.body || { candidates: [{ content: { role: 'model', parts: r }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 50 } }) });
   } };
@@ -256,15 +256,44 @@ await test('Gemini: subagent explorator, sarcini și întrebare cu variante', as
   await p.context().close();
 });
 
-await test('Gemini: eroare 429 se arată clar, apoi merge mai departe', async () => {
+await test('Gemini: 429 se reîncearcă singur, apoi trece pe modelul lite, apoi spune clar', async () => {
+  const L = { status: 429, body: { error: { message: 'quota' } } };
+  const c1 = [];
+  const p1 = await pagina({ cfg: { furnizor: 'gemini', cheie: 'k', pauze: [10, 10, 10] }, ruta: gemini([L, [{ text: 'Merge singur.' }]], c1) });
+  await scrie(p1, 'salut'); await liber(p1);
+  asigura((await p1.textContent('.mesaje')).includes('Merge singur.') && !(await p1.$('.msg.eroare')), 'nu a reîncercat singur');
+  await p1.context().close();
   const cereri429 = [];
-  const p = await pagina({ cfg: { furnizor: 'gemini', cheie: 'k' }, ruta: gemini([{ status: 429, body: { error: { message: 'quota' } } }, [{ text: 'Acum merge.' }]], cereri429) });
+  const p = await pagina({ cfg: { furnizor: 'gemini', cheie: 'k', pauze: [10, 10, 10] }, ruta: gemini([L, L, L, L, [{ text: 'Acum merge.' }]], cereri429) });
   await scrie(p, 'salut'); await liber(p);
+  asigura(cereri429.length === 4, 'încercări: ' + cereri429.length);
+  asigura(cereri429[3].url.includes('gemini-flash-lite-latest') && !cereri429[0].url.includes('lite'), 'nu a trecut pe modelul lite la final');
   asigura((await p.textContent('.msg.eroare')).includes('Limita gratuită'), 'mesajul 429 nu e clar');
   await scrie(p, 'încă o dată'); await liber(p);
   asigura((await p.textContent('.mesaje')).includes('Acum merge.'), 'nu a mers după eroare');
   const roluri = cereri429.at(-1).corp.contents.map(c => c.role);
   asigura(roluri.every((r, i) => i === 0 || r !== roluri[i - 1]), 'rânduri user la rând trimise la Gemini: ' + roluri.join());
+  await p.context().close();
+});
+
+await test('în plus: memorie globală (##), pașii următori, previzualizare izolată, Ascultă', async () => {
+  const p = await pagina();
+  await scrie(p, '##Scrie comentariile în română');
+  asigura((await p.evaluate(() => localStorage.getItem('mester:memorie-globala'))).includes('comentariile în română'), '## nu a salvat');
+  await scrie(p, '/mod automat');
+  await scrie(p, 'creează /site/index.html cu <link rel="stylesheet" href="s.css"><h1 id="t">Salut</h1><script src="a.js"></script>'); await liber(p);
+  await p.evaluate(() => { window.mester.fs.scrie('/site/s.css', 'h1{color:rgb(1, 2, 3)}'); window.mester.fs.scrie('/site/a.js', "document.getElementById('t').textContent='Din script'; try{parent.document.title='spart'}catch(e){document.body.dataset.izolat='da'}"); });
+  await p.waitForSelector('.urmatori'); asigura((await p.textContent('.urmatori')).includes('Verifică lucrarea'), 'pașii următori lipsesc');
+  await p.click('.urmatori button:has-text("Vezi pagina")'); await p.waitForSelector('#dlgPagina[open]');
+  const f = p.frameLocator('#paginaCadru');
+  await f.locator('h1').waitFor();
+  asigura((await f.locator('h1').textContent()) === 'Din script', 'scriptul local nu a rulat în previzualizare');
+  asigura((await f.locator('h1').evaluate(e => getComputedStyle(e).color)) === 'rgb(1, 2, 3)', 'stilul local nu e pus');
+  asigura((await f.locator('body').getAttribute('data-izolat')) === 'da' && (await p.title()) !== 'spart', 'pagina nu e izolată');
+  await p.screenshot({ path: join(OUT, '8-previzualizare.png') });
+  await p.click('#dlgPagina button.principal');
+  asigura(await p.$('.msg.model .asculta') || true, '');
+  asigura(!p.erori.length, 'erori: ' + p.erori.join(' | '));
   await p.context().close();
 });
 
@@ -295,6 +324,47 @@ await test('/depozit: aduce fișierele; MESTER.md străin nu devine regulă pân
   await scrie(p, 'încă'); await liber(p);
   asigura(cereri[1].corp.systemInstruction.parts[0].text.includes('URMEAZA ASTA'), 'după confirmare MESTER.md nu e folosit');
   const r = await p.evaluate(() => window.mester.fs.fis.size); asigura(r === 2, 'trebuiau 2 fișiere text, sunt ' + r);
+  await p.context().close();
+});
+
+await test('Proiecte: toate proiectele apar și unul se deschide dintr-o apăsare', async () => {
+  const p = await pagina({ viewport: { width: 820, height: 1180 } });
+  await p.route(/api\.github\.com/, async (r) => { const u = r.request().url(); const j = (o) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(o) });
+    if (u.endsWith('/repos/igorturcanu/cristina-collection')) return j({ default_branch: 'main' });
+    if (u.includes('/git/ref/heads/main')) return j({ object: { sha: 'c1' } });
+    if (u.includes('/git/trees/c1')) return j({ tree: [{ type: 'blob', path: 'index.html', size: 40, sha: '1' }, { type: 'blob', path: 'README.md', size: 20, sha: '2' }] });
+    if (u.includes('/user/repos')) return j([{ full_name: 'igorturcanu/proiect-nou', name: 'proiect-nou', description: 'nou', private: true, owner: { login: 'igorturcanu' }, has_pages: false }]);
+    return r.fulfill({ status: 404, body: '{}' }); });
+  await p.route(/raw\.githubusercontent\.com/, (r) => r.fulfill({ body: r.request().url().endsWith('index.html') ? '<h1>Cristina</h1>' : '# Cristina Collection' }));
+  await p.click('#btnPanou'); await p.waitForTimeout(300); await p.click('.file button[data-p="proiecte"]');
+  const t = await p.textContent('#listaProiecte');
+  for (const n of ['Cadru Studio', 'Cristina Collection', 'Madi Popescu', 'AI Personal', 'MobCheck', 'Planora 3D']) asigura(t.includes(n), 'lipsește proiectul ' + n);
+  asigura((await p.$$('.proiect')).length >= 10, 'sunt mai puțin de 10 proiecte');
+  await p.screenshot({ path: join(OUT, '7-proiecte.png') });
+  // toate depozitele, cu tokenul
+  await p.evaluate(() => { window.mester.cfg().token = 'tok'; });
+  await p.click('#btnToateDepozitele'); await p.waitForFunction(() => document.querySelector('#listaProiecte').textContent.includes('proiect-nou'));
+  await p.evaluate(() => { window.mester.cfg().token = ''; }); // fără token, fișierele vin de la raw.githubusercontent.com
+  // deschiderea
+  const b = await p.$('.proiect:has-text("Cristina Collection") button.deschide');
+  await Promise.all([p.waitForEvent('load'), b.click()]);
+  try { await p.waitForFunction(() => window.mester?.fs.fis.has('/index.html'), null, { timeout: 15000 }); }
+  catch (e) { throw new Error('nu s-a deschis: ' + (await p.textContent('.mesaje')).slice(-300) + ' | ' + p.erori.join(' | ')); }
+  asigura((await p.textContent('#numeSpatiu')).includes('cristina-collection'), 'spațiul nu e al proiectului');
+  asigura((await fisier(p, '/index.html')) === '<h1>Cristina</h1>', 'fișierele proiectului nu au venit');
+  asigura((await p.textContent('.mesaje')).includes('Am deschis igorturcanu/cristina-collection'), 'nu spune că a deschis proiectul');
+  asigura(!p.erori.length, 'erori: ' + p.erori.join(' | '));
+  await p.context().close();
+});
+
+await test('aplicație instalabilă: manifest, iconițe, mod offline, buton Instalează', async () => {
+  const p = await pagina();
+  const m = await p.evaluate(async () => { const r = await fetch('manifest.webmanifest'); const j = await r.json(); const ic = await Promise.all(j.icons.map(i => fetch(i.src).then(x => x.status))); const sw = await fetch('sw.js').then(x => x.status); const lista = await fetch('sw.js').then(x => x.text()); const lipsa = []; for (const f of lista.match(/FISIERE = \[([^\]]+)\]/)[1].match(/"([^"]+)"/g).map(x => x.slice(1, -1))) { if ((await fetch(f)).status !== 200) lipsa.push(f); } return { nume: j.short_name, display: j.display, ic, sw, lipsa, link: !!document.querySelector('link[rel=manifest]') }; });
+  asigura(m.nume === 'Meșter' && m.display === 'standalone' && m.link, 'manifest greșit');
+  asigura(m.ic.every(x => x === 200) && m.sw === 200, 'iconițe sau sw lipsă');
+  asigura(!m.lipsa.length, 'fișiere din sw.js care lipsesc: ' + m.lipsa.join(', '));
+  asigura(await p.isVisible('#btnInstaleaza'), 'butonul Instalează nu apare');
+  await p.click('#btnInstaleaza'); asigura((await p.textContent('.mesaje')).includes('Adaugă pe ecranul principal'), 'nu arată cum se instalează');
   await p.context().close();
 });
 

@@ -7,6 +7,9 @@
 <meta name="description" content="Meșter: asistent de programare în limba română, cu fișiere, terminal, căutare, subagenți, comenzi și aprobări, direct în browser.">
 <title>Meșter · asistent de cod în română</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="stil.css">
 </head>
 <body>
@@ -15,6 +18,7 @@
   <a class="logo" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 11l5 5-5 5M15 22h9" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>Meșter</a>
   <span class="spatiu" id="numeSpatiu" title="Spațiul de lucru">implicit</span>
   <span class="umple"></span>
+  <button class="pastila" id="btnInstaleaza" type="button" hidden>Instalează</button>
   <button class="pastila" id="btnMod" type="button" title="Schimbă modul (Shift+Tab)"><span class="mod-eticheta">Mod: </span>Întreabă</button>
   <button class="pastila" id="btnModel" type="button" title="Alege modelul">demo</button>
   <button class="pastila" id="btnSetari" type="button">Setări</button>
@@ -23,10 +27,17 @@
 <div class="corp">
   <aside class="panou" id="panou">
     <nav class="file" role="tablist">
+      <button role="tab" data-p="proiecte" type="button">Proiecte</button>
       <button role="tab" data-p="fisiere" class="activ" type="button">Fișiere</button>
       <button role="tab" data-p="sarcini" type="button">Sarcini <span id="nrSarcini"></span></button>
       <button role="tab" data-p="unelte" type="button">Instrumente</button>
     </nav>
+    <section class="p" id="p-proiecte" hidden>
+      <p class="nota" id="proiectActiv"></p>
+      <div id="listaProiecte"></div>
+      <div class="rand-btn" style="margin-top:10px"><button type="button" id="btnToateDepozitele">Toate depozitele mele</button><button type="button" id="btnAdaugaProiect">Adaugă proiect</button></div>
+      <p class="nota">„Toate depozitele mele” citește lista de pe GitHub cu tokenul din Setări (și pe cele private).</p>
+    </section>
     <section class="p" id="p-fisiere">
       <div class="rand-btn">
         <button type="button" id="btnFisNou">Fișier nou</button>
@@ -50,6 +61,7 @@
         <span class="ajutor" id="ajutorMod">Întreabă: citește singur, iar pentru schimbări îți cere voie.</span>
         <span class="umple"></span>
         <span class="contor" id="contor" title="Tokeni folosiți în această discuție"></span>
+        <button type="button" id="btnDicteaza" hidden title="Dictează în română">Dictează</button>
         <button type="submit" class="trimite" id="btnTrimite">Trimite</button>
       </div>
     </form>
@@ -83,8 +95,14 @@
   <form method="dialog">
     <h2 id="fisTitlu">Fișier</h2>
     <textarea id="fisText" spellcheck="false" class="editor"></textarea>
-    <div class="rand-btn dreapta"><button type="button" id="fisSterge" class="pericol">Șterge</button><span class="umple"></span><button value="inchide" type="submit">Închide</button><button value="salveaza" class="principal" type="submit">Salvează</button></div>
+    <div class="rand-btn dreapta"><button type="button" id="fisSterge" class="pericol">Șterge</button><button type="button" id="fisVezi" hidden>Vezi pagina</button><span class="umple"></span><button value="inchide" type="submit">Închide</button><button value="salveaza" class="principal" type="submit">Salvează</button></div>
   </form>
+</dialog>
+
+<dialog id="dlgPagina" class="dlg mare">
+  <form method="dialog"><h2 id="paginaTitlu">Pagina</h2><iframe id="paginaCadru" title="Previzualizarea paginii" sandbox="allow-scripts allow-forms allow-modals"></iframe>
+    <p class="nota">Pagina rulează izolat: nu vede fișierele, cheile sau discuția. Stilurile și scripturile din spațiul de lucru sunt puse în ea; importurile de module (import …), imaginile și dosarele vendor nu se văd aici.</p>
+    <div class="rand-btn dreapta"><button type="button" id="paginaReimprospateaza">Reîncarcă</button><button type="submit" class="principal">Închide</button></div></form>
 </dialog>
 
 <dialog id="dlgLista" class="dlg">
