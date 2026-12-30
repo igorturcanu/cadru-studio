@@ -9,6 +9,8 @@ Pe ea scrie tema mare, apoi „3 HOURS" și „4K" pe etichete colorate, ca omul
   (Shorts: --vertical dă 1080x1920)
 """
 import argparse
+import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -92,9 +94,19 @@ def rupe(d, text, f, lat_max):
     return [" ".join(cuv[:best]), " ".join(cuv[best:])]
 
 
-def fa_miniatura(im, tema, durata, calitate, vertical=False):
+def fa_miniatura(im, tema, durata, calitate, vertical=False, cutii=None, ochi=False):
+    """cutii: listă în care se pun zonele cu scris [x0, y0, x1, y1] (fracțiuni), ca Ochiul să nu le atingă.
+    ochi: Ochiul repară poza (culori, lumină, claritate) ÎNAINTE de scris, deci textul rămâne curat."""
     W, H = (1080, 1920) if vertical else (1280, 720)
     im = ImageOps.fit(im, (W, H), Image.LANCZOS, centering=(0.5, 0.45))
+    if ochi:
+        import ochi as _ochi
+        an = _ochi.analizeaza(im)                 # fără vibranță: culorile le întărește oricum miniatura (Color 1.38)
+        pasi = [p for p in an["repara"] if p != "vibranta"]
+        if pasi:
+            nou, _ = _ochi.imbunatateste(im, an, 0.5, pasi)
+            if _ochi.analizeaza(nou)["nota"] >= an["nota"]:
+                im = nou
     # culori vii: saturație, contrast și puțină claritate (atrage privirea în lista YouTube)
     im = ImageEnhance.Color(im).enhance(1.38)
     im = ImageEnhance.Contrast(im).enhance(1.12)
@@ -129,6 +141,15 @@ def fa_miniatura(im, tema, durata, calitate, vertical=False):
         y += lh
     f_s = font(int(H * (0.03 if vertical else 0.052)))
     text_umbrit(d, (m, jos + int(lh * 0.1)), "Relaxing Piano  •  Sleep  •  Calm", f_s, (255, 225, 120))
+    if cutii is not None:
+        bbox = strat.getchannel("A").point(lambda v: 255 if v > 40 else 0)
+        marg = int(W * 0.01)
+        for zona in ((0, 0, W, int(H * 0.4)), (0, int(H * 0.4), W, H)):   # etichetele sus, tema și rândul mic jos
+            b = bbox.crop(zona).getbbox()
+            if b:
+                x0, y0 = max(0, zona[0] + b[0] - marg), max(0, zona[1] + b[1] - marg)
+                x1, y1 = min(W, zona[0] + b[2] + marg), min(H, zona[1] + b[3] + marg)
+                cutii.append([round(x0 / W, 4), round(y0 / H, 4), round(x1 / W, 4), round(y1 / H, 4)])
     return Image.alpha_composite(im.convert("RGBA"), strat).convert("RGB")
 
 
@@ -140,13 +161,18 @@ def main():
     ap.add_argument("--calitate", default="4K")
     ap.add_argument("--vertical", action="store_true")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--ochi", action="store_true", default=os.environ.get("MINIATURA_OCHI") == "1",
+                    help="Ochiul repară poza înainte de scris (sau MINIATURA_OCHI=1 în mediu)")
     a = ap.parse_args()
     fis = sorted(f for f in Path(a.poze).iterdir() if f.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") + VIDEO
                  and ".mic." not in f.name and ".cadru." not in f.name and ".miniatura." not in f.name)
     ales = cea_mai_frumoasa(fis)
     if not ales:
         raise SystemExit("nicio poză bună pentru miniatură")
-    fa_miniatura(ales[1], a.tema, a.durata, a.calitate, a.vertical).save(a.out, quality=92)
+    cutii = []
+    fa_miniatura(ales[1], a.tema, a.durata, a.calitate, a.vertical, cutii, a.ochi).save(a.out, quality=92)
+    # lângă miniatură: unde e scrisul (ochi.py --miniatura îl citește și nu atinge titlul)
+    Path(a.out + ".text.json").write_text(json.dumps({"cutii": cutii}))
     print(f"miniatura din {ales[0].name} -> {a.out}")
 
 
