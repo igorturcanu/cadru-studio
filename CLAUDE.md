@@ -23,6 +23,7 @@ Repo-ul are trei aplicații web statice, publicate pe GitHub Pages:
 - Poarta `.claude/hooks/poarta.py` oprește comenzile care șterg ireversibil (rm -rf larg, push forțat sau pe main, reset --hard, ștergeri de Release-uri). Dacă te oprește, ceri acordul lui Igor sau alegi o cale sigură. Testele ei: `python3 .claude/hooks/test_poarta.py`.
 
 ## Agenții (în `.claude/agents/`, în română)
+- `avocatul-diavolului`: contrazice ideile mari înainte de cod (dubluri, ce strică, ce costă, varianta mai simplă); verdict FĂ-O / MAI MIC / NU.
 - `planificator`: planul înainte de cod (pași, fișiere, „gata înseamnă”, riscuri).
 - `tester`: test întâi, apoi cod; măsoară acoperirea codului schimbat (țintă 80%).
 - `recenzent-cod`: verificatorul separat de dinainte de Merge; dă „Se poate da Merge: DA/NU”.

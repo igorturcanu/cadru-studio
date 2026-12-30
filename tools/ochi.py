@@ -193,6 +193,107 @@ def taie_colt(im, colturi, cat=0.07):
     return im.crop((x0, y0, x0 + w - dx, y0 + h - dy)).resize((w, h), Image.LANCZOS)
 
 
+def zone_text(im, coloane=32, randuri=18):
+    """Unde e scris pe poză (titlul și etichetele unei miniaturi): celule cu multe muchii tari și fine
+    și cu litere pline (aproape albe, galbene sau roșii vii, ori foarte închise), unite în dreptunghiuri.
+    Întoarce o listă de cutii [x0, y0, x1, y1] în fracțiuni din poză (0–1). Poze fără scris → []."""
+    a = np.asarray(_mic(im, 640).convert("RGB"), np.float32)
+    l = _lum(a)
+    h, w = l.shape
+    if h < randuri * 4 or w < coloane * 4:
+        return []
+    gx = np.abs(np.diff(l, axis=1))[:-1, :]
+    gy = np.abs(np.diff(l, axis=0))[:, :-1]
+    tari = (gx + gy) > 90                        # marginea dintre literă și fundal
+    mx, mn = a.max(-1), a.min(-1)
+    sat = (mx - mn) / (mx + 1e-3)
+    plin = (l > 200) | (l < 25) | ((sat > 0.5) & (mx > 140))
+    celule = np.zeros((randuri, coloane), bool)
+    ch, cw = (h - 1) / randuri, (w - 1) / coloane
+    for i in range(randuri):
+        for j in range(coloane):
+            ys, xs = slice(int(i * ch), int((i + 1) * ch)), slice(int(j * cw), int((j + 1) * cw))
+            celule[i, j] = tari[ys, xs].mean() > 0.07 and plin[ys, xs].mean() > 0.12
+    # o celulă singură e de obicei o frunză sau o stea; scrisul vine în rânduri de cel puțin 3 celule
+    rand_ok = np.zeros_like(celule)
+    for i in range(randuri):
+        j = 0
+        while j < coloane:
+            if celule[i, j]:
+                k = j
+                while k + 1 < coloane and (celule[i, k + 1] or (k + 2 < coloane and celule[i, k + 2])):
+                    k += 1
+                if k - j + 1 >= 3:
+                    rand_ok[i, j:k + 1] = True
+                j = k + 1
+            else:
+                j += 1
+    cutii, vazut = [], np.zeros_like(rand_ok)
+    for i in range(randuri):                     # componente legate (vecini pe 8 direcții)
+        for j in range(coloane):
+            if rand_ok[i, j] and not vazut[i, j]:
+                stiva, puncte = [(i, j)], []
+                vazut[i, j] = True
+                while stiva:
+                    y, x = stiva.pop()
+                    puncte.append((y, x))
+                    for dy in (-1, 0, 1):
+                        for dx in (-1, 0, 1):
+                            yy, xx = y + dy, x + dx
+                            if 0 <= yy < randuri and 0 <= xx < coloane and rand_ok[yy, xx] and not vazut[yy, xx]:
+                                vazut[yy, xx] = True
+                                stiva.append((yy, xx))
+                ys_, xs_ = [p[0] for p in puncte], [p[1] for p in puncte]
+                cutii.append([max(0, min(xs_) - 0.5) / coloane, max(0, min(ys_) - 0.5) / randuri,
+                              min(coloane, max(xs_) + 1.5) / coloane, min(randuri, max(ys_) + 1.5) / randuri])
+    # o cutie uriașă e textură (iarbă, valuri, flori), nu titlu: o lăsăm pe dinafară
+    cutii = [c for c in cutii if (c[2] - c[0]) * (c[3] - c[1]) <= 0.3]
+    unite = True                                 # rândurile unui titlu (una sub alta) devin o singură cutie
+    while unite:
+        unite = False
+        for a_ in range(len(cutii)):
+            for b_ in range(a_ + 1, len(cutii)):
+                A, B = cutii[a_], cutii[b_]
+                if (min(A[2], B[2]) - max(A[0], B[0]) > -1 / coloane and
+                        min(A[3], B[3]) - max(A[1], B[1]) > -1.5 / randuri):
+                    cutii[a_] = [min(A[0], B[0]), min(A[1], B[1]), max(A[2], B[2]), max(A[3], B[3])]
+                    del cutii[b_]
+                    unite = True
+                    break
+            if unite:
+                break
+    cutii = [c for c in cutii if (c[2] - c[0]) * (c[3] - c[1]) <= 0.45]
+    return [[round(v, 3) for v in c] for c in cutii]
+
+
+def acopera(im, cutii):
+    """Pune peste cutiile cu scris aceeași zonă foarte neclară, ca Ochiul să judece doar poza de sub text."""
+    if not cutii:
+        return im
+    w, h = im.size
+    moale = im.filter(ImageFilter.GaussianBlur(max(6, w // 40)))
+    out = im.copy()
+    for x0, y0, x1, y1 in cutii:
+        box = (int(x0 * w), int(y0 * h), int(x1 * w), int(y1 * h))
+        if box[2] > box[0] and box[3] > box[1]:
+            out.paste(moale.crop(box), box[:2])
+    return out
+
+
+def pune_inapoi(nou, vechi, cutii):
+    """După reparație, scrisul rămâne exact ca înainte (vigneta sau lumina nu-l întunecă), cu margini moi."""
+    if not cutii:
+        return nou
+    w, h = nou.size
+    vechi = vechi.convert("RGB").resize((w, h)) if vechi.size != (w, h) else vechi.convert("RGB")
+    masca = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(masca)
+    for x0, y0, x1, y1 in cutii:
+        d.rectangle((int(x0 * w), int(y0 * h), int(x1 * w), int(y1 * h)), fill=255)
+    masca = masca.filter(ImageFilter.GaussianBlur(max(2, w // 200)))
+    return Image.composite(vechi, nou, masca)
+
+
 def _claritate_zone(l, n=6):
     h, w = l.shape
     lap = np.abs(4 * l[1:-1, 1:-1] - l[:-2, 1:-1] - l[2:, 1:-1] - l[1:-1, :-2] - l[1:-1, 2:])
@@ -206,10 +307,15 @@ def _claritate_zone(l, n=6):
 # ---------------------------------------------------------------- analiza
 
 
-def analizeaza(im):
+def analizeaza(im, fara=None):
     """Tot ce vede Ochiul, plus nota (0–100), problemele și ce repară.
-    Logo-ul dintr-un colț se scade din notă, dar focusul și adâncimea se măsoară fără el."""
+    Logo-ul dintr-un colț se scade din notă, dar focusul și adâncimea se măsoară fără el.
+    fara: cutii cu scris de lăsat deoparte (miniaturi), [[x0, y0, x1, y1], …] în fracțiuni, sau "auto"."""
     im = im.convert("RGB")
+    if fara == "auto":
+        fara = zone_text(im)
+    if fara:
+        im = acopera(im, fara)
     marime_reala = im.size
     if min(im.size) < 32:                      # poze minuscule: mărite, ca hărțile să aibă ce măsura
         k = 32 / min(im.size)
@@ -292,6 +398,8 @@ def analizeaza(im):
         "privire": {"x": round(float(px_), 2), "y": round(float(py_), 2), "pe_treimi": bool(treime < 0.12),
                     "lumina_duce_ochiul": round(lumina_ochi, 3)},
     }
+    if fara:
+        rez["text"] = fara
     rez["probleme"], rez["repara"], rez["nota"] = _verdict(rez)
     return rez
 
@@ -350,9 +458,16 @@ def _verdict(r):
 
 
 def imbunatateste(im, an=None, putere=0.7, pasi=None):
-    """Repară ce a găsit analiza, cu măsură (putere 0–1.5). Întoarce poza nouă și pașii făcuți."""
+    """Repară ce a găsit analiza, cu măsură (putere 0–1.5). Întoarce poza nouă și pașii făcuți.
+    Dacă analiza a găsit scris (an["text"]), scrisul rămâne neatins."""
     im = im.convert("RGB")
     an = an or analizeaza(im)
+    if an.get("text"):                         # miniatură: nu tăiem (ar muta scrisul) și scrisul rămâne neatins
+        fara_taieri = [p for p in (pasi or an["repara"]) if p not in ("taie_colt", "taie_benzi")]
+        if not fara_taieri:
+            return im, []
+        nou, facut = imbunatateste(im, {**an, "text": None}, putere, fara_taieri)
+        return (pune_inapoi(nou, im, an["text"]) if facut else nou), facut
     pasi = list(an["repara"]) if pasi is None else list(pasi)
     if putere <= 0 or not pasi:
         return im, []
@@ -423,7 +538,7 @@ def repara_sigur(im, an=None, putere=0.5):
     nou, facut = imbunatateste(im, an, putere)
     if not facut:
         return im, [], an["nota"]
-    nota = analizeaza(nou)["nota"]
+    nota = analizeaza(nou, an.get("text"))["nota"]
     if nota < an["nota"]:
         taieri = [p for p in facut if p in ("taie_benzi", "taie_colt")]
         if taieri:                             # tăierile rămân oricum; restul reparației nu
@@ -626,6 +741,25 @@ def test():
     t = time.monotonic()
     analizeaza(buna.resize((3840, 2160)))
     assert time.monotonic() - t < 3, "analiza 4K trebuie să fie sub 3 s"
+    # miniatură: scris mare alb pe poză → găsit; după reparație, scrisul rămâne exact; poza fără scris → []
+    sys.path.insert(0, str(Path(__file__).parent))
+    import miniatura
+    cutii = []
+    mini = miniatura.fa_miniatura(rea, "Golden Vineyards", "3 HOURS", "4K", cutii=cutii)
+    assert len(cutii) == 2 and all(0 <= v <= 1 for c in cutii for v in c), cutii
+    gasite = zone_text(mini)
+    assert gasite, "zone_text trebuie să găsească titlul miniaturii"
+    assert zone_text(buna) == [], "poza fără scris nu are zone de text"
+    an_m = analizeaza(mini, cutii)
+    assert an_m["text"] == cutii
+    dupa_m, facut_m = imbunatateste(mini, an_m, 1.2)
+    a_m, b_m = np.asarray(mini, np.float32), np.asarray(dupa_m, np.float32)
+    x0, y0, x1, y1 = cutii[1]
+    w_, h_ = mini.size
+    ys, xs = slice(int(y0 * h_) + 6, int(y1 * h_) - 6), slice(int(x0 * w_) + 6, int(x1 * w_) - 6)
+    assert facut_m and np.abs(a_m[ys, xs] - b_m[ys, xs]).mean() < 1.0, "scrisul trebuie să rămână neatins"
+    assert np.abs(a_m - b_m).mean() > 1.0, "restul pozei trebuie reparat"
+    assert not {"taie_colt", "taie_benzi"} & set(facut_m), "la miniaturi nu se taie (ar muta scrisul)"
     print(f"TEST OK: poza bună {ab['nota']}/100, poza ștearsă {ar['nota']} → reparată {an2['nota']} "
           f"({', '.join(facut)}); poză-model neon → „{cuv[:60]}…”")
 
@@ -639,6 +773,8 @@ def main():
     ap.add_argument("--putere", type=float, default=0.7)
     ap.add_argument("--prompt", action="store_true", help="cuvinte pentru generatorul AI, din această poză")
     ap.add_argument("--foaie", metavar="IESIRE")
+    ap.add_argument("--miniatura", action="store_true",
+                    help="poza are scris (miniatură): Ochiul judecă doar poza de sub text și nu atinge scrisul la reparat")
     ap.add_argument("--test", action="store_true")
     a = ap.parse_args()
     if a.test:
@@ -651,15 +787,25 @@ def main():
         _, an, an2 = foaie(im, a.foaie, ref, a.putere)
         print(f"{a.foaie}: {an['nota']} → {an2['nota']}/100")
         return
-    an = analizeaza(im)
+    fara = None
+    if a.miniatura:                            # miniatura.py lasă lângă poză unde a scris (mai sigur decât ghicitul)
+        lang = Path(str(a.poza) + ".text.json")
+        try:
+            fara = [[float(v) for v in c][:4] for c in json.loads(lang.read_text())["cutii"]] if lang.exists() else "auto"
+        except (ValueError, KeyError, TypeError) as e:
+            print(f"{lang.name} stricat ({e}); caut scrisul singur", file=sys.stderr)
+            fara = "auto"
+    an = analizeaza(im, fara)
     if a.prompt:
         print(cuvinte_prompt(an))
         return
     if a.repara:
         nou = potriveste(im, ref) if ref is not None else im
-        nou, facut = imbunatateste(nou, analizeaza(nou), a.putere)
+        an_n = analizeaza(nou, an.get("text")) if fara else analizeaza(nou)
+        nou, facut = imbunatateste(nou, an_n, a.putere)
         nou.save(a.repara, quality=93, subsampling=0)
-        print(f"{a.repara}: {an['nota']} → {analizeaza(nou)['nota']}/100 ({', '.join(facut) or 'nimic de reparat'})")
+        print(f"{a.repara}: {an['nota']} → {analizeaza(nou, an.get('text'))['nota']}/100 ({', '.join(facut) or 'nimic de reparat'})"
+              + (f" · scrisul lăsat neatins: {len(an['text'])} zone" if an.get("text") else ""))
         return
     print(json.dumps(an, ensure_ascii=False, indent=1) if a.json else text_ro(an))
 
