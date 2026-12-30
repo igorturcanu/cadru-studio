@@ -236,7 +236,7 @@ Regizorul de cadre face singur un set de poze pe o temă (sau pe tema unei zile 
   - `python3 tools/ochi.py poza.jpg` (raport), `--repara iesire.jpg`, `--foaie foaie.jpg` (înainte/după + harta privirii + harta focusului), `--referinta model.jpg`, `--json`, `--test`.
   - În regizor, fiecare poză generată e notată; sub 55 se face din nou o dată, cu promptul reparat (bucla „generează → critică → refă”), și se păstrează cea mai bună; `--referinta model.jpg` pune cuvintele pozei-model în prompturi și culorile ei pe poze; `--fara-ochi` îl oprește.
   - Pe GitHub: o poză lipită în issue-ul „Generează poze: …” devine poza-model; Release-ul are coloana „Ochiul” (nota înainte → după și ce a reparat).
-  - În fabrică (clipuri lungi și Shorts): notează fiecare poză în `raport` („ochi”); repararea pornește cu `--ochi` sau variabila de depozit `FABRICA_OCHI=1` (implicit oprită) și rămâne doar dacă nota nu scade (`ochi.repara_sigur`).
+  - În fabrică (clipuri lungi și Shorts): notează fiecare poză în `raport` („ochi”); repararea e pornită în fabrica de noapte (`FABRICA_OCHI`, implicit 1 în `fabrica.yml`; variabila de depozit `FABRICA_OCHI=0` o oprește; local: `--ochi`) și rămâne doar dacă nota nu scade (`ochi.repara_sigur`).
 
 ## Fabrica automată (clipuri de 3 ore, singure)
 
