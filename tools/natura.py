@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Sunetele naturii pentru fabrică: valuri, lac, pârâu, ploaie, furtună departe, păsări, vânt, greieri, foc, cascadă.
+"""Sunetele naturii pentru fabrică: valuri, lac, pârâu, ploaie, furtună departe, păsări, vânt, greieri, foc, cascadă,
+fântână de bambus (apa care curge dintr-o țeavă de bambus într-un bazin de piatră, ca în grădinile zen).
 
 Sunt înregistrări reale de pe Freesound, toate CC0 (domeniu public: libere și pentru clipuri monetizate), listate
 în muzica/natura/CREDITE.md. Fiecare e tăiată la ~2,5 minute curate și se repetă fără cusătură (crossfade lung),
@@ -38,11 +39,14 @@ SUNETE = {
     "greieri": (14, "night crickets"),
     "foc": (11, "a crackling fireplace"),
     "cascada": (10, "a distant waterfall"),
+    "fantana_bambus": (10, "a bamboo water fountain trickling into a stone basin"),
 }
 # ce se aude pentru fiecare temă (cuvinte din tema clipului, în engleză sau română); primul găsit câștigă
 CUVINTE = [
     ("furtuna", r"thunder|storm|furtun|tunet"),
     ("ploaie", r"rain|ploai|drizzle|burni"),
+    ("fantana_bambus", r"bamboo|bambus|\bzen\b|tsukubai|fountain|f[aâ]nt[aâ]n|japanese garden|chinese garden|temple|templu|"
+                       r"guzheng|erhu|\bspa\b|healing piano"),
     ("cascada", r"waterfall|cascad"),
     ("valuri", r"ocean|sea\b|beach|wave|coast|shore|island|tropical|lagoon|bay\b|ocean|mare\b|plaj|valur|insul"),
     ("lac", r"lake|pond|lac\b|lacul|iaz"),

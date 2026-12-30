@@ -280,6 +280,73 @@ class Terapeutic(unittest.TestCase):
             self.assertEqual(info["stil"], "terapeutic")
 
 
+class Zen(unittest.TestCase):
+    """Modul „Zen” (învățat din clipurile cu flaut de bambus, erhu și guzheng): pentatonic, fără goluri, instrumente reale."""
+
+    def test_partitura_pentatonica(self):
+        r = cm.reguli("zen")
+        for seed in range(1, 13):
+            p = cm.parametri(seed, None, "zen")
+            self.assertIn(p["mod"], cm.MODURI_PENTA)
+            c = cm.Compozitor(p, random.Random(seed * 7919 + 1))
+            fraze = c.compune(150)
+            self.assertLessEqual(cm.pauza_maxima(c.note), r["pauza_max_sec"], f"seed {seed}")
+            gama = cm.MODURI_PENTA[p["mod"]]
+            straine = [n for n in c.note if (n[2] - p["tonica"]) % 12 not in gama]
+            self.assertEqual(straine, [], f"seed {seed}: note din afara gamei pentatonice")
+            self.assertEqual(fraze, sorted(fraze), f"seed {seed}: frazele trebuie să fie în ordine")
+            mel = cm.PALETE_ZEN[p["paleta"]][0]
+            self.assertTrue(any(n[1] == mel for n in c.note), f"seed {seed}: lipsește melodia ({mel})")
+
+    def test_instrumentele_exista_si_sunt_acordate(self):
+        for nume in ("guzheng", "xiao", "erhu", "flaut_bambus"):
+            note = cm.instrument(nume)
+            self.assertGreaterEqual(len(note), 10, nume)
+            self.assertTrue(all(len(x) > cm.SR for x in note.values()), f"{nume}: note prea scurte")
+        import construieste_samples as cs
+        for nume in ("xiao", "erhu", "flaut_bambus"):
+            for midi, x in list(cm.instrument(nume).items())[::4]:
+                self.assertLess(abs(cs.acord_masurat(x, midi)), 25, f"{nume} {midi}: notă falsă")
+
+    def test_alunecarea_erhu(self):
+        y = cm.nota_expresiva("erhu", 69, lungime=1.5, de_la=67, alunecare=0.3)
+        self.assertEqual(len(y), int(1.5 * cm.SR))
+        self.assertTrue(np.isfinite(y).all())
+        self.assertLess(float(np.abs(y[-200:]).max()), 0.02, "nota trebuie să se stingă lin, fără clic")
+
+    def test_piesa_trece_de_urechea(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "z.wav"
+            info = cm.compune(out, 5, secunde=100, stil="zen")
+            v = urechea.asculta(out, urechea.LIMITE_ZEN)
+            self.assertTrue(v["ok"], v["probleme"])
+            self.assertAlmostEqual(v["lufs"], -19, delta=1.0)
+            self.assertIn("pentatonic", info["tonalitate"])
+
+    def test_fabrica_alege_zen_si_fantana(self):
+        import fabrica
+        import natura
+        self.assertEqual(fabrica.stil_muzica("auto", "Chinese Zen Music: Bamboo Flute, Erhu & Guzheng"), "zen")
+        self.assertEqual(fabrica.stil_muzica("auto", "Zen Garden • Relaxing Music"), "zen")
+        self.assertEqual(fabrica.stil_muzica("auto", "Mossy Waterfall 528 Hz Healing Music"), "terapeutic")
+        self.assertEqual(natura.alege("Peaceful Bamboo Fountain Sounds & Healing Piano"), "fantana_bambus")
+        self.assertEqual(natura.alege("Mossy waterfall in the forest"), "cascada")
+        vechi = dict(fabrica.MUZICA_STIL), dict(fabrica.MUZICA_SURSA)
+        try:
+            fabrica.MUZICA_STIL["stil"] = "zen"
+            self.assertIn("bamboo flute", fabrica.ce_se_aude(4))
+            fabrica.MUZICA_SURSA.update({"sursa": "compozitor", "piese": [{"instrumente": ["flaut_bambus", "guzheng"]}]})
+            linie = fabrica.linie_muzica()
+            self.assertIn("Simone Piervergili", linie)
+            self.assertIn("Pufermufin", linie)
+            self.assertNotIn("Salamander", linie)          # fără pian, fără creditul pianului
+            self.assertNotIn("VSCO", linie)
+        finally:
+            fabrica.MUZICA_STIL.update(vechi[0])
+            fabrica.MUZICA_SURSA.clear()
+            fabrica.MUZICA_SURSA.update(vechi[1])
+
+
 class Natura(unittest.TestCase):
     def test_tema_dupa_imagine(self):
         import natura

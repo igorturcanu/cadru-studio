@@ -83,12 +83,13 @@ UNELTE = {
     "lumini": {"agent": "Iluminatorul", "descriere": "efecte de lumină alese automat pentru fiecare poză",
                "param": {"putere": "0.2-1.5"}},
     "muzica": {"agent": "Muzicianul", "descriere": "compune o piesă nouă",
-               "param": {"stil": "calm|somn|terapeutic", "secunde": "30-900", "frecventa": "432|528|… (doar terapeutic)"}},
+               "param": {"stil": "calm|somn|terapeutic|zen", "secunde": "30-900", "frecventa": "432|528|… (doar terapeutic)"}},
     "natura": {"agent": "Sunetistul", "descriere": "sunet real de natură (CC0) potrivit temei",
                "param": {"sunet": "|".join(SUNETE_NATURA) or "auto"}},
     "mixaj": {"agent": "Sunetistul", "descriere": "pune natura cu ~12 dB sub muzică, cu intrare și ieșire line", "param": {}},
     "short": {"agent": "Editorul", "descriere": "Short vertical 58 s 2160x3840 din poze + muzică, cu butoanele canalului",
-              "param": {"hook": "text scurt în engleză, | = rând nou"}},
+              "param": {"hook": "text scurt în engleză, | = rând nou",
+                        "fluturi": "true dacă cererea vrea fluturi care zboară peste clip (tools/fluturi.py)"}},
     "miniatura": {"agent": "Editorul", "descriere": "miniatura cu cea mai frumoasă poză și textul pe ea",
                   "param": {"text": "tema în engleză, scurt"}},
     "trei_formate": {"agent": "Editorul", "descriere": "din Short: 16:9, 9:16 și 1:1 (Instagram)", "param": {}},
@@ -100,8 +101,10 @@ UNELTE = {
     "separa": {"agent": "Separatorul", "descriere": "desface melodia (piesa compusă sau un link direct .mp3/.wav) pe instrumente",
                "param": {"link": "https://… (opțional; altfel piesa compusă acum)"}},
     "fabrica": {"agent": "Fabrica", "descriere": "clipul lung de 3 ore cap-coadă (durează 1-2 ore)",
-                "param": {"tema": "text", "stil": "stil de culoare opțional", "muzica": "auto|calm|somn|terapeutic"}},
+                "param": {"tema": "text", "stil": "stil de culoare opțional", "muzica": "auto|calm|somn|terapeutic|zen"}},
 }
+# muzică zen chinezească: flaut de bambus, erhu, guzheng (stilul „zen” al robotului muzician)
+ZEN_RX = r"\bzen\b|chinez|chinese|bambus|bamboo|guzheng|erhu|\bdizi\b|\bxiao\b|orient|asiat|templu|temple"
 # Ordinea în care pot merge pașii (fiecare unealtă folosește ce au lăsat cele dinainte)
 ORDINE = ["reteta", "poze", "poze_reale", "culori", "lumini", "muzica", "separa", "natura", "mixaj",
           "short", "animatie", "miniatura", "trei_formate", "texte", "fabrica"]
@@ -116,7 +119,8 @@ def fara_diacritice(s):
 CUVINTE_NATURA = {"valuri": r"valur|ocean|mare\b|plaj|lagun|wave|beach|sea", "ploaie": r"ploa|rain",
                   "parau": r"par[aă]u|izvor|stream|creek|river|r[aâ]u\b", "cascada": r"cascad|waterfall",
                   "pasari": r"p[aă]s[aă]r|bird", "vant": r"v[aâ]nt|wind", "greieri": r"greier|cricket|noapte de var",
-                  "foc": r"\bfoc\b|semineu|fire|campfire", "furtuna": r"furtun|tunet|storm|thunder", "lac": r"\blac|lake"}
+                  "foc": r"\bfoc\b|semineu|fire|campfire", "furtuna": r"furtun|tunet|storm|thunder", "lac": r"\blac|lake",
+                  "fantana_bambus": r"f[aâ]nt[aâ]n|fountain|bambus|bamboo|\bzen\b|tsukubai"}
 TRADUCERI = {"lagun": "lagoon", "tropical": "tropical", "munt": "mountain", "lac": "lake", "padur": "forest",
              "cascad": "waterfall", "plaj": "beach", "valur": "waves", "mare": "sea", "ocean": "ocean", "apus": "sunset",
              "rasarit": "sunrise", "aurora": "northern lights", "zapad": "snow", "iarn": "winter", "toamn": "autumn",
@@ -167,7 +171,8 @@ def planifica_reguli(cerere):
         stil = next((s for s in STILURI_CULOARE if re.search(r"\b" + s + r"\b", t)), "")
         if stil:
             p["stil"] = stil
-        p["muzica"] = "somn" if "somn" in t or "sleep" in t else "terapeutic" if "terapeutic" in t else "auto"
+        p["muzica"] = ("zen" if re.search(ZEN_RX, t) else "somn" if "somn" in t or "sleep" in t
+                       else "terapeutic" if "terapeutic" in t else "auto")
         return [{"unealta": "fabrica", "param": p}]
     vrea_short = bool(re.search(r"\bshorts?\b|reel|tiktok|58 ?s", t))
     yt = reteta_stil.linkuri_din(cerere)
@@ -203,7 +208,8 @@ def planifica_reguli(cerere):
         if re.search(r"lumin|raze|efecte|bokeh|stralucir", t):
             pasi.append({"unealta": "lumini", "param": {"putere": 1.0}})
     if not doar_poze:
-        stil_m = "somn" if re.search(r"somn|sleep|adormi", t) else "terapeutic" if re.search(r"terapeut|\d{3} ?hz", t) else "calm"
+        stil_m = ("zen" if re.search(ZEN_RX, t) else "somn" if re.search(r"somn|sleep|adormi", t)
+                  else "terapeutic" if re.search(r"terapeut|\d{3} ?hz", t) else "calm")
         pm = {"stil": stil_m, "secunde": 70 if vrea_short else int(re.search(r"(\d+)\s*(?:de\s+)?min", t).group(1)) * 60
               if re.search(r"(\d+)\s*(?:de\s+)?min", t) else 180}
         f = re.search(r"(\d{3}) ?hz", t)
@@ -217,7 +223,8 @@ def planifica_reguli(cerere):
     if animat:
         pasi.append({"unealta": "animatie", "param": {"scenariu": scenariu_implicit(tema), "secunde": 58}})
     elif vrea_short:
-        pasi.append({"unealta": "short", "param": {"hook": "Need a calm moment?|Breathe with me"}})
+        pasi.append({"unealta": "short", "param": {"hook": "Need a calm moment?|Breathe with me",
+                                                   "fluturi": bool(re.search(r"flutur|butterfl", t))}})
     if not doar_muzica and (vrea_short or animat or re.search(r"miniatur|thumbnail", t)):
         pasi.append({"unealta": "miniatura", "param": {"text": scurt(tema.title(), 40)}})
     if vrea_short and re.search(r"trei formate|3 formate|instagram|1:1|toate formatele", t):
@@ -280,6 +287,11 @@ def curata_plan(pasi, cerere=""):
             par["personaje"] = str(par.get("personaje", "")).lower() in ("true", "1", "da", "yes")
             if u == "poze_reale":
                 par.pop("personaje")
+        if u == "short":
+            if par.get("fluturi") is True or str(par.get("fluturi", "")).lower() in ("true", "1", "da", "yes"):
+                par["fluturi"] = True
+            else:
+                par.pop("fluturi", None)
         if u == "culori" and par.get("stil") not in STILURI_CULOARE:
             continue
         if u == "lumini":
@@ -290,7 +302,7 @@ def curata_plan(pasi, cerere=""):
             except (TypeError, ValueError, OverflowError):
                 par["putere"] = 1.0
         if u == "muzica":
-            par["stil"] = par.get("stil") if par.get("stil") in ("calm", "somn", "terapeutic") else "calm"
+            par["stil"] = par.get("stil") if par.get("stil") in ("calm", "somn", "terapeutic", "zen") else "calm"
             par["secunde"] = _num(par.get("secunde"), 30, 900, 180)
             if par["stil"] != "terapeutic" or str(par.get("frecventa", "")) not in {str(f) for f in
                                                                                      (174, 285, 396, 417, 432, 528, 639, 741, 852, 963)}:
@@ -484,7 +496,8 @@ def u_muzica(p, ctx, a):
     și se păstrează cea mai bună."""
     import urechea
     limite = {"somn": getattr(urechea, "LIMITE_SOMN", None),
-              "terapeutic": getattr(urechea, "LIMITE_TERAPEUTIC", None)}.get(p["stil"])
+              "terapeutic": getattr(urechea, "LIMITE_TERAPEUTIC", None),
+              "zen": getattr(urechea, "LIMITE_ZEN", None)}.get(p["stil"])
     ctx["seed"] = ctx.get("seed", (7 if a.test else int(time.strftime("%j%H%M")))) + 101  # la reîncercare: alt seed
     cele_mai_bune = None
     for k in range(2):
@@ -497,15 +510,17 @@ def u_muzica(p, ctx, a):
         try:
             d = json.loads(info[-1])
             descr = f"{d.get('tonalitate', '')}, {d.get('bpm', '')} BPM, {', '.join(d.get('instrumente', []))}"
-        except (ValueError, IndexError):
-            descr = "piesă nouă"
+            instr = [str(i) for i in d.get("instrumente", [])]
+        except (ValueError, IndexError, AttributeError):
+            descr, instr = "piesă nouă", []
         aud = urechea.asculta(out, limite)
         if cele_mai_bune is None or len(aud["probleme"]) < len(cele_mai_bune[1]["probleme"]):
-            cele_mai_bune = (out, aud, descr)
+            cele_mai_bune = (out, aud, descr, instr)
         if aud["ok"]:
             break
-    out, aud, descr = cele_mai_bune
+    out, aud, descr, instr = cele_mai_bune
     ctx["audio"] = ctx["muzica"] = out
+    ctx["muzica_instrumente"] = instr          # pentru texte: ce se aude și creditele adevărate
     ctx["urechea"] = json.dumps(aud, ensure_ascii=False)
     return descr + (" · Urechea: ✅ sună bine" if aud["ok"] else
                     " · Urechea: ⚠️ " + "; ".join(aud["probleme"][:2]) + " (cea mai bună din 2)")
@@ -568,6 +583,11 @@ def u_short(p, ctx, a):
     if a.test:
         cmd += ["--size", "540x960", "--fps", "24", "--seconds", 12, "--cta-seconds", 3]
     ruleaza(cmd, timp=3600)
+    if p.get("fluturi"):                                 # fluturi care zboară lin peste poze (fundalul nu se mișcă)
+        cu_fluturi = ctx["work"] / "short_fluturi.mp4"
+        ruleaza([PY, AICI / "fluturi.py", out, cu_fluturi, "--nr", 3, "--seed", ctx.get("seed", 1)], timp=1800)
+        shutil.move(cu_fluturi, out)
+        nota += " · cu fluturi"
     ctx["short"], ctx["rezolutie"] = out, None if a.test else "4k"
     return f"short.mp4 ({durata_sec(out):.0f} s){nota}"
 
@@ -636,7 +656,7 @@ def u_fabrica(p, ctx, a):
     cmd = [PY, AICI / "fabrica.py", f"--tema={p.get('tema') or a.cerere}", "--out", out]
     if p.get("stil"):
         cmd += ["--stil", p["stil"]]
-    if p.get("muzica") in ("calm", "somn", "terapeutic"):
+    if p.get("muzica") in ("calm", "somn", "terapeutic", "zen"):
         cmd += ["--muzica", p["muzica"]]
     if a.test:
         cmd += ["--test", "--hours", "0.01"]
@@ -912,19 +932,27 @@ def u_texte(p, ctx, a):
             import fabrica
             reguli = (RADACINA / "agenti" / "optimizare-youtube.md").read_text(encoding="utf-8")
             plan = fabrica.cere_json(fabrica.gemini(), f"{reguli}\n\nClip: {'YouTube Short 58 s, vertical' if short else 'clip'}"
-                                     f" about: {tema}. Heard: {ctx.get('ce_se_aude', 'calm piano music')}. Answer ONLY JSON "
+                                     f" about: {tema}. Heard: {', '.join(ctx.get('muzica_instrumente') or []) or 'calm piano music'}. Answer ONLY JSON "
                                      '{"titlu": "...", "descriere": "2-4 lines English", "descriere_ro": "2-3 rânduri", '
                                      '"etichete": ["..."]}', incercari=2)
         except Exception as e:
             print("   Gemini pentru texte:", ascunde(str(e))[:160], "→ folosesc șablonul", flush=True)
     nume = tema.strip().title()[:60]
+    instr = ctx.get("muzica_instrumente") or []
+    pian = not instr or bool({"pian", "pian_pasla"} & set(instr))
+    asia = [n for i, n in (("flaut_bambus", "bamboo flute"), ("xiao", "xiao flute"), ("erhu", "erhu"),
+                            ("guzheng", "guzheng")) if i in instr]
     if not isinstance(plan, dict) or not plan.get("titlu"):
-        plan = {"titlu": f"{nume} 🌿 Relaxing Piano" + (" #shorts" if short else ""),
-                "descriere": f"{nume} with calm piano music and soft nature sounds.\nPerfect for sleep, study, "
+        aude = (" and ".join([", ".join(asia[:-1]), asia[-1]] if len(asia) > 1 else asia) + " music") if asia else \
+            ("calm piano music" if pian else "calm instrumental music")
+        plan = {"titlu": f"{nume} 🌿 {'Relaxing Piano' if pian and not asia else 'Relaxing Music'}" + (" #shorts" if short else ""),
+                "descriere": f"{nume} with {aude} and soft nature sounds.\nPerfect for sleep, study, "
                              "meditation and a calm moment.",
-                "descriere_ro": f"Relaxează-te cu „{tema}” și muzică de pian blândă.",
-                "etichete": ["relaxing music", "relaxing piano", "sleep music", "calm piano", tema, f"{tema} relaxing",
-                             "nature relaxation", "meditation music", "study music", "stress relief"]}
+                "descriere_ro": f"Relaxează-te cu „{tema}” și muzică blândă" + (" de pian." if pian and not asia else "."),
+                "etichete": (["relaxing music", "zen music", "chinese music"] + asia if asia else
+                             ["relaxing music", "relaxing piano", "calm piano"]) +
+                            ["sleep music", tema, f"{tema} relaxing", "nature relaxation", "meditation music",
+                             "study music", "stress relief"]}
     curat = lambda x: re.sub(r"[<>@]", "", re.sub(r"(?m)^\s*[A-ZĂÂÎȘȚ ]{4,40}:\s*$", "", str(x))).strip()  # noqa: E731
     plan = {"titlu": curat(str(plan["titlu"]).splitlines()[0] if str(plan["titlu"]).strip() else nume)[:100],
             "descriere": curat(plan.get("descriere", ""))[:3000], "descriere_ro": curat(plan.get("descriere_ro", ""))[:1500],
@@ -935,7 +963,7 @@ def u_texte(p, ctx, a):
         "DESCRIERE:", str(plan.get("descriere", "")).strip(), "",
         "RO: " + str(plan.get("descriere_ro", "")).strip(), "",
         "👍 Like, subscribe to Sounds and Dreamscapes and turn on the bell 🔔",
-        "🎹 Music: original pieces composed by our own music robot (instruments: Salamander Grand Piano CC BY 3.0, VSCO 2 CC0).",
+        linie_muzica(instr),
         "🌊 Nature sounds: Freesound, CC0.",
         "🖼️ Images created with AI for Sounds and Dreamscapes." if ctx.get("poze") else "", "",
         "ETICHETE:", ", ".join(dict.fromkeys([str(e).strip() for e in plan.get("etichete", []) if str(e).strip()]
@@ -947,6 +975,26 @@ def u_texte(p, ctx, a):
 
 
 CANAL = "Sounds and Dreamscapes"
+
+
+def linie_muzica(instr):
+    """Creditele muzicii, adevărate pentru instrumentele din piesă (aceeași regulă ca în fabrică)."""
+    vechi = "🎹 Music: original pieces composed by our own music robot (instruments: Salamander Grand Piano CC BY 3.0, VSCO 2 CC0)."
+    if not instr:
+        return vechi
+    try:
+        import fabrica
+        salvat = dict(fabrica.MUZICA_SURSA)
+        try:
+            fabrica.MUZICA_SURSA.clear()
+            fabrica.MUZICA_SURSA.update({"sursa": "compozitor", "piese": [{"instrumente": list(instr)}]})
+            return fabrica.linie_muzica()
+        finally:
+            fabrica.MUZICA_SURSA.clear()
+            fabrica.MUZICA_SURSA.update(salvat)
+    except Exception as e:                      # fabrica lipsește sau s-a schimbat: creditul general, cu mesaj
+        print("   creditele muzicii: folosesc linia generală:", ascunde(str(e))[:120], flush=True)
+        return vechi
 
 
 def citeste_texte(f):
@@ -1469,6 +1517,19 @@ def verifica():
     pm = curata_plan(planifica_reguli("muzică terapeutică 528 Hz de 10 minute, doar pian"))
     assert [s["unealta"] for s in pm] == ["muzica"], pm
     assert pm[0]["param"] == {"stil": "terapeutic", "secunde": 600, "frecventa": 528}, pm[0]
+    # stilul zen (flaut de bambus, erhu, guzheng) + fântâna de bambus + fluturi peste Short
+    zen = curata_plan(planifica_reguli("Fă un Short cu muzică zen chinezească, flaut de bambus, fântână și fluturi"))
+    zm = {x["unealta"]: x["param"] for x in zen}
+    assert zm["muzica"]["stil"] == "zen", zm
+    assert zm["natura"]["sunet"] == "fantana_bambus", zm
+    assert zm["short"]["fluturi"] is True, zm
+    fara = {x["unealta"]: x["param"] for x in curata_plan(planifica_reguli("Short cu lac la apus"))}
+    assert "fluturi" not in fara["short"] and fara["muzica"]["stil"] == "calm", fara
+    z3 = curata_plan(planifica_reguli("video lung de 3 ore, grădină zen cu bambus"))
+    assert z3[0]["param"]["muzica"] == "zen", z3
+    cred = linie_muzica(["flaut_bambus", "erhu", "guzheng"])     # creditele urmează instrumentele din piesă
+    assert "Piervergili" in cred and "sfzinstruments" in cred and "Salamander" not in cred, cred
+    assert "Salamander" in linie_muzica([]), "fără informații: creditul general"
     lung = curata_plan(planifica_reguli("video lung de 3 ore cu cascadă în junglă, muzică de somn"))
     assert lung == [{"unealta": "fabrica", "param": {"tema": "waterfall", "muzica": "somn"}}], lung
     # un plan stricat (ca de la un AI care greșește) se repară, nu se execută orbește

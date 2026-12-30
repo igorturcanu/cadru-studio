@@ -29,6 +29,9 @@ LIMITE_FABRICA = {"lufs_min": -60, "lufs_max": 0, "varf_max": 3, "stereo_min": -
 LIMITE_SOMN = {"pauza_note_max": 2.0, "note_pe_secunda_min": 1.2, "lufs_min": -25.0, "lufs_max": -18.0, "varf_max": -2.0}
 # muzica terapeutică (ambient): notele sunt rare prin natura ei, dar fundalul nu are voie să tacă
 LIMITE_TERAPEUTIC = {"pauza_note_max": 15.0, "note_pe_secunda_min": 0.2, "lufs_min": -24.0, "lufs_max": -16.0, "varf_max": -1.5}
+# muzica zen (flaut de bambus, erhu, guzheng): note lungi care respiră, ca la canalele mari de gen; partitura nu are
+# goluri peste 1,5 s, dar ciupiturile moi de guzheng de sub flaut nu se aud mereu ca „note noi”, de aici limita mai largă
+LIMITE_ZEN = {"pauza_note_max": 3.5, "note_pe_secunda_min": 1.0, "lufs_min": -23.0, "lufs_max": -16.0, "varf_max": -1.5}
 LIMITE = {"pauza_note_max": 1.6, "note_pe_secunda_min": 1.8, "tacere_max": 2.0, "lufs_min": -24.0, "lufs_max": -13.0, "varf_max": -0.8,
           "stereo_min": 0.0, "stereo_max": 0.97, "durata_min": 60.0}
 

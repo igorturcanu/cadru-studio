@@ -19,6 +19,10 @@ Toate notele sunt înregistrări reale (în afară de `pad_cald`, sintetizat de 
 | `clopotei/` | glockenspiel, îndulcit | VSCO 2 CE | CC0 |
 | `pad_cald/` | fundal cald sintetizat de `tools/construieste_samples.py --pad` | propriu (fără sursă externă) | — |
 | `chitara/` | chitară | tonejs-instruments, de Nicholaus Brosowsky | CC BY 3.0 |
+| `guzheng/` | guzheng (cetera chinezească), ciupit | XSXB Band Samples (sparklecatta-lang), înregistrări Freesound de Pufermufin | CC0 |
+| `xiao/` | xiao (flaut vertical de bambus), cu vibrato cântat | XSXB Band Samples, din VSCL (Versilian Community Sample Library) | CC0 |
+| `erhu/` | erhu (vioara chinezească cu două corzi), lungit la 9 s cu buclă | sfzinstruments/aliexpress-erhu | CC0 |
+| `flaut_bambus/` | flaut de bambus (dizi), lungit la 9 s cu buclă | NeoSoundFonts SP-Bamboo-Flute, de Simone Piervergili | CC0 |
 
 Versilian Studios roagă să fie menționați (Versilian Studios / Sam Gossner, https://versilian-studios.com/vsco-community/) și să nu fie vândute sample-urile ca atare. Descrierea YouTube făcută de fabrică pune automat aceste mențiuni.
 

@@ -19,6 +19,7 @@ folosit_de: tools/fabrica.py (titlu, descriere, etichete), Kitty, Cadru Studio (
 - Titlul începe cu expresia căutată și conține "Sleep Music", "Relaxing Music" sau "Relaxing Piano".
 - Titlul are sub 70 de caractere în partea vizibilă; un singur emoji potrivit; „4K” doar dacă fișierul chiar e 4K cu bitrate bun.
 - Primele 2 rânduri din descriere: expresia căutată + beneficiul real (somn, lectură, concentrare).
+- După primele 2 rânduri, un paragraf scurt ca o poveste (idee din clipurile mari de relaxare, ex. fântâna de bambus): „Imaginează-ți…” cu ce se vede și se aude chiar în clip (apa, instrumentele, lumina), apoi o listă scurtă „Perfect for:” (somn, meditație, yoga, studiu, lectură, spa), câte un rând fiecare.
 - Doar ce e adevărat: locul, sunetul și durata care chiar sunt în clip. Fără cifre sau recenzii inventate.
 - Fără urgență falsă („doar azi”), fără frică, fără „nimeni nu știe asta”.
 - Etichete: 20–28, de la exacte („rain on cabin window sleep music”) la largi („relaxing music”), plus „Sounds and Dreamscapes”.
