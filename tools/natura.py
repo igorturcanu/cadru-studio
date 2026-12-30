@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Sunetele naturii pentru fabrică: valuri, lac, pârâu, ploaie, furtună departe, păsări, vânt, greieri, foc, cascadă.
+"""Sunetele naturii pentru fabrică: valuri, lac, pârâu, ploaie, furtună departe, păsări, vânt, greieri, foc, cascadă,
+fântână de bambus (apa care curge dintr-o țeavă de bambus într-un bazin de piatră, ca în grădinile zen).
 
 Sunt înregistrări reale de pe Freesound, toate CC0 (domeniu public: libere și pentru clipuri monetizate), listate
 în muzica/natura/CREDITE.md. Fiecare e tăiată la ~2,5 minute curate și se repetă fără cusătură (crossfade lung),
@@ -38,6 +39,7 @@ SUNETE = {
     "greieri": (14, "night crickets"),
     "foc": (11, "a crackling fireplace"),
     "cascada": (10, "a distant waterfall"),
+    "fantana_bambus": (10, "a bamboo water fountain trickling into a stone basin"),
 }
 # ce se aude pentru fiecare temă (cuvinte din tema clipului, în engleză sau română); primul găsit câștigă
 CUVINTE = [
@@ -46,6 +48,10 @@ CUVINTE = [
     ("cascada", r"waterfall|cascad"),
     ("valuri", r"ocean|sea\b|beach|wave|coast|shore|island|tropical|lagoon|bay\b|ocean|mare\b|plaj|valur|insul"),
     ("lac", r"lake|pond|lac\b|lacul|iaz"),
+    # fântâna de bambus doar când chiar se vede una (sau o grădină zen); o fântână de marmură sau din piață nu e ea
+    ("fantana_bambus", r"tsukubai|shishi.?odoshi|bamboo (water )?fountain|fountain.{0,40}bamboo|bamboo.{0,40}fountain|"
+                       r"bambus.{0,40}f[aâ]nt[aâ]n|f[aâ]nt[aâ]n.{0,40}bambus|zen garden|gr[aă]din[aă] zen|"
+                       r"\bzen\b.{0,40}(fountain|f[aâ]nt[aâ]n)|(fountain|f[aâ]nt[aâ]n).{0,40}\bzen\b"),
     ("parau", r"stream|river|brook|creek|pârâu|parau|râu|rau\b|izvor"),
     ("foc", r"\bfire\b|fireplace|campfire|bonfire|cabin|hearth|cozy|candle|foc\b|șemineu|semineu|caban"),
     ("greieri", r"night|moon|\bstars?\b|starry|noapte|lună|luna\b|stele"),

@@ -17,3 +17,4 @@ Verificate cu urechea AI (Gemini): fără voci, trafic, avioane sau pocnituri.
 | greieri | [Crickets At Night - Raw sound](https://freesound.org/people/Defelozedd94/sounds/522299/) | Defelozedd94 | CC0 |
 | foc | [Relaxing-calming-crackling-fire-sounds-with-birds-and-crickets.mp3](https://freesound.org/people/yaboiboimane/sounds/618242/) | yaboiboimane | CC0 |
 | cascada | [Waterfall_Meraner_Höhenweg_01_160922.wav](https://freesound.org/people/datapopstar2/sounds/650699/) | datapopstar2 | CC0 |
+| fantana_bambus | [tsukubai loop](https://freesound.org/people/TheWandermiles/sounds/611000/) (fântână de bambus într-o grădină zen) | TheWandermiles | CC0 |

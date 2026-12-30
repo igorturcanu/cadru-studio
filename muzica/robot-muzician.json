@@ -54,5 +54,25 @@
       "mixolidian"
     ],
     "palete_interzise": []
+  },
+  "zen": {
+    "_ce_este": "Modul „Zen” (fabrica --muzica zen sau automat când titlul are zen, bamboo, guzheng, erhu, chinese): gamă pentatonică chinezească (gong, shang, jue, zhi, yu), guzheng care curge, melodie de flaut de bambus, xiao sau erhu cu respirații. palete_interzise se referă la PALETE_ZEN (0-7).",
+    "bpm_min": 56,
+    "bpm_max": 66,
+    "pauza_max_sec": 1.5,
+    "lufs": -19,
+    "varf_db": -2,
+    "reverb": 0.5,
+    "sala_sec": 1.1,
+    "stralucire_db": 0,
+    "taiere_sus_hz": 12000,
+    "moduri": [
+      "gong",
+      "zhi",
+      "yu",
+      "gong",
+      "shang"
+    ],
+    "palete_interzise": []
   }
 }
