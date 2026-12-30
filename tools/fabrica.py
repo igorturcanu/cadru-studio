@@ -594,7 +594,8 @@ def randuri_urechea(piese):
     r = []
     for p in piese:
         nota = p.get("nota_om")
-        motive = "; ".join(p.get("urechea") or []) or "fără probleme"
+        motive = "; ".join(p.get("urechea") or []) or ("fără probleme" if nota is not None else
+                                                        "neascultată de Urechea ca omul (mod de probă sau eroare)")
         stare = "✅" if p["ok"] else "❌ respinsă"
         r.append(f"| {p['fisier']} | {nota if nota is not None else '–'} | {stare} | {motive} |")
     return r
