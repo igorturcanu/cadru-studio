@@ -252,7 +252,7 @@ const COMENZI = [
   ['export', 'Descarcă discuția ca text'],
 ];
 function comenziProprii() {
-  return fs.gaseste('*.md', '/.mester/comenzi').map(f => { const t = fs.fis.get(f); const m = t.match(/^---\n[\s\S]*?descriere:\s*(.*)\n[\s\S]*?---\n?/); return [f.split('/').pop().replace(/\.md$/, ''), m ? m[1] : 'Comanda ta', f]; });
+  return fs.gaseste('*.md', '/.mester/comenzi').filter(f => !neaprobat(f)).map(f => { const t = fs.fis.get(f); const m = t.match(/^---\n[\s\S]*?descriere:\s*(.*)\n[\s\S]*?---\n?/); return [f.split('/').pop().replace(/\.md$/, ''), m ? m[1] : 'Comanda ta', f]; });
 }
 function ajutorText() {
   return `## Partea 1: instrumentele tale
@@ -314,9 +314,9 @@ async function comanda(linie) {
 }
 
 // MESTER.md și agenții veniți dintr-un depozit nu devin reguli până nu-i confirmi tu
-function neaprobat(c) { return !!(legatura && !legatura.aprobat && c in legatura.origine && legatura.origine[c] === fs.fis.get(c)); }
+function neaprobat(c) { return !!(legatura && !legatura.aprobat && c in legatura.origine); }
 function verificaStraine() {
-  const straine = Object.keys(legatura?.origine || {}).filter(c => c === '/MESTER.md' || c.startsWith('/.mester/agenti/'));
+  const straine = Object.keys(legatura?.origine || {}).filter(c => c === '/MESTER.md' || c.startsWith('/.mester/agenti/') || c.startsWith('/.mester/comenzi/'));
   if (!straine.length || legatura.aprobat) return;
   const box = el('div', 'intrebare');
   box.innerHTML = `<p>Depozitul are reguli pentru asistent (${straine.map(scapa).join(', ')}). Până nu le citești și le confirmi, Meșter nu le urmează, ca să nu poată cineva strecura instrucțiuni prin ele.</p>`;

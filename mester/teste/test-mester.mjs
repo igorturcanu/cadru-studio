@@ -139,6 +139,8 @@ await test('a doua opțiune: nu mai întreabă pentru aceeași comandă', async 
   asigura(reguli.join() === 'nu,intreaba,da,intreaba', 'regulile pe bucăți: ' + reguli.join());
   const net = await p.evaluate(() => window.mester.terminal.ruleaza('js -e "try{fetch(\'https://x.ro\');console.log(\'are\')}catch(e){console.log(\'fara\')}"'));
   asigura(net.iesire.includes('fara'), 'JavaScript-ul are internet: ' + net.iesire);
+  const sub = await p.evaluate(() => window.mester.terminal.ruleaza('js -e "try{new Worker(\'data:text/javascript,1\');console.log(\'are\')}catch(e){console.log(\'fara\')}"'));
+  asigura(sub.iesire.includes('fara'), 'JavaScript-ul poate porni alt Worker: ' + sub.iesire);
   await p.context().close();
 });
 
