@@ -206,8 +206,9 @@ PROGRESII_HANDPAN = [[0, 5, 3, 4], [0, 3, 5, 4], [0, 4, 5, 0], [5, 3, 0, 4], [0,
 # figurile guzheng-ului pe o măsură de 8 optimi: indici în notele gamei de deasupra basului
 FIGURI_ZEN = [[0, 2, 4, 3, 5, 4, 2, 3], [0, 3, 2, 4, 3, 5, 4, 2], [0, 2, 3, 5, 4, 3, 2, 1], [0, 4, 2, 5, 3, 6, 4, 2]]
 # instrumentele aduse de `construieste_samples.py --lume` (dacă lipsesc, modurile merg și fără ele)
-INSTRUMENTE_LUME = {d.name for d in (Path(__file__).resolve().parent.parent / "muzica" / "samples").iterdir()
-                    if d.is_dir()} & {"handpan", "nai", "didgeridoo", "bol", "clopotei_vant"}
+_DOSAR_SAMPLES = Path(__file__).resolve().parent.parent / "muzica" / "samples"
+INSTRUMENTE_LUME = ({d.name for d in _DOSAR_SAMPLES.iterdir() if d.is_dir()} if _DOSAR_SAMPLES.is_dir() else set()) \
+    & {"handpan", "nai", "didgeridoo", "bol", "clopotei_vant"}
 NOTE_NUME = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 _cache = {}
 

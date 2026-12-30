@@ -8,7 +8,8 @@ generatorul de poze. Totul intră în fabrica/referinte-vizuale.json, pe teme. A
 
   - Ochiul (tools/ochi.py) primește o poză-model făcută din paleta referinței și mută culorile și lumina
     pozelor noastre spre ea (`potriveste`), fără să copieze nimic din clip;
-  - fabrica și Dispecerul iau cuvintele de prompt și efectele vii potrivite temei.
+  - cuvintele de prompt și efectele vii ale referinței se pot da generatorului și lui efecte_vii.py (de mână acum;
+    legătura automată cu fabrica și Dispecerul vine într-un pas următor).
 
   python3 tools/referinte_vizuale.py https://youtu.be/ID1 https://youtu.be/ID2    # învață (adaugă în bibliotecă)
   python3 tools/referinte_vizuale.py --tema "cascadă cu petale"                   # ce referință se potrivește
@@ -27,6 +28,7 @@ RADACINA = AICI.parent
 BIBLIOTECA = RADACINA / "fabrica" / "referinte-vizuale.json"
 EFECTE = ("apa_curge", "petale", "frunze", "licurici", "ceata", "fluturi", "raze", "ploaie", "zapada", "stele")
 CALITATI = ("8k", "4k", "1080p", "720p")
+CAMERE = ("fix", "panoramare lentă", "dronă", "montaj de cadre")
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 PROMPT = """You are a photography and colour-grading expert. Look closely at this relaxing-music video excerpt
@@ -74,9 +76,11 @@ def curata(r, link=""):
     total = sum(p["procent"] for p in pal) or 1
     for p in pal:
         p["procent"] = round(100 * p["procent"] / total, 1)
-    cuv = [_text(c, 30).lower() for c in (r.get("cuvinte_cheie") or []) if _text(c, 30)][:10]
+    def lista(v):
+        return v if isinstance(v, list) else []
+    cuv = [_text(c, 30).lower() for c in lista(r.get("cuvinte_cheie")) if _text(c, 30)][:10]
     return {
-        "link": link,
+        "link": f"https://youtu.be/{id_youtube(link)}" if id_youtube(link) else "",
         "tema_ro": _text(r.get("tema_ro"), 80),
         "cuvinte_cheie": cuv,
         "paleta": pal,
@@ -87,10 +91,10 @@ def curata(r, link=""):
         "claritate": round(_num(r.get("claritate"), 0, 100, 70)),
         "calitate": r.get("calitate") if r.get("calitate") in CALITATI else "1080p",
         "lumina": _text(r.get("lumina"), 120),
-        "efecte": [e for e in (r.get("efecte") or []) if e in EFECTE][:4],
-        "camera": _text(r.get("camera"), 30),
+        "efecte": [e for e in lista(r.get("efecte")) if e in EFECTE][:4],
+        "camera": r.get("camera") if r.get("camera") in CAMERE else "fix",
         "prompt_en": _text(r.get("prompt_en"), 400),
-        "de_ce_arata_bine": [_text(x, 140) for x in (r.get("de_ce_arata_bine") or [])][:4],
+        "de_ce_arata_bine": [_text(x, 140) for x in lista(r.get("de_ce_arata_bine"))][:4],
     }
 
 

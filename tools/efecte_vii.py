@@ -17,6 +17,7 @@ import argparse
 import json
 import math
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -126,7 +127,8 @@ def textura_ceata(W, H, seed):
     zg = np.asarray(Image.fromarray((np.clip(zg / zg.max(), 0, 1) * 255).astype(np.uint8))
                     .resize((2 * W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(W / 60)), np.float32) / 255
     jos = np.clip((np.arange(H, dtype=np.float32) / H - 0.35) / 0.65, 0, 1)[:, None] ** 1.3
-    return np.clip((zg - 0.2) * 1.8, 0, 1) * jos * 0.55
+    v = np.clip((zg - 0.2) * 1.8, 0, 1) * jos * 0.55
+    return np.concatenate([v[:, :W], v[:, :W][:, ::-1]], axis=1)     # a doua jumătate e oglinda primei: bucla nu sare
 
 
 def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18):
@@ -167,8 +169,8 @@ def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18):
                 cadru = baza.copy()
             t = i / fps
             if ceata is not None:                                       # vălul trece încet: o lățime în ~3 minute
-                dx = int((t * W / 180.0) % W)
-                a = ceata[:, dx:dx + W, None]
+                dx = int((t * W / 180.0) % (2 * W))
+                a = np.take(ceata, np.arange(dx, dx + W) % (2 * W), axis=1)[..., None]
                 cadru = (cadru * (1 - a) + 235 * a).astype(np.uint8)
             for b in bucati:
                 st = b.stare(t)
@@ -213,14 +215,15 @@ def efecte_din_text(text):
     reguli = {"petale": ("petal", "cireș", "cires", "sakura", "cherry blossom"),
               "frunze": ("frunze care cad", "frunze care plutesc", "falling leaves", "floating leaves", "frunze plutind"),
               "licurici": ("licurici", "firefl"),
-              "ceata": ("ceață", "ceata", "negur", "mist", "fog")}
-    return [e for e, cuv in reguli.items() if any(c in t for c in cuv)]
+              "ceata": ("ceață", "ceata", "negur", "mist", "misty", "fog", "foggy")}
+    return [e for e, cuv in reguli.items() if any(re.search(r"\b" + re.escape(c), t) and
+                                                   (e != "ceata" or re.search(r"\b" + re.escape(c) + r"\b", t)) for c in cuv)]
 
 
 def test():
     assert efecte_din_text("Cascadă cu petale de cireș și ceață") == ["petale", "ceata"]
     assert efecte_din_text("night garden with fireflies") == ["licurici"]
-    assert efecte_din_text("lac liniștit") == []
+    assert efecte_din_text("lac liniștit") == [] and efecte_din_text("mystic mistic forest") == []
     with tempfile.TemporaryDirectory() as d:
         poza = Path(d) / "poza.jpg"
         y, x = np.mgrid[0:640, 0:360]

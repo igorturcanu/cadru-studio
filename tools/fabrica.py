@@ -727,7 +727,7 @@ ZEN_MUZICA = (r"\bzen\b|chinese|\bchina\b|chinez|guzheng|erhu|\bdizi\b|\bxiao\b|
               r"flaut din bambus|\boriental\b|\basian\b|\basiatic")
 ZEN_PEISAJ = r"bamboo|bambus|\btemple|\btemplu|pagod"
 # handpan: instrumentul cerut pe nume (hang drum, handpan, didgeridoo) câștigă și peste meditație; fără frecvență în titlu
-HANDPAN = r"handpan|hand pan|hang drum|\bhang\b|didgeridoo|tongue drum|steel drum"
+HANDPAN = r"handpan|hand pan|hang drum|didgeridoo"
 
 
 def stil_din_text(*texte):

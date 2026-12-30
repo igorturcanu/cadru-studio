@@ -448,7 +448,7 @@ def lume(tmp):
         for sid, midi in note:
             f = Path(tmp) / f"{nume}_{sid}.mp3"
             url = f"https://cdn.freesound.org/previews/{sid // 1000}/{sid}_{user}-hq.mp3"
-            subprocess.run(["curl", "-sSfL", "--max-filesize", str(20 * 1024 * 1024), "--max-time", "120", "-o", str(f),
+            subprocess.run(["curl", "-sSfL", "--proto", "=https", "--proto-redir", "=https", "--max-filesize", str(20 * 1024 * 1024), "--max-time", "120", "-o", str(f),
                             url], check=True)
             sunete[midi] = citeste(f)
         secunde, filtru, acord = LUME_CUM[nume]
