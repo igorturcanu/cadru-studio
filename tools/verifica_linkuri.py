@@ -155,7 +155,8 @@ def main():
     rezultate = [(t, z, k, u[0] if isinstance(u, tuple) else u) + verifica_cu_rezerva(u)
                  for t, z, k, u in linkuri(a.zile) if u]
     expirate = [v.get("title", "?")[:60] for fis in ("videos.json",) if (REPO / fis).exists()
-                for v in json.loads((REPO / fis).read_text()) if v.get("expirat")]
+                for v in json.loads((REPO / fis).read_text()) if v.get("expirat")
+                and (v.get("zi") or v.get("date") or "") >= (date.today() - timedelta(days=a.zile)).isoformat()]
     rezultate += [("Link dat de mână", "", "link", u) + verifica(u) for u in a.url]
     rele = [r for r in rezultate if r[4] is False]
     rand = [f"| {'✅' if ok else '⚠️' if ok is None else '❌'} | {z} | {t[:60]} | {k} | {u} | {det} |" for t, z, k, u, ok, det in rezultate]

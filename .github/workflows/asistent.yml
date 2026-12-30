@@ -5,6 +5,7 @@
 # Pornești: un „issue” cu titlul „Asistent: Generează 8 poze cu un far; apoi Short cu pian și valuri”
 # (merge de pe telefon), caseta „🧠 Asistentul meu” din Cadru Studio, sau Actions → Asistentul meu → Run workflow.
 # Un pas neînțeles (❓) sau incomplet (✋)? Răspunzi cu un comentariu în același issue doar cu pașii aceia: îi reia doar pe ei.
+# Un comentariu scurt „gata” / „mulțumesc” închide issue-ul fără să pornească nimic.
 # Luni dimineața, singur: bucla de îmbunătățire („ce propun”) într-un issue „🔁 Asistentul: ce propun”.
 name: Asistentul meu
 
@@ -88,12 +89,29 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Doar „gata” sau „mulțumesc”? (atunci închid issue-ul, fără să pornesc nimic)
+        id: m
+        if: github.event_name == 'issue_comment'
+        env:
+          COMENTARIU: ${{ github.event.comment.body }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if python3 -c "
+          import os, re, sys
+          c = os.environ['COMENTARIU'].strip().lower()
+          sys.exit(0 if len(c) < 40 and re.match(r'(gata|[iî]nchide|mersi|mul[tț]umesc|ok|bine|super)\b', c) else 1)"; then
+            echo "skip=da" >> "$GITHUB_OUTPUT"
+            gh api -X PATCH repos/${{ github.repository }}/issues/${{ github.event.issue.number }} -f state=closed --jq .state
+          fi
       - uses: actions/setup-python@v5
+        if: steps.m.outputs.skip != 'da'
         with:
           python-version: "3.12"
       - name: Gemini (gratuit, doar pentru cererile neclare)
+        if: steps.m.outputs.skip != 'da'
         run: python -m pip install -q "google-genai==3.12.0"
       - name: Planificatorul împarte cererea și pornește roboții
+        if: steps.m.outputs.skip != 'da'
         env:
           TITLU: ${{ github.event.issue.title }}
           CORP: ${{ github.event.issue.body }}
@@ -112,7 +130,7 @@ jobs:
               print((c + ('\n' + corp if corp else ''))[:1500])")
           python tools/asistent.py --porneste --out iesire -- "$CERERE" || echo "Unii pași nu au mers; vezi raportul."
       - name: Răspuns pe issue
-        if: always() && (github.event_name == 'issues' || github.event_name == 'issue_comment')
+        if: always() && steps.m.outputs.skip != 'da' && (github.event_name == 'issues' || github.event_name == 'issue_comment')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
