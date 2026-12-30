@@ -23,6 +23,7 @@ folosit_de: tools/fabrica.py (titlu, descriere, etichete), Kitty, Cadru Studio (
 - Fără urgență falsă („doar azi”), fără frică, fără „nimeni nu știe asta”.
 - Etichete: 20–28, de la exacte („rain on cabin window sleep music”) la largi („relaxing music”), plus „Sounds and Dreamscapes”.
 - Fără sărbători în texte (regula fabricii), fără promisiuni medicale.
+- Stil natural, fără semne că l-a scris AI-ul (idee din skill-ul „stop-slop”, scrisă de la zero): fără liniuță lungă (—) folosită ca pauză, fără perechi de tipul „nu doar X, ci Y” (în engleză „not just X, but Y”), fără deschideri goale („Dive into”, „Immerse yourself in”, „In today's fast-paced world”), fără concluzii de umplutură, fără trei adjective puse la rând. Propoziții scurte, cuvinte simple, doar ce se vede și se aude în clip.
 
 ## Ce predă
 Titlul, 2 titluri de rezervă, descrierea în engleză + română, etichetele și hashtagurile, fiecare separat, gata de copiat.
