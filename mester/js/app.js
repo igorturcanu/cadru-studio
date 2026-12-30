@@ -487,7 +487,8 @@ async function bunVenit() {
 
 // ---------- voce: citire cu voce și dictare (gratuit, din browser) ----------
 function citesteCuVoce(d, b) {
-  if (speechSynthesis.speaking) { speechSynthesis.cancel(); b.textContent = 'Ascultă'; return; }
+  const aceeasi = b.textContent !== 'Ascultă';
+  if (speechSynthesis.speaking) { speechSynthesis.cancel(); document.querySelectorAll('.asculta').forEach(x => { x.textContent = 'Ascultă'; }); if (aceeasi) return; }
   const text = [...d.childNodes].filter(n => !n.classList?.contains('asculta') && !n.classList?.contains('bloc-cod')).map(n => n.textContent).join('. ').replace(/[`*#_]/g, '');
   const u = new SpeechSynthesisUtterance(text.slice(0, 4000)); u.lang = 'ro-RO';
   const v = speechSynthesis.getVoices().find(x => /^ro/i.test(x.lang)); if (v) u.voice = v;
@@ -535,7 +536,7 @@ function arataUrmatori(inainte) {
   if (!schimbate.length && !sterse.length) return;
   const box = el('div', 'rand-btn urmatori'); box.appendChild(el('span', '', `Am schimbat ${schimbate.length + sterse.length} fișiere. Pașii următori:`));
   const btn = (t, f) => { const b = el('button', '', scapa(t)); b.type = 'button'; b.onclick = () => { f(); }; box.appendChild(b); };
-  btn('Verifică lucrarea', () => { box.remove(); trimite('Pornește subagentul verificator ca să verifice ce ai schimbat acum (' + [...schimbate, ...sterse].join(', ') + '): să ruleze ce se poate rula și să caute greșeli. Apoi repară ce găsește și spune-mi pe scurt.', 'Verifică lucrarea'); });
+  btn('Verifică lucrarea', () => { box.remove(); trimite('Pornește subagentul verificator ca să verifice fișierele pe care le-ai schimbat în ultima lucrare: să ruleze ce se poate rula și să caute greșeli. Apoi repară ce găsește și spune-mi pe scurt.', 'Verifică lucrarea'); });
   btn('Arată schimbările', () => adaugaMesaj('sistem', [...schimbate.map(c => (c in inainte.fis ? 'schimbat: ' : 'nou: ') + c), ...sterse.map(c => 'șters: ' + c)].join('\n')));
   const html = schimbate.find(c => /\.html?$/i.test(c)); if (html) btn('Vezi pagina', () => vedePagina(html));
   if (legatura) btn('Trimite pe GitHub (PR)', () => { ta.value = '/trimite '; ta.focus(); });
@@ -550,7 +551,7 @@ function toateProiectele() {
   for (const x of proiecteProprii()) { const k = x.depozit.toLowerCase(); v.set(k, { ...x, ...(v.get(k) || {}) }); }
   return [...v.values()];
 }
-const numeSpatiu = (depozit, dosar) => (depozit.split('/')[1] + (dosar && dosar !== '/' ? '-' + dosar : '')).replace(/[^\w.-]/g, '-').slice(0, 60);
+const numeSpatiu = (depozit, dosar) => ((depozit.split('/')[0].toLowerCase() === 'igorturcanu' ? '' : depozit.split('/')[0] + '-') + depozit.split('/')[1] + (dosar && dosar !== '/' ? '-' + dosar : '')).replace(/[^\w.-]/g, '-').slice(0, 60);
 function arataProiecte() {
   const box = $('#listaProiecte'); box.innerHTML = '';
   $('#proiectActiv').textContent = legatura ? 'Deschis acum: ' + legatura.depozit + (legatura.dosar ? '/' + legatura.dosar : '') : 'Niciun proiect deschis (lucrezi în spațiul „' + fs.nume + '”).';
@@ -588,7 +589,8 @@ async function continuaDeschiderea() {
   let p = null; try { p = JSON.parse(localStorage.getItem('mester:deschide') || 'null'); } catch { /* nimic de continuat */ }
   if (!p || p.nume !== fs.nume) return;
   localStorage.removeItem('mester:deschide');
-  if (legatura && legatura.depozit === p.depozit) return;
+  if (legatura && legatura.depozit.toLowerCase() === p.depozit.toLowerCase()) return;
+  if (fs.fis.size && !confirm(`Spațiul „${fs.nume}” are deja fișiere${legatura ? ' din ' + legatura.depozit : ''}. Le înlocuiesc cu ${p.depozit}?`)) { adaugaMesaj('sistem', 'Am lăsat spațiul neschimbat. Pentru alt spațiu scrie /spatiu nume, apoi /depozit ' + p.depozit + '.'); return; }
   stare('Deschid ' + p.depozit + '…');
   try {
     legatura = await aduceDepozit(cfg.token, p.depozit, '', fs, (i, n) => stare(`Aduc fișierele ${i}/${n}…`), p.dosar);
@@ -605,7 +607,7 @@ $('#btnToateDepozitele').onclick = async () => {
   const b = $('#btnToateDepozitele'); b.textContent = 'Caut…';
   try {
     const l = await listaDepozite(cfg.token); const vechi = proiecteProprii(); const v = new Map(vechi.map(x => [x.depozit.toLowerCase(), x]));
-    l.forEach(x => v.set(x.depozit.toLowerCase(), { ...x, ...(v.get(x.depozit.toLowerCase()) || {}) }));
+    l.forEach(x => v.set(x.depozit.toLowerCase(), { ...(v.get(x.depozit.toLowerCase()) || {}), ...x }));
     localStorage.setItem('mester:proiecte', JSON.stringify([...v.values()])); arataProiecte(); toast(`Am găsit ${l.length} depozite.`);
   } catch (e) { toast(e.message); } finally { b.textContent = 'Toate depozitele mele'; }
 };
