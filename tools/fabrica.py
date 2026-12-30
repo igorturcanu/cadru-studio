@@ -562,6 +562,9 @@ def ambient_ascultat(audio, kind, below_db):
         pornire = below_db
         for corectura in range(3):
             db = urechea_om.natura_in_mixaj(audio, out)
+            if not math.isfinite(db):             # muzica nu are nimic în 1–4 kHz: nu e ce măsura
+                log("   Urechea: muzica nu are destul în 1–4 kHz ca să compar natura cu ea; las mixajul așa")
+                break
             NATURA_URECHE.update(stil=stil, peste_db=round(db, 1), limita=lim, sub_db=below_db,
                                  pornire_db=pornire, ok=db >= lim)
             nou = min(NATURA_SUB_MAX, below_db + math.ceil(lim - db + 1))

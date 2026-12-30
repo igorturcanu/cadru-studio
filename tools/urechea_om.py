@@ -779,7 +779,13 @@ def main():
     if a.parere:
         if not a.imi_place:
             ap.error("--parere cere și --imi-place da|nu")
-        r = adauga_parere(a.parere, a.imi_place == "da", a.stil, nume=a.nr)
+        try:
+            r = adauga_parere(a.parere, a.imi_place == "da", a.stil, nume=a.nr)
+        except ValueError as e:
+            print(f"Nu am putut salva părerea: {e}")
+            if a.raport_out:
+                Path(a.raport_out).write_text(f"Nu am putut salva părerea: {e}\n")
+            return 1
         v = r["verdict_urechii"]
         text = [f"{'👍' if a.imi_place == 'da' else '👎'} **{Path(a.parere).name}** (stil {a.stil}): urechea îi dăduse "
                 f"nota {v['nota']}" + (": " + "; ".join(p["text"] for p in v["probleme"]) if v["probleme"] else
