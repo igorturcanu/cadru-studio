@@ -465,6 +465,8 @@ def _peste(xm, xn):
     Xn, _ = spectre(xn[:n])
     b = (f >= 1000) & (f < 4000)
     em, en = (Xm[:, b] ** 2).sum(1), (Xn[:, b] ** 2).sum(1)
+    if em.sum() < 1e-4 * (Xm ** 2).sum():          # muzica aproape nu are nimic în 1–4 kHz (ex. un ton grav de test)
+        return float("nan")
     activ = em > np.percentile(em, 30)
     if not activ.any():
         return 0.0
@@ -654,8 +656,11 @@ def test():
         assert r["masuratori"]["salturi"] < v["salt"]["masuratori"]["salturi"], r
         # natura care acoperă melodia, apoi dată mai încet în buclă
         _scrie(d / "nat.wav", 0.5 * rng.standard_normal(len(t)))
-        r = asculta_si_repara(d / "lin.wav", d / "lin_rep.wav", natura=d / "nat.wav", natura_out=d / "nat_rep.wav")
-        assert r["masuratori"]["natura"] > asculta(d / "lin.wav", natura=d / "nat.wav")["masuratori"]["natura"], r
+        linh = lin + 0.05 * np.sin(2 * np.pi * 1568 * t)          # cu armonice în 1–4 kHz, ca un pian adevărat
+        _scrie(d / "linh.wav", linh)
+        assert np.isnan(natura_peste(d / "lin.wav", d / "nat.wav")), "fără nimic în 1–4 kHz nu e ce compara"
+        r = asculta_si_repara(d / "linh.wav", d / "linh_rep.wav", natura=d / "nat.wav", natura_out=d / "nat_rep.wav")
+        assert r["masuratori"]["natura"] > asculta(d / "linh.wav", natura=d / "nat.wav")["masuratori"]["natura"], r
         r = asculta_si_repara(d / "lin.wav", d / "lin_copie.mp3")          # nimic de reparat: copia, ca mp3
         tip = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name", "-of", "csv=p=0",
                               str(d / "lin_copie.mp3")], capture_output=True, text=True).stdout.strip()
@@ -668,8 +673,8 @@ def test():
             k = int(s0 * sr)
             pasari[k:k + 900] += 0.6 * np.sin(2 * np.pi * 3500 * t[:900]) * np.hanning(900)
         _scrie(d / "nat2.wav", nat + pasari)
-        _scrie(d / "mix.wav", lin + nat + pasari)
-        separat, din_mix = natura_peste(d / "lin.wav", d / "nat2.wav"), natura_in_mixaj(d / "lin.wav", d / "mix.wav")
+        _scrie(d / "mix.wav", linh + nat + pasari)
+        separat, din_mix = natura_peste(d / "linh.wav", d / "nat2.wav"), natura_in_mixaj(d / "linh.wav", d / "mix.wav")
         assert abs(separat - din_mix) < 1.0, (separat, din_mix)
         _scrie(d / "lin_slab.wav", 0.3 * lin)
         _scrie(d / "mix_slab.wav", 0.3 * lin + pasari)          # ascultat ca muzică, mixajul ar avea „pocnituri”
