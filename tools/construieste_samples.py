@@ -33,6 +33,12 @@ Ce iese, în muzica/samples/<instrument>/<nota MIDI>.mp3 (stereo, 48 kHz, 128 kb
   xiao/        flaut vertical „xiao”, cald și cu suflu, cu vibrato (XSXB-Band-Samples, din VCSL, CC0)
   erhu/        erhu („vioara chinezească” cu 2 corzi), arcuș lung (sfzinstruments/aliexpress-erhu, CC0)
   flaut_bambus/ flaut de bambus (ca un dizi), stereo (NeoSoundFonts/SP-Bamboo-Flute, Simone Piervergili, CC0)
+  pentru modurile „Handpan” și „Spa” (învățate din clipurile cu handpan, didgeridoo, nai și boluri), cu --lume:
+  handpan/     handpan, 14 note (Do3…La5, fără Si: gama de Re minor celtic), GAMEDRIX974, Freesound, CC0
+  nai/         nai (flaut de pan), 11 note Sol4…Do6, timohanes, Freesound, CC0
+  didgeridoo/  o notă joasă ținută (dronă), gazbooth, Freesound, CC0
+  bol/         bol tibetan care cântă, lung, hollandm, Freesound, CC0
+  clopotei_vant/ clopoței de vânt, lovituri singure, Anthousai, Freesound, CC0
   Notele scurte (erhu, flautul de bambus au ~2,5 s) sunt lungite cu o buclă fără cusătură pe partea stabilă a notei.
 
 Înălțimea fiecărei note e verificată prin măsurare (nu doar din nume): dacă o bibliotecă numerotează
@@ -41,6 +47,7 @@ octavele altfel, nota e mutată la octava corectă.
   python3 tools/construieste_samples.py --salamander sal.zip --vsco vsco.zip --pad
   python3 tools/construieste_samples.py --vsco vsco.zip --doar viola,clarinet     # doar unele instrumente
   python3 tools/construieste_samples.py --asia            # guzheng, xiao, erhu, flaut de bambus (descarcă singur ~160 MB)
+  python3 tools/construieste_samples.py --lume            # handpan, nai, didgeridoo, bol, clopoței de vânt (~8 MB)
 """
 import argparse
 import json
@@ -417,12 +424,46 @@ def asia(tmp):
     salveaza_instrument("flaut_bambus", din_bambus(rad["bambus"]), 9, "lowpass=f=9000", acordeaza_masurat=True)
 
 
+# Freesound (previzualizările „hq”, mp3 de 128 kb/s): (id, utilizator, nota MIDI măsurată). Toate CC0, verificate
+# pe Freesound; nota se reacordează exact după spectru. Lista e fixă (nu se descarcă altceva decât ce e aici).
+LUME = {
+    "handpan": ("2214720", [(587412, 48), (587404, 50), (587413, 52), (587414, 53), (587415, 55), (587411, 57),
+                            (587417, 60), (587407, 62), (587410, 64), (587408, 65), (587409, 67), (587416, 69),
+                            (587405, 72), (587406, 81)]),
+    "nai": ("413842", [(64936, 67), (64926, 69), (64928, 71), (64930, 72), (64932, 74), (64934, 76), (64935, 77),
+                       (64937, 79), (64927, 81), (64929, 83), (64931, 84)]),
+    "didgeridoo": ("11361212", [(576576, 35)]),
+    "bol": ("5309408", [(573805, 73)]),
+    "clopotei_vant": ("5923045", [(398496, 71), (398492, 75), (398493, 87), (398494, 89)]),
+}
+# cât se păstrează din fiecare notă (secunde), filtrul și dacă se reacordează după spectru
+LUME_CUM = {"handpan": (8, None, True), "nai": (9, "lowpass=f=9000", True), "didgeridoo": (40, "lowpass=f=3200,highpass=f=40", False),
+            "bol": (30, None, True), "clopotei_vant": (4, None, False)}
+
+
+def lume(tmp):
+    """Instrumentele învățate din clipurile cu handpan, didgeridoo, nai, boluri și clopoței (toate CC0, Freesound)."""
+    for nume, (user, note) in LUME.items():
+        sunete = {}
+        for sid, midi in note:
+            f = Path(tmp) / f"{nume}_{sid}.mp3"
+            url = f"https://cdn.freesound.org/previews/{sid // 1000}/{sid}_{user}-hq.mp3"
+            subprocess.run(["curl", "-sSfL", "--max-filesize", str(20 * 1024 * 1024), "--max-time", "120", "-o", str(f),
+                            url], check=True)
+            sunete[midi] = citeste(f)
+        secunde, filtru, acord = LUME_CUM[nume]
+        if nume == "nai":
+            sunete = {m: lungeste(x, 9) for m, x in sunete.items()}
+        salveaza_instrument(nume, sunete, secunde, filtru, acordeaza_masurat=acord)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--salamander", help="arhiva zip SalamanderGrandPiano (sfzinstruments)")
     ap.add_argument("--vsco", help="arhiva zip VSCO-2-CE")
     ap.add_argument("--pad", action="store_true", help="sintetizează fundalul cald pad_cald (nu are nevoie de arhivă)")
     ap.add_argument("--asia", action="store_true", help="instrumentele modului Zen: guzheng, xiao, erhu, flaut de bambus (CC0)")
+    ap.add_argument("--lume", action="store_true", help="handpan, nai, didgeridoo, bol tibetan, clopoței de vânt (CC0, Freesound)")
     ap.add_argument("--doar", default="", help="doar aceste instrumente VSCO, despărțite prin virgulă (ex. viola,clarinet)")
     a = ap.parse_args()
     if a.doar:
@@ -440,6 +481,8 @@ def main():
             vsco(a.vsco, tmp)
         if a.asia:
             asia(tmp)
+        if a.lume:
+            lume(tmp)
 
 
 if __name__ == "__main__":

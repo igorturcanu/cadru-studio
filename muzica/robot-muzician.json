@@ -74,5 +74,24 @@
       "shang"
     ],
     "palete_interzise": []
+  },
+  "handpan": {
+    "_ce_este": "Modul „Handpan” (fabrica --muzica handpan sau automat când titlul are handpan, hang drum, didgeridoo): învățat de la Malte Marten și Yatao. Ding-ul (nota de jos) pe prima bătaie, figuri curgătoare în șaisprezecimi pe gama celtică, kurd sau amara, uneori nai (flaut de Pan) sau violoncel deasupra și o dronă de didgeridoo. palete_interzise se referă la PALETE_HANDPAN (0-5).",
+    "bpm_min": 62,
+    "bpm_max": 76,
+    "pauza_max_sec": 1.2,
+    "lufs": -18,
+    "varf_db": -1.5,
+    "reverb": 0.38,
+    "sala_sec": 0.9,
+    "stralucire_db": 0,
+    "taiere_sus_hz": 14000,
+    "moduri": [
+      "celtic",
+      "kurd",
+      "celtic",
+      "amara"
+    ],
+    "palete_interzise": []
   }
 }

@@ -23,6 +23,11 @@ Toate notele sunt înregistrări reale (în afară de `pad_cald`, sintetizat de 
 | `xiao/` | xiao (flaut vertical de bambus), cu vibrato cântat | XSXB Band Samples, din VSCL (Versilian Community Sample Library) | CC0 |
 | `erhu/` | erhu (vioara chinezească cu două corzi), lungit la 9 s cu buclă | sfzinstruments/aliexpress-erhu | CC0 |
 | `flaut_bambus/` | flaut de bambus (dizi), lungit la 9 s cu buclă | NeoSoundFonts SP-Bamboo-Flute, de Simone Piervergili | CC0 |
+| `handpan/` | handpan (14 note, D celtic/kurd), lovit cu degetul | Freesound, GAMEDRIX974 (pachetul „Handpan”) | CC0 |
+| `nai/` | nai (flaut de Pan andin), lungit la 9 s cu buclă | Freesound, timohanes | CC0 |
+| `didgeridoo/` | dronă de didgeridoo (o notă, îndulcită sus) | Freesound, gazbooth (576576) | CC0 |
+| `bol/` | bol tibetan, lovit, cu stingere lungă | Freesound, hollandm (573805) | CC0 |
+| `clopotei_vant/` | clopoței de vânt, 4 tuburi | Freesound, Anthousai | CC0 |
 
 Versilian Studios roagă să fie menționați (Versilian Studios / Sam Gossner, https://versilian-studios.com/vsco-community/) și să nu fie vândute sample-urile ca atare. Descrierea YouTube făcută de fabrică pune automat aceste mențiuni.
 

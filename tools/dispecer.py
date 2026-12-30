@@ -31,6 +31,7 @@ AICI = Path(__file__).resolve().parent
 RADACINA = AICI.parent
 sys.path.insert(0, str(AICI))
 import reteta_stil  # noqa: E402
+import efecte_vii  # noqa: E402
 PY = sys.executable or "python3"
 MEMORIE = RADACINA / "fabrica" / "dispecer-istoric.json"
 INTERZIS = re.compile(r"\b(christmas|xmas|santa|halloween|easter|cr[aă]ciun|anul nou|pa[sș]te|revelion|"
@@ -83,13 +84,15 @@ UNELTE = {
     "lumini": {"agent": "Iluminatorul", "descriere": "efecte de lumină alese automat pentru fiecare poză",
                "param": {"putere": "0.2-1.5"}},
     "muzica": {"agent": "Muzicianul", "descriere": "compune o piesă nouă",
-               "param": {"stil": "calm|somn|terapeutic|zen", "secunde": "30-900", "frecventa": "432|528|… (doar terapeutic)"}},
+               "param": {"stil": "calm|somn|terapeutic|zen|handpan", "secunde": "30-900", "frecventa": "432|528|… (doar terapeutic)"}},
     "natura": {"agent": "Sunetistul", "descriere": "sunet real de natură (CC0) potrivit temei",
                "param": {"sunet": "|".join(SUNETE_NATURA) or "auto"}},
     "mixaj": {"agent": "Sunetistul", "descriere": "pune natura cu ~12 dB sub muzică, cu intrare și ieșire line", "param": {}},
     "short": {"agent": "Editorul", "descriere": "Short vertical 58 s 2160x3840 din poze + muzică, cu butoanele canalului",
               "param": {"hook": "text scurt în engleză, | = rând nou",
-                        "fluturi": "true dacă cererea vrea fluturi care zboară peste clip (tools/fluturi.py)"}},
+                        "fluturi": "true dacă cererea vrea fluturi care zboară peste clip (tools/fluturi.py)",
+                        "efecte": "tablou viu peste clip (tools/efecte_vii.py): listă din petale, frunze, licurici, ceata; "
+                                  "doar dacă cererea le pomenește"}},
     "miniatura": {"agent": "Editorul", "descriere": "miniatura cu cea mai frumoasă poză și textul pe ea",
                   "param": {"text": "tema în engleză, scurt"}},
     "trei_formate": {"agent": "Editorul", "descriere": "din Short: 16:9, 9:16 și 1:1 (Instagram)", "param": {}},
@@ -225,7 +228,8 @@ def planifica_reguli(cerere):
         pasi.append({"unealta": "animatie", "param": {"scenariu": scenariu_implicit(tema), "secunde": 58}})
     elif vrea_short:
         pasi.append({"unealta": "short", "param": {"hook": "Need a calm moment?|Breathe with me",
-                                                   "fluturi": bool(re.search(r"flutur|butterfl", t))}})
+                                                   "fluturi": bool(re.search(r"flutur|butterfl", t)),
+                                                   "efecte": efecte_vii.efecte_din_text(t)}})
     if not doar_muzica and (vrea_short or animat or re.search(r"miniatur|thumbnail", t)):
         pasi.append({"unealta": "miniatura", "param": {"text": scurt(tema.title(), 40)}})
     if vrea_short and re.search(r"trei formate|3 formate|instagram|1:1|toate formatele", t):
@@ -293,6 +297,13 @@ def curata_plan(pasi, cerere=""):
                 par["fluturi"] = True
             else:
                 par.pop("fluturi", None)
+            ef = par.get("efecte")
+            ef = ef.split(",") if isinstance(ef, str) else ef if isinstance(ef, list) else []
+            ef = list(dict.fromkeys(e.strip() for e in ef if isinstance(e, str) and e.strip() in efecte_vii.EFECTE))[:3]
+            if ef:
+                par["efecte"] = ef
+            else:
+                par.pop("efecte", None)
         if u == "culori" and par.get("stil") not in STILURI_CULOARE:
             continue
         if u == "lumini":
@@ -303,7 +314,7 @@ def curata_plan(pasi, cerere=""):
             except (TypeError, ValueError, OverflowError):
                 par["putere"] = 1.0
         if u == "muzica":
-            par["stil"] = par.get("stil") if par.get("stil") in ("calm", "somn", "terapeutic", "zen") else "calm"
+            par["stil"] = par.get("stil") if par.get("stil") in ("calm", "somn", "terapeutic", "zen", "handpan") else "calm"
             par["secunde"] = _num(par.get("secunde"), 30, 900, 180)
             if par["stil"] != "terapeutic" or str(par.get("frecventa", "")) not in {str(f) for f in
                                                                                      (174, 285, 396, 417, 432, 528, 639, 741, 852, 963)}:
@@ -498,7 +509,8 @@ def u_muzica(p, ctx, a):
     import urechea
     limite = {"somn": getattr(urechea, "LIMITE_SOMN", None),
               "terapeutic": getattr(urechea, "LIMITE_TERAPEUTIC", None),
-              "zen": getattr(urechea, "LIMITE_ZEN", None)}.get(p["stil"])
+              "zen": getattr(urechea, "LIMITE_ZEN", None),
+              "handpan": getattr(urechea, "LIMITE_HANDPAN", None)}.get(p["stil"])
     ctx["seed"] = ctx.get("seed", (7 if a.test else int(time.strftime("%j%H%M")))) + 101  # la reîncercare: alt seed
     cele_mai_bune = None
     for k in range(2):
@@ -589,6 +601,12 @@ def u_short(p, ctx, a):
         ruleaza([PY, AICI / "fluturi.py", out, cu_fluturi, "--nr", 3, "--seed", ctx.get("seed", 1)], timp=1800)
         shutil.move(cu_fluturi, out)
         nota += " · cu fluturi"
+    if p.get("efecte"):                                  # petale, frunze, licurici sau ceață care se mișcă lin
+        cu_efecte = ctx["work"] / "short_efecte.mp4"
+        ruleaza([PY, AICI / "efecte_vii.py", out, cu_efecte, "--efect", ",".join(p["efecte"]), "--nr", 10,
+                 "--seed", ctx.get("seed", 1)], timp=3600)
+        shutil.move(cu_efecte, out)
+        nota += " · tablou viu: " + ", ".join(p["efecte"])
     ctx["short"], ctx["rezolutie"] = out, None if a.test else "4k"
     return f"short.mp4 ({durata_sec(out):.0f} s){nota}"
 
@@ -657,7 +675,7 @@ def u_fabrica(p, ctx, a):
     cmd = [PY, AICI / "fabrica.py", f"--tema={p.get('tema') or a.cerere}", "--out", out]
     if p.get("stil"):
         cmd += ["--stil", p["stil"]]
-    if p.get("muzica") in ("calm", "somn", "terapeutic", "zen"):
+    if p.get("muzica") in ("calm", "somn", "terapeutic", "zen", "handpan"):
         cmd += ["--muzica", p["muzica"]]
     if a.test:
         cmd += ["--test", "--hours", "0.01"]
@@ -1524,8 +1542,15 @@ def verifica():
     assert zm["muzica"]["stil"] == "zen", zm
     assert zm["natura"]["sunet"] == "fantana_bambus", zm
     assert zm["short"]["fluturi"] is True, zm
+    # handpan + tablou viu (petale, ceață) peste Short, învățat din clipurile de pe 30 dec
+    hp = {x["unealta"]: x["param"] for x in curata_plan(planifica_reguli(
+        "Fă un Short cu handpan și didgeridoo, cascadă cu petale de cireș și ceață"))}
+    assert hp["muzica"]["stil"] == "handpan", hp
+    assert hp["short"]["efecte"] == ["petale", "ceata"], hp
+    rau = curata_plan([{"unealta": "short", "param": {"efecte": "zapada, licurici,licurici"}}])
+    assert next(x for x in rau if x["unealta"] == "short")["param"]["efecte"] == ["licurici"], rau
     fara = {x["unealta"]: x["param"] for x in curata_plan(planifica_reguli("Short cu lac la apus"))}
-    assert "fluturi" not in fara["short"] and fara["muzica"]["stil"] == "calm", fara
+    assert "efecte" not in fara["short"] and "fluturi" not in fara["short"] and fara["muzica"]["stil"] == "calm", fara
     z3 = curata_plan(planifica_reguli("video lung de 3 ore, grădină zen cu bambus"))
     assert z3[0]["param"]["muzica"] == "zen", z3
     cred = linie_muzica(["flaut_bambus", "erhu", "guzheng"])     # creditele urmează instrumentele din piesă
