@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#15171a">
+<meta name="description" content="Meșter: asistent de programare în limba română, cu fișiere, terminal, căutare, subagenți, comenzi și aprobări, direct în browser.">
+<title>Meșter · asistent de cod în română</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<header class="sus">
+  <button class="btn-panou" id="btnPanou" type="button" aria-label="Arată panoul cu fișiere">☰ Panou</button>
+  <a class="logo" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 11l5 5-5 5M15 22h9" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>Meșter</a>
+  <span class="spatiu" id="numeSpatiu" title="Spațiul de lucru">implicit</span>
+  <span class="umple"></span>
+  <button class="pastila" id="btnMod" type="button" title="Schimbă modul (Shift+Tab)"><span class="mod-eticheta">Mod: </span>Întreabă</button>
+  <button class="pastila" id="btnModel" type="button" title="Alege modelul">demo</button>
+  <button class="pastila" id="btnSetari" type="button">Setări</button>
+</header>
+
+<div class="corp">
+  <aside class="panou" id="panou">
+    <nav class="file" role="tablist">
+      <button role="tab" data-p="fisiere" class="activ" type="button">Fișiere</button>
+      <button role="tab" data-p="sarcini" type="button">Sarcini <span id="nrSarcini"></span></button>
+      <button role="tab" data-p="unelte" type="button">Instrumente</button>
+    </nav>
+    <section class="p" id="p-fisiere">
+      <div class="rand-btn">
+        <button type="button" id="btnFisNou">Fișier nou</button>
+        <label class="btn">Încarcă<input type="file" id="inFisiere" multiple hidden></label>
+        <label class="btn">Dosar<input type="file" id="inDosar" webkitdirectory multiple hidden></label>
+        <button type="button" id="btnZip">Descarcă .zip</button>
+      </div>
+      <div id="arbore" class="arbore"></div>
+    </section>
+    <section class="p" id="p-sarcini" hidden><ol id="listaSarcini" class="sarcini"><li class="gol">Încă nu e nicio listă. Când lucrarea are mai mulți pași, Meșter o scrie aici.</li></ol></section>
+    <section class="p" id="p-unelte" hidden><div id="listaUnelte"></div></section>
+  </aside>
+
+  <main class="discutie">
+    <div id="mesaje" class="mesaje" aria-live="polite"></div>
+    <div class="stare" id="stare" hidden><span class="rotita" aria-hidden="true"></span><span id="stareText">Se gândește…</span> <span id="stareTimp"></span> <button type="button" id="btnOpreste">Oprește (Esc)</button></div>
+    <form class="compune" id="compune" autocomplete="off">
+      <div class="sugestii" id="sugestii" role="listbox" hidden></div>
+      <textarea id="intrare" rows="2" placeholder="Scrie ce să facă Meșter. / pentru comenzi, @ pentru fișiere, ! pentru terminal, # pentru memorie" aria-label="Mesaj"></textarea>
+      <div class="sub-intrare">
+        <span class="ajutor" id="ajutorMod">Întreabă: citește singur, iar pentru schimbări îți cere voie.</span>
+        <span class="umple"></span>
+        <span class="contor" id="contor" title="Tokeni folosiți în această discuție"></span>
+        <button type="submit" class="trimite" id="btnTrimite">Trimite</button>
+      </div>
+    </form>
+  </main>
+</div>
+
+<dialog id="dlgSetari" class="dlg">
+  <form method="dialog" id="formSetari">
+    <h2>Setări</h2>
+    <label>Modelul vine de la
+      <select id="sFurnizor"></select></label>
+    <label id="lCheie">Cheia API <a id="linkCheie" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">(ia o cheie gratuită)</a>
+      <input id="sCheie" type="password" autocomplete="off" placeholder="rămâne doar în acest browser"></label>
+    <label id="lAdresa">Adresa serviciului
+      <input id="sAdresa" type="url" placeholder="https://openrouter.ai/api/v1"></label>
+    <label>Modelul
+      <span class="rand"><input id="sModel" list="listaModele" placeholder="gemini-flash-latest"><button type="button" id="btnModele">Arată modelele</button></span>
+      <datalist id="listaModele"></datalist></label>
+    <label>Token GitHub (opțional, pentru /depozit și /trimite) <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">(fă unul)</a>
+      <input id="sToken" type="password" autocomplete="off" placeholder="github_pat_… cu Contents și Pull requests"></label>
+    <label>Permise mereu (câte una pe rând, ex. terminal(ls *))
+      <textarea id="sPermise" rows="2"></textarea></label>
+    <label>Interzise mereu (ex. terminal(rm -r *))
+      <textarea id="sInterzise" rows="2"></textarea></label>
+    <p class="nota">Cheile și tokenul stau doar în localStorage-ul acestui browser și pleacă numai spre serviciul pentru care sunt. Fișierele stau în browser (IndexedDB).</p>
+    <div class="rand-btn dreapta"><button value="anuleaza" type="submit">Închide</button><button value="salveaza" class="principal" type="submit">Salvează</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgFisier" class="dlg mare">
+  <form method="dialog">
+    <h2 id="fisTitlu">Fișier</h2>
+    <textarea id="fisText" spellcheck="false" class="editor"></textarea>
+    <div class="rand-btn dreapta"><button type="button" id="fisSterge" class="pericol">Șterge</button><span class="umple"></span><button value="inchide" type="submit">Închide</button><button value="salveaza" class="principal" type="submit">Salvează</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgLista" class="dlg">
+  <form method="dialog"><h2 id="listaTitlu"></h2><div id="listaCorp" class="lista-alege"></div><div class="rand-btn dreapta"><button type="submit">Închide</button></div></form>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

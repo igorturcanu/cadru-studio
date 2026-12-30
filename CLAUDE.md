@@ -1,8 +1,9 @@
 # Reguli pentru agenți (Claude și alții) în acest repo
 
-Repo-ul are două aplicații web statice, publicate pe GitHub Pages:
+Repo-ul are trei aplicații web statice, publicate pe GitHub Pages:
 - **Cadru Studio** (rădăcina: `index.html`): studio video pentru YouTube. Pentru rulare și teste: skill-ul `run-cadru-studio`.
 - **Planora 3D** (`randare-3d/`): editor de case 2D + 3D (three.js, fără build). Detalii în `randare-3d/README.md`.
+- **Meșter** (`mester/`): asistent de programare în română (chat cu instrumente, terminal în browser, aprobări, subagenți, GitHub). Detalii în `mester/README.md`; teste: `node mester/teste/test-mester.mjs`.
 
 ## Cum lucrezi
 1. Răspunsurile și textele din aplicație sunt în **română**. Textele noi din Planora trec prin `t('…')`; traducerile sunt în `randare-3d/js/i18n-dict.js`, apoi `node randare-3d/tools/lang-build.js`.

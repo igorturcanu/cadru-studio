@@ -1,0 +1,26 @@
+# Testele Meșter (asistentul de cod): rulează la fiecare pull request care schimbă mester/.
+name: Teste Meșter
+on:
+  pull_request:
+    paths: ['mester/**', '.github/workflows/teste-mester.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i --no-save playwright@1.49.1
+      - run: npx playwright install --with-deps chromium
+      - run: node mester/teste/test-mester.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturi-mester
+          path: test-out/mester/
+          retention-days: 3 # capturile de test se șterg singure după 3 zile

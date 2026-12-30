@@ -108,6 +108,10 @@ Mostre de un minut în `muzica/mostre/`.
 - **Pe orice site (gratuit):** căutare poze și muzică cu licență liberă (Openverse) și imagini AI rapide (Pollinations), cu buton „＋ În Materiale”.
 - **Doar în claude.ai, cu conectorul AI Personal:** imagini 8K și melodii generate (costă bani).
 
+## Meșter (asistent de programare în română)
+
+Aplicația `mester/` (https://igorturcanu.github.io/cadru-studio/mester/): chat de programare cu instrumente (citește, scrie, editează, caută, terminal cu JavaScript, sarcini, subagenți, întrebări), moduri de aprobare, comenzi slash, memorie `MESTER.md`, revenire la un mesaj, istoric și GitHub (aduce un depozit, trimite pull request). Modele gratuite: Gemini (cheie din AI Studio), OpenRouter `openrouter/free` sau demo fără cheie. Detalii în `mester/README.md`. Link și din bara Cadru: „Meșter (cod)”.
+
 ## Planora 3D (randări 3D pentru case)
 
 În folderul `randare-3d/` e un sait separat: pagină de prezentare și editor de plan 2D/3D cu randări foto și vederi 360°. Detalii în [randare-3d/README.md](randare-3d/README.md).

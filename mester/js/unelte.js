@@ -1,0 +1,145 @@
+// Instrumentele pe care modelul le poate folosi. Fiecare are un nivel de risc:
+// citire (merge singur), editare și comandă (cer acordul după modul ales), rețea.
+import { normal, globRegex } from './fs.js';
+import { diferente } from './shell.js';
+
+export const UNELTE = [
+  { nume: 'citeste_fisier', scurt: 'Citește un fișier, cu rândurile numerotate.', eticheta: 'Citește', risc: 'citire', descriere: 'Citește un fișier din spațiul de lucru. Întoarce rândurile numerotate. Pentru fișiere mari dă de_la și linii.',
+    param: { cale: ['string', 'Calea fișierului, ex. /src/app.js'], de_la: ['integer', 'Primul rând (de la 1), opțional'], linii: ['integer', 'Câte rânduri, opțional (implicit 2000)'] }, oblig: ['cale'] },
+  { nume: 'scrie_fisier', scurt: 'Creează un fișier sau îl înlocuiește tot.', eticheta: 'Scrie', risc: 'editare', descriere: 'Creează sau înlocuiește tot fișierul. Pentru un fișier care există, citește-l întâi; pentru schimbări mici folosește editeaza_fisier.',
+    param: { cale: ['string', 'Calea fișierului'], continut: ['string', 'Tot textul fișierului'] }, oblig: ['cale', 'continut'] },
+  { nume: 'editeaza_fisier', scurt: 'Schimbă exact o bucată de text dintr-un fișier.', eticheta: 'Editează', risc: 'editare', descriere: 'Înlocuiește exact un text dintr-un fișier cu alt text. text_vechi trebuie să apară o singură dată (sau pune toate=true). Citește fișierul întâi.',
+    param: { cale: ['string', 'Calea fișierului'], text_vechi: ['string', 'Textul exact care se înlocuiește, cu spațiile lui'], text_nou: ['string', 'Textul nou'], toate: ['boolean', 'Înlocuiește toate aparițiile'] }, oblig: ['cale', 'text_vechi', 'text_nou'] },
+  { nume: 'listeaza', scurt: 'Arată ce e într-un dosar.', eticheta: 'Listează', risc: 'citire', descriere: 'Arată ce fișiere și dosare sunt într-un dosar.',
+    param: { cale: ['string', 'Dosarul (implicit cel curent)'] }, oblig: [] },
+  { nume: 'gaseste_fisiere', scurt: 'Găsește fișiere după nume (ex. **/*.js).', eticheta: 'Găsește', risc: 'citire', descriere: 'Găsește fișiere după un model glob, ex. **/*.js sau src/**/*.{css,html}.',
+    param: { model: ['string', 'Modelul glob'], cale: ['string', 'Dosarul de pornire, opțional'] }, oblig: ['model'] },
+  { nume: 'cauta_text', scurt: 'Caută un text în toate fișierele (ca grep).', eticheta: 'Caută', risc: 'citire', descriere: 'Caută un text sau o expresie regulată în fișiere (ca grep). mod: continut (rândurile), fisiere (doar numele) sau numar.',
+    param: { model: ['string', 'Expresia regulată'], cale: ['string', 'Dosar sau fișier, opțional'], glob: ['string', 'Filtru de fișiere, ex. *.js'], ignora_majuscule: ['boolean', 'Fără diferență între litere mari și mici'], mod: ['string', 'continut | fisiere | numar'] }, oblig: ['model'] },
+  { nume: 'terminal', scurt: 'Rulează comenzi (ls, grep, mkdir…) și JavaScript.', eticheta: 'Terminal', risc: 'comanda', descriere: 'Rulează o comandă în terminalul din browser (ls, cat, grep, find, mkdir, rm, mv, cp, echo > fișier, js fișier.js pentru JavaScript, legate cu | și &&). Nu există git, python sau npm.',
+    param: { comanda: ['string', 'Comanda'], descriere: ['string', 'Ce face comanda, în 5-10 cuvinte'] }, oblig: ['comanda'] },
+  { nume: 'sarcini', scurt: 'Ține lista de pași, vizibilă în panou.', eticheta: 'Sarcini', risc: 'citire', descriere: 'Ține lista de pași a lucrării, vizibilă pentru om. Trimite toată lista de fiecare dată. Un singur pas in_lucru odată.',
+    param: { lista: ['array', 'Pașii: [{text, stare: de_facut | in_lucru | gata}]'] }, oblig: ['lista'] },
+  { nume: 'subagent', scurt: 'Pornește un ajutor cu memorie curată pentru o sarcină separată.', eticheta: 'Subagent', risc: 'citire', descriere: 'Pornește un ajutor cu memorie curată pentru o sarcină separată (ex. caută prin multe fișiere). Întoarce doar concluzia lui. tip: explorator (doar citește), verificator, sau un agent din .mester/agenti.',
+    param: { sarcina: ['string', 'Ce are de făcut, complet, fiindcă nu vede discuția'], tip: ['string', 'Tipul de agent, opțional'] }, oblig: ['sarcina'] },
+  { nume: 'intreaba', scurt: 'Îți pune o întrebare cu variante.', eticheta: 'Întreabă', risc: 'citire', descriere: 'Pune omului o întrebare cu variante, când alegerea îi aparține lui.',
+    param: { intrebare: ['string', 'Întrebarea'], optiuni: ['array', 'Variantele, 2-4 texte scurte'] }, oblig: ['intrebare'] },
+  { nume: 'citeste_pagina', scurt: 'Citește textul unei pagini web.', eticheta: 'Pagină web', risc: 'retea', descriere: 'Descarcă o pagină web (https) și întoarce textul ei. Multe site-uri nu se lasă citite din browser (CORS).',
+    param: { url: ['string', 'Adresa https'] }, oblig: ['url'] },
+];
+export const NIVELURI = { citire: 'Citire', editare: 'Editare fișiere', comanda: 'Comenzi', retea: 'Internet' };
+export const unealta = (n) => UNELTE.find(u => u.nume === n);
+
+// schema pentru modele (format JSON Schema, folosit și de Gemini și de cele compatibile OpenAI)
+export function scheme(lista = UNELTE) {
+  return lista.map(u => {
+    const properties = {};
+    for (const [k, [tip, d]] of Object.entries(u.param)) {
+      properties[k] = { type: tip, description: d };
+      if (tip === 'array') properties[k].items = k === 'lista' ? { type: 'object', properties: { text: { type: 'string' }, stare: { type: 'string' } }, required: ['text', 'stare'] } : { type: 'string' };
+    }
+    return { name: u.nume, description: u.descriere, parameters: { type: 'object', properties, required: u.oblig } };
+  });
+}
+
+// ---- permisiuni ----
+// regulă: "terminal", "terminal(rm *)", "scrie_fisier(/docs/**)", "*"
+export function potriveste(regula, nume, args) {
+  const m = String(regula).trim().match(/^([\w*]+)(?:\((.*)\))?$/);
+  if (!m) return false;
+  if (m[1] !== '*' && m[1] !== nume) return false;
+  if (m[2] == null) return true;
+  const tinta = nume === 'terminal' ? String(args.comanda || '').trim() : String(args.cale || args.url || '');
+  const model = m[2];
+  if (nume === 'terminal') return new RegExp('^' + model.split('*').map(x => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$').test(tinta);
+  return globRegex(model).test(tinta);
+}
+export function decide(mod, reguli, nume, args) {
+  const u = unealta(nume); if (!u) return { rez: 'nu', motiv: 'Instrument necunoscut' };
+  if ((reguli.interzise || []).some(r => potriveste(r, nume, args))) return { rez: 'nu', motiv: 'Interzis de o regulă din Setări' };
+  if (u.risc === 'citire') return { rez: 'da' };
+  if (mod === 'plan') return { rez: 'nu', motiv: 'Modul Plan: acum doar citești și scrii planul. Omul îl aprobă, apoi poți schimba fișiere.' };
+  if ((reguli.permise || []).some(r => potriveste(r, nume, args))) return { rez: 'da' };
+  if (mod === 'automat') return { rez: 'da' };
+  if (mod === 'editari' && u.risc === 'editare') return { rez: 'da' };
+  return { rez: 'intreaba' };
+}
+export const MODURI = [
+  { id: 'intreaba', nume: 'Întreabă', info: 'Citește singur; pentru schimbări și comenzi îți cere voie.' },
+  { id: 'editari', nume: 'Acceptă editările', info: 'Schimbă fișierele singur; comenzile și internetul tot le aprobi.' },
+  { id: 'plan', nume: 'Plan', info: 'Doar citește și propune un plan. Nu schimbă nimic.' },
+  { id: 'automat', nume: 'Automat', info: 'Face tot fără să întrebe (regulile interzise rămân). Doar pentru proiecte de probă.' },
+];
+
+// ---- previzualizare pentru cardul de aprobare ----
+export function previzualizare(fs, nume, args) {
+  try {
+    if (nume === 'scrie_fisier') { const c = normal(args.cale, fs.cwd); const nou = String(args.continut ?? ''); if (!fs.fis.has(c)) return { titlu: 'Creează ' + c, dif: nou.split('\n').map(text => ({ tip: '+', text })) }; return { titlu: 'Înlocuiește ' + c, dif: diferente(fs.fis.get(c), nou) }; }
+    if (nume === 'editeaza_fisier') { const c = normal(args.cale, fs.cwd); const v = fs.citeste(c); const nou = aplicaEditare(v, args); return { titlu: 'Editează ' + c, dif: diferente(v, nou) }; }
+    if (nume === 'terminal') return { titlu: 'Rulează comanda', cod: args.comanda, info: args.descriere };
+    if (nume === 'citeste_pagina') return { titlu: 'Citește pagina', cod: args.url };
+  } catch (e) { return { titlu: nume, info: 'Nu pot arăta schimbarea: ' + e.message }; }
+  return { titlu: nume, cod: JSON.stringify(args, null, 2) };
+}
+
+function aplicaEditare(v, { text_vechi, text_nou, toate }) {
+  text_vechi = String(text_vechi ?? ''); text_nou = String(text_nou ?? '');
+  if (!text_vechi) throw new Error('text_vechi e gol');
+  if (text_vechi === text_nou) throw new Error('text_vechi și text_nou sunt la fel');
+  const n = v.split(text_vechi).length - 1;
+  if (n === 0) throw new Error('Nu găsesc text_vechi în fișier. Citește fișierul din nou și copiază textul exact.');
+  if (n > 1 && !toate) throw new Error(`text_vechi apare de ${n} ori. Dă mai mult text în jur ca să fie unic, sau toate=true.`);
+  return toate ? v.split(text_vechi).join(text_nou) : v.replace(text_vechi, () => text_nou);
+}
+
+const taie = (t, max = 30000) => t.length > max ? t.slice(0, max) + `\n… [tăiat: încă ${t.length - max} caractere]` : t;
+
+// ---- executarea ----
+export async function executa(ctx, nume, args) {
+  const { fs } = ctx; const C = (p) => normal(p || '.', fs.cwd);
+  switch (nume) {
+    case 'citeste_fisier': {
+      const c = C(args.cale); const t = fs.citeste(c); ctx.citite.add(c);
+      if (!t) return '(fișierul e gol)';
+      const linii = t.split('\n'); const de = Math.max(1, args.de_la || 1); const n = Math.min(args.linii || 2000, 2000);
+      const bucata = linii.slice(de - 1, de - 1 + n).map((l, i) => String(de + i).padStart(5) + '\t' + (l.length > 2000 ? l.slice(0, 2000) + '…' : l));
+      return bucata.join('\n') + (de - 1 + n < linii.length ? `\n… (încă ${linii.length - (de - 1 + n)} rânduri; cere de_la=${de + n})` : '');
+    }
+    case 'scrie_fisier': {
+      const c = C(args.cale);
+      if (fs.fis.has(c) && !ctx.citite.has(c)) throw new Error('Fișierul există. Citește-l întâi cu citeste_fisier, apoi scrie.');
+      const nou = !fs.fis.has(c); ctx.inainte(c); fs.scrie(c, String(args.continut ?? '')); ctx.citite.add(c);
+      return `${nou ? 'Am creat' : 'Am înlocuit'} ${c} (${String(args.continut ?? '').split('\n').length} rânduri)`;
+    }
+    case 'editeaza_fisier': {
+      const c = C(args.cale); const v = fs.citeste(c);
+      if (!ctx.citite.has(c)) throw new Error('Citește fișierul întâi cu citeste_fisier.');
+      const nou = aplicaEditare(v, args); ctx.inainte(c); fs.scrie(c, nou);
+      const d = diferente(v, nou).filter(x => x.tip !== ' ').length;
+      return `Am editat ${c} (${d} rânduri schimbate)`;
+    }
+    case 'listeaza': { const l = fs.listeaza(C(args.cale)); return l.length ? l.map(e => e.nume + (e.dosar ? '/' : `  (${e.marime} car.)`)).join('\n') : '(dosar gol)'; }
+    case 'gaseste_fisiere': { const l = fs.gaseste(args.model || '**/*', args.cale || '.'); return l.length ? taie(l.slice(0, 500).join('\n') + (l.length > 500 ? `\n… încă ${l.length - 500}` : '')) : 'Niciun fișier nu se potrivește.'; }
+    case 'cauta_text': {
+      let re; try { re = new RegExp(args.model, args.ignora_majuscule ? 'i' : ''); } catch (e) { throw new Error('Expresie regulată greșită: ' + e.message); }
+      const tinta = C(args.cale); let fis = fs.fis.has(tinta) ? [tinta] : fs.gaseste(args.glob || '**/*', tinta);
+      const mod = args.mod || 'continut'; const rez = []; let total = 0;
+      for (const f of fis) { const linii = fs.fis.get(f).split('\n'); let k = 0; linii.forEach((l, i) => { if (re.test(l)) { k++; if (mod === 'continut' && rez.length < 300) rez.push(`${f}:${i + 1}: ${l.slice(0, 300)}`); } }); if (k) { total += k; if (mod === 'fisiere') rez.push(f); if (mod === 'numar') rez.push(`${f}: ${k}`); } }
+      return rez.length ? taie(rez.join('\n') + (mod === 'continut' && total > 300 ? `\n… în total ${total} potriviri` : '')) : 'Nicio potrivire.';
+    }
+    case 'terminal': { const inainte = fs.instantaneu(); ctx.inainteTot(inainte); const r = await ctx.terminal.ruleaza(String(args.comanda || '')); return taie((r.iesire || '(fără ieșire)') + (r.cod ? `\n[cod de ieșire ${r.cod}]` : '')); }
+    case 'sarcini': { const l = Array.isArray(args.lista) ? args.lista : []; ctx.laSarcini(l.map(x => ({ text: String(x.text || x), stare: ['de_facut', 'in_lucru', 'gata'].includes(x.stare) ? x.stare : 'de_facut' }))); return 'Lista de sarcini e la zi.'; }
+    case 'intreaba': return await ctx.intreaba(String(args.intrebare || ''), (args.optiuni || []).map(String).slice(0, 4));
+    case 'subagent': return await ctx.subagent(String(args.sarcina || ''), args.tip ? String(args.tip) : 'explorator');
+    case 'citeste_pagina': {
+      const u = String(args.url || ''); if (!/^https:\/\//i.test(u)) throw new Error('Doar adrese https://');
+      const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 15000);
+      let r; try { r = await fetch(u, { signal: ac.signal }); } catch (e) { throw new Error('Pagina nu se lasă citită din browser (CORS sau fără internet).'); } finally { clearTimeout(t); }
+      if (!r.ok) throw new Error('Pagina a răspuns ' + r.status);
+      let h = await r.text();
+      if (/html/i.test(r.headers.get('content-type') || '')) { const d = new DOMParser().parseFromString(h, 'text/html'); d.querySelectorAll('script,style,noscript,svg').forEach(x => x.remove()); h = (d.body?.innerText || d.body?.textContent || '').replace(/\n{3,}/g, '\n\n'); }
+      return taie(h, 20000);
+    }
+  }
+  throw new Error('Instrument necunoscut: ' + nume);
+}

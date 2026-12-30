@@ -1,0 +1,54 @@
+// GitHub: aduce fișierele unui depozit în spațiul de lucru și trimite schimbările ca pull request.
+// Tokenul tău rămâne doar în acest browser (localStorage).
+const API = 'https://api.github.com';
+async function gh(token, cale, opt = {}) {
+  const r = await fetch(API + cale, { ...opt, headers: { accept: 'application/vnd.github+json', ...(token ? { authorization: 'Bearer ' + token } : {}), ...(opt.body ? { 'content-type': 'application/json' } : {}) } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`GitHub ${r.status}: ${j.message || 'eroare'}${r.status === 404 ? ' (depozit greșit sau fără acces)' : ''}`);
+  return j;
+}
+const b64 = (t) => { const b = new TextEncoder().encode(t); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+const dinB64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, '')), c => c.charCodeAt(0)));
+const TEXT = /\.(js|mjs|cjs|ts|tsx|jsx|json|md|txt|html?|css|scss|py|sh|ya?ml|toml|xml|svg|csv|ini|cfg|env\.example|gitignore|java|kt|c|h|cpp|cs|go|rs|rb|php|sql|vue|svelte)$|(^|\/)(README|LICENSE|Makefile|Dockerfile|\.gitignore)$/i;
+
+export async function aduceDepozit(token, depozit, ramura, fs, progres = () => {}) {
+  const [owner, repo] = depozit.split('/'); if (!owner || !repo) throw new Error('Scrie depozitul ca autor/nume');
+  const info = await gh(token, `/repos/${owner}/${repo}`); ramura = ramura || info.default_branch;
+  const ref = await gh(token, `/repos/${owner}/${repo}/git/ref/heads/${encodeURIComponent(ramura)}`);
+  const arbore = await gh(token, `/repos/${owner}/${repo}/git/trees/${ref.object.sha}?recursive=1`);
+  const alese = arbore.tree.filter(x => x.type === 'blob' && x.size < 300000 && TEXT.test(x.path) && !/(^|\/)(node_modules|vendor|dist|build)\//.test(x.path)).slice(0, 400);
+  fs.fis.clear(); fs.dosare = new Set(['/']); const origine = {};
+  let i = 0;
+  for (const x of alese) {
+    const blob = await gh(token, `/repos/${owner}/${repo}/git/blobs/${x.sha}`);
+    const t = dinB64(blob.content); fs.scrie('/' + x.path, t); origine['/' + x.path] = t;
+    progres(++i, alese.length);
+  }
+  return { depozit, ramura, baza: ref.object.sha, origine, sarite: arbore.tree.filter(x => x.type === 'blob').length - alese.length, taiat: !!arbore.truncated };
+}
+
+export function schimbari(fs, legatura) {
+  const rez = [];
+  for (const [c, t] of fs.fis) if (c.startsWith('/') && legatura.origine[c] !== t && !c.startsWith('/.mester/sesiuni')) rez.push({ cale: c, tip: c in legatura.origine ? 'schimbat' : 'nou' });
+  for (const c of Object.keys(legatura.origine)) if (!fs.fis.has(c)) rez.push({ cale: c, tip: 'sters' });
+  return rez;
+}
+
+export async function trimitePR(token, fs, legatura, titlu, descriere) {
+  const [owner, repo] = legatura.depozit.split('/'); const lista = schimbari(fs, legatura);
+  if (!lista.length) throw new Error('Nu e nicio schimbare față de depozit.');
+  const ref = await gh(token, `/repos/${owner}/${repo}/git/ref/heads/${encodeURIComponent(legatura.ramura)}`);
+  const commitBaza = await gh(token, `/repos/${owner}/${repo}/git/commits/${ref.object.sha}`);
+  const tree = [];
+  for (const s of lista) {
+    if (s.tip === 'sters') tree.push({ path: s.cale.slice(1), mode: '100644', type: 'blob', sha: null });
+    else { const b = await gh(token, `/repos/${owner}/${repo}/git/blobs`, { method: 'POST', body: JSON.stringify({ content: b64(fs.fis.get(s.cale)), encoding: 'base64' }) }); tree.push({ path: s.cale.slice(1), mode: '100644', type: 'blob', sha: b.sha }); }
+  }
+  const arbore = await gh(token, `/repos/${owner}/${repo}/git/trees`, { method: 'POST', body: JSON.stringify({ base_tree: commitBaza.tree.sha, tree }) });
+  const commit = await gh(token, `/repos/${owner}/${repo}/git/commits`, { method: 'POST', body: JSON.stringify({ message: titlu, tree: arbore.sha, parents: [ref.object.sha] }) });
+  const nume = 'mester/' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+  await gh(token, `/repos/${owner}/${repo}/git/refs`, { method: 'POST', body: JSON.stringify({ ref: 'refs/heads/' + nume, sha: commit.sha }) });
+  const pr = await gh(token, `/repos/${owner}/${repo}/pulls`, { method: 'POST', body: JSON.stringify({ title: titlu, head: nume, base: legatura.ramura, body: descriere }) });
+  for (const s of lista) { if (s.tip === 'sters') delete legatura.origine[s.cale]; else legatura.origine[s.cale] = fs.fis.get(s.cale); }
+  return { url: pr.html_url, numar: pr.number, ramura: nume, fisiere: lista.length };
+}
