@@ -127,7 +127,10 @@ code,pre{font-family:var(--mono);font-size:13px}
 }
 @media (max-width:480px){
   .sus{gap:5px;padding:6px 8px}
-  .logo{font-size:15px}
+  .logo{font-size:0;gap:0}
+  .logo svg{width:24px;height:24px}
+  .sus>*{flex-shrink:1;min-width:0}
+  .btn-panou,.pastila{padding:4px 8px}
   .pastila{padding:4px 8px;font-size:12px}
   #btnModel{display:none}
   .mod-eticheta{display:none}
