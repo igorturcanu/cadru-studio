@@ -137,7 +137,7 @@ def gemini():
     return genai.Client(api_key=key)
 
 
-def cere_json(client, prompt, parts=None, incercari=3):
+def cere_json(client, prompt, parts=None, incercari=3, opreste_la_cota=False):
     from google.genai import types
     cfg = types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8)
     ultima = None
@@ -154,6 +154,8 @@ def cere_json(client, prompt, parts=None, incercari=3):
                 log(f"   Gemini ({model}): {str(e)[:300]}")
                 if re.search(r"404|not found|NOT_FOUND|not supported|API key|PERMISSION|401|403", str(e)):
                     break               # alt model, nu altă încercare
+                if opreste_la_cota and re.search(r"429|RESOURCE_EXHAUSTED", str(e)):
+                    raise RuntimeError(f"Gemini: cota gratuită e plină ({model})") from e
                 time.sleep(4 * (i + 1))
     raise RuntimeError(f"Gemini nu a răspuns (modele încercate: {', '.join(modele)}). Ultima eroare: {ultima}")
 
@@ -979,6 +981,7 @@ def alege_referinta(plan, tema, work, raport):
     try:
         import referinte_vizuale as rv
         stil = MUZICA_STIL["stil"] if MUZICA_STIL["stil"] in ("zen", "handpan") else ""
+        # stilul (zen, handpan) contează ca un cuvânt întreg: o temă zen cu o grădină primește referința zen (intenționat)
         text = " ".join(str(x or "") for x in (tema, plan.get("tema_en"), stil))
         ref, scor = rv.potrivire(text, minim=PRAG_REFERINTA, cu_scor=True)
         if not ref:
@@ -1033,7 +1036,7 @@ def verifica_esantion(video, d, work, raport, client, somn=False, scurt=False):
        (pe 2 minute luate chiar dinaintea cadrului de final);
     2. Ochiul (tools/ochi.py) pe 6 cadre din eșantion: imaginea așa cum o vede omul (după montaj și culori);
     3. Urechea comparativă (tools/urechea_comparativa.py): Gemini ascultă eșantionul lângă referința aleasă și dă
-       nota din 10 și asemănarea. O singură cerere Gemini; dacă cota e plină, pasul se sare.
+       nota din 10 și asemănarea. O cerere Gemini; la cota plină (429) pasul se sare imediat.
     Totul e sfat în raport (nu oprește livrarea): un clip de 3 ore nu se reface pentru o notă."""
     work = Path(work)
     rez = {"secunde": min(ESANTION_SEC, round(d)), "probleme": []}

@@ -13,10 +13,12 @@ Fabrica o folosește pe eșantionul de 2 minute al clipului (vezi fabrica.verifi
   python3 tools/urechea_comparativa.py piesa.mp3 --stil zen                     # fără referință: doar nota
   python3 tools/urechea_comparativa.py --test                                   # fără internet
 
-Are nevoie de GEMINI_API_KEY (gratuit). O singură cerere pe eșantion, ca să nu umple cota gratuită.
+Are nevoie de GEMINI_API_KEY (gratuit). O cerere pe eșantion (cel mult două încercări); la cota plină (429) se oprește
+imediat, ca să nu piardă minute și să nu umple cota gratuită.
 """
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -54,7 +56,9 @@ def _num(v, implicit=None):
 def _lista(v, n=4):
     if not isinstance(v, list):
         return []
-    return [re.sub(r"\s+", " ", str(x)).strip()[:160] for x in v if str(x).strip()][:n]
+    # textul ajunge în raport.md (note de Release, comentarii): fără linkuri Markdown, @mențiuni sau HTML
+    curat = (re.sub(r"[\[\]()<>@`*_#|]", "", re.sub(r"\s+", " ", str(x))).strip()[:160] for x in v)
+    return [x for x in curat if x][:n]
 
 
 def curata(r, cu_referinta=True):
@@ -73,9 +77,15 @@ def curata(r, cu_referinta=True):
 
 def mp3_scurt(cale, secunde=120, start=0.0):
     """Un mp3 mic (128k, cel mult 2 minute) din orice fișier audio sau video, pentru trimis direct lui Gemini."""
-    out = Path(tempfile.mkstemp(suffix=".mp3")[1])
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.2f}", "-t", str(secunde), "-i", str(cale), "-vn",
-                    "-ac", "2", "-ar", "44100", "-b:a", "128k", str(out)], check=True)
+    fd, nume = tempfile.mkstemp(suffix=".mp3")
+    os.close(fd)
+    out = Path(nume)
+    try:
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.2f}", "-t", str(secunde), "-i", str(cale), "-vn",
+                        "-ac", "2", "-ar", "44100", "-b:a", "128k", str(out)], check=True)
+    except BaseException:
+        out.unlink(missing_ok=True)
+        raise
     return out
 
 
@@ -98,7 +108,7 @@ def compara(cale, link=None, stil="calm", client=None, start=0.0, secunde=120, c
             if vid:
                 parts.append(types.Part(file_data=types.FileData(file_uri=f"https://www.youtube.com/watch?v={vid}"),
                                         video_metadata=types.VideoMetadata(start_offset="60s", end_offset="180s", fps=0.1)))
-            r = fabrica.cere_json(client, prompt, parts=parts, incercari=2)
+            r = fabrica.cere_json(client, prompt, parts=parts, incercari=2, opreste_la_cota=True)
         else:
             r = cerere(prompt, [mp3.read_bytes(), vid])
     finally:
@@ -120,6 +130,7 @@ def test():
     r = curata({"nota": "8.4", "asemanare": 12, "ce_e_bine": ["cald"], "ce_lipseste": "nu e listă", "sfaturi": ["a"] * 9})
     assert r["nota"] == 8 and r["asemanare"] == 10 and r["bun"] and r["ce_lipseste"] == [] and len(r["sfaturi"]) == 4
     assert curata([{"nota": 9}])["nota"] == 9
+    assert curata({"nota": 6, "sfaturi": ["vezi [aici](http://x) @cineva <b>"]})["sfaturi"] == ["vezi aicihttp://x cineva b"]
     r = curata({"nota": 5, "asemanare": 7}, cu_referinta=False)
     assert r["asemanare"] is None and not r["bun"]
     try:

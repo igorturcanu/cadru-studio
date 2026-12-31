@@ -731,7 +731,8 @@ class Compozitor:
                     self.scrie(t0, bas_i, bas_pentru(grade[b]) - 12 if bas_pentru(grade[b]) - 12 >= 36 else bas_pentru(grade[b]),
                                0.2, 0.0, lungime=masura * 1.02, atac=0.3)
             # a doua voce, legată (Urechea Gemini a cerut-o de fiecare dată): sub flaut sau xiao, erhu-ul ține câte o
-            # notă lungă pe măsură (din acordul basului), încet, alunecând din nota de dinainte; nu în A, ca tema să respire
+            # notă lungă pe măsură (din acordul basului), încet, alunecând din nota de dinainte; nu în prima A (tema se aude
+            # întâi singură), ci în B, C și în revenirile A3/A4
             if (contra_i and cheie != "A" and instr_mel != contra_i) or (contra_i and parte in ("A3", "A4")
                                                                          and instr_mel != contra_i):
                 prec_c = None
