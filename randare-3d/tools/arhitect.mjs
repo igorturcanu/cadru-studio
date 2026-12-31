@@ -20,7 +20,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
 
 await mkdir(OUT, { recursive: true });
 const server = createServer(async (req, res) => {
-  const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
+  let p;
+  try { p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, ''); } catch { res.writeHead(400); res.end(); return; }
   if (p.split(/[/\\]/).includes('..')) { res.writeHead(403); res.end(); return; }
   try { const b = await readFile(join(ROOT, p || 'index.html')); res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }); res.end(b); }
   catch { res.writeHead(404); res.end(); }
@@ -51,7 +52,8 @@ try {
     console.log(`… video: ${info.cadre} cadre, ${info.secunde.toFixed(0)} s`);
     const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
       '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '19', '-preset', 'medium', '-movflags', '+faststart', join(OUT, 'prezentare.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
-    const gata = new Promise((r, j) => { ff.on('close', (c) => (c ? j(new Error('ffmpeg ' + c)) : r())); });
+    const gata = new Promise((r, j) => { ff.on('error', (e) => j(new Error('ffmpeg nu pornește (' + e.code + '); instalează ffmpeg'))); ff.on('close', (c) => (c ? j(new Error('ffmpeg ' + c)) : r())); });
+    ff.stdin.on('error', () => {});   // dacă ffmpeg cade, eroarea vine din „gata”
     for (let i = 0; i < info.cadre; i++) {
       const u = await page.evaluate((k) => window.planora.prezentare.cadru(k, 0.92), i);
       if (!ff.stdin.write(Buffer.from(u.split(',')[1], 'base64'))) await new Promise((r) => ff.stdin.once('drain', r));

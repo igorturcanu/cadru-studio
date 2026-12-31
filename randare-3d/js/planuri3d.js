@@ -6,7 +6,7 @@
 //    oglindă, pat, canapea…) — ca turul din clipurile cu planuri de case;
 //  - forma „Casă după dimensiuni” din Modele de case, care pornește robotul Arhitect (js/arhitect.js).
 // Totul e gratuit și local, în browser: nu se trimite nimic nicăieri.
-import { planCasa, citesteCererea } from './arhitect.js';
+import { planCasa, citesteCererea, verificaPlan } from './arhitect.js';
 
 export function initPlanuri3D(d) {
   const { THREE, camera, controls, renderer, scene, t, fmt } = d;
@@ -18,10 +18,11 @@ export function initPlanuri3D(d) {
   function salveaza() {
     const p = P();
     return { cur: p.cur, cut: p.env.cutaway, all: p.env.allLevels, exp: p.env.explode, hour: p.env.hour, lights: p.env.lights,
-      pos: camera.position.clone(), tgt: controls.target.clone(), fov: camera.fov, aspect: camera.aspect, walk: d.getWalk() };
+      pos: camera.position.clone(), tgt: controls.target.clone(), fov: camera.fov, aspect: camera.aspect, walk: d.getWalk(), pr: renderer.getPixelRatio() };
   }
   function reface(k) {
     const p = P();
+    if (k.pr) renderer.setPixelRatio(k.pr);
     p.cur = k.cur; p.env.cutaway = k.cut; p.env.allLevels = k.all; p.env.explode = k.exp; p.env.hour = k.hour; p.env.lights = k.lights;
     camera.position.copy(k.pos); controls.target.copy(k.tgt); camera.fov = k.fov; camera.aspect = k.aspect; camera.updateProjectionMatrix();
     d.setWalk(k.walk); controls.update(); d.syncLevelUI(); d.rebuild3D(); d.applyEnv(); d.resize3D(); d.updateCeiling(true); d.invalidate();
@@ -146,7 +147,7 @@ export function initPlanuri3D(d) {
     if (p.levels.filter((L) => L.walls.length).length > 1) { pas && pas(t('Randez etajele desfăcute…')); panouri.push([[t('Etajele desfăcute'), await desfacut(1800, 1300, S)]]); }
     const titluH = Math.round(W / 26), capH = Math.round(W * 0.075);
     const randuri = panouri.map((r) => { const w = r.length > 1 ? col : W - pad * 2; return { r, w, h: Math.max(...r.map(([, c]) => (c ? c.height * w / c.width : 0))) }; });
-    const camere = p.levels.flatMap((L) => L.rooms.map((r) => [L, r])).filter(([, r]) => d.polyArea(r.pts) >= 1.5);
+    const camere = p.levels.flatMap((L) => L.rooms.map((r) => [L, r])).filter(([, r]) => d.polyArea(r.pts) >= 1.5 && !r.terasa);
     const lin = Math.round(W / 50), listaH = Math.ceil(camere.length / 3) * lin + lin * 2.4;
     const Ht = capH + randuri.reduce((a, x) => a + x.h + titluH + pad, 0) + listaH + pad;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = Math.round(Ht); const g = cv.getContext('2d');
@@ -183,7 +184,7 @@ export function initPlanuri3D(d) {
   function vedeta(L, r) {
     const pts = r.pts, inC = (x, y) => d.inPoly(x, y, pts);
     const items = L.items.filter((it) => inC(it.x, it.y) && it.w * (it.d || 0.5) >= 0.15);
-    for (const re of VEDETE) { const f = items.filter((it) => re.test(it.type)).sort((a, b) => b.w * b.d - a.w * a.d)[0]; if (f) return f; }
+    for (const re of VEDETE) { const f = items.filter((it) => re.test(it.type)).sort((a, b) => b.w * (b.d || 0.5) - a.w * (a.d || 0.5))[0]; if (f) return f; }
     return null;
   }
   let pl = null;
@@ -216,12 +217,12 @@ export function initPlanuri3D(d) {
     if (o.secunde > 0) { const f = o.secunde / tot; for (const s of seg) s.dur *= f; tot = o.secunde; }
     let t0 = 0; for (const s of seg) { s.t0 = t0; t0 += s.dur; }
     const fr = document.createElement('canvas'); fr.width = W; fr.height = H;
-    pl = { W, H, fps, seg, tot, cadre: Math.ceil(tot * fps), fr, k, hb: d.houseBounds(), hTot: inaltime() };
+    pl = { W, H, fps, seg, tot, cadre: Math.ceil(tot * fps), fr, k, hb: d.houseBounds(), hTot: inaltime(), pr: renderer.getPixelRatio() };
     d.setRendering(true); cheie = '';
     return { cadre: pl.cadre, secunde: tot, segmente: seg.map((s) => s.tip) };
   }
   function termina() {
-    if (!pl) return; const k = pl.k; pl = null; cheie = '';
+    if (!pl) return; const k = pl.k; renderer.setPixelRatio(pl.pr); pl = null; cheie = '';
     d.setRendering(false); reface(k);
   }
   function titluJos(g, W, H, sus, jos) {
@@ -272,7 +273,7 @@ export function initPlanuri3D(d) {
       const fin = s.tip === 'final', dir = directie(fin ? -0.45 + k * 0.15 : -1.4 + ss(k) * 1.1);
       incadreaza(hb, 0, hTot + 1.5, dir, (fin ? 14 : lerp(30, 18, ss(k))) * DEG, W >= H ? 34 : 50, W, H, fin ? lerp(0.82, 0.76, k) : 0.8);
       g.drawImage(cadruRapid(W, H), 0, 0);
-      const a = p.levels.reduce((x, L) => x + L.rooms.reduce((y, r) => y + d.polyArea(r.pts), 0), 0);
+      const a = p.levels.reduce((x, L) => x + L.rooms.reduce((y, r) => y + (r.terasa ? 0 : d.polyArea(r.pts)), 0), 0);
       titluJos(g, W, H, p.name, fin ? t('Realizat în Planora 3D') : `${fmt(a)} m² · ${p.levels.length} ${p.levels.length === 1 ? t('nivel') : t('niveluri')} · ${fmt(hb.x2 - hb.x1)} × ${fmt(hb.y2 - hb.y1)} m`);
     } else if (s.tip === 'plan' || s.tip === 'zoom') {
       const c = s.c; g.fillStyle = '#f4f2ee'; g.fillRect(0, 0, W, H);
@@ -324,10 +325,12 @@ export function initPlanuri3D(d) {
   // înregistrare în browser: cadrele se desenează după ceas, ca la turul video
   let opreste = false;
   async function inregistreaza(o, progres) {
-    if (!window.MediaRecorder) throw new Error(t('Browserul nu poate înregistra video.'));
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) throw new Error(t('Browserul nu poate înregistra video.'));
     const info = await pregateste(o), { fr, fps } = pl;
     const mime = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
-    const stream = fr.captureStream(fps), bucati = [], rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 10e6 } : {});
+    let stream, rec; const bucati = [];
+    try { stream = fr.captureStream(fps); rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 10e6 } : {}); }
+    catch (e) { if (stream) stream.getTracks().forEach((x) => x.stop()); termina(); throw e; }
     rec.ondataavailable = (e) => { if (e.data.size) bucati.push(e.data); };
     const gata = new Promise((r) => { rec.onstop = r; });
     opreste = false; rec.start(250);
@@ -361,6 +364,8 @@ export function initPlanuri3D(d) {
   }
   function genereaza(cerere, opt = {}) {
     const plan = planCasa(typeof cerere === 'string' ? citesteCererea(cerere) : cerere || {});
+    const pb = verificaPlan(plan);
+    if (pb.length) throw new Error(t('Planul nu iese bine din aceste cifre') + ': ' + pb.slice(0, 2).join('; '));
     d.buildArhitect(plan, opt);
     return { nume: plan.nume, W: plan.W, D: plan.D, arie: plan.arie, niveluri: plan.niveluri, camere: plan.niveluri_plan.map((L) => L.camere.map((c) => c.nume)), avertizari: plan.avertizari };
   }

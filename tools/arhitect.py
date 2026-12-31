@@ -98,6 +98,9 @@ def main():
         return test()
     if not a.cerere:
         ap.error("scrie cererea, ex.: \"casă 120 mp, 3 dormitoare, 2 băi\"")
+    if a.video and not shutil.which("ffmpeg"):
+        print("✗ pentru --video trebuie ffmpeg (gratuit): sudo apt install ffmpeg")
+        return 1
     out = Path(a.iesire).resolve()
     out.mkdir(parents=True, exist_ok=True)
     w, h = (1080, 1920) if a.vertical else (1280, 720)
@@ -170,10 +173,11 @@ def test():
     assert "PAC/DTAC" in GHID
     if shutil.which("node"):
         js = ("import('" + (REPO / "randare-3d/js/arhitect.js").as_uri() + "').then(m => { const p = m.planCasa('casă 150 mp, 3 dormitoare, cu etaj și garaj');"
-              " console.log(JSON.stringify({n: p.niveluri, g: !!p.garaj, v: m.verificaPlan(p)})); })")
+              " const s = ['120 mp, 4 dormitoare, 2 băi', '100 mp, 3 dormitoare, 3 băi', 'casă fără garaj'].map(c => m.planCasa(c));"
+              " console.log(JSON.stringify({n: p.niveluri, g: !!p.garaj, v: m.verificaPlan(p), s: s[0].stramte.length + s[1].stramte.length, fg: !!s[2].garaj})); })")
         r = subprocess.run(["node", "--input-type=module", "-e", js], capture_output=True, text=True, check=True)
         d = json.loads(r.stdout)
-        assert d == {"n": 2, "g": True, "v": []}, d
+        assert d == {"n": 2, "g": True, "v": [], "s": 0, "fg": False}, d
     print("TEST OK: coduri, prompturi, ghid" + (", planul din arhitect.js" if shutil.which("node") else ""))
     return 0
 

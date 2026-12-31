@@ -46,9 +46,9 @@ export function citesteCererea(text) {
   else if ((m = s.match(/(\d)\s*etaje/))) o.niveluri = 1 + +m[1];
   else if (/\betaj|mansard|duplex/.test(s)) o.niveluri = 2;
   else if (/\bparter\b/.test(s)) o.niveluri = 1;
-  if (/garaj/.test(s)) o.garaj = true;
-  if (/birou/.test(s)) o.birou = true;
-  if (/plat/.test(s)) o.acoperis = 'plat';
+  if (/garaj/.test(s) && !/\bf[aă]r[aă]\s+garaj/.test(s)) o.garaj = true;
+  if (/birou/.test(s) && !/\bf[aă]r[aă]\s+birou/.test(s)) o.birou = true;
+  if (/\bplat\b/.test(s)) o.acoperis = 'plat';
   else if (/(4|patru) ape/.test(s)) o.acoperis = 'patru_ape';
   else if (/o ap[aă]|o singur[aă] pant/.test(s)) o.acoperis = 'o_apa';
   else if (/(2|două|doua) ape/.test(s)) o.acoperis = 'doua_ape';
@@ -75,7 +75,7 @@ export function normalizeaza(o = {}) {
   dorm = clamp(Math.round(dorm), 1, 8);
   const bai = clamp(Math.round(+o.bai || (dorm >= 3 ? 2 : 1)), 1, 5);
   const acoperis = ACOPERISURI.includes(o.acoperis) ? o.acoperis : (niveluri > 1 ? 'patru_ape' : 'doua_ape');
-  return { W, D, A: r2(A), niveluri, dorm, bai, garaj: !!o.garaj, birou: !!o.birou, acoperis };
+  return { W, D, A: r2(A), niveluri, dorm, bai, garaj: !!o.garaj, birou: !!o.birou, acoperis, fix: L1 > 0 && L2 > 0 };
 }
 
 // împarte adâncimea D între camerele unui bloc, după suprafața dorită, fără să coboare sub adâncimea minimă
@@ -108,8 +108,38 @@ function camera(tip, nume, scala) {
   return { tip, nume: nume || d.nume, tinta: d.tinta * scala, min: d.min };
 }
 
+// o cameră e „strâmtă” dacă iese sub adâncimea minimă a felului ei sau mai îngustă de 2 m (băile și cămările: 1,2 m)
+function stramte(p) {
+  const out = [];
+  for (const L of p.niveluri_plan) for (const c of L.camere) {
+    const d = TIP[c.tip]; if (!d) continue;
+    const a = Math.min(c.x2 - c.x1, c.y2 - c.y1), b = Math.max(c.x2 - c.x1, c.y2 - c.y1), mic = c.tip === 'bathroom' || c.tip === 'wc' || c.tip === 'storage';
+    if (c.y2 - c.y1 < d.min - 0.06 || a < (mic ? 1.2 : 2.0) || b < d.min - 0.06) out.push(`${L.nume}: ${c.nume}`);
+  }
+  return out;
+}
+
+// Planul casei. Dacă pe adâncimea casei camerele nu încap, casa se face mai adâncă (și mai îngustă, cu aceeași
+// suprafață); când lungimea și lățimea sunt date de om, se încearcă și casa întoarsă (fațada pe latura scurtă).
 export function planCasa(cerere = {}) {
-  const n = typeof cerere === 'string' ? normalizeaza(citesteCererea(cerere)) : normalizeaza(cerere);
+  let n = typeof cerere === 'string' ? normalizeaza(citesteCererea(cerere)) : normalizeaza(cerere);
+  let p = planIncercare(n);
+  for (let i = 0; i < 12 && stramte(p).length; i++) {
+    if (n.fix) { if (i > 0 || n.W <= n.D) break; n = { ...n, W: n.D, D: n.W }; }
+    else {
+      const per = n.W * n.D, D2 = q(n.D + 0.6), W2 = q(per / D2), hw = n.niveluri > 1 ? 2.1 : 1.3;
+      n = { ...n, D: D2, W: W2 - hw >= 6 ? W2 : n.W };
+    }
+    const p2 = planIncercare(n);
+    if (stramte(p2).length <= stramte(p).length) p = p2;
+  }
+  const st = stramte(p);
+  if (st.length) p.avertizari.push('Unele camere ies mai mici decât e bine; mărește suprafața sau scade numărul de camere.');
+  p.stramte = st;
+  return p;
+}
+
+function planIncercare(n) {
   const { W, D, niveluri } = n, avertizari = [];
   const scala = clamp((W * D) / 95, 0.75, 2.2);    // casele mari primesc camere mai mari
   const hw = niveluri > 1 ? 2.1 : 1.3;              // holul: cu scară e mai lat
@@ -165,7 +195,6 @@ export function planCasa(cerere = {}) {
       // camera din spate de lângă scară are nevoie de loc pentru ușă, după scară (cât permite adâncimea)
       A[0].min = Math.max(A[0].min, Math.min(4.2, D - (minBloc(A) - A[0].min)));
     } else B = ordoneaza(B);
-    for (const bl of [A, B]) if (minBloc(bl) > D + 0.01) avertizari.push(`Pe ${li ? 'etaj' : 'parter'} camerele nu încap pe adâncimea de ${D} m; unele ies mai mici decât e bine.`);
     const camere = [], usi = [], ferestre = [];
     const blocuri = [[A, 0, hx, 'st'], [B, xr, W, 'dr']];
     for (const [bl, x1, x2, parte] of blocuri) {
@@ -212,7 +241,7 @@ export function planCasa(cerere = {}) {
 
   const arie = niv.reduce((a, L) => a + L.camere.reduce((s, c) => s + (c.x2 - c.x1) * (c.y2 - c.y1), 0), 0);
   const nume = `Casă ${Math.round(arie)} m² · ${n.dorm} ${n.dorm === 1 ? 'dormitor' : 'dormitoare'}${niveluri > 1 ? ` · P+${niveluri - 1}` : ' · parter'}`;
-  return { nume, W, D, niveluri, cerere: n, arie: r2(arie), acoperis: n.acoperis, garaj, niveluri_plan: niv, avertizari };
+  return { nume, W, D, niveluri, cerere: n, arie: r2(arie), acoperis: n.acoperis, garaj, niveluri_plan: niv, avertizari: [...new Set(avertizari)] };
 }
 
 // verificări simple pe un plan (folosite de test și de robotul din tools/arhitect.py)

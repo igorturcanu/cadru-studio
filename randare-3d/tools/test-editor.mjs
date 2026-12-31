@@ -337,10 +337,12 @@ for (const tpl of TEMPLATES) {
   // cererea scrisă în cuvinte
   const w = await page.evaluate(() => window.planora.arhitect('10x12, 4 camere, acoperiș plat'));
   const plan = await page.evaluate(() => window.planora.planCasa('casă 250 mp P+1, 5 dormitoare, 3 băi'));
+  // casele parter cu multe camere: nicio cameră strâmtă (casa se face mai adâncă singură)
+  const parter = await page.evaluate(() => ['120 mp, 4 dormitoare, 2 băi', '100 mp, 3 dormitoare, 3 băi', '60 mp, 2 dormitoare, 2 băi', '12x9, 3 dormitoare, 2 băi'].map((c) => window.planora.planCasa(c).stramte.length).reduce((x, y) => x + y, 0));
   const bad = errors.length || a.niv !== 2 || a.dorm < 2 || a.bai < 2 || a.liv !== 1 || a.garaj !== 1 || !a.scara || a.mobila < 15 || a.usi < 10 || a.fer < 10 || !a.intrare || a.open
     || pl.h < pl.w || !['ext', 'plan', 'zoom', 'cam', 'det', 'final'].every((x) => v.seg.includes(x)) || v.sec !== 30 || v.cadre.some((n) => n < 2000) || v.still
-    || w.niveluri !== 1 || w.W !== 12 || w.D !== 10 || !w.camere[0].includes('Dormitor 3') || plan.niveluri_plan[1].camere.filter((c) => c.tip === 'bedroom').length < 4;
-  if (bad) fail('robotul Arhitect', JSON.stringify({ errors: errors.slice(0, 2), a, pl: [pl.w, pl.h], v, w }));
+    || parter > 0 || w.niveluri !== 1 || w.W !== 12 || w.D !== 10 || !w.camere[0].includes('Dormitor 3') || plan.niveluri_plan[1].camere.filter((c) => c.tip === 'bedroom').length < 4;
+  if (bad) fail('robotul Arhitect', JSON.stringify({ errors: errors.slice(0, 2), a, pl: [pl.w, pl.h], v, w, parter }));
   console.log(`${bad ? '✗' : '✓'} robotul Arhitect: casă P+1 din formă (${a.dorm} dormitoare, ${a.bai} băi, garaj, scară, ${a.mobila} obiecte, ${a.usi} uși, ${a.fer} ferestre), planșă 3D ${pl.w}×${pl.h}, video ${v.sec} s (${v.seg.join(' → ')}), cererea „10x12” → ${w.W}×${w.D} m`);
   await page.close();
 }

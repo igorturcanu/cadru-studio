@@ -4585,7 +4585,8 @@ $('#shPrint').addEventListener('click', () => window.print());
 // pereții (cei de afară de 30 cm), golurile, mobila din fiecare cameră și o curte simplă în față.
 function buildArhitect(plan, opt = {}) {
   storeProject(true);
-  P = emptyProject(); P.name = t(plan.nume.split(' · ')[0]) + ' · ' + plan.nume.split(' · ').slice(1).map((x) => t(x)).join(' · ');
+  P = emptyProject(); const nd = plan.cerere.dorm;
+  P.name = `${t('Casă')} ${Math.round(plan.arie)} m² · ${nd} ${nd === 1 ? t('dormitor') : t('dormitoare')} · ${plan.niveluri > 1 ? 'P+' + (plan.niveluri - 1) : t('parter')}`;
   const FEL = { door: 'door', door2: 'door2', slide: 'slide' };
   plan.niveluri_plan.forEach((L, li) => {
     if (li > 0) addLevel0Copy();
@@ -4607,7 +4608,7 @@ function buildArhitect(plan, opt = {}) {
     for (const f of L.ferestre) addOpening(f.balcon ? 'balcony' : 'window', f.x, f.y, f.balcon ? {} : { w: f.w, h: f.h, sill: f.sill });
     if (L.scara) addItem('scara', L.scara.x, L.scara.y, L.scara.rot);
     // deasupra garajului (care are doar parter) se face o terasă, ca garajul să aibă acoperiș
-    if (li === 1 && plan.garaj) { const g = plan.garaj; floorOnly(g.x1, g.y1, g.x2, g.y2, t('Terasă'), 'gresie'); }
+    if (li === 1 && plan.garaj) { const g = plan.garaj; floorOnly(g.x1, g.y1, g.x2, g.y2, t('Terasă'), 'gresie').terasa = true; }
     // mobila: camerele obișnuite ca la „Plan din poză”; biroul, dressingul și cămara primesc mobila lor
     if (opt.mobila !== false) for (const m of made) {
       const b = roomInner(m.rm), w = b[2] - b[0], h = b[3] - b[1], lung = w >= h;
