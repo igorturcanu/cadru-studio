@@ -34,11 +34,12 @@ Repo-ul are trei aplicații web statice, publicate pe GitHub Pages:
 - `optimizator-viteza`: măsoară și face mai rapide Planora 3D și Cadru, mai ales pe tabletă (înainte/după, cu cifre).
 - `curatator-documentatie`: scoate codul nefolosit și ține la zi README-ul și ghidurile.
 
-Skill nou pentru orice schimbare vizuală: `.claude/skills/design-fara-sablon` (pagini care nu arată „generate de AI”, bune pe tabletă și telefon). Depozitele străine se verifică întâi cu Paznicul (`tools/paznic.py`, issue „Verifică: autor/depozit”), iar skill-urile și pluginurile noi (pentru Kitty sau Claude) cu issue-ul „Verifică skill: nume” sau `--lokal`. **Ce iese ⚠️ ATENȚIE nu se instalează niciodată întreg:** luăm doar idei sau fișiere citite rând cu rând (fără scripturi de instalare, hook-uri, servere MCP sau programe compilate). Ce iese 🛑 nu se folosește.
+Canalul YouTube (titluri, descrieri, miniaturi, verificarea clipurilor, calendar, comentarii): skill-ul `.claude/skills/robot-youtube` și `tools/robot_youtube.py`. Skill nou pentru orice schimbare vizuală: `.claude/skills/design-fara-sablon` (pagini care nu arată „generate de AI”, bune pe tabletă și telefon). Depozitele străine se verifică întâi cu Paznicul (`tools/paznic.py`, issue „Verifică: autor/depozit”), iar skill-urile și pluginurile noi (pentru Kitty sau Claude) cu issue-ul „Verifică skill: nume” sau `--lokal`. **Ce iese ⚠️ ATENȚIE nu se instalează niciodată întreg:** luăm doar idei sau fișiere citite rând cu rând (fără scripturi de instalare, hook-uri, servere MCP sau programe compilate). Ce iese 🛑 nu se folosește.
 
 ## Unde e codul Planora
 - `js/editor.js`: planul 2D, scena 3D, panourile, salvarea proiectului (`P.levels[i]` = walls, openings, rooms, items…).
 - `js/catalog.js` + `js/furniture*.js`: obiectele și modelele lor. `js/openings.js`: uși și ferestre. `js/layouts.js`: bucătării, băi, dormitoare.
+- `js/arhitect.js`: robotul Arhitect (casa din dimensiuni, funcție pură). `js/planuri3d.js`: planșa 3D și video de prezentare pentru clienți. Fără ecran: `tools/arhitect.py`.
 - `js/instalatii.js`: electricitate, apă, canalizare, internet/TV și verificarea ușilor (reguli simplificate, de estimare).
 - `js/costs.js` + `preturi.json`: prețurile pe 7 țări. `magazin.json`: produsele și culorile din magazin (se editează fără cod).
 - În browser: `window.planora` (ex. `planora.instalatii()`, `planora.verificaUsi()`, `planora.renderPhoto()`).

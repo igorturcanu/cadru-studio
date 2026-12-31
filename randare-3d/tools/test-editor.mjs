@@ -8,7 +8,7 @@
 // Pornire:  node randare-3d/tools/test-editor.mjs        (din rădăcina repo-ului)
 // Nevoie:   npm i playwright && npx playwright install chromium
 import { createServer } from 'node:http';
-import { readFile, mkdir } from 'node:fs/promises';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -302,6 +302,49 @@ for (const tpl of TEMPLATES) {
   if (bad) fail('vremea după locație', JSON.stringify({ errors: errors.slice(0, 2), asked, saved }));
   console.log(`${bad ? '✗' : '✓'} vremea după locație: Amsterdam după fusul orar, 📍 locația telefonului rotunjită (${saved}), ↺ înapoi`);
   await ctx.close();
+}
+// robotul Arhitect: casa din dimensiuni (forma din Modele de case), planșa 3D și cadre din video de prezentare
+{
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/editor.html?lang=ro`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.arhitect, null, { timeout: 30000 });
+  // completează forma ca un om și apasă „Construiește casa”
+  await page.evaluate(() => {
+    document.querySelector('#mTpl').classList.add('open');
+    const v = (id, x) => { const e = document.querySelector(id); e.value = x; e.dispatchEvent(new Event('input')); };
+    v('#arhArie', '150'); v('#arhDorm', '3'); v('#arhBai', '2'); v('#arhNiv', '2'); document.querySelector('#arhGaraj').checked = true;
+    document.querySelector('#arhGo').click();
+  });
+  await page.waitForTimeout(800);
+  const a = await page.evaluate(() => {
+    const P = window.planora.project, L0 = P.levels[0], L1 = P.levels[1] || { rooms: [], items: [], openings: [] };
+    const n = (L, re) => L.rooms.filter((r) => re.test(r.name)).length;
+    return { niv: P.levels.length, dorm: n(L1, /^Dormitor/), bai: n(L1, /^Baie/), liv: n(L0, /^Living/), garaj: n(L0, /^Garaj/), scara: L0.items.some((i) => i.type === 'scara'),
+      mobila: P.levels.reduce((s, L) => s + L.items.length, 0), usi: P.levels.reduce((s, L) => s + L.openings.filter((o) => o.type === 'door').length, 0), fer: P.levels.reduce((s, L) => s + L.openings.filter((o) => o.type === 'window').length, 0),
+      intrare: L0.openings.some((o) => /^ent_/.test(o.style)), roof: P.env.roof, open: document.querySelector('#mTpl').classList.contains('open') };
+  });
+  await page.screenshot({ path: join(OUT, 'arhitect-casa.png'), timeout: 120000 });
+  // planșa 3D (randare rapidă) și primele cadre din video de prezentare
+  const pl = await page.evaluate(async () => { const c = await window.planora.planse3D(null, { width: 900, samples: 0 }); return { w: c.width, h: c.height, url: c.toDataURL('image/jpeg', 0.8) }; });
+  await writeFile(join(OUT, 'arhitect-plansa-3d.jpg'), Buffer.from(pl.url.split(',')[1], 'base64'));
+  const v = await page.evaluate(async () => {
+    const pz = window.planora.prezentare, info = await pz.pregateste({ W: 480, H: 270, fps: 1, secunde: 30 });
+    const idx = ['zoom', 'cam', 'det'].map((tip) => info.segmente.indexOf(tip)), seg = info.segmente;
+    const cadre = [0, Math.floor(info.cadre / 2), info.cadre - 1].map((i) => pz.cadru(i, 0.7).length);
+    pz.termina();
+    return { n: info.cadre, sec: Math.round(info.secunde), seg: [...new Set(seg)], idx, cadre, still: window.planora.project.env.cutaway };
+  });
+  // cererea scrisă în cuvinte
+  const w = await page.evaluate(() => window.planora.arhitect('10x12, 4 camere, acoperiș plat'));
+  const plan = await page.evaluate(() => window.planora.planCasa('casă 250 mp P+1, 5 dormitoare, 3 băi'));
+  // casele parter cu multe camere: nicio cameră strâmtă (casa se face mai adâncă singură)
+  const parter = await page.evaluate(() => ['120 mp, 4 dormitoare, 2 băi', '100 mp, 3 dormitoare, 3 băi', '60 mp, 2 dormitoare, 2 băi', '12x9, 3 dormitoare, 2 băi'].map((c) => window.planora.planCasa(c).stramte.length).reduce((x, y) => x + y, 0));
+  const bad = errors.length || a.niv !== 2 || a.dorm < 2 || a.bai < 2 || a.liv !== 1 || a.garaj !== 1 || !a.scara || a.mobila < 15 || a.usi < 10 || a.fer < 10 || !a.intrare || a.open
+    || pl.h < pl.w || !['ext', 'plan', 'zoom', 'cam', 'det', 'final'].every((x) => v.seg.includes(x)) || v.sec !== 30 || v.cadre.some((n) => n < 2000) || v.still
+    || parter > 0 || w.niveluri !== 1 || w.W !== 12 || w.D !== 10 || !w.camere[0].includes('Dormitor 3') || plan.niveluri_plan[1].camere.filter((c) => c.tip === 'bedroom').length < 4;
+  if (bad) fail('robotul Arhitect', JSON.stringify({ errors: errors.slice(0, 2), a, pl: [pl.w, pl.h], v, w, parter }));
+  console.log(`${bad ? '✗' : '✓'} robotul Arhitect: casă P+1 din formă (${a.dorm} dormitoare, ${a.bai} băi, garaj, scară, ${a.mobila} obiecte, ${a.usi} uși, ${a.fer} ferestre), planșă 3D ${pl.w}×${pl.h}, video ${v.sec} s (${v.seg.join(' → ')}), cererea „10x12” → ${w.W}×${w.D} m`);
+  await page.close();
 }
 await browser.close(); server.close();
 console.log(failed ? `\n${failed} probleme găsite.` : '\nToate testele au trecut.');

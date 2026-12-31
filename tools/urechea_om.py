@@ -57,6 +57,10 @@ LIMITE_OM = {
     "terapeutic": {"salt_db": 7.0, "pocnituri_pe_min": 1.0, "stralucire_db": -18.0, "asprime": 0.07,
                    "monotonie": 0.006, "repetitie": 0.65, "natura_db": 3.0, "nota_min": 70,
                    "stereo_min": 0.1, "lufs": (-24.0, -16.0), "tempo": (0, 999)},
+    # noapte (cer înstelat): ca terapeutic, dar clopoțeii sus sunt doriți (strălucire mai largă)
+    "noapte":     {"salt_db": 7.0, "pocnituri_pe_min": 1.5, "stralucire_db": -16.0, "asprime": 0.07,
+                   "monotonie": 0.006, "repetitie": 0.65, "natura_db": 3.0, "nota_min": 70,
+                   "stereo_min": 0.1, "lufs": (-24.0, -16.0), "tempo": (0, 999)},
 }
 # cât scade nota fiecare problemă (dintr-o sută)
 PENALIZARE = {"salturi": 15, "pocnituri": 15, "stralucire": 10, "asprime": 20, "monotonie": 10, "repetitie": 10,

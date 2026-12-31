@@ -35,6 +35,9 @@ LIMITE_ZEN = {"pauza_note_max": 3.5, "note_pe_secunda_min": 1.0, "lufs_min": -23
 # handpan (învățat de la Malte Marten, Yatao): bătăi care respiră, cu mici opriri la capăt de frază; cu violoncel sau
 # nai deasupra notele sunt mai lungi
 LIMITE_HANDPAN = {"pauza_note_max": 4.0, "note_pe_secunda_min": 0.8, "lufs_min": -23.0, "lufs_max": -15.0, "varf_max": -1.5}
+# noapte (cer înstelat): notele de deasupra au atac lent (estompate) și Urechea le aude rar ca „note noi”;
+# fundalul și praful de clopoței nu tac niciodată (liniștea o verifică tacere_max)
+LIMITE_NOAPTE = {"pauza_note_max": 25.0, "note_pe_secunda_min": 0.1, "lufs_min": -24.0, "lufs_max": -16.0, "varf_max": -1.5}
 LIMITE = {"pauza_note_max": 1.6, "note_pe_secunda_min": 1.8, "tacere_max": 2.0, "lufs_min": -24.0, "lufs_max": -13.0, "varf_max": -0.8,
           "stereo_min": 0.0, "stereo_max": 0.97, "durata_min": 60.0}
 
@@ -122,8 +125,9 @@ def asculta(cale, limite=None):
 
 if __name__ == "__main__":
     alese = (LIMITE_SOMN if "--somn" in sys.argv[1:] else LIMITE_TERAPEUTIC if "--terapeutic" in sys.argv[1:]
-             else LIMITE_ZEN if "--zen" in sys.argv[1:] else LIMITE_HANDPAN if "--handpan" in sys.argv[1:] else None)
-    rez = [asculta(f, alese) for f in sys.argv[1:] if f not in ("--somn", "--terapeutic", "--zen", "--handpan")]
+             else LIMITE_ZEN if "--zen" in sys.argv[1:] else LIMITE_HANDPAN if "--handpan" in sys.argv[1:]
+             else LIMITE_NOAPTE if "--noapte" in sys.argv[1:] else None)
+    rez = [asculta(f, alese) for f in sys.argv[1:] if f not in ("--somn", "--terapeutic", "--zen", "--handpan", "--noapte")]
     for r in rez:
         print(json.dumps(r, ensure_ascii=False))
     sys.exit(0 if all(r["ok"] for r in rez) else 1)
