@@ -137,13 +137,15 @@ jobs:
         if: always() && steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica != 'da'
         env:
           GH_TOKEN: ${{ github.token }}
+          REL_URL: ${{ steps.r.outputs.url }}
+          REL_TAG: ${{ steps.c.outputs.tag }}
         run: |
           AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           git config http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH"
           git config user.name "fabrica-bot"
           git config user.email "fabrica-bot@users.noreply.github.com"
           # Short-ul ajunge în Cadru Studio la „De aprobat” (✅ Aprob = urcă pe YouTube, ↻ Refă = îl face din nou)
-          if [ -n "${{ steps.r.outputs.url }}" ]; then python tools/dispecer.py --livreaza "${{ steps.c.outputs.tag }}" --out iesire || true; fi
+          if [ -n "$REL_URL" ]; then python tools/dispecer.py --livreaza "$REL_TAG" --out iesire || true; fi
           git add fabrica/dispecer-istoric.json 2>/dev/null || true
           git add videos.json 2>/dev/null || true
           git add fabrica/reteta-stil.json 2>/dev/null || true     # rețeta de stil învățată (Analistul de stil)

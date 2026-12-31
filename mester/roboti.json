@@ -1,0 +1,47 @@
+{
+  "nota": "Roboții lui Igor de pe GitHub Actions. Meșter îi pornește doar cu tokenul din Setări (drept Actions: Read and write). Se editează fără cod.",
+  "roboti": [
+    { "id": "asistent", "nume": "Asistentul meu", "depozit": "igorturcanu/cadru-studio", "fisier": "asistent.yml", "porneste_altii": true,
+      "descriere": "Ușa unică: împarte cererea în pași și pornește singur roboții potriviți.",
+      "intrari": [{ "nume": "cerere", "eticheta": "Ce vrei (pași despărțiți prin „apoi”)", "obligatoriu": true }] },
+    { "id": "dispecer", "nume": "Dispecerul", "depozit": "igorturcanu/cadru-studio", "fisier": "dispecer.yml", "porneste_altii": true,
+      "descriere": "Șeful fabricii: poze, culori, lumini, muzică, sunet, montaj, cu verificare după fiecare etapă.",
+      "intrari": [{ "nume": "cerere", "eticheta": "Ce vrei (ex. Short cu aurora boreală, pian și vânt)", "obligatoriu": true }] },
+    { "id": "fabrica", "nume": "Fabrica de clipuri", "depozit": "igorturcanu/cadru-studio", "fisier": "fabrica.yml",
+      "descriere": "Face clipul lung de 3 ore sau Short-ul de 58 s, cu muzică compusă și texte.",
+      "intrari": [
+        { "nume": "tema", "eticheta": "Tema (gol = cea din program)" },
+        { "nume": "format", "eticheta": "Format", "implicit": "lung", "optiuni": ["lung", "short"] },
+        { "nume": "schimbari", "eticheta": "Ce să fie altfel (pentru „Refă”)" },
+        { "nume": "zi", "eticheta": "Ziua din program, AAAA-LL-ZZ (gol = azi)" }] },
+    { "id": "robot-foto", "nume": "Robotul foto", "depozit": "igorturcanu/cadru-studio", "fisier": "robot-foto.yml",
+      "descriere": "Generează poze cu AI gratuit, le verifică cu Ochiul și le repară.",
+      "intrari": [
+        { "nume": "tema", "eticheta": "Ce poze vrei", "obligatoriu": true },
+        { "nume": "n", "eticheta": "Câte poze (1–16)", "implicit": "8" },
+        { "nume": "vertical", "eticheta": "Verticale pentru Shorts", "implicit": "nu", "optiuni": ["nu", "da"] },
+        { "nume": "stil", "eticheta": "Cod de stil (ex. /isometric), opțional" }] },
+    { "id": "fotograf", "nume": "Fotograful", "depozit": "igorturcanu/cadru-studio", "fisier": "fotograf.yml",
+      "descriere": "Caută poze și clipuri reale, gratuite (Pexels, Unsplash, Pixabay).",
+      "intrari": [
+        { "nume": "tema", "eticheta": "Ce cauți", "obligatoriu": true },
+        { "nume": "tip", "eticheta": "Tip", "implicit": "ambele", "optiuni": ["ambele", "poze", "clipuri"] },
+        { "nume": "calitate", "eticheta": "Calitate", "implicit": "4k", "optiuni": ["4k", "1080p", "8k"] }] },
+    { "id": "robot-youtube", "nume": "Robotul YouTube", "depozit": "igorturcanu/cadru-studio", "fisier": "robot-youtube.yml",
+      "descriere": "Audit de canal, titluri, idei, calendar, comentarii.",
+      "intrari": [{ "nume": "comanda", "eticheta": "Comanda (audit / titlu … / idei / calendar / comentarii)", "implicit": "audit" }] },
+    { "id": "descoperiri", "nume": "Descoperiri GitHub", "depozit": "igorturcanu/cadru-studio", "fisier": "descoperiri.yml",
+      "descriere": "Ce au făcut nou oamenii pe care îi urmărești, într-un issue în română.",
+      "intrari": [{ "nume": "zile", "eticheta": "Câte zile în urmă", "implicit": "7" }] },
+    { "id": "paznic", "nume": "Paznicul", "depozit": "igorturcanu/cadru-studio", "fisier": "paznic.yml",
+      "descriere": "Verifică un depozit străin înainte să-l folosești.",
+      "intrari": [{ "nume": "depozite", "eticheta": "autor/depozit (mai multe: cu spațiu)", "obligatoriu": true }] },
+    { "id": "securitate", "nume": "Paznicul de securitate", "depozit": "igorturcanu/cadru-studio", "fisier": "securitate.yml",
+      "descriere": "Verifică codul, cheile din tot istoricul (gitleaks) și site-urile tale cu OWASP ZAP (pasiv). Darea de seamă vine într-un issue.",
+      "intrari": [{ "nume": "site", "eticheta": "Un singur site din listă (gol = toate)" }] },
+    { "id": "verifica-linkuri", "nume": "Verifică linkurile", "depozit": "igorturcanu/cadru-studio", "fisier": "verifica-linkuri.yml",
+      "descriere": "Verifică dacă se deschid linkurile clipurilor și Short-urilor.", "intrari": [] },
+    { "id": "canal-site", "nume": "Site-ul canalului", "depozit": "igorturcanu/cadru-studio", "fisier": "canal-site.yml",
+      "descriere": "Reface site-ul canalului din clipurile noi.", "intrari": [] }
+  ]
+}

@@ -30,6 +30,7 @@
       <button role="tab" data-p="proiecte" type="button">Proiecte</button>
       <button role="tab" data-p="fisiere" class="activ" type="button">Fișiere</button>
       <button role="tab" data-p="sarcini" type="button">Sarcini <span id="nrSarcini"></span></button>
+      <button role="tab" data-p="roboti" type="button">Roboți</button>
       <button role="tab" data-p="unelte" type="button">Instrumente</button>
     </nav>
     <section class="p" id="p-proiecte" hidden>
@@ -48,6 +49,13 @@
       <div id="arbore" class="arbore"></div>
     </section>
     <section class="p" id="p-sarcini" hidden><ol id="listaSarcini" class="sarcini"><li class="gol">Încă nu e nicio listă. Când lucrarea are mai mulți pași, Meșter o scrie aici.</li></ol></section>
+    <section class="p" id="p-roboti" hidden>
+      <p class="nota" id="notaRoboti"></p>
+      <div id="listaRoboti"></div>
+      <div class="rand-btn" style="margin-top:10px"><button type="button" id="btnRulari">Ultimele rulări</button></div>
+      <div id="rulariRoboti"></div>
+      <p class="nota">Poți scrie și în chat, de exemplu: „pornește fabrica cu un Short despre un lac de munte”. Meșter îți cere voie înainte.</p>
+    </section>
     <section class="p" id="p-unelte" hidden><div id="listaUnelte"></div></section>
   </aside>
 
@@ -80,8 +88,8 @@
     <label>Modelul
       <span class="rand"><input id="sModel" list="listaModele" placeholder="gemini-flash-latest"><button type="button" id="btnModele">Arată modelele</button></span>
       <datalist id="listaModele"></datalist></label>
-    <label>Token GitHub (opțional, pentru /depozit și /trimite) <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">(fă unul)</a>
-      <input id="sToken" type="password" autocomplete="off" placeholder="github_pat_… cu Contents și Pull requests"></label>
+    <label>Token GitHub (opțional, pentru /depozit, /trimite și roboți) <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">(fă unul)</a>
+      <input id="sToken" type="password" autocomplete="off" placeholder="github_pat_… cu Contents, Pull requests și Actions"></label>
     <label>Permise mereu (câte una pe rând, ex. terminal(ls *))
       <textarea id="sPermise" rows="2"></textarea></label>
     <label>Interzise mereu (ex. terminal(rm -r *))

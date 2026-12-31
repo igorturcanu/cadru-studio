@@ -327,6 +327,86 @@ await test('/depozit: aduce fișierele; MESTER.md străin nu devine regulă pân
   await p.context().close();
 });
 
+await test('Roboți: pornește din chat (cu aprobare) și din panou, doar cu token', async () => {
+  const cereri = []; const pornite = [];
+  const p = await pagina({ cfg: { furnizor: 'gemini', cheie: 'k', token: 'tok-test' }, ruta: gemini([
+    [fc('roboti', {})],
+    [fc('porneste_robot', { robot: 'robot-foto', parametri: ['tema=lac de munte', 'n=4'] })],
+    [fc('porneste_robot', { robot: 'robot-foto', parametri: ['culoare=roșu'] })],
+    [{ text: 'Robotul foto lucrează.' }],
+  ], cereri) });
+  await p.route(/api\.github\.com/, async (r) => { const u = r.request().url(); const j = (o) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(o) });
+    if (r.request().headers().authorization !== 'Bearer tok-test') return r.fulfill({ status: 401, body: '{}' });
+    if (u.endsWith('/repos/igorturcanu/cadru-studio')) return j({ default_branch: 'main' });
+    if (u.includes('/dispatches')) { pornite.push({ u, corp: r.request().postDataJSON() }); return r.fulfill({ status: 204, body: '' }); }
+    const run = { id: 77, name: 'Robot foto', status: 'completed', conclusion: 'success', html_url: 'https://github.com/igorturcanu/cadru-studio/actions/runs/77', created_at: new Date().toISOString(), path: '.github/workflows/robot-foto.yml' };
+    if (u.includes('/workflows/') && u.includes('/runs')) return j({ workflow_runs: [run] });
+    if (u.includes('/actions/runs/77')) return j(run);
+    if (u.includes('/actions/runs')) return j({ workflow_runs: [run, { ...run, id: 5, name: 'Teste', path: '.github/workflows/teste-mester.yml' }] });
+    if (u.includes('/releases')) return j([{ name: 'Poze lac', html_url: 'https://github.com/igorturcanu/cadru-studio/releases/tag/poze-1', created_at: new Date(Date.now() + 1000).toISOString(), assets: [{ name: 'poza1.jpg', browser_download_url: 'https://github.com/x/poza1.jpg' }] }]);
+    return r.fulfill({ status: 404, body: '{}' }); });
+  await scrie(p, 'fă-mi 4 poze cu un lac de munte');
+  await p.waitForSelector('.aprobare'); const card = await p.textContent('.aprobare');
+  asigura(card.includes('Robotul foto') && card.includes('tema = lac de munte') && card.includes('vertical = nu'), 'cardul nu arată robotul și parametrii: ' + card);
+  asigura(!pornite.length, 'a pornit înainte de aprobare');
+  await p.click('.aprobare button.principal'); await liber(p);
+  asigura(pornite.length === 1 && pornite[0].u.endsWith('/actions/workflows/robot-foto.yml/dispatches'), 'nu a pornit robotul foto: ' + JSON.stringify(pornite));
+  asigura(JSON.stringify(pornite[0].corp) === JSON.stringify({ ref: 'main', inputs: { tema: 'lac de munte', n: '4', vertical: 'nu' } }), 'parametri greșiți: ' + JSON.stringify(pornite[0].corp));
+  const r1 = cereri[1].corp.contents.at(-1).parts[0].functionResponse.response.rezultat;
+  asigura(r1.includes('fabrica:') && r1.includes('Robot foto: ✅ reușit') && !r1.includes('Teste'), 'lista roboților/rulărilor: ' + r1);
+  const r2 = cereri[2].corp.contents.at(-1).parts[0].functionResponse.response.rezultat;
+  asigura(r2.includes('actions/runs/77'), 'nu dă linkul rulării: ' + r2);
+  asigura(JSON.stringify(cereri[3].corp.contents.at(-1)).includes('nu are: culoare'), 'un parametru necunoscut a trecut');
+  asigura(pornite.length === 1, 'parametrul necunoscut a pornit robotul');
+  asigura(!JSON.stringify(cereri.map(c => c.corp)).includes('tok-test'), 'tokenul a ajuns la model');
+  // din panou
+  await p.click('#btnPanou').catch(() => {}); await p.click('.file button[data-p="roboti"]');
+  await p.waitForSelector('#rulariRoboti .rulare'); asigura((await p.textContent('#rulariRoboti')).includes('Robot foto'), 'rulările nu apar');
+  await p.click('#rulariRoboti .rulare button'); await p.waitForFunction(() => document.querySelector('.mesaje').textContent.includes('poza1.jpg'));
+  const fab = p.locator('.robot', { hasText: 'Fabrica de clipuri' }); await fab.locator('summary').click();
+  await fab.locator('input[name="tema"]').fill('pădure de toamnă'); await fab.locator('select[name="format"]').selectOption('short');
+  await fab.locator('button.principal').click(); await p.waitForFunction(() => document.querySelector('.mesaje').textContent.includes('Am pornit Fabrica'), null, { timeout: 20000 });
+  asigura(JSON.stringify(pornite.at(-1).corp.inputs) === JSON.stringify({ tema: 'pădure de toamnă', format: 'short' }), 'panoul a trimis: ' + JSON.stringify(pornite.at(-1).corp));
+  await p.screenshot({ path: join(OUT, '7-roboti.png') });
+  asigura(!p.erori.length, 'erori: ' + p.erori.join(' | '));
+  await p.context().close();
+  // fără token: nu pornește nimic și spune clar de ce
+  const q = await pagina(); await q.click('#btnPanou').catch(() => {}); await q.click('.file button[data-p="roboti"]');
+  asigura((await q.textContent('#notaRoboti')).includes('Pune tokenul'), 'nu spune că trebuie token');
+  const e = await q.evaluate(async () => { const m = await import('./js/roboti.js'); try { await m.pornesteRobot('', 'fabrica', {}); return 'a pornit'; } catch (x) { return x.message; } });
+  asigura(e.includes('tokenul'), 'fără token: ' + e);
+  await q.context().close();
+});
+
+await test('Securitate: /securitate găsește chei și injecții; roboții sensibili cer voie mereu', async () => {
+  const p = await pagina();
+  await p.evaluate(() => { const k = 'AI' + 'za' + 'C'.repeat(35); window.mester.fs.scrie('/app.js', `const k = '${k}';\nel.innerHTML = '<b>' + nume;`); window.mester.fs.scrie('/.github/workflows/w.yml', 'on: workflow_dispatch\njobs:\n  a:\n    steps:\n      - run: echo "${{ inputs.tema }}"\n'); });
+  await scrie(p, '/securitate'); await p.waitForFunction(() => document.querySelector('.mesaje').textContent.includes('Paznicul codului'));
+  const t = await p.textContent('.mesaje');
+  asigura(t.includes('/app.js:1') && t.includes('cheie Google/Gemini') && !t.includes('CCCCCCCCCC'), 'cheia: ' + t.slice(-800));
+  asigura(t.includes('/.github/workflows/w.yml:5') && t.includes('inputs.tema'), 'injecția din workflow nu e găsită');
+  asigura(t.includes('/app.js:2') && t.includes('innerHTML'), 'innerHTML nu e semnalat');
+  const r = await p.evaluate(async () => {
+    const u = await import('./js/unelte.js'); const ro = await import('./js/roboti.js'); await ro.incarcaRoboti();
+    const err = (f) => { try { f(); return 'trecut'; } catch (e) { return e.message; } };
+    return {
+      automat: u.decide('automat', {}, 'porneste_robot', { robot: 'fabrica' }).rez,
+      automatRegula: u.decide('automat', { permise: ['porneste_robot(fabrica)'] }, 'porneste_robot', { robot: 'fabrica' }).rez,
+      pacalit: u.decide('intreaba', { permise: ['porneste_robot(fabrica)'] }, 'porneste_robot', { robot: 'asistent', cale: 'fabrica' }).rez,
+      campInPlus: err(() => u.verificaInainte('porneste_robot', { robot: 'fabrica', cale: 'x' })),
+      randNou: err(() => u.verificaInainte('porneste_robot', { robot: 'fabrica', parametri: ['tema=a\nb'] })),
+      depozitStrain: err(() => u.verificaInainte('stare_robot', { id: '1', depozit: 'altcineva/privat' })),
+      asistentAltii: ro.robot('asistent').porneste_altii === true,
+    };
+  });
+  asigura(r.automat === 'intreaba' && r.automatRegula === 'da', 'Automat pentru roboți: ' + JSON.stringify(r));
+  asigura(r.pacalit === 'intreaba', 'un câmp în plus păcălește regula');
+  asigura(r.campInPlus.includes('doar robot și parametri') && r.randNou.includes('singur rând') && r.depozitStrain.includes('doar depozitele'), JSON.stringify(r));
+  asigura(r.asistentAltii, 'asistentul nu e marcat');
+  asigura(!p.erori.length, 'erori: ' + p.erori.join(' | '));
+  await p.context().close();
+});
+
 await test('Proiecte: toate proiectele apar și unul se deschide dintr-o apăsare', async () => {
   const p = await pagina({ viewport: { width: 820, height: 1180 } });
   await p.route(/api\.github\.com/, async (r) => { const u = r.request().url(); const j = (o) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(o) });
