@@ -34,7 +34,7 @@ Repo-ul are trei aplicații web statice, publicate pe GitHub Pages:
 - `optimizator-viteza`: măsoară și face mai rapide Planora 3D și Cadru, mai ales pe tabletă (înainte/după, cu cifre).
 - `curatator-documentatie`: scoate codul nefolosit și ține la zi README-ul și ghidurile.
 
-Skill nou pentru orice schimbare vizuală: `.claude/skills/design-fara-sablon` (pagini care nu arată „generate de AI”, bune pe tabletă și telefon). Depozitele străine se verifică întâi cu Paznicul (`tools/paznic.py`, issue „Verifică: autor/depozit”), iar skill-urile și pluginurile noi (pentru Kitty sau Claude) cu issue-ul „Verifică skill: nume” sau `--lokal`. **Ce iese ⚠️ ATENȚIE nu se instalează niciodată întreg:** luăm doar idei sau fișiere citite rând cu rând (fără scripturi de instalare, hook-uri, servere MCP sau programe compilate). Ce iese 🛑 nu se folosește.
+Canalul YouTube (titluri, descrieri, miniaturi, verificarea clipurilor, calendar, comentarii): skill-ul `.claude/skills/robot-youtube` și `tools/robot_youtube.py`. Skill nou pentru orice schimbare vizuală: `.claude/skills/design-fara-sablon` (pagini care nu arată „generate de AI”, bune pe tabletă și telefon). Depozitele străine se verifică întâi cu Paznicul (`tools/paznic.py`, issue „Verifică: autor/depozit”), iar skill-urile și pluginurile noi (pentru Kitty sau Claude) cu issue-ul „Verifică skill: nume” sau `--lokal`. **Ce iese ⚠️ ATENȚIE nu se instalează niciodată întreg:** luăm doar idei sau fișiere citite rând cu rând (fără scripturi de instalare, hook-uri, servere MCP sau programe compilate). Ce iese 🛑 nu se folosește.
 
 ## Unde e codul Planora
 - `js/editor.js`: planul 2D, scena 3D, panourile, salvarea proiectului (`P.levels[i]` = walls, openings, rooms, items…).
