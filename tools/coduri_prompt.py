@@ -144,6 +144,11 @@ CODURI = {
     "/clay": ("stil", "soft clay sculpture look", "din lut"),
     "/sketch": ("stil", "hand-drawn pencil sketch", "schiță"),
     "/isometric": ("stil", "clean isometric 3D diorama", "izometric"),
+    # --- planuri de casă 3D (pinurile cu planuri, 31 dec 2026; tools/arhitect.py)
+    "/floorplan3d": ("stil", "3D floor plan of a furnished house seen from above, roof removed, walls cut at mid height, every room furnished, soft daylight, clean white walls, wooden floors", "plan 3D de casă"),
+    "/cutaway": ("stil", "architectural cutaway section revealing the interior rooms behind the facade", "secțiune tăiată"),
+    "/explodedfloors": ("stil", "exploded axonometric view, floors of the house lifted apart and stacked with gaps, roof floating on top", "etaje desfăcute"),
+    "/dollhouse": ("stil", "dollhouse view of a house interior from a 45 degree high angle, front wall open", "casă de păpuși"),
     "/glassart": ("stil", "transparent glass sculpture", "din sticlă"),
     "/holographic": ("stil", "iridescent holographic material", "holografic"),
     "/dreamcore": ("stil", "surreal dreamlike pastel atmosphere, floating islands", "vis ★"),
