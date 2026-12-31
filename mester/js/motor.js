@@ -1,5 +1,5 @@
 // Bucla agentului: modelul răspunde, cere instrumente, noi le rulăm (cu acordul omului), îi dăm rezultatul, repetăm.
-import { UNELTE, unealta, decide, executa, previzualizare } from './unelte.js';
+import { UNELTE, unealta, decide, executa, previzualizare, verificaInainte } from './unelte.js';
 import { trimite } from './modele.js';
 
 export const AGENTI_IMPLICITI = {
@@ -54,6 +54,7 @@ export class Motor {
     return {
       fs: this.fs, terminal: this.terminal, citite: this.citite, inainte: () => {}, inainteTot: () => {},
       laSarcini: (l) => this.ui.sarcini(l),
+      token: () => this.tokenGithub?.() || '', laRobot: (r) => this.ui.robot?.(r),
       intreaba: (q, o) => this.ui.intreaba(q, o),
       subagent: (s, tip) => nivel > 0 ? Promise.resolve('Un subagent nu poate porni alt subagent.') : this.subagent(s, tip),
     };
@@ -98,6 +99,7 @@ export class Motor {
     const reguli = this.reguli(); const toate = { ...reguli, permise: [...(reguli.permise || []), ...this.sesiuneaPermise] };
     let d = decide(this.mod(), toate, a.nume, a.args);
     if (permise && !permise.includes(a.nume)) d = { rez: 'nu', motiv: 'Acest agent nu are voie la ' + a.nume };
+    if (d.rez !== 'nu') { try { verificaInainte(a.nume, a.args || {}); } catch (e) { d = { rez: 'nu', motiv: e.message }; } }
     if (d.rez === 'intreaba') {
       const raspuns = await this.ui.aproba(a, previzualizare(this.fs, a.nume, a.args), card);
       if (raspuns.rez === 'mereu') { this.sesiuneaPermise.push(...[].concat(raspuns.regula)); d = { rez: 'da' }; }

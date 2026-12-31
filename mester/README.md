@@ -7,6 +7,11 @@ Deschide: https://igorturcanu.github.io/cadru-studio/mester/ (merge pe tabletă,
 ## Proiectele tale
 Panoul **Proiecte** (sau `/proiecte`) are toate depozitele lui Igor: Cadru Studio (cu aplicațiile din el: Planora 3D, Glas Studio, muzică, Depou, site-ul canalului, Meșter), AI Personal, Madi Popescu, Cristina Collection, MobCheck, Ecou, Câștig și cele vechi. „Deschide” face un spațiu de lucru separat pentru proiect și aduce fișierele; „Toate depozitele mele” citește lista întreagă de pe GitHub cu tokenul din Setări (și pe cele private). Lista de bază e în `proiecte.json` (se editează fără cod).
 
+## Roboții tăi
+Panoul **Roboți** pornește roboții lui Igor de pe GitHub Actions: Asistentul meu, Dispecerul (poze, muzică, sunet, montaj), Fabrica de clipuri (3 ore sau Short), Robotul foto, Fotograful, Robotul YouTube, Descoperiri, Paznicul, Verifică linkurile, Site-ul canalului. Fiecare are câmpurile lui și butonul „Pornește”; „Ultimele rulări” arată starea și, la final, „Rezultate” dă Release-ul cu fișierele. Același lucru merge din chat („pornește fabrica cu un Short despre un lac de munte”), cu instrumentele `roboti`, `porneste_robot` (cere voie mereu, în afară de modul Automat sau o regulă `porneste_robot(fabrica)`) și `stare_robot`. Roboții rulează pe GitHub, nu în tabletă, deci merg cât de repede merg acolo și poți închide Meșter.
+
+Pornesc **doar cu tokenul tău** (drept „Actions: Read and write” pe depozit): pe site-ul public, fără token, nimeni altcineva nu-i poate porni. Lista e în `roboti.json` (se editează fără cod; câmpurile trebuie să aibă aceleași nume ca intrările `workflow_dispatch` din workflow).
+
 ## Aplicație instalabilă
 Butonul **Instalează** (sau meniul browserului: Android „Instalează aplicația”, iPad/iPhone „Partajează → Adaugă pe ecranul principal”, calculator iconița din bara de adrese). Merge și fără internet (`sw.js` ține copia), doar modelul și GitHub au nevoie de rețea.
 
@@ -34,6 +39,8 @@ Ce NU are (sincer): un calculator adevărat sub el (git, python, npm, teste real
 | Subagent | un ajutor cu memorie curată (explorator, verificator, planificator sau ai tăi din `/.mester/agenti/*.md`) | nu (instrumentele lui da) |
 | Întreabă | îți pune o întrebare cu variante | nu |
 | Pagină web | citește o pagină https (multe site-uri blochează browserul prin CORS) | da |
+| Roboți, Stare robot | lista roboților tăi de pe GitHub și starea rulărilor | nu |
+| Pornește robot | pornește un robot pe GitHub Actions (fabrica, foto, dispecer…) | da |
 
 Nu există în browser: git, python, npm, căutare Google.
 
@@ -47,7 +54,7 @@ Scurtături: `!comandă` (terminal direct), `#regulă` (în MESTER.md), `@/cale`
 `MESTER.md` e memoria proiectului: Meșter o citește la fiecare mesaj. `/revino` întoarce discuția **și** fișierele la un mesaj de dinainte.
 
 ## GitHub
-În Setări pui un token „fine-grained” (Contents + Pull requests, doar pe depozitele alese). `/depozit autor/nume [ramura]` aduce până la 400 de fișiere text; `/trimite titlu` face o ramură `mester/…`, un commit și un pull request. Nu scrie niciodată direct pe ramura principală.
+În Setări pui un token „fine-grained” (Contents + Pull requests, plus Actions pentru roboți, doar pe depozitele alese, cu dată de expirare). `/depozit autor/nume [ramura]` aduce până la 400 de fișiere text; `/trimite titlu` face o ramură `mester/…`, un commit și un pull request. Nu scrie niciodată direct pe ramura principală.
 
 ## Cod
 `js/app.js` (ecranul, comenzile), `js/motor.js` (bucla agentului, subagenți, rezumat, revenire), `js/unelte.js` (instrumentele și permisiunile), `js/modele.js` (Gemini, OpenAI-compatibil, demo), `js/fs.js` (fișierele, IndexedDB), `js/shell.js` (terminalul, JavaScript izolat, diferențe), `js/github.js`, `js/zip.js`, `js/markdown.js` (fără HTML din text).

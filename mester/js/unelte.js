@@ -2,6 +2,7 @@
 // citire (merge singur), editare și comandă (cer acordul după modul ales), rețea.
 import { normal, globRegex } from './fs.js';
 import { diferente, imparte } from './shell.js';
+import { roboti, robot, parametri, pornesteRobot, ultimeleRulari, stareRulare } from './roboti.js';
 
 export const UNELTE = [
   { nume: 'citeste_fisier', scurt: 'Citește un fișier, cu rândurile numerotate.', eticheta: 'Citește', risc: 'citire', descriere: 'Citește un fișier din spațiul de lucru. Întoarce rândurile numerotate. Pentru fișiere mari dă de_la și linii.',
@@ -26,8 +27,14 @@ export const UNELTE = [
     param: { intrebare: ['string', 'Întrebarea'], optiuni: ['array', 'Variantele, 2-4 texte scurte'] }, oblig: ['intrebare'] },
   { nume: 'citeste_pagina', scurt: 'Citește textul unei pagini web.', eticheta: 'Pagină web', risc: 'retea', descriere: 'Descarcă o pagină web (https) și întoarce textul ei. Multe site-uri nu se lasă citite din browser (CORS).',
     param: { url: ['string', 'Adresa https'] }, oblig: ['url'] },
+  { nume: 'roboti', scurt: 'Arată roboții tăi de pe GitHub și ultimele lor rulări.', eticheta: 'Roboți', risc: 'citire', descriere: 'Arată roboții lui Igor de pe GitHub Actions (fabrica de clipuri, robotul foto, dispecerul cu muzică, YouTube…), ce parametri primesc și, cu token, ultimele rulări. Folosește-l înainte de porneste_robot.',
+    param: {}, oblig: [] },
+  { nume: 'porneste_robot', scurt: 'Pornește unul dintre roboții tăi de pe GitHub.', eticheta: 'Pornește robot', risc: 'robot', descriere: 'Pornește un robot al lui Igor pe GitHub Actions (rulează pe GitHub, nu în browser). robot = id-ul din instrumentul roboti; parametri = listă de texte "nume=valoare" (ex. ["tema=lac de munte la apus", "format=short"]). Întoarce linkul rulării; urmărește-o cu stare_robot.',
+    param: { robot: ['string', 'Id-ul robotului (ex. fabrica, robot-foto, dispecer)'], parametri: ['array', 'Texte "nume=valoare"'] }, oblig: ['robot'] },
+  { nume: 'stare_robot', scurt: 'Vezi dacă un robot a terminat și ce a făcut.', eticheta: 'Stare robot', risc: 'citire', descriere: 'Starea unei rulări pornite cu porneste_robot (id și depozit din rezultatul ei). Când e gata, dă și rezultatele (Release-urile cu fișiere). Fără id: ultimele rulări ale roboților.',
+    param: { id: ['string', 'Id-ul rulării'], depozit: ['string', 'autor/depozit (implicit igorturcanu/cadru-studio)'] }, oblig: [] },
 ];
-export const NIVELURI = { citire: 'Citire', editare: 'Editare fișiere', comanda: 'Comenzi', retea: 'Internet' };
+export const NIVELURI = { citire: 'Citire', editare: 'Editare fișiere', comanda: 'Comenzi', retea: 'Internet', robot: 'Roboți (GitHub)' };
 export const unealta = (n) => UNELTE.find(u => u.nume === n);
 
 // schema pentru modele (format JSON Schema, folosit și de Gemini și de cele compatibile OpenAI)
@@ -38,7 +45,8 @@ export function scheme(lista = UNELTE) {
       properties[k] = { type: tip, description: d };
       if (tip === 'array') properties[k].items = k === 'lista' ? { type: 'object', properties: { text: { type: 'string' }, stare: { type: 'string' } }, required: ['text', 'stare'] } : { type: 'string' };
     }
-    return { name: u.nume, description: u.descriere, parameters: { type: 'object', properties, required: u.oblig } };
+    // Gemini nu primește un obiect fără câmpuri: instrumentele fără parametri trimit doar numele și descrierea
+    return Object.keys(properties).length ? { name: u.nume, description: u.descriere, parameters: { type: 'object', properties, required: u.oblig } } : { name: u.nume, description: u.descriere };
   });
 }
 
@@ -69,7 +77,7 @@ export function potriveste(regula, nume, args, fel = 'permis') {
     const potr = comenzi.map(c => re.test(c.trim()) || re.test(c.trim() + ' '));
     return fel === 'interzis' ? potr.some(Boolean) : (comenzi.length > 0 && potr.every(Boolean) && !redirect);
   }
-  return globRegex(m[2]).test(String(args.cale || args.url || ''));
+  return globRegex(m[2]).test(String(args.cale || args.url || args.robot || ''));
 }
 export function decide(mod, reguli, nume, args) {
   const u = unealta(nume); if (!u) return { rez: 'nu', motiv: 'Instrument necunoscut' };
@@ -88,6 +96,11 @@ export const MODURI = [
   { id: 'automat', nume: 'Automat', info: 'Face tot fără să întrebe (regulile interzise rămân). Doar pentru proiecte de probă.' },
 ];
 
+// greșelile care se văd fără să rulezi nimic: le spunem modelului fără să-l mai întrebăm pe om
+export function verificaInainte(nume, args) {
+  if (nume === 'porneste_robot') { const r = robot(String(args.robot || '')); if (!r) throw new Error(`Nu știu robotul „${args.robot}”. Roboți: ${roboti().map(x => x.id).join(', ')}.`); parametri(r, dinPerechi(args.parametri)); }
+}
+
 // ---- previzualizare pentru cardul de aprobare ----
 export function previzualizare(fs, nume, args) {
   try {
@@ -101,6 +114,11 @@ export function previzualizare(fs, nume, args) {
       return { titlu: 'Rulează comanda', cod, info: (args.descriere || '') + (js ? (args.descriere ? ' · ' : '') + 'JavaScript-ul nu vede cheile și fișierele aplicației și nu are internet.' : '') };
     }
     if (nume === 'citeste_pagina') return { titlu: 'Citește pagina', cod: args.url };
+    if (nume === 'porneste_robot') {
+      const r = robot(String(args.robot || '')); if (!r) return { titlu: 'Pornește robotul ' + args.robot, info: 'Nu există un robot cu acest nume.' };
+      const p = parametri(r, dinPerechi(args.parametri));
+      return { titlu: 'Pornește robotul: ' + r.nume, cod: Object.entries(p).map(([k, v]) => `${k} = ${v}`).join('\n') || '(fără parametri)', info: `Rulează pe GitHub Actions în ${r.depozit} (minute gratuite). ${r.descriere}` };
+    }
   } catch (e) { return { titlu: nume, info: 'Nu pot arăta schimbarea: ' + e.message }; }
   return { titlu: nume, cod: JSON.stringify(args, null, 2) };
 }
@@ -114,6 +132,14 @@ function aplicaEditare(v, { text_vechi, text_nou, toate }) {
   if (n > 1 && !toate) throw new Error(`text_vechi apare de ${n} ori. Dă mai mult text în jur ca să fie unic, sau toate=true.`);
   return toate ? v.split(text_vechi).join(text_nou) : v.replace(text_vechi, () => text_nou);
 }
+
+// ["tema=lac", "format=short"] → { tema: 'lac', format: 'short' }; primește și un obiect
+export function dinPerechi(l) {
+  if (l && typeof l === 'object' && !Array.isArray(l)) return l;
+  const o = {}; for (const x of l || []) { const t = String(x); const i = t.indexOf('='); if (i < 1) throw new Error(`Parametrul „${t}” trebuie scris nume=valoare.`); o[t.slice(0, i).trim()] = t.slice(i + 1).trim(); }
+  return o;
+}
+const linieRulare = (x) => `- ${x.nume}: ${x.stare} · pornit ${new Date(x.pornit).toLocaleString('ro-RO')} · id ${x.id} · ${x.url}`;
 
 const taie = (t, max = 30000) => t.length > max ? t.slice(0, max) + `\n… [tăiat: încă ${t.length - max} caractere]` : t;
 
@@ -162,6 +188,23 @@ export async function executa(ctx, nume, args) {
       let h = await r.text();
       if (/html/i.test(r.headers.get('content-type') || '')) { const d = new DOMParser().parseFromString(h, 'text/html'); d.querySelectorAll('script,style,noscript,svg').forEach(x => x.remove()); h = (d.body?.innerText || d.body?.textContent || '').replace(/\n{3,}/g, '\n\n'); }
       return taie(h, 20000);
+    }
+    case 'roboti': {
+      const l = roboti(); if (!l.length) return 'Nu am lista de roboți (roboti.json).';
+      let t = l.map(r => `${r.id}: ${r.nume} (${r.depozit}) - ${r.descriere}\n  parametri: ` + (r.intrari.map(i => `${i.nume}${i.obligatoriu ? '*' : ''}${i.optiuni ? ' [' + i.optiuni.join('|') + ']' : ''}${i.implicit ? ' (implicit ' + i.implicit + ')' : ''}`).join(', ') || 'niciunul')).join('\n');
+      if (ctx.token?.()) { try { const u = await ultimeleRulari(ctx.token(), 8); t += '\n\nUltimele rulări:\n' + (u.map(linieRulare).join('\n') || '(niciuna)'); } catch (e) { t += '\n\n(Nu pot citi rulările: ' + e.message + ')'; } }
+      else t += '\n\nFără token GitHub în Setări roboții nu pot fi porniți.';
+      return t;
+    }
+    case 'porneste_robot': {
+      const r = await pornesteRobot(ctx.token?.(), String(args.robot || ''), dinPerechi(args.parametri));
+      ctx.laRobot?.(r);
+      return `Am pornit „${r.robot.nume}” cu ${JSON.stringify(r.inputs)}. ` + (r.id ? `Rulare id ${r.id} în ${r.robot.depozit}: ${r.url}` : `Nu văd încă rularea; o găsești aici: ${r.url}`) + '. Roboții lungi (fabrica, 3 ore) durează ore; nu aștepta în buclă, spune-i omului linkul.';
+    }
+    case 'stare_robot': {
+      if (!args.id) { const u = await ultimeleRulari(ctx.token?.(), 8); return u.map(linieRulare).join('\n') || 'Nicio rulare recentă.'; }
+      const x = await stareRulare(ctx.token?.(), String(args.depozit || 'igorturcanu/cadru-studio'), String(args.id));
+      return linieRulare(x) + (x.rezultate.length ? '\n\nRezultate:\n' + x.rezultate.map(r => `- ${r.nume}: ${r.url}` + r.fisiere.map(f => `\n  · ${f.nume}: ${f.url}`).join('')).join('\n') : (x.gata ? '\n(Nu a făcut un Release; vezi detaliile la link.)' : ''));
     }
   }
   throw new Error('Instrument necunoscut: ' + nume);

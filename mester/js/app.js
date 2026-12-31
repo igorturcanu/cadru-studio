@@ -7,6 +7,7 @@ import { Motor, citesteAgenti } from './motor.js';
 import { md, scapa } from './markdown.js';
 import { faZip } from './zip.js';
 import { aduceDepozit, schimbari, trimitePR, listaDepozite } from './github.js';
+import { incarcaRoboti, roboti, pornesteRobot, ultimeleRulari, stareRulare } from './roboti.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -76,6 +77,7 @@ function regulaMereu(a) {
   }
   if (a.nume === 'scrie_fisier' || a.nume === 'editeaza_fisier') return { regula: ['scrie_fisier', 'editeaza_fisier'], text: 'Da, și acceptă toate editările în această sesiune' };
   if (a.nume === 'citeste_pagina') { let h = ''; try { h = new URL(a.args.url).host; } catch { return null; } return { regula: `citeste_pagina(https://${h}/**)`, text: `Da, și nu mai întreba pentru ${h} în această sesiune` }; }
+  if (a.nume === 'porneste_robot') { const r = String(a.args?.robot || ''); if (!/^[\w-]+$/.test(r)) return null; return { regula: `porneste_robot(${r})`, text: `Da, și nu mai întreba pentru robotul „${r}” în această sesiune` }; }
   return { regula: a.nume, text: 'Da, și nu mai întreba pentru asta în această sesiune' };
 }
 function aproba(a, prev, card) {
@@ -180,7 +182,7 @@ function arataTab(nume) {
   document.querySelectorAll('.p').forEach(p => { p.hidden = p.id !== 'p-' + nume; });
   if (matchMedia('(max-width:820px)').matches) $('#panou').classList.add('deschis');
 }
-document.querySelectorAll('.file button').forEach(b => b.onclick = (e) => { e.stopPropagation(); arataTab(b.dataset.p); });
+document.querySelectorAll('.file button').forEach(b => b.onclick = (e) => { e.stopPropagation(); arataTab(b.dataset.p); if (b.dataset.p === 'roboti' && cfg.token && !$('#rulariRoboti').children.length) arataRulari(); });
 $('#btnPanou').onclick = () => $('#panou').classList.toggle('deschis');
 document.addEventListener('click', (e) => { const p = $('#panou'); if (p.classList.contains('deschis') && !p.contains(e.target) && e.target !== $('#btnPanou') && !e.target.closest('dialog')) p.classList.remove('deschis'); });
 
@@ -219,6 +221,7 @@ $('#dlgSetari').addEventListener('close', () => {
   const schimbat = cfg.furnizor !== sF.value;
   cfg.furnizor = sF.value; if (cfg.furnizor === 'gemini') cfg.cheie = $('#sCheie').value.trim(); else if (cfg.furnizor === 'openai') cfg.cheieOpenai = $('#sCheie').value.trim();
   cfg.model = schimbat && $('#sModel').value === cfg.model ? '' : $('#sModel').value.trim(); cfg.adresa = $('#sAdresa').value.trim(); cfg.token = $('#sToken').value.trim();
+  arataRoboti();
   const linii = (t) => t.split('\n').map(s => s.trim()).filter(Boolean);
   cfg.permise = linii($('#sPermise').value); cfg.interzise = linii($('#sInterzise').value);
   salveazaCfg(); arataModel(); toast('Setările sunt salvate în acest browser.');
@@ -577,6 +580,46 @@ function arataProiecte() {
     box.appendChild(d);
   }
 }
+// ---------- roboții tăi (GitHub Actions) ----------
+function arataRoboti() {
+  const box = $('#listaRoboti'); box.innerHTML = '';
+  $('#notaRoboti').textContent = cfg.token ? 'Pornesc doar cu tokenul tău din Setări. Rulează pe GitHub, nu în tabletă: poți închide Meșter.' : 'Pune tokenul GitHub în Setări (cu „Actions: Read and write”), ca să-i poți porni. Fără token nimeni nu-i poate porni de aici.';
+  for (const r of roboti()) {
+    const d = el('details', 'robot'); const s = el('summary'); s.innerHTML = `<b>${scapa(r.nume)}</b><span>${scapa(r.descriere)}</span>`; d.appendChild(s);
+    const f = el('form', 'robot-form'); f.dataset.id = r.id;
+    for (const i of r.intrari) {
+      const l = el('label', '', scapa(i.eticheta + (i.obligatoriu ? ' *' : '')));
+      let c; if (i.optiuni) { c = el('select'); for (const o of i.optiuni) { const op = el('option', '', scapa(o)); op.value = o; c.appendChild(op); } c.value = i.implicit || i.optiuni[0]; }
+      else { c = el('input'); c.type = 'text'; c.value = i.implicit || ''; c.maxLength = 500; }
+      c.name = i.nume; l.appendChild(c); f.appendChild(l);
+    }
+    const b = el('button', 'principal', 'Pornește'); b.type = 'submit'; f.appendChild(b);
+    f.onsubmit = async (e) => {
+      e.preventDefault(); const date = Object.fromEntries(new FormData(f)); b.disabled = true; b.textContent = 'Pornesc…';
+      try { const x = await pornesteRobot(cfg.token, r.id, date); adaugaMesaj('model', `Am pornit **${r.nume}**. [Vezi cum lucrează pe GitHub](${x.url}). Când termină, rezultatul apare la „Ultimele rulări”${x.id ? ' (sau scrie: ce face robotul ' + x.id + '?)' : ''}.`); arataRulari(); }
+      catch (err) { adaugaMesaj('eroare', 'Nu am putut porni ' + r.nume + ': ' + err.message); }
+      finally { b.disabled = false; b.textContent = 'Pornește'; }
+    };
+    d.appendChild(f); box.appendChild(d);
+  }
+}
+async function arataRulari() {
+  const box = $('#rulariRoboti'); if (!cfg.token) { box.innerHTML = ''; return; }
+  box.innerHTML = '<p class="nota">Citesc rulările…</p>';
+  try {
+    const l = await ultimeleRulari(cfg.token, 10); box.innerHTML = l.length ? '' : '<p class="nota">Nicio rulare recentă.</p>';
+    for (const x of l) {
+      const d = el('div', 'rulare' + (x.gata ? (x.reusit ? ' bun' : ' rau') : ''));
+      d.innerHTML = `<b>${scapa(x.nume)}</b> <span>${scapa(x.stare)}</span><small>${scapa(new Date(x.pornit).toLocaleString('ro-RO'))}</small>`;
+      const r = el('div', 'rand-btn'); const a = el('a', '', 'Pe GitHub ↗'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener'; r.appendChild(a);
+      if (x.gata) { const b = el('button', '', 'Rezultate'); b.type = 'button'; b.onclick = async () => { try { const s = await stareRulare(cfg.token, x.depozit, x.id); adaugaMesaj('model', `**${x.nume}**: ${s.stare}\n\n` + (s.rezultate.length ? s.rezultate.map(z => `- [${z.nume}](${z.url})` + z.fisiere.map(f => `\n  - [${f.nume}](${f.url})`).join('')).join('\n') : 'Nu a făcut un Release; detaliile sunt pe GitHub.')); } catch (e) { adaugaMesaj('eroare', e.message); } }; r.appendChild(b); }
+      d.appendChild(r); box.appendChild(d);
+    }
+  } catch (e) { box.innerHTML = ''; box.appendChild(el('p', 'nota', scapa('Nu pot citi rulările: ' + e.message))); }
+}
+
+$('#btnRulari').onclick = arataRulari;
+
 async function deschideProiect(depozit, dosar) {
   const nume = numeSpatiu(depozit, dosar);
   if (nume === fs.nume && legatura) { toast('Proiectul e deja deschis.'); $('#panou').classList.remove('deschis'); return; }
@@ -645,10 +688,11 @@ async function porneste() {
   fs.laSchimbare = () => { clearTimeout(porneste._t); porneste._t = setTimeout(actualizeazaArbore, 150); };
   motor = new Motor({
     fs, terminal, cfg: cfgModel, mod: () => cfg.mod, reguli: () => ({ permise: cfg.permise, interzise: cfg.interzise }),
-    neaprobat, globala: memorieGlobala, ui: { mesaj: adaugaMesaj, unealta: (a, u) => { const c = cardUnealta(a, u); c.dataset.id = a.id; return c; }, rezultat: rezultatUnealta, aproba, intreaba: intreabaOm, sarcini: arataSarcini, stare },
+    neaprobat, globala: memorieGlobala, tokenGithub: () => cfg.token, ui: { mesaj: adaugaMesaj, unealta: (a, u) => { const c = cardUnealta(a, u); c.dataset.id = a.id; return c; }, rezultat: rezultatUnealta, aproba, intreaba: intreabaOm, sarcini: arataSarcini, stare, robot: () => setTimeout(arataRulari, 500) },
   });
   window.mester = { fs, motor, terminal, cfg: () => cfg }; // pentru teste și pentru cei curioși
   try { const r = await fetch('proiecte.json'); if (r.ok) PROIECTE = (await r.json()).proiecte || []; } catch (e) { console.warn('Nu pot citi proiecte.json:', e.message); }
+  await incarcaRoboti(); arataRoboti();
   seteazaMod(cfg.mod); arataModel(); actualizeazaArbore(); sesiuneNoua(); arataProiecte(); verificaStraine();
   await continuaDeschiderea();
   ta.focus();
