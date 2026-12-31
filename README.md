@@ -131,6 +131,14 @@ Pagina publică a canalului „Sounds and Dreamscapes”: https://igorturcanu.gi
 - „Ce spun ascultătorii”: doar comentarii **reale** de pe YouTube, alese de robot (fără linkuri, reclame sau critici, nu ale canalului). Nimic inventat. Un comentariu nedorit se ascunde punând id-ul lui în `canal/ascunse.txt`.
 - Robotul `tools/canal_site.py` (workflow „Site canal”, lunea) ia videoclipurile noi din RSS (fără cheie). Pentru comentarii și abonați are nevoie de secretul `YT_API_KEY` (cheie gratuită YouTube Data API v3). Fără material de sărbători.
 
+## Robotul YouTube (`tools/robot_youtube.py`, gratuit)
+Ajutorul pentru condusul canalului „Sounds and Dreamscapes”, învățat din cele 13 infografice trimise de Igor (structura clipului, psihologia miniaturilor, lista SEO cu 15 pași, nișe, primii 1000 de abonați, montaj, retenție, monetizare, algoritmi, ora de publicare, „YouTube vechi vs 2026”, cum lucrează YouTube). Fiecare lecție e adaptată la muzică relaxantă și are un verificator în cod; manualul complet e în [agenti/robot-youtube.md](agenti/robot-youtube.md).
+- **De pe telefon:** issue `YouTube: audit` (raportul), `YouTube: titlu <titlul tău>` (notă 0–100 + 3 variante + numele fișierului), `YouTube: texte` (lipești tot texte.txt: capitole, hashtag-uri, etichete, eticheta AI, comentariul fixat, postarea în Comunitate), `YouTube: calendar`, `YouTube: idei`, `YouTube: comentarii`, `YouTube: lecții`, `YouTube: unelte`. Sau caseta „📺 Robotul YouTube” din Cadru Studio › Videoclipuri, ori „Asistent: fă un audit al canalului”.
+- **Singur, lunea** (după „Site canal”): raportul săptămânii în issue-ul „📺 Robotul YouTube: săptămâna” — ce ai de făcut, fișa celor 5 factori ai algoritmului, clipurile pe lista SEO, calendarul (marți și vineri 20:00, Shorts miercuri și duminică), idei noi fără sărbători, lecția săptămânii.
+- **Pe calculator:** `--miniatura m.jpg --foaie f.jpg` (mărime, greutate, contrast, subiect, aglomerare, text citibil pe telefon + foaia la 3 mărimi), `--video clip.mp4` (muzică din prima secundă, fără negru, fără pauze de liniște, ritmul trecerilor, tăria LUFS, vârfuri), `--pin m.jpg --titlu-pin "…" --out pin.jpg` (poză 1000x1500 pentru Pinterest, cu descriere).
+- **Cheia gratuită `YT_API_KEY`** (aceeași ca la site-ul canalului): Google Cloud Console → proiect nou → „YouTube Data API v3” → Enable → Credentials → Create API key (restricționează-o la YouTube Data API v3) → GitHub › Settings › Secrets › Actions › `YT_API_KEY`. Cu ea robotul vede abonații live, comentariile fără răspuns (scrie ciorne) și clipurile-surpriză ale nișei. Fără ea merge tot restul.
+- Nu publică, nu răspunde la comentarii și nu schimbă nimic pe YouTube: dă liste și ciorne, Igor apasă. Testele: `python3 tools/robot_youtube.py --verifica`.
+
 ## Pași următori
 
 - Server mic pentru import din linkuri care nu permit descărcarea directă

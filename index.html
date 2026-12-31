@@ -678,6 +678,18 @@ td.w{color:var(--muted);white-space:nowrap}
       <p class="note" style="margin:6px 0 0">Lista completă: <a href="https://github.com/igorturcanu/cadru-studio/blob/main/agenti/asistent-catalog.md" target="_blank" rel="noopener">agenti/asistent-catalog.md</a>.</p>
     </details>
   </section>
+  <section id="ytBox" style="margin-top:16px">
+    <h3 style="margin:0 0 4px">📺 Robotul YouTube (canalul tău, pe listă)</h3>
+    <p class="note" style="margin:0 0 8px">Învățat din cele 13 infografice trimise de tine: titlu, descriere, miniatură, retenție, ora de publicare, Shorts, comentarii. Răspunsul vine în issue în 1–2 minute. Nu publică și nu răspunde singur: îți dă lista și ciornele, tu apeși. Luni dimineața scrie singur raportul săptămânii.</p>
+    <input id="ytTitlu" maxlength="150" placeholder="Lipește un titlu ca să-i dea notă (ex. Rain on a Cozy Cabin Window 🌧 Sleep Music • 3 Hours 4K)" style="width:100%">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="primary" data-yt="titlu">Notează titlul</button>
+      <button data-yt="audit">Raportul canalului</button>
+      <button data-yt="calendar">Când public?</button>
+      <button data-yt="idei">Idei noi</button>
+      <button data-yt="comentarii">Comentarii fără răspuns</button>
+      <button data-yt="lecții">Ce a învățat</button></div>
+    <p class="note" style="margin:6px 0 0">Manualul: <a href="https://github.com/igorturcanu/cadru-studio/blob/main/agenti/robot-youtube.md" target="_blank" rel="noopener">agenti/robot-youtube.md</a>. Descrierea întreagă? Deschide un issue „YouTube: texte” și lipește în el tot texte.txt.</p>
+  </section>
   <section id="faBox" style="margin-top:16px">
     <h3 style="margin:0 0 4px">🤖 Fă (toți agenții, dintr-un mesaj)</h3>
     <p class="note" style="margin:0 0 8px">Scrii ce vrei, iar Dispecerul pune la lucru Fotograful, Coloristul, Iluminatorul, Muzicianul, Sunetistul, Editorul, Animatorul și Specialistul YouTube. După fiecare etapă: verificator și reparator. Rezultatul vine aici, la „De aprobat”.</p>
@@ -2543,6 +2555,12 @@ $('#asBox').addEventListener('click', e => { const b = e.target.closest('button'
     const rand = c.split(/\n/)[0].replace(/\s+/g, ' ').slice(0, 200), rest = c.slice(c.split(/\n/)[0].length).trim();
     open(GH_ISSUE + new URLSearchParams({ title: 'Asistent: ' + rand, body: rest.slice(0, 1200) }), '_blank', 'noopener');
     toast('Apasă „Create” pe GitHub: în 1–2 minute primești în issue pașii și roboții porniți.'); } });
+$('#ytBox').addEventListener('click', e => { const b = e.target.closest('[data-yt]'); if (!b) return;
+  let cmd = b.dataset.yt;
+  if (cmd === 'titlu'){ const t = ($('#ytTitlu').value || '').trim().replace(/\s+/g, ' ');
+    if (t.length < 5){ toast('Lipește întâi titlul în căsuță.'); $('#ytTitlu').focus(); return; } cmd = 'titlu ' + t; }
+  open(GH_ISSUE + new URLSearchParams({ title: ('YouTube: ' + cmd).slice(0, 240), body: '' }), '_blank', 'noopener');
+  toast('Apasă „Create” pe GitHub: în 1–2 minute robotul îți răspunde în issue.'); });
 $('#faBox').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.faex){ $('#faCerere').value = b.dataset.faex; $('#faCerere').focus(); return; }
   if (b.id === 'faTrimite'){ const c = ($('#faCerere').value || '').trim().replace(/\s+/g, ' ');

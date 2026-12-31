@@ -11,6 +11,7 @@ Fac exact la fel de fiecare dată, fără AI: verifică linkuri, depozite străi
 - **Paznicul (depozite și skill-uri străine)** (robotul `paznic.yml`): citește un depozit GitHub străin fără să ruleze nimic din el și spune dacă e sigur (✅ / ⚠️ / 🛑).
 - **Descoperiri GitHub** (robotul `descoperiri.yml`): se uită pe GitHub în locul tău (oameni urmăriți, stele, Explore) și scrie o dare de seamă în română.
 - **Site-ul canalului** (robotul `canal-site.yml`): actualizează pagina canalului Sounds and Dreamscapes cu clipurile și comentariile noi.
+- **Robotul YouTube (condusul canalului)** (robotul `robot-youtube.yml`): verifică titluri, descrieri, miniaturi și clipurile pe lista SEO și pe regulile canalului; calendarul de publicare, idei noi, comentarii fără răspuns (ciorne), fișa algoritmului; nu publică singur.
 
 ## 🎨 GenAI — creează
 
