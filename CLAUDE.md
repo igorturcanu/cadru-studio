@@ -39,6 +39,7 @@ Skill nou pentru orice schimbare vizuală: `.claude/skills/design-fara-sablon` (
 ## Unde e codul Planora
 - `js/editor.js`: planul 2D, scena 3D, panourile, salvarea proiectului (`P.levels[i]` = walls, openings, rooms, items…).
 - `js/catalog.js` + `js/furniture*.js`: obiectele și modelele lor. `js/openings.js`: uși și ferestre. `js/layouts.js`: bucătării, băi, dormitoare.
+- `js/arhitect.js`: robotul Arhitect (casa din dimensiuni, funcție pură). `js/planuri3d.js`: planșa 3D și video de prezentare pentru clienți. Fără ecran: `tools/arhitect.py`.
 - `js/instalatii.js`: electricitate, apă, canalizare, internet/TV și verificarea ușilor (reguli simplificate, de estimare).
 - `js/costs.js` + `preturi.json`: prețurile pe 7 țări. `magazin.json`: produsele și culorile din magazin (se editează fără cod).
 - În browser: `window.planora` (ex. `planora.instalatii()`, `planora.verificaUsi()`, `planora.renderPhoto()`).

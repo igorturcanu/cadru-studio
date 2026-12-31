@@ -107,6 +107,9 @@ aside.right { border-right: 0; border-left: 1px solid var(--line); }
 .x { border: 0; background: none; font-size: 22px; line-height: 1; color: var(--muted); }
 .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .opts .field { grid-template-columns: 1fr; gap: 4px; margin: 0; }
+details.arh { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; background: #fbfaf7; }
+details.arh > summary { cursor: pointer; font-size: 15px; }
+@media (max-width: 640px) { details.arh .opts { grid-template-columns: 1fr 1fr; } }
 .progress { height: 8px; background: var(--soft); border-radius: 99px; overflow: hidden; margin: 14px 0 6px; }
 .progress div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), #f2b45c); transition: width .15s; }
 .result img { width: 100%; border-radius: 8px; display: block; background: #eee; }
@@ -604,7 +607,7 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
     <header><h2 id="mVidT" data-i18n>Video tur</h2><button class="x" data-close>×</button></header>
     <div class="body">
       <p class="hint" style="margin-top:0" data-i18n>Camera zboară în jurul casei, se apropie de ușa de la intrare, intră și se uită de jur împrejur în cea mai mare cameră. Clipul se înregistrează din vederea 3D, la calitatea aleasă.</p>
-      <div class="row" style="margin:0 0 8px"><label><span data-i18n>Tip clip</span> <select id="vMode"><option value="tur" selected data-i18n>Tur: zbor în jur și intrare în casă</option><option value="iso" data-i18n>Anatomie izometrică: casa se rotește, etajele se desfac</option></select></label></div>
+      <div class="row" style="margin:0 0 8px"><label><span data-i18n>Tip clip</span> <select id="vMode"><option value="tur" selected data-i18n>Tur: zbor în jur și intrare în casă</option><option value="iso" data-i18n>Anatomie izometrică: casa se rotește, etajele se desfac</option><option value="prezentare" data-i18n>Prezentare pentru clienți: planul, fiecare cameră și detaliile</option></select></label></div>
       <div class="row" style="margin:0 0 12px"><label><span data-i18n>Durata</span> <select id="vLen"><option value="20">20 s</option><option value="30" selected>30 s</option><option value="45">45 s</option><option value="60">60 s</option></select></label>
         <label><span data-i18n>Calitate</span> <select id="vRes"><option value="1280x720" selected>720p</option><option value="1920x1080">1080p</option><option value="1080x1920">9:16 (Reels)</option></select></label>
         <button class="btn primary" id="vGo" data-i18n>Înregistrează video</button><span class="hint" id="vStatus"></span></div>
@@ -648,7 +651,7 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
   <div class="dialog wide">
     <header><h2 id="mSheetT" data-i18n>Fișă client</h2><button class="x" data-close>×</button></header>
     <div class="body">
-      <div class="row noprint" style="margin:0 0 14px"><button class="btn primary" id="shPrint">🖨 <span data-i18n>Tipărește / Salvează PDF</span></button><button class="btn" id="shBoard">🖼 <span data-i18n>Descarcă planșa de prezentare</span></button><span class="hint" id="shStatus"></span></div>
+      <div class="row noprint" style="margin:0 0 14px"><button class="btn primary" id="shPrint">🖨 <span data-i18n>Tipărește / Salvează PDF</span></button><button class="btn" id="shBoard">🖼 <span data-i18n>Descarcă planșa de prezentare</span></button><button class="btn" id="shBoard3D">🧊 <span data-i18n>Planșă 3D: izometric, față, spate, etaje</span></button><span class="hint" id="shStatus"></span></div>
       <div class="sheet" id="sheet"></div>
     </div>
   </div>
@@ -694,6 +697,21 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
     <header><h2 id="mTplT">🏠 <span data-i18n>Modele de case</span></h2><button class="x" data-close>×</button></header>
     <div class="body">
       <p class="hint" style="margin:0 0 12px" data-i18n>Alege un model și apoi modifică-l: apasă pe un perete ca să-i schimbi lungimea, grosimea și înălțimea sau să adaugi ușă și fereastră. Proiectul deschis acum se păstrează în Proiecte.</p>
+      <details class="arh" id="arhBox" open>
+        <summary>🏗 <b data-i18n>Casă după dimensiuni</b> <small class="hint" data-i18n>robotul face planul, interiorul și exteriorul</small></summary>
+        <p class="hint" style="margin:6px 0 8px" data-i18n>Scrie ce casă vrei sau completează câmpurile. Robotul face camerele, holul, scara, ușile, ferestrele, mobila și curtea, apoi poți schimba orice.</p>
+        <div class="opts">
+          <div class="field" style="grid-column:1/-1"><label data-i18n>Scrie pe scurt (opțional)</label><input type="text" id="arhText" data-i18n-attr="placeholder:" placeholder="ex: casă 140 mp, 3 dormitoare, 2 băi, cu etaj și garaj"></div>
+          <div class="field"><label data-i18n>Suprafața totală (m²)</label><input type="number" id="arhArie" min="30" max="900" step="1" placeholder="120"></div>
+          <div class="field"><label data-i18n>sau lungime × lățime (m)</label><div style="display:flex;gap:4px"><input type="number" id="arhL" min="5" max="40" step="0.1" placeholder="12"><input type="number" id="arhl" min="5" max="30" step="0.1" placeholder="9"></div></div>
+          <div class="field"><label data-i18n>Dormitoare</label><input type="number" id="arhDorm" min="1" max="8" step="1" placeholder="3"></div>
+          <div class="field"><label data-i18n>Băi</label><input type="number" id="arhBai" min="1" max="5" step="1" placeholder="2"></div>
+          <div class="field"><label data-i18n>Niveluri</label><select id="arhNiv"><option value="1" data-i18n>Parter</option><option value="2" data-i18n>Parter + etaj</option><option value="3" data-i18n>Parter + 2 etaje</option></select></div>
+          <div class="field"><label data-i18n>Acoperiș</label><select id="arhRoof"><option value="" data-i18n>Ales singur</option><option value="doua_ape" data-i18n>În două ape</option><option value="patru_ape" data-i18n>În patru ape</option><option value="plat" data-i18n>Plat</option><option value="o_apa" data-i18n>Într-o apă</option></select></div>
+          <div class="field"><label><input type="checkbox" id="arhGaraj"> <span data-i18n>Garaj</span></label><label><input type="checkbox" id="arhBirou"> <span data-i18n>Birou</span></label></div>
+        </div>
+        <div class="row"><button class="btn primary" id="arhGo">🏗 <span data-i18n>Construiește casa</span></button><button class="btn" id="arhGoPl">🧊 <span data-i18n>Construiește + planșa 3D</span></button><span class="hint" id="arhStatus"></span></div>
+      </details>
       <div class="tplgrid" id="tplGrid"></div>
     </div>
   </div>
