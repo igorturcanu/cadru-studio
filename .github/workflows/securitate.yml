@@ -97,7 +97,7 @@ jobs:
         if: always()
         run: |
           { echo "# 🛡️ Paznicul de securitate"; echo; echo "Rulare: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; echo
-            cat raport-cod.md 2>/dev/null; echo; cat raport-chei.md 2>/dev/null; echo; cat raport-web.md 2>/dev/null
+            cat raport-cod.md 2>/dev/null || true; echo; cat raport-chei.md 2>/dev/null || true; echo; cat raport-web.md 2>/dev/null || true
             echo; echo "_Ce e 🛑 se repară întâi. Poți cere în Meșter: „repară ce a găsit Paznicul de securitate”._"; } > raport.md
           cat raport.md >> "$GITHUB_STEP_SUMMARY"
       - name: Trimite în issue
