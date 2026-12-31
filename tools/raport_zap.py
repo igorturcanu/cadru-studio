@@ -6,10 +6,20 @@ ZAP rulează pe GitHub Actions (vezi .github/workflows/securitate.yml), în modu
 ca un vizitator și se uită la anteturi, cookie-uri și scripturi; nu atacă site-ul.
 """
 import argparse
+import html
+import os
 import json
 import sys
 
 IGNORA = {"10116"}  # „ZAP is Out of Date”: ține de imaginea fixată, nu de site
+def _n(v, implicit=1):
+    """Un număr din raportul ZAP; o valoare ciudată nu oprește raportul."""
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return implicit
+
+
 RISC = {"3": "🔴 MARE", "2": "🟠 MEDIU", "1": "🟡 MIC", "0": "ℹ️ informativ"}
 # explicații în română pentru ce găsește ZAP cel mai des la site-urile statice (GitHub Pages)
 PE_ROMANESTE = {
@@ -49,7 +59,7 @@ def citeste(cai):
             continue
         # adresa scanată exact (ZAP dă doar gazda): fișierul .url de lângă raport
         try:
-            url = open(c[:-5] + ".url", encoding="utf-8").read().strip()
+            url = open(os.path.splitext(c)[0] + ".url", encoding="utf-8").read().strip()
         except OSError:
             url = ""
         lista = d.get("site", []) or [{"@name": c, "eroare": "raport gol (site-ul nu a răspuns?)", "alerts": []}]
@@ -59,7 +69,7 @@ def citeste(cai):
             for a in s.get("alerts", []):
                 k = str(a.get("pluginid"))
                 if k in al:
-                    al[k]["count"] = str(int(al[k].get("count") or 1) + int(a.get("count") or 1))
+                    al[k]["count"] = str(_n(al[k].get("count")) + _n(a.get("count")))
                 else:
                     al[k] = dict(a)
         site_uri.append({"@name": url or lista[0].get("@name", c), "eroare": lista[0].get("eroare") if not al else None, "alerts": list(al.values())})
@@ -78,12 +88,12 @@ def raport(site_uri):
         if s.get("eroare"):
             t.append(f"\n### {nume}\n- ⚠️ {s['eroare']}")
             continue
-        al = sorted(s.get("alerts", []), key=lambda a: -int(a.get("riskcode", "0")))
+        al = sorted(s.get("alerts", []), key=lambda a: -_n(a.get("riskcode"), 0))
         al = [a for a in al if a.get("riskcode") != "0" and str(a.get("pluginid")) not in IGNORA]
         if not al:
             t.append(f"\n### {nume}\n- ✅ nimic de semnalat")
             continue
-        t.append(f"\n<details><summary><b>{nume}</b>: {sum(1 for a in al if a.get('riskcode') == '2')} medii, {sum(1 for a in al if a.get('riskcode') == '1')} mici</summary>\n")
+        t.append(f"\n<details><summary><b>{html.escape(nume)}</b>: {sum(1 for a in al if a.get('riskcode') == '3')} mari, {sum(1 for a in al if a.get('riskcode') == '2')} medii, {sum(1 for a in al if a.get('riskcode') == '1')} mici</summary>\n")
         for a in al[:20]:
             ro = PE_ROMANESTE.get(str(a.get("pluginid")))
             titlu, sfat = ro if ro else (a.get("alert") or a.get("name") or "?", "Vezi detaliile ZAP în artefactul rulării.")

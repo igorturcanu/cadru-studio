@@ -62,4 +62,6 @@ json.dump({"site": [{"@name": "https://igorturcanu.github.io", "alerts": [{"plug
                     {"@name": "https://fonts.example", "alerts": [{"pluginid": "10038", "riskcode": "2", "count": "3"}]}]}, open(g, "w"))
 t2, _ = z.raport(z.citeste([g]))
 assert t2.count("Lipsește regula CSP") == 1 and "(5 locuri)" in t2 and "Out of Date" not in t2 and "MEDIU 1" in t2, t2
+json.dump({"site": [{"@name": "a", "alerts": [{"pluginid": "1", "riskcode": "x", "count": "x"}]}, {"@name": "b", "alerts": [{"pluginid": "1", "riskcode": "2", "count": None}]}]}, open(g, "w"))
+z.raport(z.citeste([g]))  # valori ciudate nu opresc raportul
 print("Paznicul web: rapoartele se unesc corect")
