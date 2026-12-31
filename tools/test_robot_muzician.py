@@ -314,6 +314,34 @@ class Zen(unittest.TestCase):
         self.assertTrue(np.isfinite(y).all())
         self.assertLess(float(np.abs(y[-200:]).max()), 0.02, "nota trebuie să se stingă lin, fără clic")
 
+    def test_coarda_ciupita_vie(self):
+        """Guzheng-ul „ca de om”: aceeași notă în alt moment poate suna altfel (alt sample), ciupită încet e mai
+        închisă la culoare, iar la același moment iese identic (aceeași piesă la același seed)."""
+        cm.CIUPITE_VII[0] = True
+        try:
+            a = cm.ciupita_vie("guzheng", 64, 0.3, 12.5, 2.0)
+            self.assertTrue(np.array_equal(a, cm.ciupita_vie("guzheng", 64, 0.3, 12.5, 2.0)))
+            self.assertTrue(np.isfinite(a).all())
+            self.assertLess(float(np.abs(a[-200:]).max()), 0.02, "coarda trebuie oprită lin, fără clic")
+
+            def inalte(x):
+                X = np.abs(np.fft.rfft(x[:cm.SR, 0]))
+                f = np.fft.rfftfreq(cm.SR, 1 / cm.SR)
+                return X[f > 3000].sum() / X.sum()
+            self.assertLess(inalte(cm.ciupita_vie("guzheng", 64, 0.06, 3.0)), inalte(cm.ciupita_vie("guzheng", 64, 0.32, 3.0)))
+            lungimi = {len(cm.ciupita_vie("guzheng", 64, 0.2, t / 10, 2.0)) for t in range(12)}
+            self.assertGreater(len(lungimi), 3, "lungimea notelor trebuie să varieze puțin")
+        finally:
+            cm.CIUPITE_VII[0] = False
+
+    def test_a_doua_voce_erhu_sub_flaut(self):
+        p = cm.parametri(7, None, "zen")
+        p["paleta"] = 0                                   # flaut de bambus + guzheng
+        c = cm.Compozitor(p, random.Random(7))
+        c.compune(240)
+        lungi = [n for n in c.note if n[1] == "erhu" and n[5] and n[5] > 4]
+        self.assertGreaterEqual(len(lungi), 4, "erhu-ul trebuie să țină note lungi sub flaut")
+
     def test_piesa_trece_de_urechea(self):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "z.wav"
@@ -417,6 +445,97 @@ class Handpan(unittest.TestCase):
             fabrica.MUZICA_STIL.update(vechi[0])
             fabrica.MUZICA_SURSA.clear()
             fabrica.MUZICA_SURSA.update(vechi[1])
+
+
+class FabricaReferintaSiEsantion(unittest.TestCase):
+    """Fabrica alege singură referința potrivită temei și verifică un eșantion de 2 minute (nu tot clipul)."""
+
+    def setUp(self):
+        import fabrica
+        self.fabrica = fabrica
+        self.vechi = dict(fabrica.MUZICA_STIL)
+
+    def tearDown(self):
+        self.fabrica.MUZICA_STIL.clear()
+        self.fabrica.MUZICA_STIL.update(self.vechi)
+        self.fabrica.REFERINTA.clear()
+
+    def test_alege_referinta_dupa_tema(self):
+        f = self.fabrica
+        with tempfile.TemporaryDirectory() as d:
+            f.MUZICA_STIL["stil"] = "zen"
+            raport = {}
+            ref = f.alege_referinta({"tema_en": "bamboo water fountain in a zen garden"}, "fântână de bambus", d, raport)
+            self.assertIsNotNone(ref)
+            self.assertIn("bambus", ref["tema_ro"])
+            self.assertTrue(Path(f.REFERINTA["model"]).exists())
+            self.assertEqual(raport["referinta"]["link"], ref["link"])
+            f.MUZICA_STIL["stil"] = "calm"
+            raport = {}
+            self.assertIsNone(f.alege_referinta({"tema_en": "Relaxing Piano Music"}, "pian relaxant", d, raport))
+            self.assertNotIn("referinta", raport)
+            self.assertEqual(f.REFERINTA, {})
+
+    def test_referinta_muta_culorile_pozei(self):
+        from PIL import Image
+        f = self.fabrica
+        import ochi
+        with tempfile.TemporaryDirectory() as d:
+            f.MUZICA_STIL["stil"] = "zen"
+            f.alege_referinta({"tema_en": "bamboo water fountain in a zen garden"}, "fântână de bambus", d, {})
+            poza = Path(d) / "p.jpg"
+            rr = np.random.default_rng(3)
+            a = np.clip(rr.normal(128, 40, (180, 320, 3)), 0, 255).astype(np.uint8)
+            a[..., 0] = np.clip(a[..., 0].astype(int) + 60, 0, 255)       # o poză prea roșie
+            Image.fromarray(a).save(poza, quality=95)
+            raport = {}
+            f.referinta_pe_poza(poza, raport)
+            rand = raport["referinta_poze"][0]
+            self.assertIn("pastrat", rand)
+            if rand["pastrat"]:
+                mm, _ = ochi._ycc_stat(Image.open(f.REFERINTA["model"]).convert("RGB"))
+                m0, _ = ochi._ycc_stat(Image.fromarray(a))
+                m1, _ = ochi._ycc_stat(Image.open(poza).convert("RGB"))
+                self.assertLess(abs(m1[2] - mm[2]), abs(m0[2] - mm[2]))      # mai aproape de paleta referinței
+
+    def test_esantion_de_doua_minute(self):
+        """Pe un clip de 4 minute: Echilibrul și Ochiul văd 2 minute, raportul are secțiunea; fără Gemini, Urechea
+        comparativă nu se cheamă (client None) și nimic nu se oprește."""
+        f = self.fabrica
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            v = d / "clip.mp4"
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=12:d=240",
+                            "-f", "lavfi", "-i", "sine=frequency=330:duration=240", "-shortest", "-c:v", "libx264",
+                            "-preset", "ultrafast", "-g", "24", "-c:a", "aac", str(v)], check=True)
+            raport = {}
+            rez = f.verifica_esantion(v, 240.0, d, raport, None)
+            self.assertIs(rez, raport["esantion"])
+            self.assertEqual(rez["de_la"], 60)
+            self.assertLessEqual(abs(cm_durata(d / "esantion.mp4") - 120), 3)
+            self.assertIn("echilibru", rez)
+            self.assertEqual(len(rez["ochi"]["note"]), 6)
+            self.assertNotIn("urechea_comparativa", rez)
+            text = "\n".join(f.randuri_esantion(rez))
+            self.assertIn("Verificarea pe eșantion", text)
+            self.assertIn("Ochiul pe cadre", text)
+            rez = f.verifica_esantion(v, 240.0, d, {}, None, somn=True)
+            self.assertIn("lumina_finala", rez["echilibru"])
+            # Urechea comparativă cu Gemini care cade (cota plină): pasul se sare, raportul spune de ce
+            import urechea_comparativa as uc
+            vechi = uc.compara
+            uc.compara = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("429 RESOURCE_EXHAUSTED"))
+            try:
+                rez = f.verifica_esantion(v, 240.0, d, {}, object(), scurt=True)
+            finally:
+                uc.compara = vechi
+            self.assertIn("eroare", rez["urechea_comparativa"])
+            self.assertIn("sărită", "\n".join(f.randuri_esantion(rez)))
+
+
+def cm_durata(cale):
+    return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                 str(cale)], capture_output=True, text=True, check=True).stdout)
 
 
 class Natura(unittest.TestCase):

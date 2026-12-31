@@ -8,8 +8,8 @@ generatorul de poze. Totul intră în fabrica/referinte-vizuale.json, pe teme. A
 
   - Ochiul (tools/ochi.py) primește o poză-model făcută din paleta referinței și mută culorile și lumina
     pozelor noastre spre ea (`potriveste`), fără să copieze nimic din clip;
-  - cuvintele de prompt și efectele vii ale referinței se pot da generatorului și lui efecte_vii.py (de mână acum;
-    legătura automată cu fabrica și Dispecerul vine într-un pas următor).
+  - fabrica (tools/fabrica.py, alege_referinta) alege singură referința potrivită temei, mută blând culorile
+    pozelor spre ea și dă linkul Urechii comparative (tools/urechea_comparativa.py) pe eșantionul de 2 minute.
 
   python3 tools/referinte_vizuale.py https://youtu.be/ID1 https://youtu.be/ID2    # învață (adaugă în bibliotecă)
   python3 tools/referinte_vizuale.py --tema "cascadă cu petale"                   # ce referință se potrivește
@@ -150,17 +150,43 @@ def invata(linkuri, out=BIBLIOTECA, analizor=analizeaza, pauza=4):
     return noi, greseli
 
 
-def potrivire(tema, bib=None):
-    """Referința cea mai apropiată de o temă (cuvinte comune); None dacă nu se potrivește nimic."""
+# cuvinte care apar în aproape orice titlu de relaxare: nu spun nimic despre ce se vede, deci nu aleg referința
+CUVINTE_GOALE = {"relaxing", "relaxare", "relaxant", "relaxantă", "relax", "music", "muzică", "muzica", "nature", "natura",
+                 "natură", "peisaj", "sleep", "somn", "piano", "pian", "hours", "ore", "peaceful", "calm", "liniștit",
+                 "linistit", "the", "and", "with", "for", "cu", "în", "din", "pentru", "4k", "meditation", "meditație"}
+
+
+# cuvinte de peisaj foarte des întâlnite: un câmp de lavandă nu e un câmp de floarea-soarelui, deci valorează doar o
+# jumătate; ce face tema anume (lavandă, bambus, handpan, cascadă, licurici) valorează un punct întreg
+CUVINTE_LARGI = {"câmp", "camp", "field", "pădure", "padure", "forest", "lac", "lake", "apă", "apa", "water", "munte",
+                 "munti", "munți", "mountain", "mountains", "râu", "rau", "river", "verde", "green", "noapte", "night",
+                 "cer", "sky", "flori", "flowers", "garden", "grădină", "gradina", "vară", "summer", "dimineață",
+                 "asian", "asiatic", "asiatică", "mistic", "mystical", "misty", "traditional", "tradițional"}
+
+
+def _greutate(c):
+    return 0.5 if c in CUVINTE_LARGI else 1.0
+
+
+def potrivire(tema, bib=None, minim=0.0, cu_scor=False):
+    """Referința cea mai apropiată de o temă (cuvinte comune, fără cele goale ca „relaxing”); None dacă nu se
+    potrivește nimic. `minim`: scorul de la care o socotim potrivită (fabrica cere cel puțin un cuvânt întreg comun).
+    Cu `cu_scor` întoarce (referința, scorul)."""
     bib = bib if bib is not None else incarca()
-    cuv = set(re.findall(r"[a-zăâîșțţş]{3,}", (tema or "").lower()))
+    cuv = set(re.findall(r"[a-zăâîșțţş]{3,}", (tema or "").lower())) - CUVINTE_GOALE
     best, scor_best = None, 0
     for r in bib["referinte"]:
         al = set(re.findall(r"[a-zăâîșțţş]{3,}", " ".join(r.get("cuvinte_cheie", []) + [r.get("tema_ro", "")]).lower()))
-        scor = len(cuv & al) + 0.5 * sum(1 for c in cuv for a in al if c != a and (c.startswith(a[:5]) or a.startswith(c[:5])))
+        al -= CUVINTE_GOALE
+        # rude de cuvânt (cascadă/cascade, munți/munte): doar la cuvinte lungi, ca „for” să nu fie rudă cu „forest”
+        scor = sum(_greutate(c) for c in cuv & al) + 0.5 * sum(
+            _greutate(c) for c in cuv for a in al if c != a and min(len(c), len(a)) >= 5
+            and (c.startswith(a[:5]) or a.startswith(c[:5])))
         if scor > scor_best:
             best, scor_best = r, scor
-    return best
+    if best is not None and scor_best < minim:
+        best = None
+    return (best, scor_best) if cu_scor else best
 
 
 def poza_model(ref, iesire=None, lat=480, inalt=270):
@@ -223,6 +249,9 @@ def test():
         assert potrivire("O cascadă mare în pădure", bib)["tema_ro"] == "cascadă în pădure"
         assert potrivire("grădină de noapte cu licurici", bib)["tema_ro"] == "licurici noaptea"
         assert potrivire("deșert", bib) is None
+        assert potrivire("Relaxing Piano Music for Sleep", bib) is None          # doar cuvinte goale: nicio referință
+        assert potrivire("cascadă", bib, minim=1) is not None and potrivire("cascadele", bib, minim=1) is None
+        assert potrivire("pădure de mesteceni, birch forest", bib, minim=1.5) is None    # doar cuvinte largi: prea puțin
         # Ochiul mută o poză gri spre paleta referinței (verde, cald)
         model = poza_model(bib["referinte"][0])
         gri = Image.new("RGB", (320, 180), (128, 128, 128))
