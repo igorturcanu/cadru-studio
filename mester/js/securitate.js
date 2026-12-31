@@ -36,7 +36,7 @@ export function verificaSecuritate(fis) {
   const rez = [];
   for (const [cale, t] of fis) {
     if (t.length > 2_000_000) continue;
-    const linii = t.split('\n'); const exemplu = /\.(example|md)$/.test(cale) || /\/teste?\//.test(cale) || /\/test_/.test(cale);
+    const linii = t.split('\n'); const exemplu = /\.example$/.test(cale) || /\/teste?\//.test(cale) || /\/test_/.test(cale);
     linii.forEach((l, k) => {
       const i = k + 1;
       if (!exemplu) for (const [tip, re] of CHEI) if (re.test(l)) rez.push(['CRITIC', cale, i, `${tip} scăpată în cod (valoarea nu o arăt). Scoate-o, schimb-o la furnizor și pune-o în Setări sau în Secrets.`]);

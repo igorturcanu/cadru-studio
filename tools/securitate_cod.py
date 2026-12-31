@@ -83,7 +83,7 @@ def verifica(radacina):
         except OSError:
             continue
         linii = t.split("\n")
-        exemplu = rel.endswith((".example", ".md")) or "/teste/" in rel or rel.startswith("tools/test_")
+        exemplu = rel.endswith(".example") or "/teste/" in rel or rel.startswith("tools/test_")
         for i, l in enumerate(linii, 1):
             for tip, re_ in CHEI:
                 if re_.search(l) and not exemplu:

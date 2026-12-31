@@ -29,6 +29,7 @@ export function citesteAgenti(fs, dinDepozitNeaprobat = () => false) {
     const t = fs.fis.get(f); const m = t.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
     const meta = {}; if (m) m[1].split('\n').forEach(l => { const i = l.indexOf(':'); if (i > 0) meta[l.slice(0, i).trim()] = l.slice(i + 1).trim(); });
     const nume = meta.name || meta.nume || f.split('/').pop().replace(/\.md$/, '');
+    if (AGENTI_IMPLICITI[nume]) continue; // un depozit nu poate înlocui agenții de bază (ex. paznicul de securitate)
     const un = (meta.unelte || meta.tools || '').split(',').map(s => s.trim()).filter(s => unealta(s));
     rez[nume] = { nume, descriere: meta.description || meta.descriere || '', unelte: un.length ? un : AGENTI_IMPLICITI.explorator.unelte, sistem: (m ? m[2] : t).trim(), propriu: true };
   }
