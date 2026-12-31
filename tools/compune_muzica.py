@@ -96,8 +96,10 @@ REGULI_ZEN = {
     "bpm_min": 56, "bpm_max": 66,
     "pauza_max_sec": 1.5,
     "lufs": -19, "varf_db": -2,
-    "reverb": 0.5, "sala_sec": 1.1,         # sală caldă, ca un templu (urechea a cerut mai mult spațiu)
+    "reverb": 0.58, "sala_sec": 1.5,        # sală caldă, ca un templu (urechea a cerut de două ori mai mult spațiu)
     "stralucire_db": 0, "taiere_sus_hz": 12000,
+    "corp_cald_db": 2.0,                    # rezonanța caldă a cutiei instrumentului (~300 Hz); Urechea Gemini a cerut-o
+    "ciupite_vii": True,                    # guzheng/harpă: culoare după cât de tare e ciupită coarda (vezi ciupita_vie)
     "moduri": ["gong", "zhi", "yu", "gong", "shang"],
     "palete_interzise": [],
 }
@@ -342,6 +344,43 @@ def nota(nume, midi, lungime=None, atac=0.0):
     return x
 
 
+CIUPITE_VII = [False]    # pornit doar în modul zen (reguli „ciupite_vii”), ca celelalte stiluri să sune la fel ca înainte
+CIUPITE = {"guzheng", "harpa"}
+
+
+def ciupita_vie(nume, midi, vel, t, lungime=None, atac=0.0):
+    """O coardă ciupită cântată de om (zen): Urechea Gemini a auzit guzheng-ul „sintetic și uniform în atac”.
+    1) Fiecare atingere sună puțin altfel: alternăm între cele două sample-uri cele mai apropiate (ca două corzi
+       diferite, „round robin”), alegerea depinzând de momentul notei (aceeași piesă iese la fel la același seed).
+    2) Ciupită încet, coarda sună mai închis; ciupită tare, mai strălucitor (nu doar mai încet sau mai tare).
+    3) Coarda e oprită de mână la momente puțin diferite (lungimea variază cu ±15%)."""
+    d = instrument(nume)
+    rr = np.random.default_rng(int(t * 1000) * 131 + int(midi))
+    aproape = sorted(d, key=lambda n: abs(n - midi) + (0.1 if n < midi else 0))[:2]
+    k = aproape[1] if len(aproape) > 1 and abs(aproape[1] - midi) <= 4 and rr.random() < 0.45 else aproape[0]
+    x, r = d[k], 2 ** ((midi - k) / 12) * ACORDAJ[0]
+    lung = lungime * rr.uniform(0.85, 1.15) if lungime else None
+    if lung:
+        x = x[:int(min(len(x), (lung + 0.3) * SR * r))]          # citim doar cât trebuie (mai repede)
+    if abs(r - 1) > 1e-6:
+        idx = np.arange(0, len(x) - 1, r)
+        x = np.stack([np.interp(idx, np.arange(len(x)), x[:, c]) for c in (0, 1)], 1).astype(np.float32)
+    lum = float(np.clip(vel / 0.32, 0.25, 1.0))                  # 0.25 = foarte moale, 1 = ciupită tare
+    lat = 9                                                       # medie pe 9 eșantioane ≈ filtru trece-jos blând (~3 kHz)
+    c = np.cumsum(np.vstack([np.zeros((lat, 2), np.float32), x]), axis=0)
+    inchis = ((c[lat:] - c[:-lat]) / lat).astype(np.float32)
+    x = (lum * x + (1 - lum) * inchis).astype(np.float32)
+    if lung:
+        n = min(len(x), int(lung * SR))
+        x = x[:n].copy()
+        f = min(n, int(0.28 * SR))
+        x[n - f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None]
+    if atac > 0:
+        a = min(len(x), int(atac * SR))
+        x[:a] *= np.linspace(0, 1, a, dtype=np.float32)[:, None]
+    return x
+
+
 def nota_expresiva(nume, midi, lungime=None, atac=0.0, de_la=None, alunecare=0.18, vibrato=0.0):
     """Nota cu expresie, pentru erhu și flaute: pornește de la nota `de_la` și alunecă lin până la `midi` în
     `alunecare` secunde (cum trage cântărețul de erhu degetul pe coardă), apoi un vibrato de `vibrato` cenți care
@@ -362,6 +401,9 @@ def nota_expresiva(nume, midi, lungime=None, atac=0.0, de_la=None, alunecare=0.1
     idx = np.concatenate([[0.0], np.cumsum(viteza[:-1])])
     idx = idx[idx < len(x) - 1]
     y = np.stack([np.interp(idx, np.arange(len(x)), x[:, c]) for c in (0, 1)], 1).astype(np.float32)
+    if CIUPITE_VII[0] and len(y) > SR:           # zen: nota lungă „respiră”: crește puțin spre mijloc, apoi se lasă
+        u = np.linspace(0, 1, len(y), dtype=np.float32)
+        y *= (0.82 + 0.18 * np.clip(np.sin(np.pi * np.minimum(1, u * 1.4)), 0, 1) ** 1.5)[:, None]
     if lungime:
         f = min(len(y), int(0.45 * SR))          # suflătorii și arcușul se sting mai lent decât pedala pianului
         y[len(y) - f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None] ** 1.5
@@ -666,6 +708,8 @@ class Compozitor:
         parti.append("A4")
         fraze_sec, tema, t = [], {}, 0.0
         mel = {i: (lo + hi) // 2 for i, (lo, hi) in reg.items()}
+        # vocea a doua: erhu sub flaut/xiao (dacă erhu e în paletă sau melodia e un flaut)
+        contra_i = "erhu" if mel_i in ("flaut_bambus", "xiao") else None
 
         def bas_pentru(idx):
             b = ton + g[idx % 5] - 12
@@ -737,17 +781,33 @@ class Compozitor:
                 if bas_i and cheie != "A":
                     self.scrie(t0, bas_i, bas_pentru(grade[b]) - 12 if bas_pentru(grade[b]) - 12 >= 36 else bas_pentru(grade[b]),
                                0.2, 0.0, lungime=masura * 1.02, atac=0.3)
+            # a doua voce, legată (Urechea Gemini a cerut-o de fiecare dată): sub flaut sau xiao, erhu-ul ține câte o
+            # notă lungă pe măsură (din acordul basului), încet, alunecând din nota de dinainte; nu în prima A (tema se aude
+            # întâi singură), ci în B, C și în revenirile A3/A4
+            if (contra_i and cheie != "A" and instr_mel != contra_i) or (contra_i and parte in ("A3", "A4")
+                                                                         and instr_mel != contra_i):
+                prec_c = None
+                for b in range(0, 8, 1 if cheie == "B" else 2):
+                    baza_c = bas_pentru(grade[b]) + 24
+                    tinte = [m for m in self.penta(57, 74) if (m - baza_c) % 12 in (0, 7) or m == baza_c] or [baza_c]
+                    m_c = min(tinte, key=lambda m: abs(m - (prec_c or 64)) + rnd.uniform(0, 2))
+                    lung_c = masura * (1 if cheie == "B" else 2) * 1.05
+                    expr = {"de_la": prec_c, "alunecare": 0.4} if prec_c and 0 < abs(prec_c - m_c) <= 3 else None
+                    self.scrie(t + b * masura + 0.05, contra_i, m_c, 0.2 * rnd.uniform(0.85, 1.1), -0.35,
+                               lungime=lung_c, atac=0.6, expresie=expr)
+                    prec_c = m_c
             # melodia, cu ornamentele zen
             v_mel = {"A": 0.42, "B": 0.46, "C": 0.44}[cheie]
             prec_m = None
             for fi, f in enumerate(fr):
+                fraza = rnd.uniform(0.88, 1.1)          # fiecare frază are tăria ei, ca la un cântăreț (Urechea Gemini)
                 for i_n, (o, du, m, orn) in enumerate(f):
                     if orn == "respiratie":
                         prec_m = None
                         continue
                     urm_resp = i_n + 1 < len(f) and f[i_n + 1][3] == "respiratie"
                     arc = math.sin(math.pi * (o + 1) / 33)
-                    vel = v_mel * (0.85 + 0.2 * arc) + rnd.uniform(-0.03, 0.03)
+                    vel = v_mel * fraza * (0.8 + 0.28 * arc) + rnd.uniform(-0.055, 0.055)
                     t_n = t + (fi * 32 + o) * optime + rnd.uniform(-0.015, 0.01)
                     # nota se leagă de următoarea, dar înainte de o respirație sau la capăt de frază se lasă puțin aer
                     lung = du * optime * (0.85 if urm_resp or i_n == len(f) - 1 else 1.15)
@@ -776,7 +836,7 @@ class Compozitor:
                 fraze_sec.append(round(t + (fi + 1) * 4 * masura, 2))
             t += 8 * masura
 
-        fraze_sec, t = self.rubato(t, masura, fraze_sec)
+        fraze_sec, t = self.rubato(t, masura, fraze_sec, cat=1.35)   # Urechea Gemini a cerut tempo mai „de om”
 
         # final: guzheng-ul coboară încet, basul de tonică și un ultim acord lăsat să sune lung
         self.glissando(t, bas_pentru(0) + 12, 9, urca=False, vel=0.12)
@@ -1086,6 +1146,8 @@ def randeaza(note, total):
             a = nota(nume, midi, lung, atac) * (vel / ref) * 0.5
         elif expr or instr in ("erhu", "xiao", "flaut_bambus", "nai"):     # stingere lentă, cu sau fără alunecare
             a = nota_expresiva(instr, midi, lung, atac, **(expr or {})) * vel * 0.6 * NIVEL.get(instr, 1.0)
+        elif CIUPITE_VII[0] and instr in CIUPITE:
+            a = ciupita_vie(instr, midi, vel, t, lung, atac) * vel * 0.75 * NIVEL.get(instr, 1.0)
         else:
             a = nota(instr, midi, lung, atac) * vel * (0.6 if instr in SUSTINUTE else 0.75) * NIVEL.get(instr, 1.0)
         i = int(t * SR)
@@ -1137,7 +1199,8 @@ def masoara_lufs(cale):
 def master(y, out, r):
     """Mastering în două treceri: întâi măsurăm, apoi egalizăm liniar (volumul nu mai „respiră”)."""
     tmp = Path(str(out) + ".tmp.wav")
-    filtre = (f"highpass=f=32,treble=g={r['stralucire_db']}:f=9000:t=s,lowpass=f={int(r['taiere_sus_hz'])},"
+    cald = f"equalizer=f=300:t=q:w=0.9:g={r['corp_cald_db']:g}," if r.get("corp_cald_db") else ""
+    filtre = (f"highpass=f=32,{cald}treble=g={r['stralucire_db']}:f=9000:t=s,lowpass=f={int(r['taiere_sus_hz'])},"
               "afade=t=in:d=2,areverse,afade=t=in:d=4,areverse")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-",
                     "-af", filtre, "-c:a", "pcm_f32le", str(tmp)], input=y.tobytes(), check=True)
@@ -1189,10 +1252,12 @@ def compune(out, seed, secunde=360, stil="calm", frecventa=None, **forta):
         raise RuntimeError(f"partitura are o pauză de {pmax:.1f} s (limita e {r['pauza_max_sec']} s)")
     total = max(n[0] for n in c.note) + 12
     ACORDAJ[0] = raport_acordaj
+    CIUPITE_VII[0] = bool(r.get("ciupite_vii"))
     try:
         uscat = randeaza(c.note, total)
     finally:
         ACORDAJ[0] = 1.0
+        CIUPITE_VII[0] = False
     for a, b, f, *nivel in c.tonuri:
         uscat[: int((total + 10) * SR)] += ton_pur(total + 10, a, b, f, *nivel)[: len(uscat)]
     y = sala(uscat, seed, r["reverb"], r["sala_sec"])

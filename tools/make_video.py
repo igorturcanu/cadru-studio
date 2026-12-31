@@ -559,7 +559,10 @@ def build(args):
             tail_src = seg / "tail_src.mp4"
             run(["ffmpeg", "-y", "-v", "error", "-stream_loop", "1", "-i", video, "-t", rest,
                  "-c", "copy", tail_src])
-        end_cta = [cw(rest - args.end_seconds - args.cta_seconds - 30)] if args.cta else []
+        # butoanele de dinaintea finalului: cu 30 s înainte de cadrul de final; la clipuri foarte scurte (probe),
+        # cât mai devreme, iar dacă nu încap înainte de cadrul de final, nu se pun (altfel ffmpeg primea timp negativ)
+        t_end_cta = max(2, rest - args.end_seconds - args.cta_seconds - 30)
+        end_cta = [cw(t_end_cta)] if args.cta and t_end_cta + args.cta_seconds <= rest - args.end_seconds else []
         _overlay_variant(tail_src, end_v, fps, rest, args.cta, end_cta, args.endcard, args.end_seconds)
         order = [start_v] + [video] * (mid_k - 1) + [mid_v] + [video] * (n_full - mid_k - 1) + [end_v]
         lst = seg / "list.txt"

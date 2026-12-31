@@ -137,7 +137,7 @@ def gemini():
     return genai.Client(api_key=key)
 
 
-def cere_json(client, prompt, parts=None, incercari=3):
+def cere_json(client, prompt, parts=None, incercari=3, opreste_la_cota=False):
     from google.genai import types
     cfg = types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8)
     ultima = None
@@ -154,6 +154,8 @@ def cere_json(client, prompt, parts=None, incercari=3):
                 log(f"   Gemini ({model}): {str(e)[:300]}")
                 if re.search(r"404|not found|NOT_FOUND|not supported|API key|PERMISSION|401|403", str(e)):
                     break               # alt model, nu altă încercare
+                if opreste_la_cota and re.search(r"429|RESOURCE_EXHAUSTED", str(e)):
+                    raise RuntimeError(f"Gemini: cota gratuită e plină ({model})") from e
                 time.sleep(4 * (i + 1))
     raise RuntimeError(f"Gemini nu a răspuns (modele încercate: {', '.join(modele)}). Ultima eroare: {ultima}")
 
@@ -978,6 +980,169 @@ def ochi_pe_poza(tinta, repara, raport):
         log(f"   Ochiul: {Path(tinta).name} nenotată ({e})")
 
 
+REFERINTA = {}                        # referința aleasă singură pentru tema clipului (fabrica/referinte-vizuale.json)
+PUTERE_REFERINTA = 0.35               # cât mută Ochiul culorile pozei spre referință (blând: poza rămâne a noastră)
+PRAG_REFERINTA = 1.5                  # cel puțin un cuvânt anume comun (lavandă, bambus, handpan…) sau trei largi
+
+
+def alege_referinta(plan, tema, work, raport):
+    """Fabrica alege singură clipul-referință potrivit temei (din fabrica/referinte-vizuale.json, făcut de
+    tools/referinte_vizuale.py): după tema în română, tema în engleză și stilul muzicii (zen, handpan).
+    Din referință se face poza-model pentru Ochi (paleta, lumina, contrastul) și linkul ei îl folosește
+    Urechea comparativă la eșantionul de 2 minute. Fără potrivire bună, nu se folosește nicio referință."""
+    REFERINTA.clear()
+    try:
+        import referinte_vizuale as rv
+        stil = MUZICA_STIL["stil"] if MUZICA_STIL["stil"] in ("zen", "handpan") else ""
+        # stilul (zen, handpan) contează ca un cuvânt întreg: o temă zen cu o grădină primește referința zen (intenționat)
+        text = " ".join(str(x or "") for x in (tema, plan.get("tema_en"), stil))
+        ref, scor = rv.potrivire(text, minim=PRAG_REFERINTA, cu_scor=True)
+        if not ref:
+            log(f"   Referință: niciuna nu se potrivește destul cu „{tema}” (cel mai bun scor {scor:g})")
+            return None
+        model = Path(work) / "poza_model_referinta.png"
+        rv.poza_model(ref, model)
+        REFERINTA.update(ref, model=model, scor=scor)
+        raport["referinta"] = {"tema": ref.get("tema_ro"), "link": ref.get("link"), "scor": scor,
+                               "paleta": [p["hex"] for p in ref.get("paleta", [])], "efecte": ref.get("efecte", [])}
+        log(f"   Referință aleasă singur: {ref.get('tema_ro')} ({ref.get('link')}, scor {scor:g})")
+        return ref
+    except Exception as e:                    # fără referință fabrica merge ca înainte
+        log(f"   Referință: nu s-a putut alege ({str(e)[:150]})")
+        return None
+
+
+def referinta_pe_poza(tinta, raport):
+    """Ochiul mută blând culorile și lumina pozei spre referință (ochi.potriveste); schimbarea rămâne doar dacă
+    nota Ochiului nu scade cu mai mult de 2 puncte (o paletă nepotrivită nu strică poza)."""
+    if not REFERINTA.get("model"):
+        return
+    try:
+        import ochi
+        from PIL import Image
+        im = ochi.deschide(tinta)
+        inainte = ochi.analizeaza(im)["nota"]
+        nou = ochi.potriveste(im, Image.open(REFERINTA["model"]).convert("RGB"), PUTERE_REFERINTA)
+        dupa = ochi.analizeaza(nou)["nota"]
+        pastrat = dupa >= inainte - 2
+        if pastrat:
+            nou.save(tinta, quality=94, subsampling=0)
+        raport.setdefault("referinta_poze", []).append({"poza": Path(tinta).name, "nota_inainte": inainte,
+                                                        "nota_dupa": dupa, "pastrat": pastrat})
+    except Exception as e:
+        log(f"   Referință: {Path(tinta).name} rămâne cum era ({str(e)[:120]})")
+
+
+ESANTION_SEC = 120                    # Urechea, Ochiul și Echilibru ascultă/văd 2 minute, nu tot clipul de 3 ore
+
+
+def taie_esantion(video, start, dest, secunde=ESANTION_SEC):
+    """2 minute din clip, fără re-encodare (copiere de pachete: durează câteva secunde și la 4K)."""
+    run(["ffmpeg", "-y", "-v", "error", "-ss", round(max(0.0, start), 2), "-t", secunde, "-i", video,
+         "-c", "copy", "-avoid_negative_ts", "make_zero", dest])
+    return dest
+
+
+def verifica_esantion(video, d, work, raport, client, somn=False, scurt=False):
+    """Pașii automați de la final, pe un eșantion de 2 minute (la Short: tot clipul, are 58 s):
+    1. Echilibru (tools/echilibru.py): tremur, orizont strâmb, tăieturi pe muzică; la somn și lumina din final
+       (pe 2 minute luate chiar dinaintea cadrului de final);
+    2. Ochiul (tools/ochi.py) pe 6 cadre din eșantion: imaginea așa cum o vede omul (după montaj și culori);
+    3. Urechea comparativă (tools/urechea_comparativa.py): Gemini ascultă eșantionul lângă referința aleasă și dă
+       nota din 10 și asemănarea. O cerere Gemini; la cota plină (429) pasul se sare imediat.
+    Totul e sfat în raport (nu oprește livrarea): un clip de 3 ore nu se reface pentru o notă."""
+    work = Path(work)
+    rez = {"secunde": min(ESANTION_SEC, round(d)), "probleme": []}
+    start = 0.0 if scurt else max(0.0, d * 0.25)          # după butoanele de la început, înainte de cele de la mijloc
+    rez["de_la"] = round(start)
+    try:
+        es = video if scurt else taie_esantion(video, start, work / "esantion.mp4")
+    except Exception as e:
+        log(f"   Eșantion: nu s-a putut tăia ({str(e)[:150]})")
+        raport["esantion"] = {"eroare": str(e)[:200]}
+        return raport["esantion"]
+    try:
+        import echilibru
+        ech = echilibru.analizeaza(es, somn=False)
+        rez["echilibru"] = {k: ech.get(k) for k in ("tremur", "orizont", "tempo", "pe_muzica", "scena_medie")}
+        rez["echilibru"]["probleme"], rez["echilibru"]["sfaturi"] = ech["probleme"], ech["sfaturi"]
+        if somn and not scurt:
+            coada = taie_esantion(video, max(0.0, d - 25 - ESANTION_SEC), work / "esantion_final.mp4")
+            lf = echilibru.lumina_finala(coada, echilibru.durata(coada))
+            rez["echilibru"]["lumina_finala"] = lf
+            if lf and not lf["ok"]:
+                rez["echilibru"]["probleme"].append(f"în ultimele minute sunt {lf['cadre_reci']} cadre cu lumină albastră puternică")
+        rez["probleme"] += rez["echilibru"]["probleme"]
+    except Exception as e:
+        log(f"   Echilibru pe eșantion: {str(e)[:150]}")
+    try:
+        import ochi
+        from PIL import Image
+        note, probleme = [], []
+        dir_c = work / "cadre_esantion"
+        dir_c.mkdir(exist_ok=True)
+        lung = min(ESANTION_SEC, d)
+        sari = 11.0 if scurt else 0.0                    # la Short: după butoanele din primele 10 s
+        # logo-ul canalului (stânga-jos) nu e un „semn străin”: Ochiul îl lasă deoparte
+        logo = [[0.0, 0.80, 0.18, 1.0]] if not scurt else None
+        for i in range(6):
+            f = dir_c / f"c{i}.jpg"
+            run(["ffmpeg", "-y", "-v", "error", "-ss", round(sari + (lung - sari) * (i + 0.5) / 6, 2), "-i", es,
+                 "-frames:v", "1", "-vf", "scale=1280:-2", "-q:v", "3", f])
+            an = ochi.analizeaza(Image.open(f).convert("RGB"), fara=logo)
+            note.append(an["nota"])
+            probleme += an["probleme"][:2]
+        comune = [x for x in dict.fromkeys(probleme) if probleme.count(x) >= 3]   # doar ce se vede pe jumătate din cadre
+        rez["ochi"] = {"nota": round(sum(note) / len(note)), "note": note, "probleme": comune}
+        rez["probleme"] += comune
+    except Exception as e:
+        log(f"   Ochiul pe eșantion: {str(e)[:150]}")
+    if client is not None:
+        try:
+            import urechea_comparativa as uc
+            ur = uc.compara(es, REFERINTA.get("link"), MUZICA_STIL["stil"], client=client)
+            rez["urechea_comparativa"] = ur
+            log(f"   Urechea comparativă: {ur['nota']}/10" + (f", asemănare {ur['asemanare']}/10" if ur.get("asemanare") else ""))
+        except Exception as e:                # cotă Gemini plină: pasul se sare, fabrica merge mai departe
+            log(f"   Urechea comparativă sărită: {str(e)[:150]}")
+            rez["urechea_comparativa"] = {"eroare": str(e)[:200]}
+    raport["esantion"] = rez
+    return rez
+
+
+def randuri_esantion(rez):
+    """Secțiunea din raport.md: ce au găsit Echilibrul, Ochiul și Urechea comparativă pe cele 2 minute."""
+    if not rez or rez.get("eroare"):
+        return []
+    r = [f"## Verificarea pe eșantion ({rez['secunde']} s de la {rez['de_la'] // 60}:{rez['de_la'] % 60:02d})", ""]
+    e = rez.get("echilibru")
+    if e:
+        det = []
+        if e.get("tremur") is not None:
+            det.append(f"tremur {e['tremur']:.2f} %/cadru")
+        det.append(f"orizont {e['orizont']:+.1f}°" if e.get("orizont") is not None else "fără orizont clar")
+        if e.get("pe_muzica") is not None:
+            det.append(f"tăieturi pe muzică {e['pe_muzica'] * 100:.0f} %")
+        if e.get("lumina_finala"):
+            det.append("lumina din final " + ("caldă" if e["lumina_finala"]["ok"] else "prea rece"))
+        r.append(("✅ " if not e["probleme"] else "⚠️ ") + "**Echilibru** — " + ", ".join(det))
+        r += [f"  - {x}" for x in e["probleme"]] + [f"  - sfat: {x}" for x in e.get("sfaturi", [])]
+    o = rez.get("ochi")
+    if o:
+        r.append(("✅ " if o["nota"] >= 70 else "⚠️ ") + f"**Ochiul pe cadre** — nota medie {o['nota']}/100 "
+                 f"(cadre: {', '.join(map(str, o['note']))})")
+        r += [f"  - {x}" for x in o["probleme"]]
+    u = rez.get("urechea_comparativa")
+    if u and not u.get("eroare"):
+        r.append(("✅ " if u["bun"] else "⚠️ ") + f"**Urechea comparativă (Gemini)** — {u['nota']}/10"
+                 + (f", asemănare cu referința {u['asemanare']}/10 ({u['referinta']})" if u.get("asemanare") else ""))
+        r += [f"  - bine: {x}" for x in u["ce_e_bine"]] + [f"  - lipsește: {x}" for x in u["ce_lipseste"]]
+        r += [f"  - sfat pentru compozitor: {x}" for x in u["sfaturi"]]
+    elif u:
+        r.append("➖ **Urechea comparativă** — sărită (Gemini nu a răspuns: cota gratuită sau eroare)")
+    return r + [""]
+
+
 def ordine_frumoasa(bune):
     """Cea mai frumoasă poză prima, apoi în ordinea frumuseții (culori, claritate, lumină — tools/miniatura.py),
     ca primele secunde să-l atragă pe cel care deschide clipul."""
@@ -1035,6 +1200,7 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     bune = ordine_frumoasa(bune)
     for i, p in enumerate(bune):
         run(["ffmpeg", "-y", "-v", "error", "-i", p["fisier"], "-q:v", "2", imagini / f"img_{i:02d}.jpg"])
+        referinta_pe_poza(imagini / f"img_{i:02d}.jpg", raport)
         ochi_pe_poza(imagini / f"img_{i:02d}.jpg", a.ochi, raport)
     raport["media"] = [{"id": p["id"], "amprenta": p.get("amprenta")} for p in bune if p.get("id")]
 
@@ -1094,6 +1260,7 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
     neg = cadre_negre(video)
     verifica("Fără ecran negru", neg == 0, f"{neg} bucăți negre")
     mar = video.stat().st_size
+    verifica_esantion(video, d, work, raport, client, scurt=True)
 
     # livrabile
     miniatura(imagini, plan, "58 SEC", a.rezolutie, out / "miniatura.jpg", vertical=True,
@@ -1135,6 +1302,9 @@ def main_short(a, out, work, plan, raport, verifica, client, tema):
          + (" Ultima poză: poza ta de final (media/short-final.jpg)." if final.exists() else ""), ""]
     if respinse:
         r += ["Respinse la control:", ""] + [f"- {Path(p['fisier']).name}: {p.get('motiv', '')}" for p in respinse] + [""]
+    r += randuri_esantion(raport.get("esantion"))
+    if REFERINTA:
+        r += [f"Referința aleasă singur: **{REFERINTA.get('tema_ro')}** ({REFERINTA.get('link')}).", ""]
     r += parerea_controlorului(client, texte, rezolutie="x".join(wh[:2]))
     (out / "raport.md").write_text("\n".join(r) + "\n")
     raport["ok"] = all(v["ok"] for v in raport["verificari"])
@@ -1237,6 +1407,7 @@ def main():
     raport["muzica_stil"] = MUZICA_STIL["stil"]
     log("   muzica în modul:", MUZICA_STIL["stil"])
     verifica("Planul clipului", True, plan["titlu"])
+    alege_referinta(plan, tema, work, raport)
     if a.format == "short":
         return main_short(a, out, work, plan, raport, verifica, client, tema)
 
@@ -1283,6 +1454,7 @@ def main():
             if pasi:
                 raport.setdefault("lumini", []).append({"poza": tinta.name, "efecte": pasi})
         if p.get("tip") != "clip":
+            referinta_pe_poza(tinta, raport)
             ochi_pe_poza(tinta, a.ochi, raport)
     if a.stil:
         raport["stil"] = a.stil
@@ -1386,6 +1558,9 @@ def main():
     neg = cadre_negre(ciclu_v) if ciclu_v.exists() else 0
     verifica("Fără ecran negru", neg == 0, f"{neg} bucăți negre")
 
+    # 6b. pașii automați pe un eșantion de 2 minute: Echilibru, Ochiul, Urechea comparativă
+    verifica_esantion(video, d, work, raport, client, somn=MUZICA_STIL["stil"] == "somn")
+
     # 7. livrabile
     ciclu = durata(ciclu_v) if ciclu_v.exists() else 0
     run(["ffmpeg", "-y", "-v", "error", "-ss", 0, "-t", 60, "-i", video, "-ss", max(0, d / 2), "-t", 60, "-i", video,
@@ -1464,6 +1639,10 @@ def main():
          f"Natura: Urechea a ascultat mixajul; natura a pornit la {NATURA_URECHE['pornire_db']:g} dB sub muzică și "
          f"a rămas la {NATURA_URECHE['sub_db']:g} dB, melodia fiind cu {NATURA_URECHE['peste_db']} dB peste ea "
          "în banda în care auzim cel mai bine (1–4 kHz).", ""] if NATURA_URECHE else []) + [
+         ] + randuri_esantion(raport.get("esantion")) + ([
+         f"Referința aleasă singur pentru temă: **{REFERINTA.get('tema_ro')}** ({REFERINTA.get('link')}); "
+         f"Ochiul a mutat blând culorile pozelor spre paleta ei ({sum(1 for x in raport.get('referinta_poze', []) if x['pastrat'])}"
+         f" din {len(raport.get('referinta_poze', []))} poze au păstrat schimbarea).", ""] if REFERINTA else []) + [
          "## Pozele și trecerile", "",
          f"{len(bune)} poze, câte {spi} s fiecare, treceri de {fade} s, pe rând: {', '.join(treceri)}. "
          "Butoanele canalului: la început (secunda 8), la mijloc și înainte de final; cadrul de final în ultimele 25 s.", ""]
