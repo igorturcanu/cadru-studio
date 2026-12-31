@@ -312,7 +312,6 @@ def test():
         zn, an, _ = miscare_camera(cam, 5.033, 10, 1080, 1920)
         assert abs(zn - zm) < 0.002 and abs(an - am) < 0.05, cam
         assert abs(a1) <= 3.0 and z1 <= 1.2 and z1 >= scala_fara_margini(1080, 1920, a1) - 1e-6, cam
-    plin = np.full((192, 108, 3), 200, np.uint8)                     # cadru uniform: niciun colț negru, nicio cameră
     for (w, h) in ((108, 192), (192, 108), (150, 150)):
         cadru = np.full((h, w, 3), 200, np.uint8)
         for cam in CAMERE:
@@ -320,7 +319,6 @@ def test():
                 for t in (0.0, dur * 0.5, dur):
                     c = camera_pe_cadru(cadru, *miscare_camera(cam, t, dur, w * 10, h * 10))
                     assert c.min() > 150, f"{cam} {w}x{h} t={t}/{dur}: margine neagră ({c.min()})"
-    del plin
     assert efecte_din_text("night garden with fireflies") == ["licurici"]
     assert efecte_din_text("lac liniștit") == [] and efecte_din_text("mystic mistic forest") == []
     with tempfile.TemporaryDirectory() as d:

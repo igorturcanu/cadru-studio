@@ -84,14 +84,14 @@ UNELTE = {
     "lumini": {"agent": "Iluminatorul", "descriere": "efecte de lumină alese automat pentru fiecare poză",
                "param": {"putere": "0.2-1.5"}},
     "muzica": {"agent": "Muzicianul", "descriere": "compune o piesă nouă",
-               "param": {"stil": "calm|somn|terapeutic|zen|handpan", "secunde": "30-900", "frecventa": "432|528|… (doar terapeutic)"}},
+               "param": {"stil": "calm|somn|terapeutic|zen|handpan|noapte", "secunde": "30-900", "frecventa": "432|528|… (doar terapeutic)"}},
     "natura": {"agent": "Sunetistul", "descriere": "sunet real de natură (CC0) potrivit temei",
                "param": {"sunet": "|".join(SUNETE_NATURA) or "auto"}},
     "mixaj": {"agent": "Sunetistul", "descriere": "pune natura cu ~12 dB sub muzică, cu intrare și ieșire line", "param": {}},
     "short": {"agent": "Editorul", "descriere": "Short vertical 58 s 2160x3840 din poze + muzică, cu butoanele canalului",
               "param": {"hook": "text scurt în engleză, | = rând nou",
                         "fluturi": "true dacă cererea vrea fluturi care zboară peste clip (tools/fluturi.py)",
-                        "efecte": "tablou viu peste clip (tools/efecte_vii.py): listă din petale, frunze, licurici, ceata; "
+                        "efecte": "tablou viu peste clip (tools/efecte_vii.py): listă din petale, frunze, licurici, ceata, stele, aurora, pasari, raze, sclipiri, apa_luminoasa, apa_curge, lumini_calde; "
                                   "doar dacă cererea le pomenește"}},
     "miniatura": {"agent": "Editorul", "descriere": "miniatura cu cea mai frumoasă poză și textul pe ea",
                   "param": {"text": "tema în engleză, scurt"}},
