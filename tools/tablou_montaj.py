@@ -44,8 +44,12 @@ def pregateste_poza(cale, W, H, iesire):
 
 def scena(poza, out, secunde, tema="", camera="apropiere", aspect=0.85, efecte_extra=(), seed=1, nr=10):
     """O scenă: efectele văzute în poză + cele cerute în temă, cameră lentă, aspect de vis."""
+    from efecte_cer import e_noapte, mic
     baza = np.asarray(Image.open(poza).convert("RGB"))
-    efecte = list(dict.fromkeys(ce_efecte_vad(baza) + efecte_vii.efecte_din_text(tema) + list(efecte_extra)))
+    din_tema = efecte_vii.efecte_din_text(tema)
+    if not e_noapte(mic(baza, 256)):                            # stelele și aurora din temă doar pe pozele de noapte
+        din_tema = [e for e in din_tema if e not in ("stele", "aurora", "licurici")]
+    efecte = list(dict.fromkeys(ce_efecte_vad(baza) + din_tema + list(efecte_extra)))
     if not efecte:
         efecte = ["sclipiri"]
     r = efecte_vii.aplica(efecte, poza, out, secunde=secunde, nr=nr, seed=seed, camera=camera, aspect=aspect)
@@ -156,7 +160,11 @@ def test():
         assert (W, H) == (540, 960), (W, H)
         assert abs(dur - 6.6) < 0.4, dur
         assert "stele" in r["scene"][0]["efecte"], r
+        assert "stele" not in r["scene"][1]["efecte"], "stelele din temă nu se pun pe poza de zi"
         assert r["scene"][0]["camera"] == "apropiere" and r["scene"][1]["camera"] == "spirala"
+        r = monteaza([d / "a.jpg"], d / "s.mp4", tema="starry night beach", secunde_scena=2, format_="mic", seed=3)
+        assert r["sunet"]["stil"] == "noapte" and r["sunet"]["natura"] == "valuri", r["sunet"]
+        assert efecte_vii.are_sunet(d / "s.mp4"), "lipsește sunetul"
         for gresit in ({"tranzitie": "x"}, {"format_": "x"}, {"camera": "x"}):
             try:
                 monteaza([d / "a.jpg"], d / "z.mp4", **gresit)
@@ -176,7 +184,7 @@ def main():
     ap.add_argument("--format", default="vertical", choices=list(FORMATE))
     ap.add_argument("--camera", choices=efecte_vii.CAMERE, help="aceeași cameră la toate scenele (altfel pe rând)")
     ap.add_argument("--aspect", type=float, default=0.85, help="0..1: aspectul „de vis”")
-    ap.add_argument("--muzica", default="auto", help="auto, calm, somn, terapeutic, zen, handpan, noapte")
+    ap.add_argument("--muzica", default="auto", choices=["auto", "calm", "somn", "terapeutic", "zen", "handpan", "noapte"])
     ap.add_argument("--fara-muzica", action="store_true")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--test", action="store_true")
@@ -185,6 +193,8 @@ def main():
         return test()
     if not a.poze:
         ap.error("dă cel puțin o poză")
+    if not 0 <= a.aspect <= 1:
+        ap.error("--aspect: între 0 și 1")
     if not 1 <= a.secunde_scena <= 600:
         ap.error("--secunde-scena: între 1 și 600")
     try:

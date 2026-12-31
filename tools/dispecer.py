@@ -314,7 +314,7 @@ def curata_plan(pasi, cerere=""):
             except (TypeError, ValueError, OverflowError):
                 par["putere"] = 1.0
         if u == "muzica":
-            par["stil"] = par.get("stil") if par.get("stil") in ("calm", "somn", "terapeutic", "zen", "handpan") else "calm"
+            par["stil"] = par.get("stil") if par.get("stil") in ("calm", "somn", "terapeutic", "zen", "handpan", "noapte") else "calm"
             par["secunde"] = _num(par.get("secunde"), 30, 900, 180)
             if par["stil"] != "terapeutic" or str(par.get("frecventa", "")) not in {str(f) for f in
                                                                                      (174, 285, 396, 417, 432, 528, 639, 741, 852, 963)}:
@@ -510,7 +510,8 @@ def u_muzica(p, ctx, a):
     limite = {"somn": getattr(urechea, "LIMITE_SOMN", None),
               "terapeutic": getattr(urechea, "LIMITE_TERAPEUTIC", None),
               "zen": getattr(urechea, "LIMITE_ZEN", None),
-              "handpan": getattr(urechea, "LIMITE_HANDPAN", None)}.get(p["stil"])
+              "handpan": getattr(urechea, "LIMITE_HANDPAN", None),
+              "noapte": getattr(urechea, "LIMITE_NOAPTE", None)}.get(p["stil"])
     ctx["seed"] = ctx.get("seed", (7 if a.test else int(time.strftime("%j%H%M")))) + 101  # la reîncercare: alt seed
     cele_mai_bune = None
     for k in range(2):
@@ -675,7 +676,7 @@ def u_fabrica(p, ctx, a):
     cmd = [PY, AICI / "fabrica.py", f"--tema={p.get('tema') or a.cerere}", "--out", out]
     if p.get("stil"):
         cmd += ["--stil", p["stil"]]
-    if p.get("muzica") in ("calm", "somn", "terapeutic", "zen", "handpan"):
+    if p.get("muzica") in ("calm", "somn", "terapeutic", "zen", "handpan", "noapte"):
         cmd += ["--muzica", p["muzica"]]
     if a.test:
         cmd += ["--test", "--hours", "0.01"]
@@ -1533,6 +1534,8 @@ def verifica():
     assert [s["unealta"] for s in pl] == ["poze", "culori"], pl
     assert pl[0]["param"] == {"tema": "northern lights", "n": 8, "vertical": True, "personaje": False}, pl[0]
     assert pl[1]["param"]["stil"] == "neon"
+    nm = curata_plan(planifica_reguli("muzică de somn sub lună plină de 10 minute"))
+    assert nm[0]["unealta"] == "muzica" and nm[0]["param"]["stil"] == "noapte", nm   # stilul Noapte (Pinterest)
     pm = curata_plan(planifica_reguli("muzică terapeutică 528 Hz de 10 minute, doar pian"))
     assert [s["unealta"] for s in pm] == ["muzica"], pm
     assert pm[0]["param"] == {"stil": "terapeutic", "secunde": 600, "frecventa": 528}, pm[0]
@@ -1546,7 +1549,7 @@ def verifica():
     hp = {x["unealta"]: x["param"] for x in curata_plan(planifica_reguli(
         "Fă un Short cu handpan și didgeridoo, cascadă cu petale de cireș și ceață"))}
     assert hp["muzica"]["stil"] == "handpan", hp
-    assert hp["short"]["efecte"] == ["petale", "ceata"], hp
+    assert hp["short"]["efecte"] == ["petale", "ceata", "apa_curge"], hp
     rau = curata_plan([{"unealta": "short", "param": {"efecte": "zapada, licurici,licurici"}}])
     assert next(x for x in rau if x["unealta"] == "short")["param"]["efecte"] == ["licurici"], rau
     fara = {x["unealta"]: x["param"] for x in curata_plan(planifica_reguli("Short cu lac la apus"))}

@@ -734,8 +734,9 @@ ZEN_PEISAJ = r"bamboo|bambus|\btemple|\btemplu|pagod"
 HANDPAN = r"handpan|hand pan|hang drum|didgeridoo"
 # noapte (cer înstelat, aurora, lună): câștigă peste somn (titlurile canalului au mereu „Sleep Music”), nu și peste
 # frecvențe, handpan sau zen cerute pe nume
-NOAPTE = (r"aurora|northern lights|starry|\bstars?\b|milky way|galax|night sky|moonlit|full moon|\bmoon\b|cosmic|"
-          r"nebula|stele|înstelat|instelat|\blun[aă]\b|calea lactee|noapte înstelată")
+NOAPTE = (r"aurora|northern lights|starry|\b(under|beneath) (the )?stars|stars (at|over|in the) |milky way|galax|"
+          r"night sky|moonlit|moonlight|full moon|under (the|a) moon|moon over|cosmic|nebula|\bstele\b|înstelat|instelat|"
+          r"lun[aă] plin[aă]|sub lun[aă]|lumina lunii|calea lactee")
 
 
 def stil_din_text(*texte):
