@@ -249,8 +249,16 @@ def tema_din_titlu(titlu):
 
 
 def durata_din_titlu(titlu, implicit="3 Hours"):
-    m = re.search(r"(\d+(?:[.,]\d+)?\s*(?:Hours?|Minutes?|Hrs?|Min))\b", titlu or "", re.I)
-    return m.group(1).title().replace("Hrs", "Hours").replace("Min", "Minutes").replace("Minutesutes", "Minutes") if m else implicit
+    m = re.search(r"(\d+(?:[.,]\d+)?)\s*(hours?|hrs?|minutes?|min)\b", titlu or "", re.I)
+    if not m:
+        return implicit
+    unitate = "Hours" if m.group(2).lower().startswith("h") else "Minutes"
+    return f"{m.group(1)} {unitate[:-1] if m.group(1) == '1' else unitate}"
+
+
+def fisier_titlu(titlu, rezolutie):
+    """Titlul pentru numele fișierului: fără „4K” dacă clipul nu e 4K."""
+    return titlu if str(rezolutie).lower() == "4k" else re.sub(r"(?i)\s*\b4k\b", "", titlu or "")
 
 
 def nume_fisier(titlu):
@@ -936,6 +944,8 @@ def verifica():
     ok(durata_din_titlu("Jungle 🌴 Relaxing Piano • 10 Minutes 4K") == "10 Minutes" and durata_din_titlu("x") == "3 Hours", "durata din titlu")
     ok(ora_est(ora_ro(date(2026, 7, 7))).hour == 13 and ora_est(ora_ro(date(2026, 1, 6))).hour == 13, "ora SUA Est vara și iarna")
     ok(not any("4K" in v for v in variante_titlu("Calm Lake", rezolutie="1080p")), "fără 4K la 1080p")
+    ok(nume_fisier(fisier_titlu("Rain 🌧 Sleep Music • 3 Hours 4K", "1080p")) == "rain-sleep-music-3-hours.mp4", "fișier fără 4K la 1080p")
+    ok(durata_din_titlu("x • 1 Hour") == "1 Hour" and durata_din_titlu("x • 3 hrs") == "3 Hours", "durata: unități")
     ok(nume_fisier(bun) == "rain-on-a-cozy-cabin-window-sleep-music-with-gentle-piano-3-hours-4k.mp4", nume_fisier(bun))
     texte = ("TITLU:\n" + bun + "\n\nDESCRIERE:\nRain on a cozy cabin window with gentle piano for deep sleep and relaxation.\n"
              "0:00 Rain begins\n45:00 Soft piano\n1:30:00 Deep sleep\n2:15:00 Gentle end\n"
@@ -1074,7 +1084,7 @@ def main():
         iesire += [f"## Titlul: {r['nota']}/100 ({r['lungime']} caractere)", ""] + [f"- ⚠️ {x}" for x in r["probleme"]] + \
                   [f"- 💡 {x}" for x in r["sfaturi"]] + ["", "Variante:", ""] + \
                   [f"- {v} ({nota_titlu(v, rez)['nota']}/100)" for v in variante_titlu(tema_din_titlu(a.titlu), durata, rez)] + \
-                  ["", f"Numele fișierului înainte de urcare: `{nume_fisier(a.titlu if rez == '4k' else re.sub(r'(?i)\\b4k\\b', '', a.titlu))}`",
+                  ["", f"Numele fișierului înainte de urcare: `{nume_fisier(fisier_titlu(a.titlu, rez))}`",
                    "", "ℹ️ „4K” apare în variante doar dacă era în titlul tău (regula: 4K doar dacă clipul e 4K).", ""]
     if a.texte:
         vt = verifica_texte(Path(a.texte).read_text(encoding="utf-8"), a.durata)

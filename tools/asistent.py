@@ -148,7 +148,7 @@ DEPARTAMENTE = [
            "publicare, idei noi, comentarii fără răspuns (ciorne), fișa algoritmului; nu publică singur",
      "cuvinte": r"robot(?:ul)? youtube|audit\w*(?: (?:al|pe|la))? (?:canal\w*|youtube)|\bseo\b|reten[tț]i\w* (?:pe )?youtube|algoritm\w* youtube|scor(?:ul)? titlu|verific\w* (?:titl|descrier|miniatur|canal)|"
                 r"calendar(?:ul)? de publicare|c[aâ]nd s[aă] public|ora (?:bun[aă] )?de publicare|program(?:ul)? de publicare|"
-                r"comentarii (?:f[aă]r[aă] r[aă]spuns|noi)|idei de teme|canal(?:ul)?(?: meu)? (?:de )?youtube|monetiz",
+                r"comentari\w* (?:f[aă]r[aă] r[aă]spuns|noi)|idei de teme|canal(?:ul)?(?: meu)? (?:de )?youtube|monetiz",
      "param": lambda c: {"comanda": comanda_youtube(c)}},
     {"id": "aprobare", "nume": "Publicarea pe YouTube", "nivel": "OI", "tip": "oi",
      "ce": "urcarea pe YouTube se face doar după ce te uiți tu: Cadru Studio › Videoclipuri › De aprobat › ✅ Aprob",
@@ -516,7 +516,8 @@ def verifica():
                        ("Fă un clip lung de 3 ore cu un lac și verifică retenția", "fabrica"),
                        ("Fă un audit de securitate pentru Planora", "planora"),
                        ("Fă un audit al Planora 3D pe tabletă", "planora"),
-                       ("Verifică miniatura și descrierea pentru canal", "youtube")]:
+                       ("Verifică miniatura și descrierea pentru canal", "youtube"),
+                       ("Arată-mi comentariile fără răspuns", "youtube")]:
         ok(dep_pentru(fraza)[0][:1] == [dep], f"„{fraza}” trebuie la {dep}, nu la {dep_pentru(fraza)[0]}")
     ok(dep_pentru("Caută poze reale cu un curcan")[0] == ["fotograf"], "„curcan” nu e „urcă”")
     p, _ = planifica("Verifică dacă se deschide https://github.com/igorturcanu/cadru-studio/releases/tag/x", fara_ai=True)
