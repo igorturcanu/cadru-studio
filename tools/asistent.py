@@ -146,7 +146,7 @@ DEPARTAMENTE = [
      "fisier": "robot-youtube.yml",
      "ce": "verifică titluri, descrieri, miniaturi și clipurile pe lista SEO și pe regulile canalului; calendarul de "
            "publicare, idei noi, comentarii fără răspuns (ciorne), fișa algoritmului; nu publică singur",
-     "cuvinte": r"robot(?:ul)? youtube|audit|\bseo\b|reten[tț]i|algoritm|scor(?:ul)? titlu|verific\w* (?:titl|descrier|miniatur|canal)|"
+     "cuvinte": r"robot(?:ul)? youtube|audit\w*(?: (?:al|pe|la))? (?:canal\w*|youtube)|\bseo\b|reten[tț]i\w* (?:pe )?youtube|algoritm\w* youtube|scor(?:ul)? titlu|verific\w* (?:titl|descrier|miniatur|canal)|"
                 r"calendar(?:ul)? de publicare|c[aâ]nd s[aă] public|ora (?:bun[aă] )?de publicare|program(?:ul)? de publicare|"
                 r"comentarii (?:f[aă]r[aă] r[aă]spuns|noi)|idei de teme|canal(?:ul)?(?: meu)? (?:de )?youtube|monetiz",
      "param": lambda c: {"comanda": comanda_youtube(c)}},
@@ -207,8 +207,8 @@ def imparte(cerere):
     return [b for b in bucati if len(b) >= 3][:MAX_PASI] or ([cerere.strip()] if cerere.strip() else [])
 
 
-ORDINE_PRIORITATE = ["youtube", "aprobare", "fabrica", "linkuri", "paznic", "descoperiri", "canal_site", "fotograf",
-                     "robot_foto", "prompt", "planora", "glas", "kitty", "cadru", "dispecer"]
+ORDINE_PRIORITATE = ["aprobare", "fabrica", "linkuri", "paznic", "descoperiri", "canal_site", "fotograf",
+                     "robot_foto", "prompt", "planora", "glas", "youtube", "kitty", "cadru", "dispecer"]
 
 
 def clasifica(bucata):
@@ -511,6 +511,13 @@ def verifica():
     p, _ = planifica("Când să public clipurile săptămâna asta?", fara_ai=True)
     ok(p[0]["dep"] == "youtube" and p[0]["param"]["comanda"] == "calendar", f"calendar: {p[0]}")
     ok(comanda_youtube("arată-mi comentariile fără răspuns") == "comentarii", "comentarii")
+    for fraza, dep in [("Publică pe canalul meu de YouTube clipul cu lacul", "aprobare"),
+                       ("Urcă pe YouTube clipul și verifică titlul", "aprobare"),
+                       ("Fă un clip lung de 3 ore cu un lac și verifică retenția", "fabrica"),
+                       ("Fă un audit de securitate pentru Planora", "planora"),
+                       ("Fă un audit al Planora 3D pe tabletă", "planora"),
+                       ("Verifică miniatura și descrierea pentru canal", "youtube")]:
+        ok(dep_pentru(fraza)[0][:1] == [dep], f"„{fraza}” trebuie la {dep}, nu la {dep_pentru(fraza)[0]}")
     ok(dep_pentru("Caută poze reale cu un curcan")[0] == ["fotograf"], "„curcan” nu e „urcă”")
     p, _ = planifica("Verifică dacă se deschide https://github.com/igorturcanu/cadru-studio/releases/tag/x", fara_ai=True)
     ok([x["dep"] for x in p] == ["linkuri"] and p[0]["cmd"][-1].endswith("/tag/x") and "--zile=-1" in p[0]["cmd"],

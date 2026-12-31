@@ -53,6 +53,14 @@ MOMELI = re.compile(r"you won'?t believe|shocking|insane|must watch|!!|\?\?|gone
 EMOJI = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B50\u2744]")
 
 
+def curat_md(text, n=200):
+    """Text scris de străini (comentarii, titluri) pus în Markdown fără să strice nimic: fără @menționări,
+    fără linkuri sau poze ascunse, fără să rupă tabelele."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip()[:n]
+    t = t.replace("@", "@\u200b")
+    return re.sub(r"([\\`*_\[\]()<>|!#])", r"\\\1", t)
+
+
 def fara_diacritice(s):
     return "".join(c for c in unicodedata.normalize("NFD", s or "") if unicodedata.category(c) != "Mn").lower()
 
@@ -240,6 +248,11 @@ def tema_din_titlu(titlu):
     return max(curate, key=len) if curate else (inainte.strip()[:40] or "Peaceful Nature")
 
 
+def durata_din_titlu(titlu, implicit="3 Hours"):
+    m = re.search(r"(\d+(?:[.,]\d+)?\s*(?:Hours?|Minutes?|Hrs?|Min))\b", titlu or "", re.I)
+    return m.group(1).title().replace("Hrs", "Hours").replace("Min", "Minutes").replace("Minutesutes", "Minutes") if m else implicit
+
+
 def nume_fisier(titlu):
     """Numele fișierului înainte de urcare (pasul „Optimize file name” din lista SEO)."""
     t = SARBATORI.sub("", EMOJI.sub("", titlu or ""))
@@ -382,6 +395,8 @@ def verifica_miniatura(cale, foaie=None):
 def fa_foaie(im, iesire):
     """Miniatura la 3 mărimi (calculator, listă, telefon), ca Igor să vadă dacă se citește."""
     from PIL import Image, ImageDraw
+    sys.path.insert(0, str(AICI))
+    from miniatura import font
     im = im.convert("RGB")
     marimi = [(640, 360), (320, 180), (168, 94)]
     lat = sum(w for w, _ in marimi) + 40 * (len(marimi) + 1)
@@ -390,7 +405,7 @@ def fa_foaie(im, iesire):
     x = 40
     for (w, h), et in zip(marimi, ["calculator", "listă / sugerate", "telefon"]):
         foaie.paste(im.resize((w, h), Image.LANCZOS), (x, 40))
-        d.text((x, 40 + h + 10), et, fill=(230, 230, 230))
+        d.text((x, 40 + h + 10), et, fill=(230, 230, 230), font=font(18))
         x += w + 40
     foaie.save(iesire, quality=90)
 
@@ -470,7 +485,7 @@ def judeca_video(liniste, negru, schimbari, lufs, varf, analizat_s):
           f"tăria {lufs:.1f} LUFS: bine −14 … −20 (prea încet = omul dă volumul tare și se sperie la reclame)", 10)
     if varf is not None:
         r(varf <= -1.0, f"vârf {varf:.1f} dBFS", f"vârf {varf:.1f} dBFS: peste −1 dB poate pârâi după compresia YouTube", 8)
-    return {"nota": max(0, nota), "linii": rez, "schimbari": len(schimbari), "lufs": lufs}
+    return {"nota": max(0, nota), "linii": rez, "schimbari": len(schimbari), "lufs": lufs, "analizat": analizat_s}
 
 
 # ====================================================================================================
@@ -542,7 +557,8 @@ def audit(videos, shorts, date_canal=None):
                         "youtube": yt, "vizionari": viz})
     nepublicate = gata_de_publicat(videos, lista_pub)
     if nepublicate:
-        actiuni.append((2, f"{len(nepublicate)} clipuri lungi gata dar nepublicate: le-am pus în calendar (marți și vineri, 20:00)."))
+        actiuni.append((2, f"{len(nepublicate)} clipuri lungi gata dar nepublicate: în calendar intră în ordine, câte două pe "
+                           "săptămână (marți și vineri, 20:00), întâi cele 4K și cele mai noi."))
     sh_pub = [s for s in shorts if s.get("youtube")]
     if shorts and not sh_pub:
         actiuni.append((5, f"{len(shorts)} Shorts în shorts.json fără link YouTube: după urcare, scrie linkul (sau „gata <Short>” lui Claude)."))
@@ -595,13 +611,21 @@ def calendar(saptamani, videos, start=None, idei=None, publice=()):
     return sloturi
 
 
+def ora_est(cand):
+    try:
+        from zoneinfo import ZoneInfo
+        return cand.astimezone(ZoneInfo("America/New_York"))
+    except Exception:
+        return cand.astimezone(timezone.utc) - timedelta(hours=5)
+
+
 ZILE = ["luni", "marți", "miercuri", "joi", "vineri", "sâmbătă", "duminică"]
 
 
 def calendar_md(sloturi):
     r = ["| Când (ora României) | SUA Est | Ce | Titlu / temă |", "|---|---|---|---|"]
     for cand, tip, ce in sloturi:
-        est = cand.astimezone(timezone.utc) - timedelta(hours=5)
+        est = ora_est(cand)
         r.append(f"| {ZILE[cand.weekday()]} {cand:%d.%m} {cand:%H:%M} | {est:%H:%M} | {tip} | {ce} |")
     return "\n".join(r)
 
@@ -651,13 +675,15 @@ def comentarii_fara_raspuns(limita=20):
     """Comentariile reale fără răspuns de la canal + o ciornă de răspuns. Nu trimite nimic."""
     if not os.environ.get("YT_API_KEY"):
         return None
-    j = api("commentThreads", part="snippet", allThreadsRelatedToChannelId=CANAL_ID, maxResults=50, order="time",
+    j = api("commentThreads", part="snippet,replies", allThreadsRelatedToChannelId=CANAL_ID, maxResults=50, order="time",
             textFormat="plainText")
     rez = []
     for it in j.get("items", []):
         s = it["snippet"]
         top = s["topLevelComment"]["snippet"]
-        if s.get("totalReplyCount", 0) or (top.get("authorChannelId") or {}).get("value") == CANAL_ID:
+        raspunsuri = (it.get("replies") or {}).get("comments", [])
+        canalul_a_raspuns = any((r["snippet"].get("authorChannelId") or {}).get("value") == CANAL_ID for r in raspunsuri)
+        if canalul_a_raspuns or (top.get("authorChannelId") or {}).get("value") == CANAL_ID:
             continue
         text = top.get("textDisplay", "")
         rez.append({"autor": top.get("authorDisplayName", ""), "text": text[:300], "video": s.get("videoId"),
@@ -726,26 +752,35 @@ def fa_pin(miniatura, titlu, iesire):
     from miniatura import font, rupe
     im = Image.open(miniatura).convert("RGB")
     W, H = 1000, 1500
-    fundal = im.resize((int(im.width * H / im.height), H)).crop((0, 0, W, H)).filter(ImageFilter.GaussianBlur(28))
+    lat = int(im.width * H / im.height)
+    st = max(0, (lat - W) // 2)
+    fundal = im.resize((max(lat, W), H)).crop((st, 0, st + W, H)).filter(ImageFilter.GaussianBlur(28))
     fundal = Image.blend(fundal, Image.new("RGB", (W, H), (10, 14, 30)), 0.35)
     poza = im.resize((W - 80, int((W - 80) * im.height / im.width)), Image.LANCZOS)
-    fundal.paste(poza, (40, 330))
     d = ImageDraw.Draw(fundal)
-    curat = re.sub(r"\s+", " ", SARBATORI.sub("", EMOJI.sub("", titlu.split("•")[0]))).strip()
-    f = font(64)
-    y = 70
-    for linie in rupe(d, curat, f, W - 120)[:3]:
-        lat = d.textlength(linie, font=f)
-        d.text(((W - lat) / 2, y), linie, font=f, fill=(255, 255, 255), stroke_width=3, stroke_fill=(0, 0, 0))
-        y += 80
+    curat = re.sub(r"\s+", " ", SARBATORI.sub("", tema_din_titlu(titlu))).strip() or "Relaxing Piano"
+    durata = durata_din_titlu(titlu)
+    # titlul: cât mai mare, dar să încapă pe cel mult 2 rânduri
+    for marime in (84, 76, 68, 60, 52, 46):
+        f = font(marime)
+        randuri = rupe(d, curat, f, W - 100)
+        if all(d.textlength(r, font=f) <= W - 100 for r in randuri):
+            break
+    inalt_titlu = len(randuri) * int(marime * 1.2)
+    y0 = (H - (inalt_titlu + 60 + poza.height + 120)) // 2
+    y = y0
+    for linie in randuri:
+        d.text(((W - d.textlength(linie, font=f)) / 2, y), linie, font=f, fill=(255, 255, 255), stroke_width=3, stroke_fill=(0, 0, 0))
+        y += int(marime * 1.2)
+    fundal.paste(poza, (40, y + 60))
     f2 = font(46)
-    jos = "3 HOURS • SLEEP & RELAX"
-    d.text(((W - d.textlength(jos, font=f2)) / 2, 330 + poza.height + 60), jos, font=f2, fill=(255, 214, 102),
+    jos = f"{durata.upper()} • SLEEP & RELAX"
+    d.text(((W - d.textlength(jos, font=f2)) / 2, y + 60 + poza.height + 50), jos, font=f2, fill=(255, 214, 102),
            stroke_width=2, stroke_fill=(0, 0, 0))
     f3 = font(34)
     d.text(((W - d.textlength(CANAL, font=f3)) / 2, H - 90), CANAL, font=f3, fill=(235, 235, 235))
     fundal.save(iesire, quality=90)
-    desc = (f"{curat} – 3 hours of calm piano music for sleep, relaxation and focus. Free on YouTube: {CANAL}. "
+    desc = (f"{curat} – {durata.lower()} of calm piano music for sleep, relaxation and focus. Free on YouTube: {CANAL}. "
             "#sleepmusic #relaxingmusic #pianomusic #naturesounds #calm")
     return desc
 
@@ -781,10 +816,10 @@ def raport_saptamanal(videos, shorts, date_canal, azi=None):
     if lungi:
         med = sorted(p.get("vizionari", 0) for p in lungi)[len(lungi) // 2]
         top = max(lungi, key=lambda p: p.get("vizionari", 0))
-        md.append(f"| Rata de clic (CTR) | clip lung median: {med} vizualizări; cel mai bun: „{top['titlu'][:45]}…” ({top.get('vizionari', 0)}) | "
+        md.append(f"| Ambalajul (CTR: procentul exact doar în Studio) | clip lung median: {med} vizualizări; cel mai bun: „{top['titlu'][:45]}…” ({top.get('vizionari', 0)}) | "
                   "3 miniaturi în Test & compare; copiază ce are cel mai bun clip |")
     else:
-        md.append("| Rata de clic (CTR) | fără date publice încă | 3 miniaturi în Test & compare |")
+        md.append("| Ambalajul (CTR: procentul exact doar în Studio) | fără date publice încă | 3 miniaturi în Test & compare |")
     md.append("| Timp de vizionare | doar în YouTube Studio › Analytics | clipuri de 3 ore + playlisturi (sesiune lungă) |")
     top3 = sorted(lungi, key=lambda p: -p.get("vizionari", 0))[:3]
     md.append("| Retenție | `--video` pe fiecare clip înainte de urcare | muzica din prima secundă, fără pauze |")
@@ -816,8 +851,8 @@ def raport_saptamanal(videos, shorts, date_canal, azi=None):
     if sup:
         md += ["", "## 🔎 Clipurile-surpriză ale nișei (ultimele 90 de zile)", "",
                "Vizualizări mult peste abonații canalului = tema și ambalajul au mers. Nu copiem; învățăm tiparul.", ""]
-        md += [f"- [{s['titlu'][:80]}]({s['link']}) — {s['vizualizari']:,} viz., canal cu {s['abonati']:,} abonați (×{s['scor']})".replace(",", ".")
-               for s in sup]
+        md += [f"- [{curat_md(s['titlu'], 80)}]({s['link']}) — {curat_md(s['canal'], 40)}: {s['vizualizari']:,} viz., "
+               f"canal cu {s['abonati']:,} abonați (×{s['scor']})".replace(",", ".") for s in sup]
     try:
         com = comentarii_fara_raspuns(10)
     except Exception as e:
@@ -826,7 +861,8 @@ def raport_saptamanal(videos, shorts, date_canal, azi=None):
     if com:
         md += ["", "## 💬 Comentarii fără răspuns (ciornele le trimiți tu)", ""]
         for c in com:
-            md += [f"- **{c['autor']}**: „{c['text'][:160]}” — [deschide]({c['link']})", f"  - ciornă: {c['ciorna']}"]
+            md += [f"- **{curat_md(c['autor'], 40)}**: „{curat_md(c['text'], 160)}” — [deschide]({c['link']})",
+                   f"  - ciornă: {curat_md(c['ciorna'], 300)}"]
     elif com is None:
         md += ["", "ℹ️ Fără cheia gratuită YT_API_KEY robotul nu vede comentariile, abonații live și concurenții "
                    "(pașii sunt în README, la „Robotul YouTube”)."]
@@ -896,6 +932,10 @@ def verifica():
     ok(tema_din_titlu(bun) == "Rain on a Cozy Cabin Window", tema_din_titlu(bun))
     ok(tema_din_titlu("Mossy Forest Waterfall 🌿 528 Hz Relaxing Piano to Release Tension • 3 Hours 4K") == "Mossy Forest Waterfall",
        tema_din_titlu("Mossy Forest Waterfall 🌿 528 Hz Relaxing Piano to Release Tension • 3 Hours 4K"))
+    ok(curat_md("@igor [x](http://a) ![p](u) a|b") == "@\u200bigor \\[x\\]\\(http://a\\) \\!\\[p\\]\\(u\\) a\\|b", curat_md("@igor [x](http://a) ![p](u) a|b"))
+    ok(durata_din_titlu("Jungle 🌴 Relaxing Piano • 10 Minutes 4K") == "10 Minutes" and durata_din_titlu("x") == "3 Hours", "durata din titlu")
+    ok(ora_est(ora_ro(date(2026, 7, 7))).hour == 13 and ora_est(ora_ro(date(2026, 1, 6))).hour == 13, "ora SUA Est vara și iarna")
+    ok(not any("4K" in v for v in variante_titlu("Calm Lake", rezolutie="1080p")), "fără 4K la 1080p")
     ok(nume_fisier(bun) == "rain-on-a-cozy-cabin-window-sleep-music-with-gentle-piano-3-hours-4k.mp4", nume_fisier(bun))
     texte = ("TITLU:\n" + bun + "\n\nDESCRIERE:\nRain on a cozy cabin window with gentle piano for deep sleep and relaxation.\n"
              "0:00 Rain begins\n45:00 Soft piano\n1:30:00 Deep sleep\n2:15:00 Gentle end\n"
@@ -977,7 +1017,7 @@ def main():
     p.add_argument("--saptamanal", action="store_true")
     p.add_argument("--audit", action="store_true")
     p.add_argument("--titlu")
-    p.add_argument("--rezolutie", default="4k")
+    p.add_argument("--rezolutie", default="", help="4k sau 1080p (implicit: după titlu)")
     p.add_argument("--texte")
     p.add_argument("--durata", type=int, default=10800, help="secunde, pentru verificarea capitolelor")
     p.add_argument("--miniatura")
@@ -1028,11 +1068,14 @@ def main():
         print("Scris:", a.manual_md)
         return 0
     if a.titlu:
-        r = nota_titlu(a.titlu, a.rezolutie, [v.get("title", "") for v in videos])
+        rez = a.rezolutie.lower() if a.rezolutie else ("4k" if re.search(r"\b4k\b", a.titlu, re.I) else "1080p")
+        r = nota_titlu(a.titlu, rez, [v.get("title", "") for v in videos])
+        durata = durata_din_titlu(a.titlu)
         iesire += [f"## Titlul: {r['nota']}/100 ({r['lungime']} caractere)", ""] + [f"- ⚠️ {x}" for x in r["probleme"]] + \
                   [f"- 💡 {x}" for x in r["sfaturi"]] + ["", "Variante:", ""] + \
-                  [f"- {v} ({nota_titlu(v)['nota']}/100)" for v in variante_titlu(tema_din_titlu(a.titlu), rezolutie=a.rezolutie)] + \
-                  ["", f"Numele fișierului înainte de urcare: `{nume_fisier(a.titlu)}`", ""]
+                  [f"- {v} ({nota_titlu(v, rez)['nota']}/100)" for v in variante_titlu(tema_din_titlu(a.titlu), durata, rez)] + \
+                  ["", f"Numele fișierului înainte de urcare: `{nume_fisier(a.titlu if rez == '4k' else re.sub(r'(?i)\\b4k\\b', '', a.titlu))}`",
+                   "", "ℹ️ „4K” apare în variante doar dacă era în titlul tău (regula: 4K doar dacă clipul e 4K).", ""]
     if a.texte:
         vt = verifica_texte(Path(a.texte).read_text(encoding="utf-8"), a.durata)
         iesire += [linii_md("Descrierea și etichetele", vt), "Comentariul fixat (ciornă):", "", "```", vt["comentariu"], "```", "",
@@ -1040,7 +1083,8 @@ def main():
     if a.miniatura:
         iesire.append(linii_md("Miniatura", verifica_miniatura(a.miniatura, a.foaie)))
     if a.video:
-        iesire.append(linii_md(f"Clipul (primele {a.minute} minute)", verifica_video(a.video, a.minute)))
+        vv = verifica_video(a.video, a.minute)
+        iesire.append(linii_md(f"Clipul (primele {vv['analizat'] / 60:.1f} minute)".replace(".0 minute", " minute"), vv))
     if a.audit:
         randuri, actiuni = audit(videos, shorts, date_canal)
         iesire += ["## Audit", ""] + [f"- {x}" for x in actiuni] + ["", "| Data | Titlu | Nota | Semne |", "|---|---|---|---|"] + \
@@ -1051,12 +1095,17 @@ def main():
         iesire += ["## Idei noi", ""] + [f"- {i['titlu']} — {i['scop']} ({i['nota']}/100), fișier `{i['fisier']}`"
                                          for i in idei_teme(a.idei, videos)] + [""]
     if a.comentarii:
-        com = comentarii_fara_raspuns()
-        if com is None:
+        try:
+            com = comentarii_fara_raspuns()
+        except Exception as e:
+            com = None
+            iesire.append(f"⚠️ Comentariile nu au venit de la YouTube: {type(e).__name__} {str(e)[:120]}\n")
+        if com is None and not os.environ.get("YT_API_KEY"):
             iesire.append("ℹ️ Pentru comentarii trebuie cheia gratuită YT_API_KEY (vezi README, „Robotul YouTube”).\n")
-        else:
-            iesire += ["## Comentarii fără răspuns", ""] + [f"- **{c['autor']}**: „{c['text'][:160]}” — {c['link']}\n  - ciornă: {c['ciorna']}"
-                                                          for c in com] + ([""] if com else ["Toate au răspuns. 👍", ""])
+        elif com is not None:
+            iesire += ["## Comentarii fără răspuns", ""] + [f"- **{curat_md(c['autor'], 40)}**: „{curat_md(c['text'], 160)}” — {c['link']}\n"
+                                                          f"  - ciornă: {curat_md(c['ciorna'], 300)}" for c in com] + \
+                      ([""] if com else ["Toate au răspuns. 👍", ""])
     if a.pin:
         out = a.out or "pin.jpg"
         desc = fa_pin(a.pin, a.titlu_pin or a.titlu or "Relaxing Piano", out)
