@@ -356,6 +356,50 @@ class Zen(unittest.TestCase):
             fabrica.MUZICA_SURSA.update(vechi[1])
 
 
+class Noapte(unittest.TestCase):
+    """Modul „Noapte” (învățat din clipurile Pinterest cu cer înstelat): fundal continuu, dronă joasă, clopoței ca stelele."""
+
+    def test_partitura_noapte(self):
+        r = cm.reguli("noapte")
+        for seed in range(1, 7):
+            p = cm.parametri(seed, None, "noapte")
+            self.assertIn(p["mod"], r["moduri"])
+            c = cm.Compozitor(p, random.Random(seed * 7919 + 1))
+            c.compune(90)
+            self.assertLessEqual(cm.pauza_maxima(c.note), r["pauza_max_sec"], f"seed {seed}")
+            jos = [f for _, _, f, *_ in c.tonuri]
+            self.assertTrue(jos and 30 <= min(jos) <= 62, f"seed {seed}: lipsește drona joasă ({jos})")
+            sus = [n for n in c.note if n[1] in ("clopotei", "clopotei_vant") and n[2] >= 84]
+            self.assertGreater(len(sus), 20, f"seed {seed}: prea puține „stele” (clopoței sus)")
+            self.assertGreater(max(abs(n[4]) for n in sus), 0.7, "clopoțeii trebuie împrăștiați larg stânga-dreapta")
+
+    def test_piesa_trece_de_urechi(self):
+        import urechea_om
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "n.wav"
+            info = cm.compune(out, 3, secunde=80, stil="noapte")
+            v = urechea.asculta(out, urechea.LIMITE_NOAPTE)
+            self.assertTrue(v["ok"], v["probleme"])
+            self.assertEqual(info["stil"], "noapte")
+            self.assertIn("noapte", urechea_om.LIMITE_OM)
+
+    def test_fabrica_alege_noapte(self):
+        import fabrica
+        self.assertEqual(fabrica.stil_muzica("auto", "Aurora over a Tropical Beach 🌌 Sleep Music"), "noapte")
+        self.assertEqual(fabrica.stil_muzica("auto", "Starry Night Lake • Relaxing Piano"), "noapte")
+        self.assertEqual(fabrica.stil_muzica("auto", "Full Moon Garden 528 Hz healing"), "terapeutic")
+        self.assertEqual(fabrica.stil_muzica("auto", "Moonlit bamboo flute zen"), "zen")
+        self.assertEqual(fabrica.stil_muzica("auto", "Rain on a Cozy Cabin Window • Sleep Music"), "somn")
+        self.assertEqual(fabrica.stil_muzica("auto", "Starfish beach morning"), "calm")
+        vechi = dict(fabrica.MUZICA_STIL)
+        try:
+            fabrica.MUZICA_STIL["stil"] = "noapte"
+            self.assertIn("night-sky", fabrica.ce_se_aude(2))
+            self.assertEqual(fabrica.limite_urechea()["note_pe_secunda_min"], urechea.LIMITE_NOAPTE["note_pe_secunda_min"])
+        finally:
+            fabrica.MUZICA_STIL.update(vechi)
+
+
 class Handpan(unittest.TestCase):
     """Modul „Handpan” (învățat de la Malte Marten, Yatao): gama handpan-ului, fără goluri, instrumente reale CC0."""
 

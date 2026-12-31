@@ -93,5 +93,24 @@
       "amara"
     ],
     "palete_interzise": []
+  },
+  "noapte": {
+    "_ce_este": "Modul „Noapte” (fabrica --muzica noapte sau automat când titlul are aurora, starry, stars, moon, milky way, night sky): învățat din clipurile Pinterest cu cer înstelat (31 dec 2026). Pad continuu, dronă foarte joasă ~40-60 Hz, clopoței cristalini rari împrăștiați larg, lidian, sală uriașă. palete_interzise se referă la PALETE_NOAPTE (0-5).",
+    "bpm_min": 48,
+    "bpm_max": 54,
+    "pauza_max_sec": 10,
+    "lufs": -19,
+    "varf_db": -2.0,
+    "reverb": 0.7,
+    "sala_sec": 2.0,
+    "stralucire_db": 1.5,
+    "taiere_sus_hz": 14000,
+    "moduri": [
+      "lidian",
+      "lidian",
+      "major",
+      "mixolidian"
+    ],
+    "palete_interzise": []
   }
 }

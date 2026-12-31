@@ -648,7 +648,9 @@ PROMPT_STIL = {"somn": PROMPT_SOMN,
                "zen": ", traditional Chinese zen music, slow bamboo flute (dizi) melody, soft guzheng zither arpeggios "
                       "and glissandos, gentle erhu, pentatonic, spacious temple reverb, no drums, no vocals",
                "handpan": ", meditative handpan (hang drum) music, gentle flowing rhythmic patterns, warm low ding, "
-                          "optional Andean pan flute melody and soft didgeridoo drone, natural reverb, no drums, no vocals"}
+                          "optional Andean pan flute melody and soft didgeridoo drone, natural reverb, no drums, no vocals",
+               "noapte": ", ethereal night-sky ambient music, lush evolving synth pad, very low soft drone, sparse crystal "
+                         "chimes like twinkling stars panned wide, lydian, huge spacious reverb, no beat, no drums, no vocals"}
 
 
 # în stilul canalelor mari de muzică terapeutică, dar ETIC: fără promisiuni medicale, fără linkuri străine
@@ -683,6 +685,8 @@ def ce_se_aude(n_piese):
         return f"original ambient music: warm pads, soft piano and gentle bells{acordaj} ({n_piese} pieces)"
     if MUZICA_STIL["stil"] == "somn":
         return f"very soft, slow original sleep music ({n_piese} pieces)"
+    if MUZICA_STIL["stil"] == "noapte":
+        return f"original ethereal night-sky ambient music: warm pads, a deep soft drone and twinkling chimes ({n_piese} pieces)"
     if MUZICA_STIL["stil"] == "zen":
         folosite = {i for p in MUZICA_SURSA.get("piese", []) for i in p.get("instrumente", [])} \
             if MUZICA_SURSA.get("sursa") == "compozitor" else set()
@@ -728,6 +732,10 @@ ZEN_MUZICA = (r"\bzen\b|chinese|\bchina\b|chinez|guzheng|erhu|\bdizi\b|\bxiao\b|
 ZEN_PEISAJ = r"bamboo|bambus|\btemple|\btemplu|pagod"
 # handpan: instrumentul cerut pe nume (hang drum, handpan, didgeridoo) câștigă și peste meditație; fără frecvență în titlu
 HANDPAN = r"handpan|hand pan|hang drum|didgeridoo"
+# noapte (cer înstelat, aurora, lună): câștigă peste somn (titlurile canalului au mereu „Sleep Music”), nu și peste
+# frecvențe, handpan sau zen cerute pe nume
+NOAPTE = (r"aurora|northern lights|starry|\bstars?\b|milky way|galax|night sky|moonlit|full moon|\bmoon\b|cosmic|"
+          r"nebula|stele|înstelat|instelat|\blun[aă]\b|calea lactee|noapte înstelată")
 
 
 def stil_din_text(*texte):
@@ -741,6 +749,8 @@ def stil_din_text(*texte):
         return "handpan"
     if re.search(ZEN_MUZICA, text, re.I) and not f:
         return "zen"
+    if re.search(NOAPTE, text, re.I) and not terapeutic:
+        return "noapte"
     if re.search(ZEN_PEISAJ, text, re.I) and not terapeutic and not somn:
         return "zen"
     return "terapeutic" if terapeutic else "somn" if somn else "calm"
@@ -750,7 +760,7 @@ def stil_muzica(alegere, *texte):
     """--muzica auto: „Zen” când titlul sau tema cer muzică chinezească sau zen (bamboo flute, guzheng, erhu) ori
     arată doar un peisaj zen (bambus, templu) fără alt stil cerut, „Terapeutic” la frecvențe sau meditație
     (528 Hz, healing, meditation), „Somn” la somn (sleep, somn, lullaby), altfel calm."""
-    if alegere in ("calm", "somn", "terapeutic", "zen", "handpan"):
+    if alegere in ("calm", "somn", "terapeutic", "zen", "handpan", "noapte"):
         return alegere
     return stil_din_text(*texte)
 
@@ -763,6 +773,8 @@ def limite_urechea():
         return {**urechea.LIMITE_SOMN, **urechea.LIMITE_FABRICA}
     if MUZICA_STIL["stil"] == "terapeutic":
         return {**urechea.LIMITE_TERAPEUTIC, **urechea.LIMITE_FABRICA}
+    if MUZICA_STIL["stil"] == "noapte":
+        return {**urechea.LIMITE_NOAPTE, **urechea.LIMITE_FABRICA}
     if MUZICA_STIL["stil"] == "zen":
         return {**urechea.LIMITE_ZEN, **urechea.LIMITE_FABRICA}
     if MUZICA_STIL["stil"] == "handpan":
@@ -1154,7 +1166,7 @@ def main():
     ap.add_argument("--ochi", action="store_true", default=os.environ.get("FABRICA_OCHI", "0").strip() == "1",
                     help="Ochiul (tools/ochi.py) repară blând fiecare poză (niveluri, culori, claritate, logo în colț); "
                          "fără el, doar notează pozele în raport")
-    ap.add_argument("--muzica", choices=["auto", "calm", "somn", "terapeutic", "zen", "handpan"], default="auto",
+    ap.add_argument("--muzica", choices=["auto", "calm", "somn", "terapeutic", "zen", "handpan", "noapte"], default="auto",
                     help="stilul robotului muzician: somn = foarte lin și încet; terapeutic = ambient (432/528 Hz din titlu); zen = flaut de bambus, erhu, guzheng; handpan = handpan, nai, didgeridoo; "
                          "auto = după titlu și temă")
     ap.add_argument("--test", action="store_true", help="fără chei și fără internet")
@@ -1299,7 +1311,7 @@ def main():
         mv.make_music(Namespace(music_dir=None, tracks=a.piese, track_seconds=a.secunde_piesa))
     piese = controleaza_piese(work / "muzica", ureche=not a.test)
     bune_p = [p for p in piese if p["ok"]]
-    tinta = {"somn": -21, "terapeutic": -20, "zen": -19, "handpan": -18}.get(MUZICA_STIL["stil"], -18)   # somn/terapeutic: mai încet, ca robotul
+    tinta = {"somn": -21, "terapeutic": -20, "zen": -19, "handpan": -18, "noapte": -19}.get(MUZICA_STIL["stil"], -18)   # somn/terapeutic: mai încet, ca robotul
     for p in bune_p:                     # aceeași tărie la toate piesele, ca să nu sară volumul
         f = work / "muzica" / p["fisier"]
         tmp = f.with_name("norm_" + f.stem + ".wav")

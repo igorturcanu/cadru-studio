@@ -11,7 +11,13 @@ Toate sunt desenate aici (nu sunt luate de nicăieri).
 
 Efecte: petale (cireș, roz), frunze (verzi și aurii), licurici (lumini calde care clipesc, pentru noapte),
 ceata (văl alb care trece încet prin partea de jos). Se pot pune mai multe, despărțite prin virgulă.
-Reguli (Igor e sensibil la mișcare): fără zoom, fără tremur; totul cade sau plutește încet.
+Efectele „cer viu” (tools/efecte_cer.py, din clipurile Pinterest de pe 31 dec): stele, aurora, pasari, raze, sclipiri,
+apa_luminoasa, lumini_calde. --efect auto = robotul alege singur după ce vede în poză.
+
+Camera (--camera), măsurată în aceleași clipuri: fix (implicit), apropiere (se apropie lin ~0,6%/s),
+spirala (se apropie și se rotește încet, cel mult 3°), orbita (alunecă puțin într-o parte și se rotește ~1°, ca o
+dronă care ocolește). Toate pornesc și se opresc lin, fără tremur; marginile nu se văd niciodată.
+Reguli (Igor e sensibil la mișcare): fără tremur; totul cade sau plutește încet.
 """
 import argparse
 import json
@@ -28,8 +34,11 @@ from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fluturi import are_sunet, info_video, lipeste  # noqa: E402
+from efecte_cer import EFECTE_CER, CerViu, aspect_vis, ce_efecte_vad  # noqa: E402
 
-EFECTE = ("petale", "frunze", "licurici", "ceata")
+EFECTE_VECHI = ("petale", "frunze", "licurici", "ceata")
+EFECTE = EFECTE_VECHI + EFECTE_CER
+CAMERE = ("fix", "apropiere", "spirala", "orbita")
 CULORI = {
     "petale": [(255, 196, 214), (252, 214, 226), (255, 182, 203), (250, 230, 236)],
     "frunze": [(96, 150, 60), (130, 170, 70), (200, 160, 50), (180, 110, 40)],
@@ -131,24 +140,77 @@ def textura_ceata(W, H, seed):
     return np.concatenate([v[:, :W], v[:, :W][:, ::-1]], axis=1)     # a doua jumătate e oglinda primei: bucla nu sare
 
 
-def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18):
+def scala_fara_margini(W, H, unghi_grade):
+    """Cât trebuie mărită imaginea ca, rotită cu `unghi_grade`, să acopere tot cadrul (fără colțuri negre)."""
+    a = math.radians(abs(unghi_grade))
+    c, s = math.cos(a), math.sin(a)
+    return max((W * c + H * s) / W, (W * s + H * c) / H)
+
+
+def lin(x):
+    """0..1 -> 0..1, pornește și se oprește lin (fără smucitură)."""
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def miscare_camera(camera, t, durata, W, H):
+    """(zoom, unghi în grade, deplasare x în fracțiuni din lățime) la momentul t. Viteze măsurate în clipuri:
+    apropiere ~0,6%/s (cel mult +12%), rotire ~0,25-1°/s (cel mult 3°), orbita alunecă ~4% din lățime."""
+    if camera == "fix":
+        return 1.0, 0.0, 0.0
+    p = lin(t / max(1e-3, durata))
+    if camera == "apropiere":
+        return 1.0 + min(0.12, 0.006 * durata) * p, 0.0, 0.0
+    if camera == "spirala":
+        unghi = min(3.0, 0.25 * durata) * p
+        return max(1.0 + min(0.12, 0.006 * durata) * p, scala_fara_margini(W, H, unghi)), unghi, 0.0
+    unghi = -min(2.0, 0.12 * durata) * p                        # orbita: alunecă spre stânga și se înclină puțin
+    dx = 0.04 * p
+    return scala_fara_margini(W, H, unghi) + 2 * dx + 0.01, unghi, dx
+
+
+def camera_pe_cadru(cadru, zoom, unghi, dx):
+    """Aplică mișcarea camerei pe un cadru (PIL, bicubic: lin, fără zimți)."""
+    if zoom == 1.0 and unghi == 0.0 and dx == 0.0:
+        return cadru
+    H, W = cadru.shape[:2]
+    a = math.radians(unghi)
+    c, s = math.cos(a) / zoom, math.sin(a) / zoom
+    cx, cy = W / 2 + dx * W, H / 2
+    # pentru fiecare pixel din ieșire, de unde îl luăm din imaginea de intrare (rotit în jurul centrului)
+    coef = (c, s, cx - c * W / 2 - s * H / 2, -s, c, cy + s * W / 2 - c * H / 2)
+    return np.asarray(Image.fromarray(cadru).transform((W, H), Image.AFFINE, coef, resample=Image.BICUBIC))
+
+
+def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18, camera="fix", aspect=0.0):
+    """aspect: 0..1, cât de tare se pune aspectul „de vis” (umbre ridicate, culori vii, strălucire) din efecte_cer."""
     efecte = [e.strip() for e in (efecte.split(",") if isinstance(efecte, str) else efecte) if e.strip()]
+    if camera not in CAMERE:
+        raise ValueError(f"cameră necunoscută: {camera}; alege din {', '.join(CAMERE)}")
+    auto = "auto" in efecte
+    efecte = [e for e in efecte if e != "auto"]
     rele = [e for e in efecte if e not in EFECTE]
-    if not efecte or rele:
-        raise ValueError(f"efect necunoscut: {rele or efecte}; alege din {', '.join(EFECTE)}")
+    if (not efecte and not auto) or rele:
+        raise ValueError(f"efect necunoscut: {rele or efecte}; alege din {', '.join(EFECTE)} sau auto")
     intrare, iesire = Path(intrare), Path(iesire)
     e_poza = intrare.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")
     if e_poza:
         im = Image.open(intrare).convert("RGB")
         W, H = im.width // 2 * 2, im.height // 2 * 2
         baza, fps, durata, sursa = np.asarray(im.crop((0, 0, W, H))), 30.0, float(secunde or 15), None
+        vazute = ce_efecte_vad(baza) if auto else []              # robotul se uită la poza adevărată, înainte de aspect
+        baza = aspect_vis(baza, aspect)
     else:
         W, H, fps, durata = info_video(intrare)
         durata = min(durata, secunde) if secunde else durata
         sursa = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(intrare), "-t", f"{durata:.3f}", "-f", "rawvideo",
                                   "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
     nr = max(1, min(30, nr))
-    bucati = [b for e in efecte if e != "ceata" for b in program(e, W, H, durata, nr if e != "licurici" else nr + 4, seed)]
+    if auto and e_poza:
+        efecte = list(dict.fromkeys(efecte + vazute))
+    bucati = [b for e in efecte if e in EFECTE_VECHI and e != "ceata"
+              for b in program(e, W, H, durata, nr if e != "licurici" else nr + 4, seed)]
+    cer = None                                                    # efectele „cer viu”: pregătite pe primul cadru
     ceata = textura_ceata(W, H, seed) if "ceata" in efecte else None
     sprite, glow = {}, {}
     sunet = [] if e_poza or not are_sunet(intrare) else ["-i", str(intrare), "-map", "0:v", "-map", "1:a", "-c:a", "copy"]
@@ -165,9 +227,17 @@ def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18):
                 if len(buf) < marime_cadru:
                     break
                 cadru = np.frombuffer(buf, np.uint8).reshape(H, W, 3).copy()
+                if aspect > 0:
+                    cadru = aspect_vis(cadru, aspect)
             else:
                 cadru = baza.copy()
             t = i / fps
+            if i == 0 and auto and not e_poza:
+                efecte = list(dict.fromkeys(efecte + ce_efecte_vad(cadru)))
+            if i == 0 and any(e in EFECTE_CER for e in efecte):
+                cer = CerViu(efecte, cadru, durata, nr, seed)
+            if cer is not None:
+                cadru = cer.deseneaza(cadru, t)
             if ceata is not None:                                       # vălul trece încet: o lățime în ~3 minute
                 dx = int((t * W / 180.0) % (2 * W))
                 a = np.take(ceata, np.arange(dx, dx + W) % (2 * W), axis=1)[..., None]
@@ -194,6 +264,7 @@ def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18):
                     sprite[k] = forma(b.efect, b.marime, b.culoare).rotate(k[3] * 360 / UNGHIURI, resample=Image.BICUBIC,
                                                                            expand=True)
                 lipeste(cadru, sprite[k], x, y)
+            cadru = camera_pe_cadru(cadru, *miscare_camera(camera, t, durata, W, H))
             enc.stdin.write(cadru.tobytes())
             scrise += 1
     finally:
@@ -206,7 +277,8 @@ def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18):
         raise RuntimeError("ffmpeg nu a putut scrie clipul cu efecte")
     if sursa and sursa.returncode != 0 and scrise < n - 2:
         raise RuntimeError(f"ffmpeg s-a oprit la citirea clipului ({scrise} din {n} cadre)")
-    return {"fisier": str(iesire), "efecte": efecte, "bucati": len(bucati), "secunde": round(durata, 1), "marime": [W, H]}
+    return {"fisier": str(iesire), "efecte": efecte, "bucati": len(bucati), "secunde": round(durata, 1), "marime": [W, H],
+            "camera": camera}
 
 
 def efecte_din_text(text):
@@ -215,13 +287,30 @@ def efecte_din_text(text):
     reguli = {"petale": ("petal", "cireș", "cires", "sakura", "cherry blossom"),
               "frunze": ("frunze care cad", "frunze care plutesc", "falling leaves", "floating leaves", "frunze plutind"),
               "licurici": ("licurici", "firefl"),
-              "ceata": ("ceață", "ceata", "negur", "mist", "misty", "fog", "foggy")}
+              "ceata": ("ceață", "ceata", "negur", "mist", "misty", "fog", "foggy"),
+              "stele": ("stele", "starry", "stars", "milky way", "calea lactee", "galax", "night sky", "cer înstelat"),
+              "aurora": ("aurora", "northern lights", "aurora boreal", "lumini nordice"),
+              "pasari": ("stol", "flock of birds", "flying birds", "păsări zbur", "pasari zbur", "birds flying"),
+              "raze": ("god rays", "sun rays", "sunbeam", "raze de soare", "raze", "moonlight", "lumina lunii"),
+              "sclipiri": ("sparkl", "glitter", "sclipi", "fairy", "magical", "magic", "basm"),
+              "apa_luminoasa": ("biolumin", "glowing waves", "glowing water", "valuri luminoase", "apă luminoasă", "apa luminoasa"),
+              "apa_curge": ("waterfall", "cascad", "river", "stream", "râu", "pârâu", "parau", "fountain", "fântân"),
+              "lumini_calde": ("lantern", "felinar", "campfire", "foc de tabără", "cabin", "caban", "candle", "lumânăr")}
     return [e for e, cuv in reguli.items() if any(re.search(r"\b" + re.escape(c), t) and
                                                    (e != "ceata" or re.search(r"\b" + re.escape(c) + r"\b", t)) for c in cuv)]
 
 
 def test():
-    assert efecte_din_text("Cascadă cu petale de cireș și ceață") == ["petale", "ceata"]
+    assert efecte_din_text("Cascadă cu petale de cireș și ceață") == ["petale", "ceata", "apa_curge"]
+    assert efecte_din_text("starry beach with aurora borealis") == ["stele", "aurora"]
+    assert abs(scala_fara_margini(1080, 1920, 0) - 1) < 1e-9 and scala_fara_margini(1080, 1920, 3) > 1.08
+    for cam in CAMERE:                                               # pornește și se oprește lin, fără salt
+        z0, a0, _ = miscare_camera(cam, 0, 10, 1080, 1920)
+        z1, a1, _ = miscare_camera(cam, 10, 10, 1080, 1920)
+        zm, am, _ = miscare_camera(cam, 5.0, 10, 1080, 1920)
+        zn, an, _ = miscare_camera(cam, 5.033, 10, 1080, 1920)
+        assert abs(zn - zm) < 0.002 and abs(an - am) < 0.05, cam
+        assert abs(a1) <= 3.0 and z1 <= 1.2 and z1 >= scala_fara_margini(1080, 1920, a1) - 1e-6, cam
     assert efecte_din_text("night garden with fireflies") == ["licurici"]
     assert efecte_din_text("lac liniștit") == [] and efecte_din_text("mystic mistic forest") == []
     with tempfile.TemporaryDirectory() as d:
@@ -240,6 +329,32 @@ def test():
             assert max(dif) > 0.03, f"{ef}: nu se mișcă nimic"
             assert max(dif) < 5, f"{ef}: se mișcă prea mult din cadru ({max(dif):.2f})"
             assert r["efecte"] == ef.split(",")
+        noapte = np.zeros((640, 360, 3), np.uint8)               # cer de noapte albastru, apă jos, o fereastră caldă
+        noapte[:400] = np.stack([10 + y[:400] // 40, 20 + y[:400] // 30, 70 + y[:400] // 10], -1).clip(0, 255)
+        noapte[460:] = (30, 80, 170)
+        noapte[410:450, 100:160] = (255, 170, 60)
+        Image.fromarray(noapte).save(Path(d) / "noapte.png")
+        for ef, cam in (("stele,aurora", "fix"), ("pasari,raze,sclipiri", "apropiere"),
+                        ("apa_luminoasa,lumini_calde,apa_curge", "spirala"), ("auto", "orbita")):
+            out = Path(d) / f"cer_{cam}.mp4"
+            r = aplica(ef, Path(d) / "noapte.png", out, secunde=4, nr=8, seed=2, camera=cam, aspect=0.8)
+            W, H, fps, dur = info_video(out)
+            assert (W, H) == (360, 640) and abs(dur - 4) < 0.3, (ef, W, H, dur)
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                                 capture_output=True, check=True).stdout
+            v = np.frombuffer(raw, np.uint8).reshape(-1, 640, 360, 3).astype(np.float32)
+            dif = [float(np.abs(v[i + 1] - v[i]).mean()) for i in range(0, len(v) - 1, 5)]
+            assert max(dif) > 0.03, f"{ef}: nu se mișcă nimic"
+            assert max(dif) < 8, f"{ef}: se mișcă prea mult ({max(dif):.2f})"
+            colturi = v[-1][[0, 0, -1, -1], [0, -1, 0, -1]]
+            assert colturi[:2].mean() > 5, f"{cam}: colț negru sus (camera a scos marginea la vedere)"
+            if ef == "auto":
+                assert "stele" in r["efecte"] and "lumini_calde" in r["efecte"], r["efecte"]
+        try:
+            aplica("stele", poza, Path(d) / "x.mp4", secunde=2, camera="tremur")
+            raise AssertionError("trebuia să refuze o cameră necunoscută")
+        except ValueError:
+            pass
         try:
             aplica("zapada", poza, Path(d) / "x.mp4", secunde=2)
             raise AssertionError("trebuia să refuze un efect necunoscut")
@@ -257,7 +372,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("intrare", nargs="?")
     ap.add_argument("iesire", nargs="?")
-    ap.add_argument("--efect", default="petale", help="petale, frunze, licurici, ceata (sau mai multe cu virgulă)")
+    ap.add_argument("--efect", default="petale", help=f"{', '.join(EFECTE)} sau auto (mai multe cu virgulă)")
+    ap.add_argument("--camera", default="fix", choices=CAMERE, help="fix, apropiere, spirala sau orbita")
+    ap.add_argument("--aspect", type=float, default=0.0, help="0..1: aspectul „de vis” (culori vii, strălucire)")
     ap.add_argument("--secunde", type=float)
     ap.add_argument("--nr", type=int, default=10, help="câte bucăți deodată în cadru (1-30)")
     ap.add_argument("--seed", type=int, default=1)
@@ -268,7 +385,7 @@ def main():
     if not a.intrare or not a.iesire:
         ap.error("dă intrarea (clip sau poză) și ieșirea")
     try:
-        print(json.dumps(aplica(a.efect, a.intrare, a.iesire, a.secunde, a.nr, a.seed), ensure_ascii=False))
+        print(json.dumps(aplica(a.efect, a.intrare, a.iesire, a.secunde, a.nr, a.seed, camera=a.camera, aspect=a.aspect), ensure_ascii=False))
     except ValueError as e:
         ap.error(str(e))
 
