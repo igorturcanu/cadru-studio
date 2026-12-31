@@ -26,9 +26,11 @@ from pathlib import Path
 AICI = Path(__file__).resolve().parent
 RADACINA = AICI.parent
 BIBLIOTECA = RADACINA / "fabrica" / "referinte-vizuale.json"
-EFECTE = ("apa_curge", "petale", "frunze", "licurici", "ceata", "fluturi", "raze", "ploaie", "zapada", "stele")
+EFECTE = ("apa_curge", "petale", "frunze", "licurici", "ceata", "fluturi", "raze", "ploaie", "zapada", "stele",
+          "aurora", "pasari", "sclipiri", "apa_luminoasa", "lumini_calde")      # ultimele 5: efecte_cer.py (Pinterest)
 CALITATI = ("8k", "4k", "1080p", "720p")
-CAMERE = ("fix", "panoramare lentă", "dronă", "montaj de cadre")
+CAMERE = ("fix", "panoramare lentă", "dronă", "montaj de cadre", "apropiere lentă", "spirală lentă", "orbită lentă")
+PIN = re.compile(r"^https://www\.pinterest\.com/pin/\d+/?$")
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 PROMPT = """You are a photography and colour-grading expert. Look closely at this relaxing-music video excerpt
@@ -80,7 +82,7 @@ def curata(r, link=""):
         return v if isinstance(v, list) else []
     cuv = [_text(c, 30).lower() for c in lista(r.get("cuvinte_cheie")) if _text(c, 30)][:10]
     return {
-        "link": f"https://youtu.be/{id_youtube(link)}" if id_youtube(link) else "",
+        "link": (f"https://youtu.be/{id_youtube(link)}" if id_youtube(link) else link if PIN.match(link or "") else ""),
         "tema_ro": _text(r.get("tema_ro"), 80),
         "cuvinte_cheie": cuv,
         "paleta": pal,

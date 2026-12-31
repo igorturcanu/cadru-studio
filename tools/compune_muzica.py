@@ -31,11 +31,15 @@ bambus (toate înregistrări reale CC0, vezi muzica/samples/CREDITE.md), plus pi
 Modul „Handpan” (--stil handpan), învățat din clipurile lui Malte Marten și Yatao: ding-ul pe prima bătaie, figuri
 în șaisprezecimi pe gama celtică, kurd sau amara, tempo care respiră, uneori nai, violoncel sau pad deasupra și o
 dronă de didgeridoo. Modul „Terapeutic” are și palete de spa cu bol tibetan și clopoței de vânt (CC0, Freesound).
+Modul „Noapte” (--stil noapte), învățat din clipurile Pinterest cu cer înstelat și aurora (31 dec 2026): pad eteric
+continuu, dronă foarte joasă (~40-60 Hz) și armonica ei, clopoței cristalini rari împrăștiați larg (ca stelele),
+fără ritm, lidian, sală uriașă; dedesubt merg valurile (tools/natura.py).
 
   python3 tools/compune_muzica.py out.wav --seed 7 --secunde 360
   python3 tools/compune_muzica.py somn.wav --seed 7 --secunde 360 --stil somn
   python3 tools/compune_muzica.py zen.wav --seed 7 --secunde 360 --stil zen
   python3 tools/compune_muzica.py hp.wav --seed 7 --secunde 360 --stil handpan
+  python3 tools/compune_muzica.py noapte.wav --seed 7 --secunde 360 --stil noapte
   python3 tools/compune_muzica.py --plan "misty lake at dawn" --n 8 --secunde 360 --dir muzica/
 """
 import argparse
@@ -108,7 +112,19 @@ REGULI_HANDPAN = {
     "moduri": ["celtic", "kurd", "celtic", "amara"],
     "palete_interzise": [],
 }
-STILURI = ("calm", "somn", "terapeutic", "zen", "handpan")
+# modul „Noapte” (cer înstelat, aurora, lună; învățat din clipurile Pinterest de pe 31 dec 2026): pad eteric care
+# nu se oprește, dronă foarte joasă (~40-60 Hz) care dă „mărimea cerului”, clopoței cristalini rari, împrăștiați
+# larg stânga-dreapta, fără ritm (rubato), lidian, sală uriașă (coada 5-6 s); valurile oceanului dedesubt (natura.py)
+REGULI_NOAPTE = {
+    "bpm_min": 48, "bpm_max": 54,
+    "pauza_max_sec": 10,
+    "lufs": -19, "varf_db": -2.0,
+    "reverb": 0.7, "sala_sec": 2.0,
+    "stralucire_db": 1.5, "taiere_sus_hz": 14000,
+    "moduri": ["lidian", "lidian", "major", "mixolidian"],
+    "palete_interzise": [],
+}
+STILURI = ("calm", "somn", "terapeutic", "zen", "handpan", "noapte")
 FRECVENTE = (174, 285, 396, 417, 432, 528, 639, 741, 852, 963)   # cele din titlurile de muzică „cu frecvențe”
 
 MODURI = {"major": [0, 2, 4, 5, 7, 9, 11], "minor": [0, 2, 3, 5, 7, 8, 10], "doric": [0, 2, 3, 5, 7, 9, 10],
@@ -177,8 +193,15 @@ PALETE_HANDPAN = [("handpan", "handpan", None, None, "handpan"),
                   ("nai", "handpan", "didgeridoo", None, "nai"),
                   ("handpan", "handpan", None, "pad_cald", "nai"),
                   ("violoncel", "handpan", None, None, "handpan")]
+# paletele modului „Noapte”: (notele rare de deasupra, clopoțeii cristalini, corzile care cresc lin, bol, -)
+PALETE_NOAPTE = [("pian_pasla", "clopotei", "corzi", None, None),
+                 ("harpa", "clopotei", "viola", None, None),
+                 ("pian_pasla", "clopotei_vant", "corzi", None, None),
+                 ("clopotei", "harpa", "corzi", None, None),
+                 ("pian", "clopotei", None, None, None),
+                 ("harpa", "clopotei_vant", "corzi", "bol", None)]
 PALETE_STIL = {"calm": PALETE, "somn": PALETE_SOMN, "terapeutic": PALETE_TERAPEUTIC, "zen": PALETE_ZEN,
-               "handpan": PALETE_HANDPAN}
+               "handpan": PALETE_HANDPAN, "noapte": PALETE_NOAPTE}
 # arpegii de 8 optimi: indici în vocea acompaniamentului [bas, cvintă, rădăcină+8, terță+8, cvintă+8, rădăcină+16]
 ARPEGII = [[0, 1, 2, 3, 4, 3, 2, 1], [0, 2, 1, 2, 3, 2, 1, 2], [0, 1, 2, 1, 3, 1, 2, 1], [0, 2, 3, 4, 3, 2, 3, 2],
            [0, 1, 3, 2, 4, 2, 3, 1], [0, 2, 4, 2, 5, 2, 4, 2]]
@@ -219,7 +242,7 @@ def reguli(stil="calm"):
     if stil not in STILURI:
         raise ValueError(f"stil necunoscut: {stil} (sunt: {', '.join(STILURI)})")
     baza = {**REGULI_IMPLICITE, **{"somn": REGULI_SOMN, "terapeutic": REGULI_TERAPEUTIC, "zen": REGULI_ZEN,
-                                   "handpan": REGULI_HANDPAN}.get(stil, {})}
+                                   "handpan": REGULI_HANDPAN, "noapte": REGULI_NOAPTE}.get(stil, {})}
     if not REGULI_FISIER.exists():
         return dict(baza)
     try:
@@ -487,6 +510,9 @@ class Compozitor:
         se schimbă la 15–20 s, corzi care cresc și scad lin, fraze rare de 3–5 note moi deasupra și clopoței rari."""
         p, rnd = self.p, self.rnd
         mel_i, sclipire_i, corzi_i = self.palete[p["paleta"]][:3]
+        noapte = p.get("stil") == "noapte"
+        if sclipire_i == "clopotei_vant" and "clopotei_vant" not in INSTRUMENTE_LUME:
+            sclipire_i = "clopotei"
         bol_i = len(self.palete[p["paleta"]]) > 3 and self.palete[p["paleta"]][3] == "bol" and "bol" in INSTRUMENTE_LUME
         prog = PROGRESII[p["progA"]] + PROGRESII[p["progB"]]
         ton = self.p["tonica"]
@@ -502,7 +528,10 @@ class Compozitor:
                 for j, m in enumerate(voci):
                     self.scrie(t + u, "pad_cald", m, 0.09, -0.3 + 0.3 * j, lungime=11.5, atac=3.0)
                 self.scrie(t + u, "pad_cald", drona, 0.1, 0.0, lungime=11.5, atac=3.0)
-            if corzi_i and k % 2 == 1:                  # corzile cresc lin o dată la două acorduri
+                if noapte:                              # „zid de sunet”: aceleași note și o octavă mai sus, larg
+                    for j, m in enumerate((a[0] + 12, a[1] + 12, a[2] + 12, a[0] + 14)):
+                        self.scrie(t + u + 0.7, "pad_cald", m, 0.05, -0.7 + 0.45 * j, lungime=11.5, atac=4.0)
+            if corzi_i and (k % 2 == 1 or noapte):      # corzile cresc lin o dată la două acorduri (noaptea mereu)
                 for j, m in enumerate((a[1] + 12, a[2] + 12)):
                     self.scrie(t + 1.0, corzi_i, m, 0.09, 0.4 - 0.8 * j, lungime=dur, atac=dur * 0.45)
             u = rnd.uniform(2.0, 4.0)                   # 1–2 fraze rare de note moi pe acord
@@ -511,6 +540,11 @@ class Compozitor:
                 for _ in range(rnd.randint(3, 5)):
                     cand = [x for x in penta if 0 < abs(x - prec) <= 5] or penta
                     prec = rnd.choice(cand)
+                    if noapte:                          # noaptea: note estompate (atac lent), nu ciupite
+                        self.scrie(t + u, mel_i, prec, rnd.uniform(0.11, 0.15), rnd.uniform(-0.5, 0.5),
+                                   lungime=7.0, atac=0.9)
+                        u += rnd.uniform(1.6, 2.8)
+                        continue
                     self.scrie(t + u, mel_i, prec, rnd.uniform(0.2, 0.26), rnd.uniform(-0.3, 0.3),
                                lungime=6.0 if mel_i not in SUSTINUTE else 2.5, atac=0.0 if mel_i not in SUSTINUTE else 0.4)
                     u += rnd.uniform(0.9, 1.7)
@@ -518,7 +552,18 @@ class Compozitor:
             if bol_i and k % 2 == 0:                    # bolul tibetan: o lovitură lungă pe tonică, la două acorduri
                 self.scrie(t + rnd.uniform(0.5, 2.0), "bol", min((ton + 12 * o for o in range(-2, 4)), key=lambda x: abs(x - 73)),
                            0.13, rnd.choice((-0.25, 0.25)), lungime=14.0)
-            if sclipire_i and rnd.random() < 0.6:       # o sclipire de clopoței sau harpă, foarte încet
+            if noapte and sclipire_i:                   # „stelele” muzicii: clopoței rari, sus, împrăștiați larg
+                u = rnd.uniform(0.5, 2.5)
+                sus = [x for x in self.scara(84, 100) if (x - ton) % 12 in (0, 2, 4, 6, 7, 9, 11)] or [ton + 24]
+                while u < dur - 1:
+                    self.scrie(t + u, sclipire_i, rnd.choice(sus), rnd.uniform(0.035, 0.06), rnd.uniform(-0.9, 0.9))
+                    u += rnd.uniform(1.2, 3.5)
+                u = rnd.uniform(0.0, 0.3)               # praful de stele: sclipiri foarte încete și dese, sus de tot
+                praf = [x + 12 for x in sus if x + 12 <= 108] or sus
+                while u < dur:
+                    self.scrie(t + u, "clopotei", rnd.choice(praf), rnd.uniform(0.012, 0.025), rnd.uniform(-1, 1))
+                    u += rnd.uniform(0.25, 0.7)
+            elif sclipire_i and rnd.random() < 0.6:     # o sclipire de clopoței sau harpă, foarte încet
                 m0 = min(x for x in self.acord(grad)) + 24
                 for j, m in enumerate((m0, m0 + 7, m0 + 12)):
                     self.scrie(t + rnd.uniform(5, dur - 4) + j * 0.4, sclipire_i, m, 0.06, 0.5 - 0.5 * j)
@@ -532,6 +577,12 @@ class Compozitor:
         fraze.append(round(t + 11, 2))
         if p.get("frecventa"):
             self.tonuri.append((0.0, t + 10, float(p["frecventa"])))
+        if noapte:                                      # drona joasă, „cosmică” (în clip: ~45 Hz și armonica ~90 Hz)
+            f = 440 * 2 ** ((ton - 69) / 12)
+            while f > 62:
+                f /= 2
+            self.tonuri.append((0.0, t + 10, f, 0.08))
+            self.tonuri.append((0.0, t + 10, f * 2, 0.018))
         return fraze
 
     # ------------------------------------------------------------------ modul Zen
@@ -868,7 +919,7 @@ class Compozitor:
 
     def compune(self, secunde):
         p, rnd = self.p, self.rnd
-        if p.get("stil") == "terapeutic":
+        if p.get("stil") in ("terapeutic", "noapte"):
             return self.compune_terapeutic(secunde)
         if p.get("stil") == "zen":
             return self.compune_zen(secunde)
@@ -1142,8 +1193,8 @@ def compune(out, seed, secunde=360, stil="calm", frecventa=None, **forta):
         uscat = randeaza(c.note, total)
     finally:
         ACORDAJ[0] = 1.0
-    for a, b, f in c.tonuri:
-        uscat[: int((total + 10) * SR)] += ton_pur(total + 10, a, b, f)[: len(uscat)]
+    for a, b, f, *nivel in c.tonuri:
+        uscat[: int((total + 10) * SR)] += ton_pur(total + 10, a, b, f, *nivel)[: len(uscat)]
     y = sala(uscat, seed, r["reverb"], r["sala_sec"])
     y /= max(1e-6, float(np.abs(y).max())) / 0.8
     sunet = np.nonzero(np.abs(y).max(1) > 0.004)[0]          # fără coadă tăcută la final
@@ -1211,8 +1262,9 @@ def main():
     ap.add_argument("--n", type=int, default=8)
     ap.add_argument("--dir", default=".")
     ap.add_argument("--stil", choices=STILURI, default="calm",
-                    help="calm (implicit), somn (foarte lin, pentru adormit), terapeutic (ambient, fundal continuu) "
-                         "sau zen (guzheng, flaut de bambus, erhu, pentatonic)")
+                    help="calm (implicit), somn (foarte lin, pentru adormit), terapeutic (ambient, fundal continuu), "
+                         "zen (guzheng, flaut de bambus, erhu, pentatonic), handpan sau noapte (pad eteric, dronă "
+                         "joasă, clopoței ca stelele; pentru cer înstelat, aurora, lună)")
     ap.add_argument("--frecventa", type=int, choices=FRECVENTE, help="doar cu --stil terapeutic: 432 = acordaj, altele = ton")
     a = ap.parse_args()
     if a.plan:

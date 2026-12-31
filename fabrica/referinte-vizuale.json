@@ -1250,7 +1250,507 @@
     "detaliile extrem de clare ale apei și texturilor de marmură",
     "atmosfera profund relaxantă și feerică"
    ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/415668240630340495/",
+   "tema_ro": "plajă tropicală noaptea cu aurora și lună plină",
+   "cuvinte_cheie": [
+    "plajă",
+    "noapte",
+    "aurora",
+    "lună",
+    "palmieri",
+    "beach",
+    "night",
+    "aurora",
+    "moon",
+    "palms"
+   ],
+   "paleta": [
+    {
+     "hex": "#434f70",
+     "procent": 27.5
+    },
+    {
+     "hex": "#081838",
+     "procent": 24.1
+    },
+    {
+     "hex": "#2c232d",
+     "procent": 20.2
+    },
+    {
+     "hex": "#5e7a93",
+     "procent": 16.7
+    },
+    {
+     "hex": "#78b5b1",
+     "procent": 11.5
+    }
+   ],
+   "luminozitate": 28,
+   "contrast": 63,
+   "saturatie": 48,
+   "caldura": -25,
+   "claritate": 77,
+   "calitate": "1080p",
+   "lumina": "lună plină cu halou, aurora turcoaz-mov, ferestre și felinare calde reflectate în nisipul ud, spumă albastră luminoasă",
+   "efecte": [
+    "stele",
+    "aurora",
+    "apa_luminoasa",
+    "lumini_calde"
+   ],
+   "camera": "fix",
+   "prompt_en": "Fantasy night tropical beach, giant glowing full moon, Milky Way, turquoise and violet aurora borealis, palm silhouettes, wooden hut with warm lit windows, bioluminescent electric-blue surf, glowing orange flowers in foreground, hyper-saturated teal and gold, soft bloom, ultra detailed, 4k",
+   "de_ce_arata_bine": [
+    "albastru adânc contra auriu cald (culori complementare)",
+    "doar apa, aurora și norii se mișcă; camera stă",
+    "strălucire (bloom) pe tot ce e luminos"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/724727765035618332/",
+   "tema_ro": "glob de cristal cu peisaj și cascadă în ocean",
+   "cuvinte_cheie": [
+    "glob",
+    "cascadă",
+    "ocean",
+    "delfin",
+    "colibri",
+    "globe",
+    "waterfall",
+    "dolphin",
+    "hummingbird"
+   ],
+   "paleta": [
+    {
+     "hex": "#cae6cc",
+     "procent": 27.6
+    },
+    {
+     "hex": "#031162",
+     "procent": 24.7
+    },
+    {
+     "hex": "#61d6ed",
+     "procent": 23.9
+    },
+    {
+     "hex": "#0371cd",
+     "procent": 16.5
+    },
+    {
+     "hex": "#478b92",
+     "procent": 7.2
+    }
+   ],
+   "luminozitate": 52,
+   "contrast": 97,
+   "saturatie": 79,
+   "caldura": -61,
+   "claritate": 45,
+   "calitate": "1080p",
+   "lumina": "zi însorită, soare jos la orizont, lumină plată și foarte saturată",
+   "efecte": [
+    "apa_curge",
+    "pasari",
+    "raze"
+   ],
+   "camera": "fix",
+   "prompt_en": "Surreal living wallpaper painting, crystal sphere holding a snowy mountain and pine forest, waterfall pouring out of the sphere into a deep blue sea, golden sunrise on the horizon, green meadow with deer, flock of birds, extremely vivid colors, sharp, 4k",
+   "de_ce_arata_bine": [
+    "compoziție centrală simplă, ușor de citit pe telefon",
+    "multe lucruri mici care se mișcă (păsări, apă, valuri)",
+    "culori foarte vii, aproape de poster"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/1068690186559117195/",
+   "tema_ro": "palat pastel cu trandafir uriaș și raze de soare",
+   "cuvinte_cheie": [
+    "palat",
+    "trandafir",
+    "grădină",
+    "raze",
+    "palace",
+    "rose",
+    "garden",
+    "sun rays"
+   ],
+   "paleta": [
+    {
+     "hex": "#337faa",
+     "procent": 24.5
+    },
+    {
+     "hex": "#1e426f",
+     "procent": 22.7
+    },
+    {
+     "hex": "#b8abc9",
+     "procent": 22.4
+    },
+    {
+     "hex": "#41afae",
+     "procent": 17.0
+    },
+    {
+     "hex": "#ccdac0",
+     "procent": 13.4
+    }
+   ],
+   "luminozitate": 51,
+   "contrast": 67,
+   "saturatie": 78,
+   "caldura": -50,
+   "claritate": 82,
+   "calitate": "1080p",
+   "lumina": "soare puternic în spatele palatului, raze care pulsează, ceață luminoasă, pasteluri",
+   "efecte": [
+    "raze",
+    "pasari",
+    "sclipiri",
+    "ceata"
+   ],
+   "camera": "apropiere lentă",
+   "prompt_en": "Dreamy pastel fantasy palace with arched bridge, giant glowing pink rose in the foreground, white doves flying, radiant sun rays behind, mint green and lavender clouds, sparkles, soft bloom, hyper saturated, 4k",
+   "de_ce_arata_bine": [
+    "pasteluri luminoase (mentă, lavandă, roz) pe cer turcoaz",
+    "razele soarelui care pulsează lent",
+    "sclipiri pe flori"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/1081989879243857587/",
+   "tema_ro": "insule plutitoare cu cascade și meduze luminoase",
+   "cuvinte_cheie": [
+    "insule plutitoare",
+    "cascade",
+    "meduze",
+    "lotus",
+    "floating islands",
+    "waterfalls",
+    "jellyfish",
+    "lotus"
+   ],
+   "paleta": [
+    {
+     "hex": "#486190",
+     "procent": 28.4
+    },
+    {
+     "hex": "#6e84af",
+     "procent": 23.3
+    },
+    {
+     "hex": "#27375c",
+     "procent": 20.4
+    },
+    {
+     "hex": "#87aad6",
+     "procent": 14.7
+    },
+    {
+     "hex": "#ccc8da",
+     "procent": 13.2
+    }
+   ],
+   "luminozitate": 46,
+   "contrast": 64,
+   "saturatie": 43,
+   "caldura": -38,
+   "claritate": 74,
+   "calitate": "1080p",
+   "lumina": "cer cosmic cu nebuloasă, cascade albe strălucitoare, meduze translucide luminoase",
+   "efecte": [
+    "apa_curge",
+    "sclipiri",
+    "stele"
+   ],
+   "camera": "montaj de cadre",
+   "prompt_en": "Floating sky islands with glowing waterfalls pouring into clouds, Chinese pagodas, purple blossom trees, cosmic nebula sky, translucent glowing jellyfish over a lotus pond, sparkle particles, blue and violet palette, soft bloom, 4k",
+   "de_ce_arata_bine": [
+    "dizolvări de 0,5 s între scene",
+    "praf de lumină care plutește peste tot",
+    "albastru-violet cu alb strălucitor"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/3307399722389668/",
+   "tema_ro": "grădină de basm sub lună plină cu păuni și lebede",
+   "cuvinte_cheie": [
+    "grădină",
+    "lună",
+    "păun",
+    "lebede",
+    "fântână",
+    "garden",
+    "moon",
+    "peacock",
+    "swans"
+   ],
+   "paleta": [
+    {
+     "hex": "#071524",
+     "procent": 26.5
+    },
+    {
+     "hex": "#474d57",
+     "procent": 22.2
+    },
+    {
+     "hex": "#2f2830",
+     "procent": 22.1
+    },
+    {
+     "hex": "#6a7378",
+     "procent": 17.2
+    },
+    {
+     "hex": "#a0b0b2",
+     "procent": 12.0
+    }
+   ],
+   "luminozitate": 28,
+   "contrast": 66,
+   "saturatie": 30,
+   "caldura": -10,
+   "claritate": 93,
+   "calitate": "1080p",
+   "lumina": "lună plină mare, felinare calde, apă care reflectă luna",
+   "efecte": [
+    "lumini_calde",
+    "raze",
+    "pasari",
+    "sclipiri"
+   ],
+   "camera": "montaj de cadre",
+   "prompt_en": "Enchanted moonlit palace garden, huge full moon, glowing lanterns along stone paths, marble fountain, white swans on a still pond, peacock with open tail, wisteria and cherry blossom, deep blue night with warm amber lights, 4k",
+   "de_ce_arata_bine": [
+    "multe scene scurte (2-4 s) legate prin dizolvări",
+    "noapte albastră + felinare aurii",
+    "animale care dau viață (lebede, păuni, păsări)"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/835558537156021351/",
+   "tema_ro": "cabană de lemn la lac cu foc de tabără la ora albastră",
+   "cuvinte_cheie": [
+    "cabană",
+    "lac",
+    "foc de tabără",
+    "cabin",
+    "lake",
+    "campfire",
+    "blue hour"
+   ],
+   "paleta": [
+    {
+     "hex": "#4a4a48",
+     "procent": 25.4
+    },
+    {
+     "hex": "#8a8d92",
+     "procent": 21.8
+    },
+    {
+     "hex": "#0d151a",
+     "procent": 21.0
+    },
+    {
+     "hex": "#212726",
+     "procent": 19.7
+    },
+    {
+     "hex": "#392c24",
+     "procent": 12.1
+    }
+   ],
+   "luminozitate": 27,
+   "contrast": 61,
+   "saturatie": 21,
+   "caldura": -1,
+   "claritate": 95,
+   "calitate": "1080p",
+   "lumina": "ora albastră, ferestre calde, focul pâlpâie și se reflectă în apă",
+   "efecte": [
+    "lumini_calde",
+    "apa_curge"
+   ],
+   "camera": "orbită lentă",
+   "prompt_en": "Cozy log cabin on a rocky lake shore at blue hour, warm glowing windows, crackling campfire in a stone ring with Adirondack chairs, calm water reflections, tall pines, photorealistic, 4k",
+   "de_ce_arata_bine": [
+    "contrast cald-rece (focul și ferestrele pe albastru)",
+    "camera se apropie și ocolește puțin (orbită)",
+    "foc care pâlpâie viu"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/1022246815447702772/",
+   "tema_ro": "cascadă uriașă și drum cu cireși înfloriți",
+   "cuvinte_cheie": [
+    "cascadă",
+    "cireși",
+    "drum",
+    "felinare",
+    "waterfall",
+    "cherry blossom",
+    "road",
+    "lanterns"
+   ],
+   "paleta": [
+    {
+     "hex": "#061929",
+     "procent": 28.9
+    },
+    {
+     "hex": "#2e3349",
+     "procent": 20.9
+    },
+    {
+     "hex": "#3d1921",
+     "procent": 20.4
+    },
+    {
+     "hex": "#7b6a77",
+     "procent": 16.4
+    },
+    {
+     "hex": "#40435c",
+     "procent": 13.4
+    }
+   ],
+   "luminozitate": 21,
+   "contrast": 44,
+   "saturatie": 39,
+   "caldura": -6,
+   "claritate": 95,
+   "calitate": "1080p",
+   "lumina": "amurg albastru, felinare care pâlpâie, drum ud care reflectă luminile",
+   "efecte": [
+    "apa_curge",
+    "lumini_calde",
+    "ceata",
+    "petale"
+   ],
+   "camera": "fix",
+   "prompt_en": "Towering waterfall above a wet road lined with blooming pink cherry trees and glowing street lamps at dusk, mist at the mountain top, reflections on wet asphalt, magenta and slate blue, 4k",
+   "de_ce_arata_bine": [
+    "cascada curge repede, restul stă",
+    "magenta contra albastru",
+    "reflexii pe drumul ud"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/872361390335807683/",
+   "tema_ro": "cascade de basm cu căprioare, lebede și papagali",
+   "cuvinte_cheie": [
+    "cascadă",
+    "căprioară",
+    "lebede",
+    "papagali",
+    "waterfall",
+    "deer",
+    "swans",
+    "parrots"
+   ],
+   "paleta": [
+    {
+     "hex": "#061f39",
+     "procent": 28.3
+    },
+    {
+     "hex": "#7f8d8d",
+     "procent": 23.8
+    },
+    {
+     "hex": "#583b3b",
+     "procent": 18.8
+    },
+    {
+     "hex": "#f5eed1",
+     "procent": 15.5
+    },
+    {
+     "hex": "#adcecf",
+     "procent": 13.7
+    }
+   ],
+   "luminozitate": 45,
+   "contrast": 95,
+   "saturatie": 46,
+   "caldura": -4,
+   "claritate": 100,
+   "calitate": "1080p",
+   "lumina": "apus auriu și lună galbenă, lanterne, lumină de basm",
+   "efecte": [
+    "apa_curge",
+    "pasari",
+    "sclipiri",
+    "lumini_calde"
+   ],
+   "camera": "apropiere lentă",
+   "prompt_en": "Fantasy waterfalls and lotus ponds with deer, swans and colorful parrots, golden sunset and a big yellow moon, glowing lanterns, bamboo, neon-saturated blues and gold, floating sparkles, 4k",
+   "de_ce_arata_bine": [
+    "fiecare scenă se apropie lent (2-3%)",
+    "dizolvări de 0,5 s",
+    "culori neon saturate"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/628111479364200364/",
+   "tema_ro": "oraș ceresc cu cascade sub cer înstelat",
+   "cuvinte_cheie": [
+    "oraș ceresc",
+    "cascade",
+    "stele",
+    "celestial city",
+    "waterfalls",
+    "stars"
+   ],
+   "paleta": [
+    {
+     "hex": "#21488c",
+     "procent": 27.6
+    },
+    {
+     "hex": "#040c22",
+     "procent": 24.1
+    },
+    {
+     "hex": "#5e8dd3",
+     "procent": 21.1
+    },
+    {
+     "hex": "#062355",
+     "procent": 14.4
+    },
+    {
+     "hex": "#152852",
+     "procent": 12.9
+    }
+   ],
+   "luminozitate": 24,
+   "contrast": 63,
+   "saturatie": 54,
+   "caldura": -54,
+   "claritate": 100,
+   "calitate": "1080p",
+   "lumina": "albastru adânc, cascade albe strălucitoare, lumini care sclipesc",
+   "efecte": [
+    "apa_curge",
+    "stele",
+    "sclipiri"
+   ],
+   "camera": "apropiere lentă",
+   "prompt_en": "Celestial fantasy city on cliffs with waterfalls falling into clouds under a deep blue starry sky, glowing white water, shimmering lights, crystal chimes mood, heavy bloom, 4k",
+   "de_ce_arata_bine": [
+    "albastru și turcoaz cu alb strălucitor",
+    "sclipiri peste tot",
+    "apropiere foarte lentă"
+   ]
   }
  ],
- "actualizat": "2026-12-30"
+ "actualizat": "2026-12-31"
 }

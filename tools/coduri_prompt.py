@@ -135,6 +135,22 @@ CODURI = {
     "/blurtransition": ("tranzitie", "defocus blur bridging two scenes", "trecere prin neclar"),
     "/objecttransition": ("tranzitie", "foreground object wipes the frame into a new place", "trecere după obiect"),
     # --- stiluri (capturile 14 și 15: „30 secret codes”, „Effects & reality bends”)
+    # stiluri „tablou viu” din clipurile Pinterest (31 dec 2026); pe video le face tools/efecte_vii.py (--efect, --aspect)
+    "/aurora": ("stil", "vivid green and violet aurora borealis curtains glowing above the horizon, starry night sky",
+                "aurora boreală (efecte_vii: aurora) ★"),
+    "/starfield": ("stil", "crystal clear starry night sky, Milky Way band, tiny twinkling stars", "cer înstelat (efecte_vii: stele) ★"),
+    "/bioluminescent": ("stil", "bioluminescent electric-blue glowing surf foam rolling onto the dark shore",
+                        "valuri luminoase (efecte_vii: apa_luminoasa) ★"),
+    "/dreamglow": ("stil", "dreamy fantasy look, hyper-saturated teal and gold complementary palette, soft bloom glow on "
+                   "every light, lifted shadows, ultra sharp detail", "aspect de vis (efecte_vii --aspect 1) ★"),
+    "/livingwallpaper": ("stil", "living wallpaper cinemagraph, static camera, only water, light and small birds move",
+                         "tablou viu: doar apa și lumina se mișcă"),
+    "/moonlitgarden": ("stil", "enchanted moonlit garden, huge full moon, glowing lanterns, swans on a still pond, "
+                       "peacock, blooming wisteria", "grădină de basm sub lună"),
+    "/floatingislands": ("stil", "floating sky islands with waterfalls pouring into clouds, pagodas, cosmic nebula sky",
+                         "insule plutitoare cu cascade"),
+    "/fireglow": ("stil", "warm crackling campfire and glowing cabin windows reflected in calm water at blue hour",
+                  "foc și ferestre calde (efecte_vii: lumini_calde) ★"),
     "/tinyhumans": ("stil", "tiny people on giant everyday objects", "oameni mici"),
     "/miniatureworld": ("stil", "detailed miniature diorama world", "lume în miniatură ★"),
     "/iceversion": ("stil", "everything frozen into crystal ice", "totul de gheață"),
