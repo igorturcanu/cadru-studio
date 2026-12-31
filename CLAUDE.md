@@ -19,6 +19,7 @@ Repo-ul are trei aplicații web statice, publicate pe GitHub Pages:
 
 ## Securitate (la fiecare PR, Planora și Cadru)
 - Înainte de Merge, agentul principal pornește subagenții `recenzent-cod` (verificatorul separat) și `verificator-securitate` (lista OWASP adaptată). Orice problemă CRITICĂ sau MARE se repară înainte de Merge.
+- Robotul `.github/workflows/securitate.yml` (Paznicul de securitate, luni și la cerere): `tools/securitate_cod.py` pe cod (chei, `${{ inputs }}` lipit în `run:`, scripturi străine), gitleaks pe tot istoricul și OWASP ZAP pasiv pe site-urile din `securitate/site-uri.json`; raport în issue-ul „🛡️ Paznicul de securitate”. Înainte de PR: `python3 tools/securitate_cod.py . --strict`.
 - Robotul `.github/workflows/verifica-chei.yml` (gitleaks) caută chei scăpate la fiecare PR; alarmele false se trec în `.gitleaks.toml`.
 - Poarta `.claude/hooks/poarta.py` oprește comenzile care șterg ireversibil (rm -rf larg, push forțat sau pe main, reset --hard, ștergeri de Release-uri). Dacă te oprește, ceri acordul lui Igor sau alegi o cale sigură. Testele ei: `python3 .claude/hooks/test_poarta.py`.
 

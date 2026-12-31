@@ -1,0 +1,123 @@
+# Paznicul de securitate (gratuit): în fiecare luni dimineață, și oricând îl pornești (Actions, Meșter → Roboți,
+# sau un issue nou al lui Igor cu titlul „Securitate”), verifică:
+#  1. codul depozitului (tools/securitate_cod.py): chei scăpate, workflow-uri cu text lipit în comenzi, scripturi străine;
+#  2. chei scăpate în tot istoricul git (gitleaks, versiune fixă verificată cu sha256);
+#  3. site-urile lui Igor cu OWASP ZAP în modul pasiv (citește paginile ca un vizitator, nu atacă), din securitate/site-uri.json.
+# Darea de seamă, în română, vine ca un singur issue „🛡️ Paznicul de securitate” (GitHub îl anunță pe Igor).
+name: Paznicul de securitate
+
+on:
+  schedule:
+    - cron: "30 6 * * 1"          # luni, 07:30 ora Amsterdamului iarna
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "Un singur site din securitate/site-uri.json (gol = toate)"
+        required: false
+        default: ""
+  issues:
+    types: [opened]
+  pull_request:
+    paths:
+      - "tools/securitate_cod.py"
+      - "tools/raport_zap.py"
+      - "tools/test_securitate_cod.py"
+      - "securitate/**"
+      - ".github/workflows/securitate.yml"
+
+concurrency:
+  group: securitate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  paznic:
+    if: >-
+      github.event_name != 'issues' ||
+      (github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Securitate'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+      ZAP_IMAGE: "ghcr.io/zaproxy/zaproxy:2.16.1@sha256:7840969c7c9fead565bf9734b12f49f6886db90b1d35b1f74d79710bbd081dab"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Teste (fără internet)
+        run: python3 tools/test_securitate_cod.py
+      - name: 1. Codul depozitului
+        run: python3 tools/securitate_cod.py . --raport raport-cod.md || true
+      - name: 2. Chei în tot istoricul (gitleaks)
+        if: github.event_name != 'pull_request'
+        run: |
+          curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar xzf gitleaks.tgz gitleaks
+          if ./gitleaks git . --redact --no-banner --config .gitleaks.toml --report-format json --report-path gitleaks.json; then
+            printf "## 🔑 Chei în istoric (gitleaks)\n\n✅ Nicio cheie găsită în tot istoricul.\n" > raport-chei.md
+          else
+            python3 - <<'PY'
+          import json
+          l = json.load(open("gitleaks.json"))
+          rand = [f"- `{x['File']}:{x['StartLine']}` {x['RuleID']} (commit {x['Commit'][:7]})" for x in l[:40]]
+          open("raport-chei.md", "w").write("## 🔑 Chei în istoric (gitleaks)\n\n🛑 Am găsit " + str(len(l)) +
+              " posibile chei (valorile nu le arăt). O cheie scăpată se schimbă la furnizor, chiar dacă a fost ștearsă din cod.\n\n" + "\n".join(rand) + "\n")
+          PY
+          fi
+      - name: 3. Site-urile (OWASP ZAP, pasiv)
+        if: github.event_name != 'pull_request'
+        env:
+          SITE_IN: ${{ github.event.inputs.site }}
+        run: |
+          mkdir -p zap && chmod 777 zap
+          python3 - <<'PY' > site-uri.txt
+          import json, os
+          lista = json.load(open("securitate/site-uri.json"))["site_uri"]
+          lista = [s for s in lista if s.startswith("https://") and " " not in s]
+          ales = (os.environ.get("SITE_IN") or "").strip()
+          print("\n".join([ales] if ales in lista else lista))  # doar site-uri din listă, niciodată altele
+          PY
+          docker pull -q "$ZAP_IMAGE"
+          i=0
+          while read -r site; do
+            i=$((i+1))
+            echo "ZAP: $site"
+            docker run --rm -v "$PWD/zap:/zap/wrk:rw" "$ZAP_IMAGE" zap-baseline.py -t "$site" -m 1 -I -J "zap-$i.json" >/dev/null 2>&1 || true
+          done < site-uri.txt
+          python3 tools/raport_zap.py zap/zap-*.json --raport raport-web.md
+      - name: Darea de seamă
+        if: always()
+        run: |
+          { echo "# 🛡️ Paznicul de securitate"; echo; echo "Rulare: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; echo
+            cat raport-cod.md 2>/dev/null; echo; cat raport-chei.md 2>/dev/null; echo; cat raport-web.md 2>/dev/null
+            echo; echo "_Ce e 🛑 se repară întâi. Poți cere în Meșter: „repară ce a găsit Paznicul de securitate”._"; } > raport.md
+          cat raport.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Trimite în issue
+        if: always() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLU="🛡️ Paznicul de securitate"
+          NR=$(gh api "repos/${{ github.repository }}/issues?state=open&per_page=100" --jq ".[] | select(.title == \"$TITLU\") | .number" | head -1)
+          if [ -n "$NR" ]; then gh api "repos/${{ github.repository }}/issues/$NR/comments" -F body=@raport.md >/dev/null
+          else gh api "repos/${{ github.repository }}/issues" -f title="$TITLU" -F body=@raport.md >/dev/null; fi
+          if [ "${{ github.event_name }}" = "issues" ]; then
+            gh api "repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments" -f body="Am pornit verificarea; darea de seamă e în issue-ul „$TITLU”." >/dev/null
+            gh api -X PATCH "repos/${{ github.repository }}/issues/${{ github.event.issue.number }}" -f state=closed >/dev/null
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name != 'pull_request'
+        with:
+          name: rapoarte-securitate
+          path: |
+            raport.md
+            zap/
+          retention-days: 3

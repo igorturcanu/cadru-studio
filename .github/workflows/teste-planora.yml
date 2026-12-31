@@ -4,6 +4,8 @@ on:
   pull_request:
     paths: ['randare-3d/**', '.github/workflows/teste-planora.yml']
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   teste:
     runs-on: ubuntu-latest

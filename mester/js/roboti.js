@@ -32,6 +32,7 @@ export function parametri(r, dati = {}) {
   if (necunoscute.length) throw new Error(`Robotul „${r.nume}” nu are: ${necunoscute.join(', ')}. Are: ${r.intrari.map(i => i.nume).join(', ') || 'nimic'}.`);
   for (const i of r.intrari) {
     let v = dati?.[i.nume]; v = v == null || v === '' ? (i.implicit ?? '') : String(v).trim();
+    if (/[\x00-\x1f\x7f]/.test(v)) throw new Error(`„${i.eticheta}” trebuie să fie pe un singur rând, fără caractere ascunse.`);
     if (v.length > 500) throw new Error(`„${i.eticheta}” e prea lung (cel mult 500 de caractere).`);
     if (i.optiuni && v && !i.optiuni.includes(v)) throw new Error(`„${i.eticheta}” poate fi doar: ${i.optiuni.join(', ')}.`);
     if (i.obligatoriu && !v) throw new Error(`Lipsește „${i.eticheta}”.`);
@@ -75,11 +76,11 @@ export async function ultimeleRulari(token, n = 10) {
 
 // starea unei rulări; când e gata, și rezultatele (Release-urile făcute după pornire)
 export async function stareRulare(token, depozit, id) {
-  if (!/^[\w.-]+\/[\w.-]+$/.test(depozit) || !/^\d+$/.test(String(id))) throw new Error('Rulare necunoscută');
+  if (!ROBOTI.some(x => x.depozit === depozit) || !/^\d+$/.test(String(id))) throw new Error('Rulare necunoscută (doar depozitele roboților)');
   const x = await gh(token, `/repos/${depozit}/actions/runs/${id}`);
   const rez = { ...simplu(x), depozit, rezultate: [] };
   if (rez.gata) {
-    const rel = await gh(token, `/repos/${depozit}/releases?per_page=5`).catch(() => []);
+    let rel = []; try { rel = await gh(token, `/repos/${depozit}/releases?per_page=5`); } catch (e) { rez.eroare = 'Nu pot citi rezultatele: ' + e.message; }
     rez.rezultate = (Array.isArray(rel) ? rel : []).filter(r => Date.parse(r.created_at) >= Date.parse(x.created_at))
       .map(r => ({ nume: r.name || r.tag_name, url: r.html_url, fisiere: (r.assets || []).slice(0, 12).map(a => ({ nume: a.name, url: a.browser_download_url })) }));
   }

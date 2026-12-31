@@ -63,7 +63,10 @@ jobs:
           tip = (os.environ.get("TIP_IN") or ("clipuri" if re.search(r"\bclipuri\b", corp, re.I) else "ambele")).strip()
           cal = (os.environ.get("CAL_IN") or ("8k" if "8k" in corp.lower() else "1080p" if "1080" in corp else "4k")).strip()
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write(f"tema<<X\n{tema[:200]}\nX\ncautari<<X\n{caut[:500]}\nX\ntip={tip}\ncalitate={cal}\n")
+              tema, caut = " ".join(tema.split())[:200], " ".join(caut.split())[:500]  # un singur rând, fără caractere de control
+              tip = tip if tip in ("poze", "clipuri", "ambele") else "ambele"
+              cal = cal if cal in ("1080p", "4k", "8k") else "4k"
+              f.write(f"tema={tema}\ncautari={caut}\ntip={tip}\ncalitate={cal}\n")
           PY
       - name: Unelte
         run: python -m pip install -q google-genai pillow
@@ -116,11 +119,13 @@ jobs:
               "(Cadru Studio → Galerie).\n\n| Calitate | Tip | Sursă | Autor | Licență |\n|---|---|---|---|---|\n" + "\n".join(rand[:40]))
           PY
       - name: Salvează galeria
+        env:
+          TEMA: ${{ steps.c.outputs.tema }}
         run: |
           git config user.name "Fotograf"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add galerie.json
-          git diff --cached --quiet || git commit -m "Fotograf: ${{ steps.c.outputs.tema }}"
+          git diff --cached --quiet || git commit -m "Fotograf: $TEMA"
           for i in 1 2 3; do git pull --rebase -q && git push && break || sleep 5; done
       - name: Răspuns pe issue
         if: github.event_name == 'issues'

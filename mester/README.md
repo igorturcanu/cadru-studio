@@ -12,6 +12,11 @@ Panoul **Roboți** pornește roboții lui Igor de pe GitHub Actions: Asistentul 
 
 Pornesc **doar cu tokenul tău** (drept „Actions: Read and write” pe depozit): pe site-ul public, fără token, nimeni altcineva nu-i poate porni. Lista e în `roboti.json` (se editează fără cod; câmpurile trebuie să aibă aceleași nume ca intrările `workflow_dispatch` din workflow).
 
+## Paznicul de securitate
+- **`/securitate`** în Meșter: verifică pe loc, fără internet, fișierele proiectului deschis (chei scăpate, `${{ inputs }}` lipit în `run:` din workflow-uri, scripturi străine, `innerHTML` cu text lipit, `eval`, linkuri fără `noopener`), apoi cere subagentului **securitate** (lista OWASP adaptată) să citească proiectul. Nu repară nimic fără voia ta.
+- **Robotul „Paznicul de securitate”** (panoul Roboți sau Actions; `.github/workflows/securitate.yml`): în fiecare luni și la cerere verifică depozitul (`tools/securitate_cod.py`), cheile din tot istoricul (gitleaks) și site-urile tale cu OWASP ZAP în modul pasiv (citește ca un vizitator, nu atacă; lista în `securitate/site-uri.json`). Darea de seamă, în română, vine în issue-ul „🛡️ Paznicul de securitate”.
+- Roboții care pornesc alți roboți (Asistentul, Dispecerul) cer voie de fiecare dată; în modul Automat, pornirea roboților tot cere voie, dacă nu ai o regulă `porneste_robot(nume)` în Setări.
+
 ## Aplicație instalabilă
 Butonul **Instalează** (sau meniul browserului: Android „Instalează aplicația”, iPad/iPhone „Partajează → Adaugă pe ecranul principal”, calculator iconița din bara de adrese). Merge și fără internet (`sw.js` ține copia), doar modelul și GitHub au nevoie de rețea.
 

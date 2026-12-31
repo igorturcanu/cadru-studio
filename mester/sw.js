@@ -2,7 +2,7 @@
 // iar dacă nu e semnal, folosește copia salvată. Cererile spre alte site-uri (modele, GitHub) nu trec pe aici.
 const CACHE = 'mester-v3';
 const FISIERE = ["./", "index.html", "stil.css", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "proiecte.json", "roboti.json",
-  "js/app.js", "js/fs.js", "js/shell.js", "js/unelte.js", "js/modele.js", "js/motor.js", "js/markdown.js", "js/zip.js", "js/github.js", "js/roboti.js"];
+  "js/app.js", "js/fs.js", "js/shell.js", "js/unelte.js", "js/modele.js", "js/motor.js", "js/markdown.js", "js/zip.js", "js/github.js", "js/roboti.js", "js/securitate.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FISIERE)).then(() => self.skipWaiting()));

@@ -378,6 +378,35 @@ await test('Roboți: pornește din chat (cu aprobare) și din panou, doar cu tok
   await q.context().close();
 });
 
+await test('Securitate: /securitate găsește chei și injecții; roboții sensibili cer voie mereu', async () => {
+  const p = await pagina();
+  await p.evaluate(() => { const k = 'AI' + 'za' + 'C'.repeat(35); window.mester.fs.scrie('/app.js', `const k = '${k}';\nel.innerHTML = '<b>' + nume;`); window.mester.fs.scrie('/.github/workflows/w.yml', 'on: workflow_dispatch\njobs:\n  a:\n    steps:\n      - run: echo "${{ inputs.tema }}"\n'); });
+  await scrie(p, '/securitate'); await p.waitForFunction(() => document.querySelector('.mesaje').textContent.includes('Paznicul codului'));
+  const t = await p.textContent('.mesaje');
+  asigura(t.includes('/app.js:1') && t.includes('cheie Google/Gemini') && !t.includes('CCCCCCCCCC'), 'cheia: ' + t.slice(-800));
+  asigura(t.includes('/.github/workflows/w.yml:5') && t.includes('inputs.tema'), 'injecția din workflow nu e găsită');
+  asigura(t.includes('/app.js:2') && t.includes('innerHTML'), 'innerHTML nu e semnalat');
+  const r = await p.evaluate(async () => {
+    const u = await import('./js/unelte.js'); const ro = await import('./js/roboti.js'); await ro.incarcaRoboti();
+    const err = (f) => { try { f(); return 'trecut'; } catch (e) { return e.message; } };
+    return {
+      automat: u.decide('automat', {}, 'porneste_robot', { robot: 'fabrica' }).rez,
+      automatRegula: u.decide('automat', { permise: ['porneste_robot(fabrica)'] }, 'porneste_robot', { robot: 'fabrica' }).rez,
+      pacalit: u.decide('intreaba', { permise: ['porneste_robot(fabrica)'] }, 'porneste_robot', { robot: 'asistent', cale: 'fabrica' }).rez,
+      campInPlus: err(() => u.verificaInainte('porneste_robot', { robot: 'fabrica', cale: 'x' })),
+      randNou: err(() => u.verificaInainte('porneste_robot', { robot: 'fabrica', parametri: ['tema=a\nb'] })),
+      depozitStrain: err(() => u.verificaInainte('stare_robot', { id: '1', depozit: 'altcineva/privat' })),
+      asistentAltii: ro.robot('asistent').porneste_altii === true,
+    };
+  });
+  asigura(r.automat === 'intreaba' && r.automatRegula === 'da', 'Automat pentru roboți: ' + JSON.stringify(r));
+  asigura(r.pacalit === 'intreaba', 'un câmp în plus păcălește regula');
+  asigura(r.campInPlus.includes('doar robot și parametri') && r.randNou.includes('singur rând') && r.depozitStrain.includes('doar depozitele'), JSON.stringify(r));
+  asigura(r.asistentAltii, 'asistentul nu e marcat');
+  asigura(!p.erori.length, 'erori: ' + p.erori.join(' | '));
+  await p.context().close();
+});
+
 await test('Proiecte: toate proiectele apar și unul se deschide dintr-o apăsare', async () => {
   const p = await pagina({ viewport: { width: 820, height: 1180 } });
   await p.route(/api\.github\.com/, async (r) => { const u = r.request().url(); const j = (o) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(o) });

@@ -21,7 +21,7 @@ export const UNELTE = [
     param: { comanda: ['string', 'Comanda'], descriere: ['string', 'Ce face comanda, în 5-10 cuvinte'] }, oblig: ['comanda'] },
   { nume: 'sarcini', scurt: 'Ține lista de pași, vizibilă în panou.', eticheta: 'Sarcini', risc: 'citire', descriere: 'Ține lista de pași a lucrării, vizibilă pentru om. Trimite toată lista de fiecare dată. Un singur pas in_lucru odată.',
     param: { lista: ['array', 'Pașii: [{text, stare: de_facut | in_lucru | gata}]'] }, oblig: ['lista'] },
-  { nume: 'subagent', scurt: 'Pornește un ajutor cu memorie curată pentru o sarcină separată.', eticheta: 'Subagent', risc: 'citire', descriere: 'Pornește un ajutor cu memorie curată pentru o sarcină separată (ex. caută prin multe fișiere). Întoarce doar concluzia lui. tip: explorator (doar citește), verificator, sau un agent din .mester/agenti.',
+  { nume: 'subagent', scurt: 'Pornește un ajutor cu memorie curată pentru o sarcină separată.', eticheta: 'Subagent', risc: 'citire', descriere: 'Pornește un ajutor cu memorie curată pentru o sarcină separată (ex. caută prin multe fișiere). Întoarce doar concluzia lui. tip: explorator (doar citește), verificator, planificator, securitate (paznicul OWASP), sau un agent din .mester/agenti.',
     param: { sarcina: ['string', 'Ce are de făcut, complet, fiindcă nu vede discuția'], tip: ['string', 'Tipul de agent, opțional'] }, oblig: ['sarcina'] },
   { nume: 'intreaba', scurt: 'Îți pune o întrebare cu variante.', eticheta: 'Întreabă', risc: 'citire', descriere: 'Pune omului o întrebare cu variante, când alegerea îi aparține lui.',
     param: { intrebare: ['string', 'Întrebarea'], optiuni: ['array', 'Variantele, 2-4 texte scurte'] }, oblig: ['intrebare'] },
@@ -77,7 +77,9 @@ export function potriveste(regula, nume, args, fel = 'permis') {
     const potr = comenzi.map(c => re.test(c.trim()) || re.test(c.trim() + ' '));
     return fel === 'interzis' ? potr.some(Boolean) : (comenzi.length > 0 && potr.every(Boolean) && !redirect);
   }
-  return globRegex(m[2]).test(String(args.cale || args.url || args.robot || ''));
+  // fiecare instrument își are câmpul lui: un câmp în plus trimis de model nu poate păcăli regula
+  const camp = nume === 'porneste_robot' ? args.robot : nume === 'citeste_pagina' ? args.url : args.cale;
+  return globRegex(m[2]).test(String(camp ?? ''));
 }
 export function decide(mod, reguli, nume, args) {
   const u = unealta(nume); if (!u) return { rez: 'nu', motiv: 'Instrument necunoscut' };
@@ -85,7 +87,8 @@ export function decide(mod, reguli, nume, args) {
   if (u.risc === 'citire') return { rez: 'da' };
   if (mod === 'plan') return { rez: 'nu', motiv: 'Modul Plan: acum doar citești și scrii planul. Omul îl aprobă, apoi poți schimba fișiere.' };
   if ((reguli.permise || []).some(r => potriveste(r, nume, args))) return { rez: 'da' };
-  if (mod === 'automat') return { rez: 'da' };
+  // roboții pornesc lucrări pe GitHub (minute, publicări): și în Automat întreabă, dacă nu ai o regulă pentru ei
+  if (mod === 'automat' && u.risc !== 'robot') return { rez: 'da' };
   if (mod === 'editari' && u.risc === 'editare') return { rez: 'da' };
   return { rez: 'intreaba' };
 }
@@ -98,7 +101,11 @@ export const MODURI = [
 
 // greșelile care se văd fără să rulezi nimic: le spunem modelului fără să-l mai întrebăm pe om
 export function verificaInainte(nume, args) {
-  if (nume === 'porneste_robot') { const r = robot(String(args.robot || '')); if (!r) throw new Error(`Nu știu robotul „${args.robot}”. Roboți: ${roboti().map(x => x.id).join(', ')}.`); parametri(r, dinPerechi(args.parametri)); }
+  if (nume === 'porneste_robot') {
+    const inPlus = Object.keys(args).filter(k => !['robot', 'parametri'].includes(k)); if (inPlus.length) throw new Error('porneste_robot primește doar robot și parametri, nu: ' + inPlus.join(', '));
+    const r = robot(String(args.robot || '')); if (!r) throw new Error(`Nu știu robotul „${args.robot}”. Roboți: ${roboti().map(x => x.id).join(', ')}.`); parametri(r, dinPerechi(args.parametri));
+  }
+  if (nume === 'stare_robot' && args.depozit && !roboti().some(x => x.depozit === args.depozit)) throw new Error('stare_robot vede doar depozitele roboților: ' + [...new Set(roboti().map(x => x.depozit))].join(', '));
 }
 
 // ---- previzualizare pentru cardul de aprobare ----
@@ -117,7 +124,7 @@ export function previzualizare(fs, nume, args) {
     if (nume === 'porneste_robot') {
       const r = robot(String(args.robot || '')); if (!r) return { titlu: 'Pornește robotul ' + args.robot, info: 'Nu există un robot cu acest nume.' };
       const p = parametri(r, dinPerechi(args.parametri));
-      return { titlu: 'Pornește robotul: ' + r.nume, cod: Object.entries(p).map(([k, v]) => `${k} = ${v}`).join('\n') || '(fără parametri)', info: `Rulează pe GitHub Actions în ${r.depozit} (minute gratuite). ${r.descriere}` };
+      return { titlu: 'Pornește robotul: ' + r.nume, cod: Object.entries(p).map(([k, v]) => `${k} = ${v}`).join('\n') || '(fără parametri)', info: `Rulează pe GitHub Actions în ${r.depozit} (minute gratuite). ${r.descriere}` + (r.porneste_altii ? ' Atenție: acest robot pornește singur și alți roboți.' : '') };
     }
   } catch (e) { return { titlu: nume, info: 'Nu pot arăta schimbarea: ' + e.message }; }
   return { titlu: nume, cod: JSON.stringify(args, null, 2) };
@@ -204,7 +211,7 @@ export async function executa(ctx, nume, args) {
     case 'stare_robot': {
       if (!args.id) { const u = await ultimeleRulari(ctx.token?.(), 8); return u.map(linieRulare).join('\n') || 'Nicio rulare recentă.'; }
       const x = await stareRulare(ctx.token?.(), String(args.depozit || 'igorturcanu/cadru-studio'), String(args.id));
-      return linieRulare(x) + (x.rezultate.length ? '\n\nRezultate:\n' + x.rezultate.map(r => `- ${r.nume}: ${r.url}` + r.fisiere.map(f => `\n  · ${f.nume}: ${f.url}`).join('')).join('\n') : (x.gata ? '\n(Nu a făcut un Release; vezi detaliile la link.)' : ''));
+      return linieRulare(x) + (x.rezultate.length ? '\n\nRezultate:\n' + x.rezultate.map(r => `- ${r.nume}: ${r.url}` + r.fisiere.map(f => `\n  · ${f.nume}: ${f.url}`).join('')).join('\n') : (x.gata ? '\n(' + (x.eroare || 'Nu a făcut un Release; vezi detaliile la link.') + ')' : ''));
     }
   }
   throw new Error('Instrument necunoscut: ' + nume);

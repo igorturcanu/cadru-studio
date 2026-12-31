@@ -7,7 +7,8 @@ import { Motor, citesteAgenti } from './motor.js';
 import { md, scapa } from './markdown.js';
 import { faZip } from './zip.js';
 import { aduceDepozit, schimbari, trimitePR, listaDepozite } from './github.js';
-import { incarcaRoboti, roboti, pornesteRobot, ultimeleRulari, stareRulare } from './roboti.js';
+import { verificaSecuritate, raportSecuritate } from './securitate.js';
+import { incarcaRoboti, roboti, robot as robotDupaId, pornesteRobot, ultimeleRulari, stareRulare } from './roboti.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -77,7 +78,7 @@ function regulaMereu(a) {
   }
   if (a.nume === 'scrie_fisier' || a.nume === 'editeaza_fisier') return { regula: ['scrie_fisier', 'editeaza_fisier'], text: 'Da, și acceptă toate editările în această sesiune' };
   if (a.nume === 'citeste_pagina') { let h = ''; try { h = new URL(a.args.url).host; } catch { return null; } return { regula: `citeste_pagina(https://${h}/**)`, text: `Da, și nu mai întreba pentru ${h} în această sesiune` }; }
-  if (a.nume === 'porneste_robot') { const r = String(a.args?.robot || ''); if (!/^[\w-]+$/.test(r)) return null; return { regula: `porneste_robot(${r})`, text: `Da, și nu mai întreba pentru robotul „${r}” în această sesiune` }; }
+  if (a.nume === 'porneste_robot') { const r = String(a.args?.robot || ''); if (!/^[\w-]+$/.test(r) || robotDupaId(r)?.porneste_altii) return null; /* cei care pornesc alți roboți cer voie mereu */ return { regula: `porneste_robot(${r})`, text: `Da, și nu mai întreba pentru robotul „${r}” în această sesiune` }; }
   return { regula: a.nume, text: 'Da, și nu mai întreba pentru asta în această sesiune' };
 }
 function aproba(a, prev, card) {
@@ -246,6 +247,7 @@ const COMENZI = [
   ['setari', 'Deschide setările'],
   ['instrumente', 'Lista instrumentelor (partea 1)'],
   ['agenti', 'Subagenții disponibili'],
+  ['securitate', 'Paznicul de securitate: verifică proiectul (chei, injecții, workflow-uri)'],
   ['comenzi', 'Comenzile tale din .mester/comenzi'],
   ['permisiuni', 'Ce e permis și interzis acum'],
   ['memorie', 'Deschide MESTER.md (regulile proiectului)'],
@@ -296,6 +298,12 @@ async function comanda(linie) {
     case 'memorie-globala': return deschideMemorieGlobala();
     case 'vezi': case 'preview': { const c = normal(arg || '/index.html'); if (!fs.fis.has(c)) return adaugaMesaj('sistem', 'Nu există ' + c + '. Scrie /vezi /cale/pagina.html'); return vedePagina(c); }
     case 'memorie': case 'memory': if (!fs.fis.has('/MESTER.md')) fs.scrie('/MESTER.md', SEMINTE['/MESTER.md']); deschideFisier('/MESTER.md'); return;
+    case 'securitate': {
+      const rez = verificaSecuritate(fs.fis); const raport = raportSecuritate(rez, fs.fis.size);
+      adaugaMesaj('model', raport + '\n_Pentru site-urile publicate și tot istoricul GitHub pornește robotul „Paznicul de securitate” din panoul Roboți._');
+      if (cfg.furnizor === 'demo') { adaugaMesaj('sistem', 'Cu o cheie Gemini (Setări), Meșter cere și subagentului „securitate” să citească proiectul după lista OWASP.'); return; }
+      return trimite('Folosește subagentul securitate (tip: securitate) ca să verifice proiectul. Paznicul local a găsit (fără AI):\n\n' + raport.slice(0, 6000) + '\n\nApoi spune-mi pe scurt ce e de reparat întâi. Nu repara nimic fără să-mi ceri voie.');
+    }
     case 'init': return trimite('Citește proiectul (structura, fișierele principale, cum se rulează) și scrie sau actualizează /MESTER.md: pe scurt ce face proiectul, unde e codul important, cum se testează și regulile de lucru. Păstrează regulile care există deja în MESTER.md.');
     case 'cost': adaugaMesaj('sistem', `Tokeni în această discuție: ${motor.tokeni.intrare} trimiși, ${motor.tokeni.iesire} primiți. Ultimul mesaj a avut ${motor.ultimContext || 0} tokeni de context. Cu o cheie gratuită nu plătești nimic; contează doar limitele pe minut și pe zi.`); return;
     case 'fisiere': adaugaMesaj('sistem', (await terminal.ruleaza('tree /')).iesire); return;
@@ -612,7 +620,7 @@ async function arataRulari() {
       const d = el('div', 'rulare' + (x.gata ? (x.reusit ? ' bun' : ' rau') : ''));
       d.innerHTML = `<b>${scapa(x.nume)}</b> <span>${scapa(x.stare)}</span><small>${scapa(new Date(x.pornit).toLocaleString('ro-RO'))}</small>`;
       const r = el('div', 'rand-btn'); const a = el('a', '', 'Pe GitHub ↗'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener'; r.appendChild(a);
-      if (x.gata) { const b = el('button', '', 'Rezultate'); b.type = 'button'; b.onclick = async () => { try { const s = await stareRulare(cfg.token, x.depozit, x.id); adaugaMesaj('model', `**${x.nume}**: ${s.stare}\n\n` + (s.rezultate.length ? s.rezultate.map(z => `- [${z.nume}](${z.url})` + z.fisiere.map(f => `\n  - [${f.nume}](${f.url})`).join('')).join('\n') : 'Nu a făcut un Release; detaliile sunt pe GitHub.')); } catch (e) { adaugaMesaj('eroare', e.message); } }; r.appendChild(b); }
+      if (x.gata) { const b = el('button', '', 'Rezultate'); b.type = 'button'; b.onclick = async () => { try { const s = await stareRulare(cfg.token, x.depozit, x.id); adaugaMesaj('model', `**${x.nume}**: ${s.stare}\n\n` + (s.rezultate.length ? s.rezultate.map(z => `- [${z.nume}](${z.url})` + z.fisiere.map(f => `\n  - [${f.nume}](${f.url})`).join('')).join('\n') : (s.eroare || 'Nu a făcut un Release; detaliile sunt pe GitHub.'))); } catch (e) { adaugaMesaj('eroare', e.message); } }; r.appendChild(b); }
       d.appendChild(r); box.appendChild(d);
     }
   } catch (e) { box.innerHTML = ''; box.appendChild(el('p', 'nota', scapa('Nu pot citi rulările: ' + e.message))); }

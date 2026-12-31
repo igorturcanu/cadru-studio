@@ -54,11 +54,12 @@ jobs:
           ZI_IN: ${{ github.event.inputs.zi }}
         run: |
           python3 - <<'EOF'
-          import json, os
+          import json, os, re
           from datetime import datetime, timedelta, timezone
           from zoneinfo import ZoneInfo
           acum = datetime.now(ZoneInfo("Europe/Amsterdam"))
           zi = (os.environ.get("ZI_IN") or "").strip() or acum.strftime("%Y-%m-%d")
+          if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", zi): zi = acum.strftime("%Y-%m-%d")  # doar o dată, nimic altceva
           rows = json.load(open("program-fabrica.json"))["rows"]
           rand = next((r for r in rows if r["zi"] == zi), None)
           try:
@@ -162,8 +163,9 @@ jobs:
               tema = (m.group(1).strip() if m else rest)
               sch = (s.group(1).strip() if s else ("" if titlu.startswith("Clip nou") else corp.strip()))
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write("tema<<X\n" + tema[:300] + "\nX\n")
-              f.write("schimbari<<X\n" + sch[:800] + "\nX\n")
+              d = "EOF_" + __import__("secrets").token_hex(8)  # delimitator la întâmplare: textul nu-l poate închide
+              f.write(f"tema<<{d}\n" + tema[:300].replace(d, "") + f"\n{d}\n")
+              f.write(f"schimbari<<{d}\n" + sch[:800].replace(d, "") + f"\n{d}\n")
           EOF
 
       - uses: actions/setup-python@v5
