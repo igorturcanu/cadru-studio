@@ -407,6 +407,17 @@ await test('Securitate: /securitate găsește chei și injecții; roboții sensi
   await p.context().close();
 });
 
+await test('Android fără fereastra de instalare: buton „Deschide în Chrome”', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-X200) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' });
+  const p = await ctx.newPage(); await p.route(/^https?:\/\/(?!localhost)/, r => r.abort());
+  await p.goto(URL0); await p.waitForFunction(() => window.mester?.motor);
+  await p.click('#btnInstaleaza');
+  const href = await p.getAttribute('.deschide-chrome', 'href');
+  asigura(href.startsWith('intent://localhost') && href.includes('package=com.android.chrome') && href.includes('browser_fallback_url='), 'linkul: ' + href);
+  asigura((await p.textContent('.mesaje')).includes('browserul din altă aplicație'), 'nu explică de ce');
+  await ctx.close();
+});
+
 await test('Proiecte: toate proiectele apar și unul se deschide dintr-o apăsare', async () => {
   const p = await pagina({ viewport: { width: 820, height: 1180 } });
   await p.route(/api\.github\.com/, async (r) => { const u = r.request().url(); const j = (o) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(o) });
