@@ -42,7 +42,7 @@ OPRIT = {"cota": False}
 
 
 def amprenta(baza):
-    """Aceeași poză, chiar tăiată cu un pixel sau recomprimată, dă aceeași cheie (gri 16x9, în 8 trepte)."""
+    """Cheia pozei (gri 16x9, în 8 trepte): de obicei aceeași și după o tăietură mică sau o recomprimare."""
     mic = np.asarray(Image.fromarray(np.asarray(baza, np.uint8)).convert("L").resize((16, 9), Image.BOX), np.uint8)
     return hashlib.sha1((mic // 32).tobytes()).hexdigest()[:16]
 
