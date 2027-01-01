@@ -44,11 +44,15 @@ def pregateste_poza(cale, W, H, iesire):
 
 def scena(poza, out, secunde, tema="", camera="apropiere", aspect=0.85, efecte_extra=(), seed=1, nr=10):
     """O scenă: efectele văzute în poză + cele cerute în temă, cameră lentă, aspect de vis."""
-    from efecte_cer import e_noapte, mic
+    from efecte_cer import PRAG_FLORI, apa_curgatoare, e_noapte, flori_vad, mic
     baza = np.asarray(Image.open(poza).convert("RGB"))
     din_tema = efecte_vii.efecte_din_text(tema)
     if not e_noapte(mic(baza, 256)):                            # stelele și aurora din temă doar pe pozele de noapte
         din_tema = [e for e in din_tema if e not in ("stele", "aurora", "licurici")]
+    if flori_vad(baza)[0] < PRAG_FLORI:                         # petalele și fluturii din temă doar unde sunt flori,
+        din_tema = [e for e in din_tema if e not in ("petale", "fluturi")]      # nu pe munți sau lacuri
+    if "apa_curge" in din_tema and not apa_curgatoare(baza):     # cascada din temă doar pe pozele cu apă
+        din_tema.remove("apa_curge")
     efecte = list(dict.fromkeys(ce_efecte_vad(baza) + din_tema + list(efecte_extra)))
     if not efecte:
         efecte = ["sclipiri"]
@@ -161,6 +165,14 @@ def test():
         assert abs(dur - 6.6) < 0.4, dur
         assert "stele" in r["scene"][0]["efecte"], r
         assert "stele" not in r["scene"][1]["efecte"], "stelele din temă nu se pun pe poza de zi"
+        munte = np.zeros((800, 450, 3), np.uint8)
+        munte[:] = (150, 190, 235)
+        munte[300:] = (95, 105, 110)
+        Image.fromarray(munte).save(d / "munte.jpg")
+        rm = monteaza([d / "munte.jpg"], d / "p.mp4", tema="cherry blossom petals over a waterfall", secunde_scena=2,
+                      format_="mic", fara_muzica=True)
+        assert not {"petale", "fluturi", "apa_curge"} & set(rm["scene"][0]["efecte"]), \
+            f"petalele și cascada din temă nu se pun pe un munte fără flori și fără apă: {rm['scene'][0]['efecte']}"
         assert r["scene"][0]["camera"] == "apropiere" and r["scene"][1]["camera"] == "spirala"
         r = monteaza([d / "a.jpg"], d / "s.mp4", tema="starry night beach", secunde_scena=2, format_="mic", seed=3)
         assert r["sunet"]["stil"] == "noapte" and r["sunet"]["natura"] == "valuri", r["sunet"]

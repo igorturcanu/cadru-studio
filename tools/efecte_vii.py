@@ -9,8 +9,10 @@ Toate sunt desenate aici (nu sunt luate de nicăieri).
   python3 tools/efecte_vii.py poza.jpg out.mp4 --efect licurici,ceata --secunde 20
   python3 tools/efecte_vii.py --test
 
-Efecte: petale (cireș, roz), frunze (verzi și aurii), licurici (lumini calde care clipesc, pentru noapte),
-ceata (văl alb care trece încet prin partea de jos). Se pot pune mai multe, despărțite prin virgulă.
+Efecte: petale (petale adevărate, în culoarea florilor din poză; se întorc lin în aer, cele apropiate sunt mai mari
+și puțin neclare), fluturi (printre flori, jos în cadru), frunze (verzi și aurii), licurici (lumini calde care clipesc,
+pentru noapte), ceata (văl alb care trece încet prin partea de jos). Se pot pune mai multe, despărțite prin virgulă.
+Cu --efect auto, petalele și fluturii apar doar pe pozele cu flori (1 ian 2027, Igor: „la munți petale nu sunt”).
 Efectele „cer viu” (tools/efecte_cer.py, din clipurile Pinterest de pe 31 dec): stele, aurora, pasari, raze, sclipiri,
 apa_luminoasa, lumini_calde. --efect auto = robotul alege singur după ce vede în poză.
 
@@ -33,10 +35,11 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fluturi import are_sunet, info_video, lipeste  # noqa: E402
-from efecte_cer import EFECTE_CER, CerViu, aspect_vis, ce_efecte_vad  # noqa: E402
+import fluturi  # noqa: E402
+from fluturi import are_sunet, info_video, lipeste, neted  # noqa: E402
+from efecte_cer import EFECTE_CER, PRAG_FLORI, CerViu, aspect_vis, ce_efecte_vad, flori_vad  # noqa: E402
 
-EFECTE_VECHI = ("petale", "frunze", "licurici", "ceata")
+EFECTE_VECHI = ("petale", "frunze", "licurici", "ceata", "fluturi")
 EFECTE = EFECTE_VECHI + EFECTE_CER
 CAMERE = ("fix", "apropiere", "spirala", "orbita")
 CULORI = {
@@ -44,28 +47,101 @@ CULORI = {
     "frunze": [(96, 150, 60), (130, 170, 70), (200, 160, 50), (180, 110, 40)],
 }
 UNGHIURI = 24                  # câte rotiri desenăm o dată pentru fiecare formă
+INTOARCERI = 10                # câte trepte are întoarcerea unei petale (de la plină la muchie)
+MARIME_FLUTURE = 0.045         # cât de lat e un fluture față de cadru (de departe, printre flori)
 
 
 def forma(efect, marime, culoare):
-    """O petală (lacrimă cu crestătură) sau o frunză (ovală cu nervură), RGBA, cu umbră moale pe margine."""
+    """O petală (vezi petala) sau o frunză (ovală cu nervură), RGBA, cu umbră moale pe margine."""
+    if efect == "petale":
+        return petala(marime, culoare)
     s = max(6, int(marime))
     im = Image.new("RGBA", (s * 2, s * 2), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     c = s
-    if efect == "petale":
-        pts = []
-        for k in range(40):
-            a = 2 * math.pi * k / 40
-            r = s * 0.9 * (0.55 + 0.45 * math.cos(a / 2) ** 2)        # mai lată la vârf, îngustă la bază
-            if abs(math.sin(a)) < 0.12 and math.cos(a) > 0:
-                r *= 0.78                                              # crestătura petalei de cireș
-            pts.append((c + r * math.cos(a) * 0.62, c + r * math.sin(a) * 0.95))
-        d.polygon(pts, fill=culoare + (235,))
-        d.ellipse((c - s * 0.15, c + s * 0.35, c + s * 0.15, c + s * 0.6), fill=tuple(min(255, v + 15) for v in culoare) + (160,))
-    else:
-        d.ellipse((c - s * 0.38, c - s * 0.9, c + s * 0.38, c + s * 0.9), fill=culoare + (240,))
-        d.line((c, c - s * 0.85, c, c + s * 0.98), fill=tuple(int(v * 0.6) for v in culoare) + (220,), width=max(1, s // 10))
+    d.ellipse((c - s * 0.38, c - s * 0.9, c + s * 0.38, c + s * 0.9), fill=culoare + (240,))
+    d.line((c, c - s * 0.85, c, c + s * 0.98), fill=tuple(int(v * 0.6) for v in culoare) + (220,), width=max(1, s // 10))
     return im.filter(ImageFilter.GaussianBlur(max(0.4, s / 28)))
+
+
+def petala(marime, culoare, spate=False, curb=1.0, crestata=True):
+    """Petală de floare (RGBA, desenată de 4 ori mai mare și micșorată): bază îngustă și mai colorată, vârf lat și
+    rotunjit (cu o crestătură mică la cireș), scobită (o parte mai luminoasă), marginea translucidă, nervuri fine
+    din bază. `curb` o îndoaie puțin într-o parte, `spate` e fața de dedesubt (puțin mai ștearsă)."""
+    S = 4
+    L = max(12, int(marime * S))
+    W = L
+    cx = W / 2
+    # conturul (jumătate dreaptă, y de la bază -0.5 la vârf +0.5), apoi oglindit
+    dr = [(0.025, -0.49), (0.07, -0.40), (0.15, -0.24), (0.22, -0.04), (0.255, 0.16), (0.245, 0.32), (0.19, 0.44),
+          (0.09, 0.495), (0.035, 0.485)]
+    # ordonat: crestătura (sus) -> marginea dreaptă până la bază -> marginea stângă înapoi sus
+    contur = [(0.0, 0.455 if crestata else 0.5)] + list(reversed(dr)) + [(0.0, -0.5)] + [(-x, y) for x, y in dr]
+    poly = [(cx + x * W + 0.10 * W * (y) ** 2 * curb, L / 2 - y * L) for x, y in neted(contur, 8)]      # vârful sus în imagine
+    m = Image.new("L", (W, L), 0)
+    ImageDraw.Draw(m).polygon(poly, fill=255)
+    m = m.filter(ImageFilter.GaussianBlur(S * 0.6))
+    mask = np.asarray(m, np.float32) / 255
+    yy, xx = np.mgrid[0:L, 0:W].astype(np.float32)
+    v = 1 - yy / L                                                   # 0 la bază, 1 la vârf
+    bend = 0.10 * W * (v - 0.5) ** 2 * curb
+    u = (xx - cx - bend) / (0.25 * W)                                # -1..1 de-a latul
+    c = np.array(culoare, np.float32)
+    alb = np.array([255, 252, 250], np.float32)
+    baza = c * 0.78 + np.array([12, -6, 6], np.float32)
+    varf = c + (alb - c) * 0.2
+    k = np.clip(v, 0, 1)[..., None] ** 0.7
+    col = baza * (1 - k) + varf * k
+    # curbura: o parte puțin mai luminoasă (petala e scobită), mijlocul puțin mai închis pe lung
+    col *= (1 + 0.16 * np.clip(u, -1, 1) - 0.05 * np.exp(-u * u * 6) * (1 - v))[..., None]
+    # marginea: mai deschisă și mai transparentă (lumina trece prin ea)
+    inside = np.asarray(m.filter(ImageFilter.GaussianBlur(S * 2.2)), np.float32) / 255
+    rim = np.clip((0.75 - inside) / 0.5, 0, 1) * (mask > 0.05)
+    col = col * (1 - 0.25 * rim[..., None]) + alb * 0.25 * rim[..., None]
+    # nervuri fine care pornesc din bază și se desfac în evantai
+    nerv = Image.new("L", (W, L), 0)
+    dn = ImageDraw.Draw(nerv)
+    for a in np.linspace(-0.9, 0.9, 7):
+        pts = []
+        for t in np.linspace(0, 1, 12):
+            yb = L * (0.98 - 0.85 * t)
+            xb = cx + a * 0.22 * W * math.sin(t * math.pi * 0.55) * (1 + 0.2 * t) + 0.10 * W * (0.5 - yb / L) ** 2 * curb
+            pts.append((xb, yb))
+        dn.line(pts, fill=255, width=max(1, S // 2))
+    nerv = np.asarray(nerv.filter(ImageFilter.GaussianBlur(S * 0.5)), np.float32) / 255 * (1 - v) ** 0.5
+    col = col * (1 - 0.16 * nerv[..., None])
+    if spate:
+        col = col * 0.9 + alb * 0.04
+    alpha = mask * (0.93 - 0.35 * rim) * (0.88 + 0.12 * (1 - v))
+    rgba = np.dstack([np.clip(col, 0, 255), np.clip(alpha * 255, 0, 255)]).astype(np.uint8)
+    im = Image.fromarray(rgba, "RGBA")
+    return im.resize((max(3, int(marime)), max(3, int(marime))), Image.LANCZOS)
+
+
+def culori_petale(culori_flori):
+    """Culorile petalelor după florile din poză (mai deschise: petala e subțire și lumina trece prin ea) și una
+    aproape albă; fără flori, cireșul roz de până acum."""
+    if not culori_flori:
+        return list(CULORI["petale"])
+    out = []
+    for c in culori_flori[:2]:
+        c = np.array(c, np.float32)
+        gri = c.mean()
+        c = np.clip(gri + (c - gri) * 1.4, 0, 255)                   # puțin mai vie
+        out.append(tuple(int(v) for v in c + (255 - c) * 0.1))
+    return out + [(250, 242, 246)]
+
+
+def sprite_petala(b, lat, spate, unghi):
+    """Petala bucății `b`, îngustată cât e de întoarsă (`lat` 0..1; cel puțin o muchie subțire) și rotită."""
+    p = petala(b.marime, b.culoare, spate=spate, curb=b.curb, crestata=b.crestata)
+    p = p.resize((max(2, int(round(p.width * max(0.12, lat)))), p.height), Image.LANCZOS)
+    if b.neclar:
+        pad = int(b.neclar * 3) + 1
+        q = Image.new("RGBA", (p.width + 2 * pad, p.height + 2 * pad), (0, 0, 0, 0))
+        q.paste(p, (pad, pad))
+        p = q.filter(ImageFilter.GaussianBlur(b.neclar))
+    return p.rotate(unghi, resample=Image.BICUBIC, expand=True)
 
 
 def lumina(marime):
@@ -80,7 +156,7 @@ def lumina(marime):
 class Bucata:
     """Petală / frunză / licurici cu drumul lui: cade (sau plutește), se leagănă și se rotește lin."""
 
-    def __init__(self, rnd, efect, W, H, t0, durata):
+    def __init__(self, rnd, efect, W, H, t0, durata, culori=None):
         self.efect, self.t0, self.durata = efect, t0, durata
         self.x0 = rnd.uniform(-0.05, 1.05) * W
         if efect == "licurici":
@@ -91,8 +167,19 @@ class Bucata:
             self.y0 = -0.06 * H
             self.vy = rnd.uniform(0.045, 0.085) * H                  # cel mult ~12 s să treacă de sus până jos
             self.vx = rnd.uniform(0.005, 0.03) * W * rnd.choice((-1, 1))
-            self.marime = rnd.uniform(0.02, 0.032 if efect == "petale" else 0.036) * W
-            self.culoare = rnd.choice(CULORI[efect])
+            self.marime = rnd.uniform(0.02, 0.036) * W
+            self.culoare = rnd.choice(culori or CULORI[efect])
+            if efect == "petale":
+                # adâncime: cele mai multe petale sunt departe (mici, încete), câteva trec aproape de cameră (mari,
+                # mai repede și puțin neclare, ca într-o fotografie cu fundal estompat)
+                aproape = rnd.random() ** 2.2
+                self.marime = (0.018 + 0.022 * aproape) * W
+                self.vy *= 0.75 + 0.5 * aproape
+                self.neclar = round(max(0.0, aproape - 0.6) * 4, 1)          # 0 … 1,6 px
+                self.intoarcere = rnd.uniform(0.12, 0.32)                     # întoarceri pe secundă (lin)
+                self.faza_int = rnd.uniform(0, 2 * math.pi)
+                self.curb = rnd.choice((-1, 1)) * rnd.uniform(0.4, 1.0)
+                self.crestata = rnd.random() < 0.5
         self.leagan = rnd.uniform(0.02, 0.05) * W
         self.f = rnd.uniform(0.15, 0.35)
         self.faza = rnd.uniform(0, 2 * math.pi)
@@ -111,15 +198,19 @@ class Bucata:
         unghi = self.rot * u + 25 * math.sin(2 * math.pi * self.f * u + self.faza)
         return x, y, unghi, 1.0
 
+    def latime(self, t):
+        """Petala se întoarce încet în aer: 1 = o vedem întreagă, 0 = din muchie, negativ = fața de dedesubt."""
+        return math.cos(2 * math.pi * self.intoarcere * (t - self.t0) + self.faza_int)
 
-def program(efect, W, H, secunde, nr, seed):
+
+def program(efect, W, H, secunde, nr, seed, culori=None):
     """Cine apare și când: aproximativ `nr` bucăți în cadru în fiecare moment, intrate pe rând."""
     rnd = random.Random(f"{seed}-{efect}")
     medie = 14.0 if efect == "licurici" else 1.14 / 0.065      # cât stă o bucată în cadru, în medie (secunde)
     pas = medie / max(1, nr)
     bucati, t = [], -medie                                     # unele sunt deja în cadru la început
     while t < secunde:
-        b = Bucata(rnd, efect, W, H, t, medie)
+        b = Bucata(rnd, efect, W, H, t, medie, culori)
         if efect != "licurici":
             b.durata = 1.14 * H / b.vy                         # până iese pe jos
         bucati.append(b)
@@ -209,8 +300,13 @@ def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18, camera=
     nr = max(1, min(30, nr))
     if auto and e_poza:
         efecte = list(dict.fromkeys(efecte + vazute))
-    bucati = [b for e in efecte if e in EFECTE_VECHI and e != "ceata"
-              for b in program(e, W, H, durata, nr if e != "licurici" else nr + 4, seed)]
+    culori = None
+    if "petale" in efecte and e_poza:                             # petalele au culoarea florilor din poză
+        culori = culori_petale(flori_vad(np.asarray(im.crop((0, 0, W, H))))[1])
+    bucati = [b for e in efecte if e in EFECTE_VECHI and e not in ("ceata", "fluturi")
+              for b in program(e, W, H, durata, nr if e != "licurici" else nr + 4, seed, culori if e == "petale" else None)]
+    zbor = fluturi.program(W, H, durata, max(1, min(3, nr // 4)), MARIME_FLUTURE, seed, zona=(0.4, 0.88)) \
+        if "fluturi" in efecte else []                               # fluturii zboară jos, printre flori, nu pe cer
     cer = None                                                    # efectele „cer viu”: pregătite pe primul cadru
     ceata = textura_ceata(W, H, seed) if "ceata" in efecte else None
     sprite, glow = {}, {}
@@ -234,7 +330,13 @@ def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18, camera=
                 cadru = baza.copy()
             t = i / fps
             if i == 0 and auto and not e_poza:
-                efecte = list(dict.fromkeys(efecte + ce_efecte_vad(cadru)))
+                noi = [e for e in ce_efecte_vad(cadru) if e not in efecte]
+                efecte = list(dict.fromkeys(efecte + noi))
+                if "petale" in noi:
+                    culori = culori_petale(flori_vad(cadru)[1])
+                    bucati += program("petale", W, H, durata, nr, seed, culori)
+                if "fluturi" in noi:
+                    zbor = fluturi.program(W, H, durata, max(1, min(3, nr // 4)), MARIME_FLUTURE, seed, zona=(0.4, 0.88))
             if i == 0 and any(e in EFECTE_CER for e in efecte):
                 cer = CerViu(efecte, cadru, durata, nr, seed)
             if cer is not None:
@@ -260,10 +362,28 @@ def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18, camera=
                         z = cadru[Y0:Y1, X0:X1].astype(np.float32) + g[Y0 - y0:Y1 - y0, X0 - x0:X1 - x0]
                         cadru[Y0:Y1, X0:X1] = np.clip(z, 0, 255).astype(np.uint8)
                     continue
-                k = (b.efect, int(b.marime), b.culoare, int(unghi % 360 / (360 / UNGHIURI)))
+                treapta = int(unghi % 360 / (360 / UNGHIURI))
+                if b.efect == "petale":
+                    lat = b.latime(t)
+                    k = ("petale", int(b.marime), b.culoare, treapta, round(abs(lat) * INTOARCERI), lat < 0, b.curb > 0,
+                         b.crestata, b.neclar)
+                    if k not in sprite:
+                        sprite[k] = sprite_petala(b, k[4] / INTOARCERI, k[5], treapta * 360 / UNGHIURI)
+                else:
+                    k = (b.efect, int(b.marime), b.culoare, treapta)
+                    if k not in sprite:
+                        sprite[k] = forma(b.efect, b.marime, b.culoare).rotate(treapta * 360 / UNGHIURI,
+                                                                               resample=Image.BICUBIC, expand=True)
+                lipeste(cadru, sprite[k], x, y)
+            for f in zbor:
+                st = f.stare(t)
+                if st is None:
+                    continue
+                x, y, unghi, faza = st
+                k = ("fluture", f.specie, int(f.marime), int(faza * fluturi.FAZE) % fluturi.FAZE, int(unghi) // 6)
                 if k not in sprite:
-                    sprite[k] = forma(b.efect, b.marime, b.culoare).rotate(k[3] * 360 / UNGHIURI, resample=Image.BICUBIC,
-                                                                           expand=True)
+                    sprite[k] = fluturi.deseneaza_fluture(f.marime, f.specie, k[3] / fluturi.FAZE).rotate(
+                        k[4] * 6, resample=Image.BICUBIC, expand=True)
                 lipeste(cadru, sprite[k], x, y)
             cadru = camera_pe_cadru(cadru, *miscare_camera(camera, t, durata, W, H))
             enc.stdin.write(cadru.tobytes())
@@ -320,12 +440,44 @@ def test():
                     c = camera_pe_cadru(cadru, *miscare_camera(cam, t, dur, w * 10, h * 10))
                     assert c.min() > 150, f"{cam} {w}x{h} t={t}/{dur}: margine neagră ({c.min()})"
     assert efecte_din_text("night garden with fireflies") == ["licurici"]
+    # petala arată a petală: lungă (nu pată rotundă), plină la mijloc, translucidă pe margine, mai închisă la bază
+    p = np.asarray(petala(120, (190, 150, 235)), np.float32)
+    plin = p[..., 3] > 40
+    ys, xs = np.nonzero(plin)
+    assert (xs.max() - xs.min()) < 0.7 * (ys.max() - ys.min()), "petala e prea rotundă"
+    assert p[..., 3].max() > 200 and 0 < np.median(p[..., 3][plin]) < 250
+    sus, jos = p[ys.min() + 8, int(xs.mean()), :3].mean(), p[ys.max() - 8, int(xs.mean()), :3].mean()
+    assert jos < sus, "baza petalei trebuie să fie mai colorată (mai închisă) decât vârful"
+    mov = culori_petale([(160, 127, 185)])
+    assert mov[0][2] > mov[0][1] + 20 and mov[0][0] > mov[0][1], f"florile mov dau petale liliachii: {mov}"
+    assert culori_petale([]) == CULORI["petale"]
+    # robotul pune petale și fluturi doar unde vede flori: pajiște verde cu flori mov mici, nu pe munte, lac sau toamnă
+    from efecte_cer import ce_efecte_vad as vad, flori_vad as flori
+    rnd = np.random.default_rng(4)
+    pajiste = np.zeros((540, 960, 3), np.uint8)
+    pajiste[:] = (110, 150, 70)
+    pajiste[:180] = (150, 190, 235)
+    for _ in range(260):
+        x, y = int(rnd.integers(0, 950)), int(rnd.integers(230, 530))
+        pajiste[y:y + 7, x:x + 7] = (165, 120, 215)
+    munte = np.zeros((540, 960, 3), np.uint8)
+    munte[:] = (150, 190, 235)
+    munte[200:] = (95, 105, 110)
+    munte[380:] = (40, 110, 160)
+    toamna = np.zeros((540, 960, 3), np.uint8)
+    toamna[:] = (210, 120, 30)
+    toamna[:150] = (160, 200, 240)
+    parte, culori = flori(pajiste)
+    assert parte >= PRAG_FLORI and culori and culori[0][2] > culori[0][1], (parte, culori)
+    assert {"petale", "fluturi"} <= set(vad(pajiste)), vad(pajiste)
+    for nume, poza in (("munte", munte), ("toamna", toamna)):
+        assert flori(poza)[0] < PRAG_FLORI and not {"petale", "fluturi"} & set(vad(poza)), (nume, vad(poza))
     assert efecte_din_text("lac liniștit") == [] and efecte_din_text("mystic mistic forest") == []
     with tempfile.TemporaryDirectory() as d:
         poza = Path(d) / "poza.jpg"
         y, x = np.mgrid[0:640, 0:360]
         Image.fromarray(np.stack([30 + y // 10, 50 + x // 8, 70 + 0 * x], -1).astype(np.uint8)).save(poza)
-        for ef in ("petale", "frunze", "licurici,ceata"):
+        for ef in ("petale", "frunze", "licurici,ceata", "fluturi"):
             out = Path(d) / f"{ef.replace(',', '_')}.mp4"
             r = aplica(ef, poza, out, secunde=6, nr=8, seed=3)
             W, H, fps, dur = info_video(out)

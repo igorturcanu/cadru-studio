@@ -69,9 +69,42 @@ def e_noapte(m):
     return float(lum(m).mean()) < 75
 
 
+PRAG_FLORI = 0.01               # cât din poză trebuie să fie flori ca să cadă petale și să zboare fluturi (măsurat pe 37 de poze)
+
+
+def masca_flori(m):
+    """Florile (pe imaginea mică): pete mici colorate (mov, roz, roșu, galben, portocaliu) printre verde, sub linia
+    cerului. Frunzișul de toamnă (pete mari, fără verde în jur), apusul și munții nu trec."""
+    h, w = m.shape[:2]
+    hsv = np.asarray(Image.fromarray(np.clip(m, 0, 255).astype(np.uint8)).convert("HSV"), np.float32)
+    nuanta, sat, val = hsv[..., 0] * 360 / 255, hsv[..., 1] / 255, hsv[..., 2] / 255
+    mov = ((nuanta > 235) | (nuanta < 12)) & (sat > 0.18) & (val > 0.35)
+    galben = (nuanta >= 12) & (nuanta < 58) & (sat > 0.55) & (val > 0.75)
+    verde = (nuanta >= 45) & (nuanta < 170) & (sat > 0.18) & (val > 0.15) & ~galben   # iarbă, și cea măslinie din fundal
+    jos = np.linspace(0, 1, h, dtype=np.float32)[:, None] > 0.35
+    f = (mov | galben) & jos
+    dese = neted(f.astype(np.float32), w / 30)                 # pete mici, nu întinderi (frunze de toamnă)
+    printre_verde = neted(verde.astype(np.float32), w / 25)
+    return f & (dese < 0.45) & (printre_verde > 0.2)
+
+
+def flori_vad(baza):
+    """(cât din poză sunt flori, culorile lor de la cea mai des întâlnită): după ele se colorează petalele."""
+    m = mic(baza, 256)
+    f = masca_flori(m)
+    parte = float(f.mean())
+    if not f.any():
+        return 0.0, []
+    hsv = np.asarray(Image.fromarray(np.clip(m, 0, 255).astype(np.uint8)).convert("HSV"), np.float32)[..., 0] * 360 / 255
+    grupe = [f & ((hsv > 235) | (hsv < 12)), f & (hsv >= 12) & (hsv < 58)]       # mov-roz-roșu, galben-portocaliu
+    culori = [(int(g.sum()), tuple(int(v) for v in m[g].mean(axis=0))) for g in grupe if g.sum() >= 0.2 * f.sum()]
+    return parte, [c for _, c in sorted(culori, reverse=True)]
+
+
 def ce_efecte_vad(baza):
     """Ce efecte se potrivesc unei poze (le alege tablou_montaj când nu i se spune): noaptea stele (dacă e cer),
-    sursa de lumină -> raze, apă albastră -> apa_luminoasa, lumini calde -> lumini_calde, ziua cu cer -> pasari."""
+    sursa de lumină -> raze, apă albastră -> apa_luminoasa, lumini calde -> lumini_calde, ziua cu cer -> pasari,
+    flori printre iarbă -> petale (în culoarea florilor) și fluturi. Pe munți, lacuri și păduri fără flori nu cad petale."""
     m = mic(baza, 256)
     cer, apa, cald = masca_cer(m).mean(), masca_apa(m).mean(), masca_calda(m).mean()
     noapte = e_noapte(m)
@@ -80,18 +113,38 @@ def ce_efecte_vad(baza):
         ef.append("stele")
     if sursa_lumina(m) is not None:
         ef.append("raze")
-    if apa > 0.04:
+    if (apa > 0.04) if noapte else apa_sigura(m):            # ziua, sclipirea doar pe un lac care chiar se vede jos
         ef.append("apa_luminoasa")
-    if cald > (0.004 if noapte else 0.03):                    # ziua, stânca aurie nu trebuie să pâlpâie
+    flori = not noapte and flori_vad(baza)[0] >= PRAG_FLORI
+    if cald > (0.004 if noapte else 0.03) and not flori:      # ziua, stânca aurie și florile galbene nu pâlpâie
         ef.append("lumini_calde")
+    # ziua, apa care curge NU se pune singură: pantele de munte în ceață și norii seamănă cu apa, iar un lac liniștit
+    # nu curge. O cere tema („waterfall”, „cascadă”, „river”), și atunci doar unde chiar e apă (apa_curgatoare).
+    if noapte and apa_curgatoare(baza):                      # noaptea (cascadele luminate de lună din clipurile Pinterest)
+        ef.insert(0, "apa_curge")
+    if not noapte and cer > (0.18 if flori else 0.05):         # printre flori, de aproape: păsări doar dacă e cer larg
+        ef.append("pasari")
+    if flori:                                                 # petale și fluturi doar unde chiar sunt flori
+        ef += ["petale", "fluturi"]
+    return ef
+
+
+def apa_sigura(m):
+    """Apă albastră clară, întinsă până jos în cadru (lac, mare, râu lat), pe imaginea mică. Pantele de munte în
+    ceață și norii albaștri nu ajung aici (măsurat pe 43 de poze)."""
+    a = masca_apa(m)
+    return float(a.mean()) > 0.1 and float(a[int(a.shape[0] * 0.85):].mean()) > 0.3
+
+
+def apa_curgatoare(baza):
+    """Se vede apă care poate curge (cascadă, râu, spumă albă) jos în cadru, nu pe cer? Pentru apa_curge cerută din temă."""
     import apa_curge
+    m = mic(baza, 256)
     mc = apa_curge.masca_apa(baza[::4, ::4], 0.25)
     cer_mc = np.asarray(Image.fromarray((masca_cer(m) * 255).astype(np.uint8)).resize(mc.shape[::-1]), np.float32) / 255
-    if float((mc * (1 - np.clip(cer_mc * 2, 0, 1))).mean()) > 0.015:
-        ef.insert(0, "apa_curge")
-    if not noapte and cer > 0.05:
-        ef.append("pasari")
-    return ef
+    apa_mc = mc * (1 - np.clip(cer_mc * 2, 0, 1))
+    sus = float(apa_mc[: int(apa_mc.shape[0] * 0.4)].sum() / max(1e-6, apa_mc.sum()))
+    return float(apa_mc.mean()) > 0.015 and sus < 0.5
 
 
 def mic(baza, latime):
