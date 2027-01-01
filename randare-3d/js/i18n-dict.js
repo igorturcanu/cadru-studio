@@ -1508,6 +1508,8 @@
 };
   // Olandeză (nl): cheie → text, separat ca să nu lungim fiecare rând de mai sus.
   const NL = {
+   "obiecte fără loc liber la ușă sau la geam: casa e mică pentru atâtea camere": "meubels zonder vrije ruimte bij deur of raam: de woning is te klein voor zoveel kamers",
+   "Garajul nu are ușă spre casă: se intră pe afară.": "De garage heeft geen deur naar de woning: je gaat buitenom.",
    "Etaj": "Verdieping",
    "cmd.title": "Verkooptekening voor je advertentie, op basis van je schets",
    "cmd.lead": "Stuur een foto van de oude plattegrond of een schets met maten. Je krijgt een strakke tekening met naam en m² van elke kamer, de gebruiksoppervlakte, een 3D-plaat en op verzoek een presentatievideo.",
