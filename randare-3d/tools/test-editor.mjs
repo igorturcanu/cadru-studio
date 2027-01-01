@@ -346,6 +346,43 @@ for (const tpl of TEMPLATES) {
   console.log(`${bad ? '✗' : '✓'} robotul Arhitect: casă P+1 din formă (${a.dorm} dormitoare, ${a.bai} băi, garaj, scară, ${a.mobila} obiecte, ${a.usi} uși, ${a.fer} ferestre), planșă 3D ${pl.w}×${pl.h}, video ${v.sec} s (${v.seg.join(' → ')}), cererea „10x12” → ${w.W}×${w.D} m`);
   await page.close();
 }
+// planul de vânzare: foi A4 pe nivel, suprafața utilă NEN 2580, DXF; editorul în olandeză
+{
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } }); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/editor.html?lang=ro`, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForFunction(() => window.planora && window.planora.planVanzare, null, { timeout: 30000 });
+  await page.evaluate(() => window.planora.arhitect('casă 150 mp P+1, 3 dormitoare, 2 băi, garaj'));
+  await page.evaluate(() => document.querySelector('#btnVanzare').click());
+  await page.waitForFunction(() => document.querySelectorAll('#svFoi img').length >= 2, null, { timeout: 60000 });
+  const r = await page.evaluate(() => {
+    const pv = window.planora.planVanzare, sp = pv.suprafete();
+    const br = sp.niveluri.reduce((a, n) => a + n.camere.reduce((b, c) => b + c.bruto, 0), 0), go = sp.loc + sp.anex + sp.ext;
+    const dxf = pv.dxf(), foi = pv.foi().map((f) => [f.cv.width, f.cv.height, f.cv.scara]);
+    return { foi, br, go, loc: sp.loc, anex: sp.anex, garajAnex: sp.niveluri[0].camere.some((c) => /Garaj/.test(c.nume) && c.cat === 'anex'),
+      dxf: { len: dxf.length, pereti: (dxf.match(/\nPERETI\r/g) || []).length, camere: (dxf.match(/POLYLINE\r\n8\r\nCAMERE/g) || []).length, eof: dxf.trim().endsWith('EOF'), arce: (dxf.match(/\nARC\r/g) || []).length },
+      png: pv.foi()[0].cv.toDataURL('image/png') };
+  });
+  await writeFile(join(OUT, 'plan-vanzare.png'), Buffer.from(r.png.split(',')[1], 'base64'));
+  await page.screenshot({ path: join(OUT, 'plan-vanzare-fereastra.png'), timeout: 120000 });
+  // olandeza: editorul se deschide cu textele traduse
+  const nl = await browser.newPage({ viewport: { width: 1400, height: 900 } }); nl.on('pageerror', (e) => errors.push(String(e)));
+  await nl.goto(`${base}/editor.html?lang=nl`, { waitUntil: 'networkidle', timeout: 60000 });
+  await nl.waitForFunction(() => window.planora && document.documentElement.lang === 'nl', null, { timeout: 30000 });
+  const nlTxt = await nl.evaluate(() => ({ tpl: document.querySelector('#btnTpl').textContent.trim(), sale: document.querySelector('#btnVanzare').textContent.trim(), opt: [...document.querySelectorAll('#langSel option')].map((o) => o.value) }));
+  // pagina de comandă: fără contact arată „în curând”; cu contact, butoanele de email și WhatsApp au mesajul completat
+  await nl.goto(`${base}/comanda.html?lang=nl`, { waitUntil: 'networkidle', timeout: 60000 });
+  const cmd0 = await nl.evaluate(() => ({ soon: !document.querySelector('#inCurand').hidden, h1: document.querySelector('h1').textContent, btn: document.querySelectorAll('#trimite a').length }));
+  await nl.route('**/contact.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ email: 'test@example.com', whatsapp: '31600000000', pret_de_la: '99', zile_livrare: '2-3' }) }));
+  await nl.goto(`${base}/comanda.html?lang=ro`, { waitUntil: 'networkidle', timeout: 60000 });
+  await nl.fill('#fNume', 'Ana'); await nl.fill('#fAdr', 'Strada <b>1</b>');
+  const cmd1 = await nl.evaluate(() => ({ soon: !document.querySelector('#inCurand').hidden, btn: document.querySelectorAll('#trimite a').length, pret: document.querySelector('#pret').textContent }));
+  await nl.evaluate(() => { localStorage.removeItem('planora-lang'); }); await nl.close();
+  const bad = errors.length || r.foi.length !== 2 || r.foi.some(([w, h, sc]) => w !== 1754 || h !== 1240 || ![50, 100, 200].includes(sc)) || r.go > r.br || r.go < r.br * 0.7 || !r.garajAnex
+    || r.dxf.pereti < 40 || r.dxf.camere < 8 || !r.dxf.eof || r.dxf.arce < 5 || !nlTxt.opt.includes('nl') || !cmd0.soon || cmd0.btn !== 0 || !/verkooptekening/i.test(cmd0.h1) || cmd1.soon || cmd1.btn !== 2 || !/99/.test(cmd1.pret) || /Modele de case/.test(nlTxt.tpl) || /Plan de vânzare/.test(nlTxt.sale);
+  if (bad) fail('plan de vânzare', JSON.stringify({ errors: errors.slice(0, 2), ...r, png: undefined, nlTxt, cmd0, cmd1 }));
+  console.log(`${bad ? '✗' : '✓'} plan de vânzare: ${r.foi.length} foi A4 1:${r.foi[0] && r.foi[0][2]}, suprafață utilă ${r.go.toFixed(1)} din ${r.br.toFixed(1)} m² pe axe (garajul la „alte spații”), DXF ${Math.round(r.dxf.len / 1024)} KB (${r.dxf.pereti} linii de perete, ${r.dxf.arce} uși), olandeză: „${nlTxt.tpl}”, „${nlTxt.sale}”; pagina de comandă: „${cmd0.h1}”, ${cmd1.btn} butoane cu contact`);
+  await page.close();
+}
 await browser.close(); server.close();
 console.log(failed ? `\n${failed} probleme găsite.` : '\nToate testele au trecut.');
 process.exit(failed ? 1 : 0);

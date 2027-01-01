@@ -16,6 +16,7 @@ import { M, sbox, cylinder, ball } from './realism.js';
 import * as INST from './instalatii.js';
 import { initCasaSmart } from './casa-smart.js';
 import { initPlanuri3D } from './planuri3d.js';
+import { initPlanVanzare } from './plan-vanzare.js';
 
 const { t, LANG } = window.I18N;
 const $ = (s) => document.querySelector(s);
@@ -1153,10 +1154,13 @@ function zoomFit() {
 
 const FLOOR_TINT = { stejar: '#efe2cf', nuc: '#e2d3c5', frasin: '#f5eee0', gresie: '#eef0f2', marmura: '#f3f3f1', ardezie: '#dfe1e4', beton: '#e6e5e2' };
 
+// planStyle: null = editorul; { accent, mobila } = planul de vânzare (alb, pereți negri, fără grilă și ajutoare)
+let planStyle = null;
 function draw2D() {
   const r = c2d.getBoundingClientRect(), W = r.width, H = r.height;
   g2.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g2.fillStyle = '#fbfcfd'; g2.fillRect(0, 0, W, H);
+  g2.fillStyle = planStyle ? '#ffffff' : '#fbfcfd'; g2.fillRect(0, 0, W, H);
+  if (planStyle) return drawSalePlan();
   // grilă
   const step = view.s >= 30 ? 0.5 : 1;
   const [wx0, wy0] = toW(0, 0), [wx1, wy1] = toW(W, H);
@@ -1280,6 +1284,37 @@ function draw2D() {
   drawScale(W, H);
 }
 
+// Planul de vânzare: ca planurile din anunțuri (pereți negri plini, camere albe sau nuanța firmei,
+// mobila în contur subțire, numele și m² mari pe fiecare cameră). Folosește aceleași date ca editorul.
+function drawSalePlan() {
+  const st = planStyle, k = view.s / 50;
+  const poly = (pts) => { g2.beginPath(); pts.forEach(([x, y], i) => { const [sx, sy] = toS(x, y); i ? g2.lineTo(sx, sy) : g2.moveTo(sx, sy); }); g2.closePath(); };
+  for (const rm of P.rooms) { poly(rm.pts); g2.fillStyle = rm.terasa ? '#f1f1ef' : (st.accent ? hexA(st.accent, 0.10) : '#ffffff'); g2.fill(); }
+  if (st.mobila !== false) for (const it of P.items) {
+    const c = BY_TYPE[it.type] || {}; if (it.h <= 0.02 && !/piscin/.test(it.type)) continue;
+    const [sx, sy] = toS(it.x, it.y); g2.save(); g2.translate(sx, sy); g2.rotate(it.rot * DEG);
+    const w = it.w * view.s, d = it.d * view.s;
+    g2.fillStyle = it.type === 'scara' ? '#ffffff' : 'rgba(255,255,255,.85)'; g2.strokeStyle = '#8a8f96'; g2.lineWidth = Math.max(0.8, 1.1 * k);
+    roundRect(-w / 2, -d / 2, w, d, Math.min(4 * k, w / 6, d / 6)); g2.fill(); g2.stroke();
+    if (it.type === 'scara') { const n = Math.max(4, Math.round(it.d / 0.27)); g2.beginPath(); for (let i = 1; i < n; i++) { const y = -d / 2 + d * i / n; g2.moveTo(-w / 2, y); g2.lineTo(w / 2, y); } g2.stroke(); }
+    void c; g2.restore();
+  }
+  g2.lineCap = 'square'; g2.strokeStyle = '#151515';
+  for (const w of P.walls) { const [a, b] = toS(w.x1, w.y1), [c, d] = toS(w.x2, w.y2); g2.lineWidth = Math.max(2, w.t * view.s); g2.beginPath(); g2.moveTo(a, b); g2.lineTo(c, d); g2.stroke(); }
+  g2.lineCap = 'butt';
+  for (const o of P.openings) drawOpening2D(o);
+  g2.textAlign = 'center'; g2.textBaseline = 'middle';
+  for (const rm of P.rooms) {
+    const [cx, cy] = toS(...polyCenter(rm.pts)), A = polyArea(rm.pts); if (A < 0.6) continue;
+    const big = Math.max(9, Math.min(15 * k, Math.sqrt(A) * 4.2 * k)), arie = st.arie ? st.arie(rm) : A;
+    // contur alb în jurul literelor, ca textul să se citească și peste mobilă
+    const scrie = (s2, y, cul) => { g2.lineJoin = 'round'; g2.strokeStyle = 'rgba(255,255,255,.92)'; g2.lineWidth = Math.max(3, big * 0.28); g2.strokeText(s2, cx, y); g2.fillStyle = cul; g2.fillText(s2, cx, y); g2.lineJoin = 'miter'; };
+    g2.font = `600 ${big}px system-ui, sans-serif`; scrie(rm.name, cy - big * 0.62, '#1b1b1b');
+    g2.font = `${big * 0.86}px system-ui, sans-serif`; scrie(fmt(arie) + ' m²', cy + big * 0.62, st.accent || '#4a4f56');
+  }
+  for (const l of P.labels) { const [sx, sy] = toS(l.x, l.y); g2.font = `600 ${(l.size || 14) * k}px system-ui, sans-serif`; g2.fillStyle = '#1b1b1b'; g2.fillText(l.text, sx, sy); }
+}
+
 function isSel(kind, id) { return sel && sel.kind === kind && sel.id === id; }
 function drawHandle(x, y) { const [sx, sy] = toS(x, y); g2.fillStyle = '#fff'; g2.strokeStyle = '#2a7de1'; g2.lineWidth = 2; g2.beginPath(); g2.arc(sx, sy, 6, 0, Math.PI * 2); g2.fill(); g2.stroke(); }
 
@@ -1301,9 +1336,9 @@ function drawOpening2D(o) {
   const s0 = o.pos - o.w / 2, s1 = o.pos + o.w / 2;
   const p0 = [w.x1 + ux * s0, w.y1 + uy * s0], p1 = [w.x1 + ux * s1, w.y1 + uy * s1];
   const [a, b] = toS(...p0), [c, d] = toS(...p1);
-  g2.strokeStyle = '#fbfcfd'; g2.lineWidth = Math.max(3, w.t * view.s) + 1.5;
+  g2.strokeStyle = planStyle ? '#ffffff' : '#fbfcfd'; g2.lineWidth = Math.max(3, w.t * view.s) + 1.5;
   g2.beginPath(); g2.moveTo(a, b); g2.lineTo(c, d); g2.stroke();
-  const selC = isSel('opening', o.id) ? '#2a7de1' : '#3a4350';
+  const selC = isSel('opening', o.id) ? '#2a7de1' : planStyle ? '#2b2b2b' : '#3a4350';
   if (o.type === 'window') {
     const off = w.t / 2 * (o.style === 'balcon' ? 0.3 : 0.6);
     g2.strokeStyle = selC; g2.lineWidth = 1.4;
@@ -4269,9 +4304,9 @@ $('#fileIn').addEventListener('change', async (e) => {
   } catch (err) { toast(t('Nu pot deschide fișierul') + ': ' + err.message); }
   e.target.value = '';
 });
-function planCanvas() {
+function planCanvas(o = {}) {
   const prev = { ...view }, prevSel = sel; sel = null;
-  const b = bounds(), s = 80, pad = 1.2;
+  const b = o.bounds || bounds(), s = o.s || 80, pad = o.pad ?? 1.2, prevStyle = planStyle; planStyle = o.style || null;
   const W = Math.round((b.x2 - b.x1 + pad * 2) * s), H = Math.round((b.y2 - b.y1 + pad * 2) * s);
   const oldW = c2d.width, oldH = c2d.height, oldDpr = dpr;
   // desenează pe o pânză separată la scară fixă
@@ -4282,7 +4317,7 @@ function planCanvas() {
   c2d.width = W; c2d.height = H; dpr = 1;
   draw2D();
   cv.getContext('2d').drawImage(c2d, 0, 0);
-  c2d.getBoundingClientRect = r; Object.assign(view, prev); sel = prevSel; dpr = oldDpr; c2d.width = oldW; c2d.height = oldH; draw2D();
+  c2d.getBoundingClientRect = r; Object.assign(view, prev); sel = prevSel; planStyle = prevStyle; dpr = oldDpr; c2d.width = oldW; c2d.height = oldH; draw2D();
   return cv;
 }
 $('#btnPlan').addEventListener('click', () => {
@@ -4469,7 +4504,7 @@ $('#pjCopy').addEventListener('click', () => {
 // Cantitățile vin automat din proiect (toate nivelurile); prețurile sunt orientative și se pot schimba.
 const PRICE_KEY = 'planora-preturi-v1';
 // țara implicită urmează limba paginii (ro → Moldova, en → Marea Britanie, de, fr, ru)
-const LANG_REGION = { ro: 'md', en: 'uk', de: 'de', fr: 'fr', ru: 'ru' };
+const LANG_REGION = { ro: 'md', en: 'uk', de: 'de', fr: 'fr', ru: 'ru', nl: 'nl' };
 const costState = (() => { const d = { region: LANG_REGION[LANG] || 'md', roof: '', mine: {}, labour: false, tools: {} }; try { const v = { ...d, ...JSON.parse(localStorage.getItem(PRICE_KEY) || '{}') }; if (!REGIONS[v.region]) v.region = d.region; v.tools = v.tools || {}; return v; } catch (e) { return d; } })();
 // prețurile actualizate: preturi.json se citește la fiecare deschidere a paginii (fără cache vechi)
 let priceFileP = null;
@@ -4857,6 +4892,10 @@ const planuri3D = initPlanuri3D({
   setRendering: (b) => { rendering = b; }, renderPhoto, renderSize: () => renderer.getSize(new THREE.Vector2()), plan3D, houseBounds, levelElev, levelTop, polyArea, inPoly, entranceSide,
   itemInfo: (type) => BY_TYPE[type], faraSelectie: () => { sel = null; highlight3D(); }, buildArhitect, galleryAdd, fileName, toast,
 });
+const planVanzare = initPlanVanzare({
+  t, fmt, esc, polyArea, inPoly, project: () => P, planCanvas, stairHoles, fileName, toast, openModal, galleryAdd, planuri3D,
+  grosimePerete: (rm) => { const ws = roomWalls(rm); return ws.length ? ws.reduce((a, w) => a + w.t, 0) / ws.length : 0.15; },
+});
 const casaSmart = initCasaSmart({
   project: () => P, polyArea, orbitFrames, openModal, toast, instalatii: () => INST.planHouse(P.levels, instOpts()), region: () => costState.region,
   setScene(hour, lights) { if (hour != null) P.env.hour = hour; P.env.lights = lights; rebuild3D(); applyEnv(); renderProps(); commit(); },
@@ -4868,4 +4907,5 @@ window.planora = {
   setEnv(o) { Object.assign(P.env, o); rebuild3D(); applyEnv(); renderProps(); },
   instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, sectoareUsi: () => INST.swingSectors(P.levels[P.cur]), incape: (id) => { const it = P.levels[P.cur].items.find((x) => x.id === id); return it ? INST.fitCheck(P.levels[P.cur], it) : null; }, setInst, separaBucataria, comanda: (text) => runVoice(text), aplica: (acts) => applyVoice(acts), select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
   camera, controls, presentationBoard, plan3D, frontView, casaSmart, arhitect: planuri3D.genereaza, planCasa: planuri3D.planCasa, planse3D: planuri3D.planse3D, izometric: planuri3D.izometric, prezentare: planuri3D.prezentare, orbitFrames, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
+  planVanzare,
 };

@@ -1,7 +1,7 @@
 // Traduceri Planora 3D. Limba de bază e româna: textul românesc e cheia, iar dicționarele dau traducerea.
 // Pentru pagina de prezentare cheile sunt nume scurte (ex. „hero.title”), cu româna scrisă direct în HTML.
 (function () {
-  const LANGS = [['ro', 'RO', 'Română'], ['en', 'EN', 'English'], ['ru', 'RU', 'Русский'], ['fr', 'FR', 'Français'], ['de', 'DE', 'Deutsch']];
+  const LANGS = [['ro', 'RO', 'Română'], ['en', 'EN', 'English'], ['ru', 'RU', 'Русский'], ['fr', 'FR', 'Français'], ['de', 'DE', 'Deutsch'], ['nl', 'NL', 'Nederlands']];
   let lang = 'ro';
   try {
     const q = new URLSearchParams(location.search).get('lang');
