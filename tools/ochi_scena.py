@@ -124,7 +124,7 @@ def vede(baza, timp=20):
     Nu ridică niciodată excepții: orice problemă înseamnă None, iar efectele se aleg prudent."""
     try:
         k = cheie()
-        if not k or os.environ.get("EFECTE_AI", "1") == "0" or OPRIT["cota"]:
+        if not k or os.environ.get("EFECTE_AI", "1") == "0":
             return None
         a = amprenta(baza)
         if a in MEMORIE:
@@ -133,6 +133,8 @@ def vede(baza, timp=20):
         if isinstance(vechi, dict) and set(CAMPURI) <= set(vechi):
             MEMORIE[a] = {c: vechi[c] is True for c in CAMPURI}
             return MEMORIE[a]
+        if OPRIT["cota"]:                    # cota plină: pozele știute vin din memorie, cele noi nu se mai întreabă
+            return None
         try:
             rez = _intreaba(baza, k, timp)
         except _Opreste as e:
@@ -219,6 +221,9 @@ def test():
                 raise urllib.error.HTTPError(c.full_url, 429, "cota", {}, None)
             with um.patch("urllib.request.urlopen", e429):
                 assert vede(poza) is None and OPRIT["cota"], "cota plină oprește întrebările"
+                FISIER.write_text(json.dumps({amprenta(poza): {c: c == "papadii" for c in CAMPURI}}))
+                MEMORIE.clear()
+                assert vede(poza)["papadii"], "cu cota plină, pozele știute se iau tot din memorie"
         finally:
             FISIER = vechi_f
             MEMORIE.clear()
