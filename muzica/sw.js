@@ -1,6 +1,6 @@
 /* Cadru Muzică: funcționează și fără internet după prima deschidere.
    Sample-urile instrumentelor se păstrează în cache; pagina se ia de pe net când există. */
-const C = 'cadru-muzica-v2';
+const C = 'cadru-muzica-v3';   // v3: note noi (Salamander stereo + VSCO 2)
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'index.html', 'manifest.webmanifest', 'icon.svg']))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

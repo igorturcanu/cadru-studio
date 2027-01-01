@@ -82,9 +82,18 @@ CEATA = re.compile(r"(?:\b(?:light|soft|thin|gentle|morning|early|rolling|low)\s
 
 def fara_ceata(text):
     """Igor vrea poze clare: scoate ceața/negura din descriere (și din programul fabricii)."""
-    t = CEATA.sub("", text)
+    pastrate = []                              # „no fog”, „haze-free” rămân: sunt chiar regula lui Igor
+
+    def pastreaza(m):
+        pastrate.append(m.group(0))
+        return f"\x01{len(pastrate) - 1}\x01"
+    t = re.sub(r"\b(?:no|without)\s+(?:mist|fog|haze)(?:\s+(?:or|and)\s+(?:mist|fog|haze))*\b|\b(?:mist|fog|haze)-free\b",
+               pastreaza, text, flags=re.I)
+    t = CEATA.sub("", t)
     t = re.sub(r"\b(cu|și|si)\s+(și|si)\b", r"\1", t)
     t = re.sub(r"\s+(with|and|cu|și|si)\s*(,|$)", r"\2", t)
+    t = re.sub(r"\s*,(\s*,)+", ",", t)
+    t = re.sub("\x01(\\d+)\x01", lambda m: pastrate[int(m.group(1))], t)
     return re.sub(r"\s{2,}", " ", t).strip(" ,")
 
 
@@ -109,14 +118,23 @@ def rand_program(zi):
     sys.exit(f"Ziua {zi} nu e în program ({rows[0]['zi']} … {rows[-1]['zi']}).")
 
 
-def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
+# Modul „personaje în mișcare” (miniaturi, Shorts, clipuri cu povești; NU pentru clipurile de relaxare ale canalului):
+# fiecare cadru primește alt cod de acțiune, iar regula „fără oameni” se schimbă în „personajul cerut, clar, în mișcare”.
+ACTIUNI = ["/freezeaction", "/motionblur", "/speedtrail", "/bulletfreeze", "/multifreeze", "/ghostmotion"]
+POZE_PERSONAJE = ["mid-stride running pose", "jumping in mid-air", "turning around with hair and clothes in motion",
+                  "dynamic low crouch, about to sprint", "reaching forward, full body in action",
+                  "spinning with fabric swirling", "leaping over an obstacle", "walking fast, looking back over the shoulder"]
+
+
+def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil="", personaje=False):
     """Lista de cadre. Aceeași temă + aceeași sămânță dau aceleași cadre (se poate reface la fel).
     descrieri: descrieri de poze deja scrise (ex. de planul Gemini al fabricii); regizorul le „îmbracă”.
     stil: un cod de stil (/papercraft, /isometric…) pentru miniaturi sau Shorts; fabrica nu-l folosește."""
     if stil and (stil not in cp.CODURI or cp.CODURI[stil][0] != "stil"):
         raise ValueError(f"stil necunoscut: {stil} (vezi coduri_prompt.py --lista stil)")
     rng = random.Random(hashlib.sha256(f"{tema}|{samanta}".encode()).hexdigest())
-    lumini = LUMINI_NOAPTE[:] if NOAPTE.search(tema) else LUMINI_ZI[:]
+    fantezie = cp.LUMI_FANTASTICE.get(stil)
+    lumini = LUMINI_NOAPTE[:] if NOAPTE.search(tema) or fantezie else LUMINI_ZI[:]
     unghiuri = list(UNGHIURI)
     rng.shuffle(unghiuri)
     rng.shuffle(lumini)
@@ -127,7 +145,9 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
     detalii = DETALII_VII[:]
     if not APA.search(tema):
         detalii = [d for d in detalii if "water" not in d and "fish" not in d]
-    if NOAPTE.search(tema):
+    if fantezie:
+        detalii = fantezie[3][:]
+    elif NOAPTE.search(tema):
         detalii = ["fireflies", "a shooting star", "a warm light in a far cabin window"]
     rng.shuffle(detalii)
     miscari = MISCARI_LINE[:]
@@ -141,14 +161,29 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
         if (u, lum) in vazute:                 # nu două poze cu același unghi și aceeași lumină
             lum = lumini[(i + 1) % len(lumini)]
         vazute.add((u, lum))
-        coduri = [u, o, lum, c]
+        coduri = [u, o, lum, c] + ([ACTIUNI[i % len(ACTIUNI)]] if personaje else [])
         subiect = fara_ceata((descrieri[i % len(descrieri)] if descrieri else tema).strip().rstrip(".")) \
             or "a clear sunny landscape"
         detaliu = detalii[i % len(detalii)] if u != "/birdseye" else ""
+        if personaje:                          # personajul e subiectul: în fiecare cadru altă mișcare
+            actiune_data = re.search(r"\b(running|jumping|dancing|walking|flying|swimming|leaping|spinning)\b", subiect)
+            detaliu = "" if actiune_data and i % 2 == 0 else \
+                POZE_PERSONAJE[(i + rng.randrange(len(POZE_PERSONAJE))) % len(POZE_PERSONAJE)]
         text = f"{subiect}, {detaliu}" if detaliu else subiect
         prompt, _ = cp.construieste(text + " " + " ".join(coduri + ([stil] if stil else [])))
-        m = miscari[i % len(miscari)]
+        alte = [x for x in miscari if not fantezie or x != fantezie[2]]
+        m = fantezie[2] if fantezie and i % 2 == 0 else alte[i % len(alte)]   # lumile fantastice: lent, înainte
         video, _ = cp.construieste(f"{text} {lum} {m} /seamlessloop", video=True)
+        if fantezie:                           # lumile fantastice: stilul întâi (generatorul ascultă mai mult de început),
+            stil_text = cp.CODURI[stil][1]     # culori vii și luminoase de vis, nu „realiste” și întunecate
+            prompt = (f"{stil_text}, bright luminous glowing scene, " + prompt.replace(", " + stil_text, "")
+                      .replace("natural realistic colors", "vivid saturated dreamlike colors"))
+            video = f"{stil_text}, " + video.replace(", photorealistic", ", cinematic fantasy")
+        if personaje:
+            prompt = prompt.replace("no people unless asked", "the character clearly visible and sharp, natural anatomy, "
+                                    "expressive dynamic pose, one moment of motion")
+            video = video.replace("no people unless asked", "the character moving naturally")
+        prompt, video = fara_ceata(prompt), fara_ceata(video)   # nici codurile nu aduc ceață (Igor: poze clare)
         prompt += ", " + ("9:16 vertical composition, subject in the upper third" if vertical else "16:9 landscape")
         cautare = " ".join(dict.fromkeys(w for w in [CAUTARE.get(u, ""), CAUTARE.get(lum, "")] if w))
         nucleu = re.split(r"\s+(?:with|surrounded|full of)\s+|,", fara_ceata(tema) or "landscape", maxsplit=1)[0]
@@ -156,6 +191,7 @@ def plan_cadre(tema, n=8, samanta="", vertical=False, descrieri=None, stil=""):
         cadre.append({"nr": i + 1, "coduri": coduri, "prompt": prompt,
                       "cautare": f"{nucleu} {cautare}".strip(), "lumina_locala": LUMINA_LOCALA.get(lum),
                       "miscare": m, "video": video, "stil": stil or None,
+                      **({"sunet": fantezie[0], "muzica": fantezie[1]} if fantezie else {}),
                       "samanta": rng.randrange(1, 2 ** 31)})
     for c in cadre:
         assert not INTERZISE.intersection(c["coduri"]), c
@@ -277,9 +313,40 @@ def la_marime(im, w, h):
     return mare
 
 
-def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=print, buget=1500):
+# A doua părere (tools/a_doua_parere.py, Gemini gratuit): mâini, fețe, scris stricat. Pornită cu A_DOUA_PARERE=1
+# și o cheie Gemini; la „refă” cadrul se mai generează o dată. Fără cheie sau cu cota plină: nu schimbă nimic.
+A_DOUA_PARERE = os.environ.get("A_DOUA_PARERE") == "1"
+PARERE_IN_PROMPT = "anatomically correct, natural proportions, no text, no letters, no watermark"
+PRAG_OCHI = 55          # sub această notă a Ochiului, cadrul se mai generează o dată, cu prompt reparat
+# ce adaugă robotul în prompt când Ochiul găsește o problemă (bucla „generează → critică → refă”)
+OCHI_IN_PROMPT = {
+    "niveluri": "full tonal range, deep blacks and bright clean highlights",
+    "dominanta": "neutral true-to-life white balance",
+    "vibranta": "rich vivid natural colors",
+    "claritate": "tack-sharp, intricate fine detail",
+    "adancime": "strong sense of depth with distinct foreground, midground and background",
+    "lumina_spre_privire": "the brightest light falls on the main subject",
+}
+
+
+def ochiul(im, ref=None, putere=0.5):
+    """Ochiul robotului pe o poză generată: taie logo-ul din colț, o notează și o repară blând.
+    Întoarce (poza, analiza de dinainte, ce s-a făcut, nota de după)."""
+    import ochi
+    an = ochi.analizeaza(im)
+    nou, facut, nota = ochi.repara_sigur(im, an, putere)
+    if ref is not None:      # nota se ia înainte: o poză-model întunecată nu trebuie să ceară „mai multă lumină”
+        nou = ochi.potriveste(nou, ref, 0.5)
+        facut.append("culorile pozei-model")
+    return nou, an, facut, nota
+
+
+def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=print, buget=1500,
+                  ochi_activ=True, ref=None):
     """Generează pozele cadrelor. Întoarce lista de poze bune (dict) și lista de probleme.
-    Un generator care dă erori de 3 ori la rând e scos; după `buget` secunde se oprește (fabrica nu stă ore)."""
+    Un generator care dă erori de 3 ori la rând e scos; după `buget` secunde se oprește (fabrica nu stă ore).
+    Ochiul (tools/ochi.py) notează fiecare poză; sub PRAG_OCHI cadrul se refă o dată cu promptul reparat
+    și se păstrează poza cu nota mai mare. `ref` = poza-model (PIL) ale cărei culori și lumină se preiau."""
     start = time.monotonic()
     erori_la_rand = {}
     ultima_poll, asteptari = -1e9, 0
@@ -293,7 +360,7 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
     gw, gh = (1920, 1080) if w >= h else (1080, 1920)
     for c in cadre:
         if time.monotonic() - start > buget:
-            probleme.append(f"timpul de {buget} s s-a terminat; restul cadrelor nu s-au generat")
+            probleme.append(f"timpul de {buget:.0f} s s-a terminat; restul cadrelor nu s-au generat")
             break
         gen = [g for g in gen if erori_la_rand.get(g[0], 0) < 3]
         if not gen:
@@ -303,15 +370,18 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
         if f.exists():
             continue                           # același cadru de două ori: nu-l refacem
         ok = False
+        rezerva = None                         # (nota, poza, nume, prompt, analiza, făcut) a primei încercări slabe
+        pedeapsa = 0                           # a doua părere a găsit un defect la rezervă: o socotim mai slabă
         for nume, fn in gen:
             incercare = -1
+            prompt = c["prompt"]
             while incercare < 1:
                 incercare += 1
                 if nume == "pollinations" and not os.environ.get("POLLINATIONS_TOKEN"):
                     time.sleep(max(0, POLL_PAUZA - (time.monotonic() - ultima_poll)))   # fără cont: o cerere la ~15 s
                     ultima_poll = time.monotonic()
                 try:
-                    date = fn(c["prompt"], gw, gh, c["samanta"] + incercare)
+                    date = fn(prompt, gw, gh, c["samanta"] + incercare)
                 except urllib.error.HTTPError as e:
                     if e.code in (402, 429) and asteptari < 4:   # prea repede: așteptăm, nu e o eroare a generatorului
                         asteptari += 1
@@ -341,15 +411,53 @@ def genereaza_set(cadre, dest, w=3840, h=2160, generator="auto", pauza=3.0, log=
                     probleme.append(f"cadrul {c['nr']} · {nume}: respinsă, {motiv}")
                     continue
                 erori_la_rand[nume] = 0
-                vazute.append(a)
+                an, facut, nota = None, [], None
+                if ochi_activ:
+                    try:
+                        im, an, facut, nota = ochiul(im, ref)
+                    except Exception as e:      # Ochiul nu oprește generarea; se vede în raport
+                        probleme.append(f"cadrul {c['nr']} · Ochiul: {str(e)[:120]}")
+                par = None
+                if A_DOUA_PARERE and incercare == 0 and nota is not None and nota >= PRAG_OCHI:
+                    try:
+                        import a_doua_parere
+                        par = a_doua_parere.parere(im)
+                    except Exception as e:      # ca Ochiul: a doua părere nu oprește generarea
+                        probleme.append(f"cadrul {c['nr']} · a doua părere: {type(e).__name__}")
+                    if par and par["verdict"] == "refa":
+                        rezerva, pedeapsa = (nota, im, nume, prompt, an, facut), 30
+                        probleme.append(f"cadrul {c['nr']} · a doua părere: {'; '.join(par['probleme'][:3])}; refac")
+                        prompt = c["prompt"] + ", " + PARERE_IN_PROMPT
+                        continue
+                if nota is not None and nota < PRAG_OCHI and incercare == 0:
+                    rezerva = max(rezerva, (nota, im, nume, prompt, an, facut), key=lambda r: r[0] if r else -1)
+                    extra = [OCHI_IN_PROMPT[k] for k in an["repara"] if k in OCHI_IN_PROMPT]
+                    probleme.append(f"cadrul {c['nr']} · Ochiul: nota {nota}, refac cu „{', '.join(extra) or 'altă sămânță'}”")
+                    prompt = c["prompt"] + (", " + ", ".join(extra) if extra else "")
+                    continue
+                if rezerva and nota is not None and rezerva[0] - pedeapsa > nota:
+                    nota, im, nume, prompt, an, facut = rezerva
+                rezerva, pedeapsa = None, 0
+                vazute.append(amprenta(im))
                 la_marime(im, w, h).save(f, quality=93, subsampling=0)
                 bune.append({"fisier": f, "cadru": c["nr"], "coduri": c["coduri"], "generator": nume,
-                             "prompt": c["prompt"], "marita": im.width < w, "tip": "poza", "ai": True})
-                log(f"   cadrul {c['nr']}: {' '.join(c['coduri'])} → {f.name} ({nume})")
+                             "prompt": prompt, "marita": im.width < w, "tip": "poza", "ai": True,
+                             **({"ochi": {"nota_inainte": an["nota"], "nota": nota, "reparat": facut,
+                                          "probleme": an["probleme"][:4]}} if an else {}),
+                             **({"a_doua_parere": par["probleme"][:4] or "nimic ciudat"} if par else {})})
+                log(f"   cadrul {c['nr']}: {' '.join(c['coduri'])} → {f.name} ({nume})"
+                    + (f" · Ochiul {an['nota']}→{nota}" if an else ""))
                 ok = True
                 break
             if ok:
                 break
+        if not ok and rezerva:                 # a doua încercare n-a mers: păstrăm prima poză, reparată cât s-a putut
+            nota, im, nume, prompt, an, facut = rezerva
+            vazute.append(amprenta(im))
+            la_marime(im, w, h).save(f, quality=93, subsampling=0)
+            bune.append({"fisier": f, "cadru": c["nr"], "coduri": c["coduri"], "generator": nume, "prompt": prompt,
+                         "marita": im.width < w, "tip": "poza", "ai": True,
+                         "ochi": {"nota_inainte": an["nota"], "nota": nota, "reparat": facut, "probleme": an["probleme"][:4]}})
         time.sleep(pauza)
     return bune, probleme
 
@@ -408,6 +516,8 @@ def exporta_pentru_site(iesire=REPO / "fabrica" / "robot-foto.json"):
             "texte_extra": {c: cp.CODURI[c][1] for c in MISCARI_LINE + STILURI + ["/seamlessloop"]},
             "ro_extra": {c: cp.CODURI[c][2].replace(" ★", "") for c in MISCARI_LINE + STILURI},
             "calitate_video": cp.CALITATE_VIDEO,
+            "lumi_fantastice": {c: {"sunet": s, "muzica": m, "miscare": mi, "detalii": d}
+                                for c, (s, m, mi, d) in cp.LUMI_FANTASTICE.items()},
             "capturi": [{"nr": n, "titlu": t, "categorii": c, "cum": h} for n, t, c, h in cp.CAPTURI],
             "unghi_vedere": cp.UNGHI_VEDERE, "rezolutii": cp.REZOLUTII}
     Path(iesire).write_text(json.dumps(date, ensure_ascii=False, indent=1) + "\n")
@@ -415,6 +525,11 @@ def exporta_pentru_site(iesire=REPO / "fabrica" / "robot-foto.json"):
 
 
 # ---------------------------------------------------------------- linia de comandă
+
+
+def natura_sunete():
+    import natura
+    return natura.SUNETE
 
 
 def test():
@@ -440,6 +555,8 @@ def test():
     assert x == "a calm mountain lake with snowy peaks", x
     assert fara_ceata("misty pine forest at dawn") == "pine forest at dawn", fara_ceata("misty pine forest at dawn")
     assert fara_ceata("a river with fog") == "a river", fara_ceata("a river with fog")
+    assert fara_ceata("crystal clear, no fog, sharp") == "crystal clear, no fog, sharp", fara_ceata("crystal clear, no fog, sharp")
+    assert fara_ceata("lake, with fog, at dawn") == "lake, at dawn", fara_ceata("lake, with fog, at dawn")
     def stricat(prompt, w, h, samanta):
         stricat.n += 1
         raise RuntimeError("generator căzut")
@@ -456,9 +573,27 @@ def test():
     x = fara_ceata("lac de munte cu ceață și brazi")
     assert x == "lac de munte cu brazi", x
     assert "fog" not in plan_cadre("fog", 1, "x")[0]["prompt"].lower()
+    for tema_t in (t, "pine forest at sunrise", "mountain lake", "tropical beach"):   # nici codurile de lumină nu aduc ceață
+        for c in plan_cadre(tema_t, 8, "2026-12-29"):
+            assert not CEATA.search(c["prompt"]) and not CEATA.search(c["video"]), (c["coduri"], c["prompt"])
     assert "mist" not in plan_cadre("a lake with light morning mist and snowy peaks", 1, "x")[0]["prompt"]
     assert all("single continuous shot" in c["video"] and c["miscare"] in MISCARI_LINE for c in a)
     assert len({c["miscare"] for c in a}) >= 6, "mișcările video trebuie să varieze"
+    for cod, (sunet, muzica, _, detalii) in cp.LUMI_FANTASTICE.items():   # toate lumile fantastice
+        for c in plan_cadre("quiet valley", 4, "y", stil=cod):
+            assert c["coduri"][2] in LUMINI_NOAPTE and "natural realistic" not in c["prompt"], (cod, c)
+            assert c["sunet"] == sunet and c["muzica"] == muzica and cp.CODURI[cod][1] in c["video"], cod
+            assert sunet is None or sunet in natura_sunete(), (cod, sunet)
+            assert c["coduri"][0] == "/birdseye" or any(d in c["prompt"] for d in detalii), cod
+    pers = plan_cadre("a woman running between giant glass bottles", 6, "x", vertical=True, personaje=True)
+    assert all("no people" not in c["prompt"] and "character clearly visible" in c["prompt"] for c in pers), pers[0]
+    assert len({c["coduri"][4] for c in pers}) == 6, "fiecare cadru altă acțiune"
+    assert len({c["prompt"].split(", ")[1] for c in pers}) >= 3, "mișcările personajului trebuie să varieze"
+    fz = plan_cadre("mountain lake", 3, "x", stil="/cosmicnight")    # lume fantastică: noapte, culori vii, sunet + muzică
+    assert all(c["coduri"][2] in LUMINI_NOAPTE and c["sunet"] == "lac" and c["muzica"] == "terapeutic" for c in fz), fz
+    assert "vivid saturated" in fz[0]["prompt"] and "natural realistic" not in fz[0]["prompt"]
+    assert fz[0]["prompt"].startswith(cp.CODURI["/cosmicnight"][1]) and fz[0]["prompt"].count("sapphire") == 1
+    assert fz[0]["miscare"] == "/dollyin" and "sapphire" in fz[0]["video"]
     st = plan_cadre(t, 2, "x", stil="/papercraft")
     assert "paper-cut" in st[0]["prompt"] and "paper-cut" not in a[0]["prompt"]
     try:
@@ -507,6 +642,56 @@ def test():
         assert len(b) == 2 and any("402" in p for p in pr), (b, pr)
     finally:
         generatoare, POLL_PAUZA = original, vechea_pauza
+    # bucla Ochiului: nota slabă → se refă o dată cu promptul reparat; se păstrează poza cu nota mai mare
+    global ochiul
+    vechiul_ochi, note, prompturi = ochiul, [], []
+
+    def ochi_fals(im, ref=None, putere=0.5):
+        n = note.pop(0)
+        return im, {"nota": n, "repara": ["vibranta", "claritate"], "probleme": ["culori stinse"]}, ["vibranta"], n + 5
+
+    def retine(prompt, w, h, samanta):
+        prompturi.append(prompt)
+        return fals(prompt, w, h, samanta)
+    generatoare = lambda ales="auto": [("fals", retine)]  # noqa: E731
+    ochiul = ochi_fals
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            note[:] = [30, 80]
+            b, pr = genereaza_set(a[:1], d, 640, 360, pauza=0, log=lambda *x: None)
+            assert len(b) == 1 and b[0]["ochi"]["nota"] == 85 and len(prompturi) == 2, (b, pr)
+            assert OCHI_IN_PROMPT["vibranta"] in prompturi[1] and OCHI_IN_PROMPT["vibranta"] not in prompturi[0]
+            assert any("Ochiul: nota 35" in p for p in pr), pr
+        with tempfile.TemporaryDirectory() as d:
+            note[:] = [40, 10]                 # a doua e mai slabă: rămâne prima
+            b, pr = genereaza_set(a[1:2], d, 640, 360, pauza=0, log=lambda *x: None)
+            assert len(b) == 1 and b[0]["ochi"]["nota"] == 45 and b[0]["prompt"] == a[1]["prompt"], b
+        # a doua părere (Gemini, aici falsă): „refă” la prima → se refă cu promptul anatomic; nota bună nu ajunge
+        global A_DOUA_PARERE
+        import a_doua_parere
+        vechea_parere, vechi_ad = a_doua_parere.parere, A_DOUA_PARERE
+        raspunsuri = [{"verdict": "refa", "probleme": ["mâini sau degete greșite (mare)"]},
+                      {"verdict": "bun", "probleme": []}]
+        a_doua_parere.parere, A_DOUA_PARERE = (lambda im, text_asteptat=None: raspunsuri.pop(0)), True
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                note[:], prompturi[:] = [80, 70], []
+                b, pr = genereaza_set(a[2:3], d, 640, 360, pauza=0, log=lambda *x: None)
+                assert len(b) == 1 and len(prompturi) == 2 and PARERE_IN_PROMPT in prompturi[1], (b, prompturi)
+                assert b[0]["ochi"]["nota"] == 75 and len(raspunsuri) == 1, (b, raspunsuri)   # a doua oară nu mai întreabă (cota)
+                assert any("a doua părere: mâini" in p for p in pr), pr
+        finally:
+            a_doua_parere.parere, A_DOUA_PARERE = vechea_parere, vechi_ad
+    finally:
+        generatoare, ochiul = original, vechiul_ochi
+    import ochi                                # Ochiul adevărat taie logo-ul „pollinations.ai” din colț
+    cu_logo = Image.open(io.BytesIO(fals("x", 960, 540, 3))).filter(__import__("PIL.ImageFilter").ImageFilter.GaussianBlur(2))
+    from PIL import ImageDraw
+    dr = ImageDraw.Draw(cu_logo)
+    for i in range(14):
+        dr.text((960 - 190 + i * 12, 540 - 20), "W", fill=(255, 255, 255))
+    nou, an, facut, nota = ochiul(cu_logo)
+    assert an["semne"] and "taie_colt" in facut and nou.size == cu_logo.size and not ochi.semne_in_colturi(nou), (an["semne"], facut)
     fis = REPO / "fabrica" / "robot-foto.json"
     if fis.exists():
         import tempfile
@@ -515,7 +700,8 @@ def test():
             assert json.loads(Path(t.name).read_text()) == json.loads(fis.read_text()), \
                 "fabrica/robot-foto.json e vechi: rulează python3 tools/regizor_poze.py --exporta"
     print(f"TEST OK: cadre variate ({len({c['coduri'][0] for c in a})} unghiuri, "
-          f"{len({c['coduri'][2] for c in a})} lumini), noapte, vertical, program, generator fals → 3 poze")
+          f"{len({c['coduri'][2] for c in a})} lumini), noapte, vertical, program, generator fals → 3 poze, "
+          f"Ochiul: refacere la notă slabă + logo tăiat, a doua părere: refacere la mâini greșite")
 
 
 def main():
@@ -533,9 +719,13 @@ def main():
     ap.add_argument("--dir", default="poze_robot")
     ap.add_argument("--exporta", action="store_true", help="scrie fabrica/robot-foto.json pentru Cadru Studio și Kitty")
     ap.add_argument("--stil", default="", help="cod de stil pentru miniaturi/Shorts, ex. /papercraft (nu în fabrică)")
+    ap.add_argument("--personaje", action="store_true",
+                    help="personaje în mișcare (aleargă, sar, se întorc), fiecare cadru altă acțiune; pentru miniaturi/Shorts")
     ap.add_argument("--iluminator", action="store_true",
                     help="pune și efectul local de lumină al cadrului (lumini.py) pe pozele AI")
     ap.add_argument("--capturi", action="store_true", help="manualul: ce a învățat robotul din cele 20 de capturi")
+    ap.add_argument("--referinta", default="", help="poză-model: robotul îi ia culorile, lumina și cuvintele de prompt")
+    ap.add_argument("--fara-ochi", action="store_true", help="nu nota și nu repara pozele cu Ochiul (tools/ochi.py)")
     ap.add_argument("--test", action="store_true")
     a = ap.parse_args()
     if a.test:
@@ -561,7 +751,7 @@ def main():
     if not tema:
         sys.exit("Spune --tema \"…\" sau --zi AAAA-LL-ZZ (vezi --help).")
     try:
-        cadre = plan_cadre(tema, a.n, samanta or time.strftime("%Y-%m-%d"), a.vertical, stil=a.stil)
+        cadre = plan_cadre(tema, a.n, samanta or time.strftime("%Y-%m-%d"), a.vertical, stil=a.stil, personaje=a.personaje)
     except ValueError as e:
         sys.exit(str(e))
     if a.plan or not a.genereaza:
@@ -570,8 +760,30 @@ def main():
     w, h = (3840, 2160) if a.calitate == "4k" else (1920, 1080)
     if a.vertical:
         w, h = h, w
+    ref = None
+    if a.referinta:
+        import ochi
+        try:
+            ref = ochi.deschide(a.referinta)
+        except Exception as e:
+            sys.exit(f"Poza-model nu se poate deschide: {e}")
+        cuv = ochi.cuvinte_prompt(ochi.analizeaza(ref))
+        for c in cadre:
+            c["prompt"] = f"{c['prompt']}, {cuv}"
+        print(f"Poza-model: {cuv}")
     print(f"Tema: {tema} · {len(cadre)} cadre · generatoare: {[g[0] for g in generatoare(a.generator)] or 'niciunul'}")
-    bune, probleme = genereaza_set(cadre, a.dir, w, h, a.generator)
+    t0 = time.monotonic()
+    bune, probleme = genereaza_set(cadre, a.dir, w, h, a.generator, ochi_activ=not a.fara_ochi, ref=ref)
+    rest = 1500 - (time.monotonic() - t0)              # tot jobul încape în cele 45 de minute de pe GitHub
+    oprit = any(p.startswith(("niciun generator", "toate generatoarele")) for p in probleme)
+    if len(bune) < len(cadre) and a.stil in cp.LUMI_FANTASTICE and rest > 120 and not oprit:
+        # o lume fantastică nu se poate înlocui cu o poză reală: mai încerc o dată cadrele lipsă, cu altă sămânță
+        facute = {p["cadru"] for p in bune}
+        lipsa = [{**c, "samanta": c["samanta"] + 7} for c in cadre if c["nr"] not in facute]
+        print(f"Generatorul a dat {len(bune)} din {len(cadre)}; mai încerc {len(lipsa)} cadre în {rest:.0f} s "
+              f"(fără poze reale la stilul {a.stil}).")
+        b2, p2 = genereaza_set(lipsa, a.dir, w, h, a.generator, buget=rest, ochi_activ=not a.fara_ochi, ref=ref)
+        bune, probleme = sorted(bune + b2, key=lambda p: p["cadru"]), probleme + p2
     if a.iluminator:
         import lumini
         dupa_nr = {c["nr"]: c for c in cadre}
@@ -583,7 +795,9 @@ def main():
                     p["efect"] = ef
                 except Exception as e:
                     probleme.append(f"Iluminator pe {Path(p['fisier']).name}: {e}")
-    if len(bune) < len(cadre) and not a.fara_rezerva:
+    if len(bune) < len(cadre) and a.stil in cp.LUMI_FANTASTICE:
+        probleme.append(f"stilul {a.stil}: {len(cadre) - len(bune)} cadre fără poză (nu punem poze reale în locul unei lumi fantastice)")
+    elif len(bune) < len(cadre) and not a.fara_rezerva:
         print(f"Generatorul a dat {len(bune)} din {len(cadre)}; completez cu poze reale + Iluminator.")
         try:
             bune += rezerva_reale(cadre[len(bune):], a.dir, len(cadre) - len(bune), a.calitate, a.vertical)

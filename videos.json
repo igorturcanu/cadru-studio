@@ -7,11 +7,11 @@
     "size": "4,89 GB",
     "thumb": "media/sd-misty-forest.jpg",
     "preview": null,
-    "download": "https://gofile.io/d/AEtemF9D",
-    "short": "https://gofile.io/d/2VqiLYfs",
+    "download": "https://gofile.io/d/Vvat111j",
+    "short": "https://gofile.io/d/3IGPbpQP",
     "youtube": null,
     "seen": "Pădure de munte în ceață, o singură temă: 19 fotografii 4K în videoul lung și 5 verticale în Short (răsărit peste o vale cu ceață, brazi învăluiți în nori, creste de munte, șiruri de munți albaștri în zare), fără zoom, treceri lente variate, butoanele canalului la început, mijloc și final, cadru de final.",
-    "heard": "Handpan calm (10 piese noi compuse pentru acest video din note înregistrate pe un handpan real), vânt de munte real, ușor, în fundal, mult sub melodie.",
+    "heard": "Handpan care curge legat (10 piese noi, fără liniște, verificate de Urechea), cu nai și un fundal cald continuu; vânt de munte real, ușor, departe în fundal.",
     "credits": {
       "photos": [
         "Matthew – https://unsplash.com/photos/AUPyDQ0qPZA",
@@ -39,9 +39,9 @@
         "Oleg Kryzhanovskyi – https://unsplash.com/photos/XfljMBM4JX0",
         "Hossein Soltanloo – https://unsplash.com/photos/uV0Ywb6EPsE"
       ],
-      "music": "Muzică: piese originale la handpan compuse pentru acest video în Cadru Studio, din note înregistrate pe un handpan real de GAMEDRIX974 (Freesound, CC0). Vânt: înregistrări reale de chris_dagorne și nicotep (Freesound, CC0). Nu e generată cu AI."
+      "music": "Muzică: piese originale compuse pentru acest video în Cadru Studio (tools/compune_muzica.py, modul handpan), din note reale: handpan de GAMEDRIX974 și nai de timohanes (Freesound, CC0), plus un fundal cald sintetizat de noi. Vânt: chris_dagorne și nicotep (Freesound, CC0). Nu e generată cu AI."
     },
-    "note": "Video de vineri 1 ian 2027 (după calendarul de 8 săptămâni). Același stil aprobat de Igor pe 25 dec: handpan, o singură temă de imagini, vânt doar ca fundal. Versiunea 1080p urmează."
+    "note": "Video de vineri 1 ian 2027, versiunea 2: Igor a cerut muzică legată, nu „notă cu notă”; muzica refăcută cu compune_muzica.py --stil handpan (paleta handpan + pad + nai). Aceleași imagini."
   },
   {
     "id": "fab-2026-12-23-1711-alpine-wildflower-meadow",
@@ -51,7 +51,7 @@
     "size": "5,3 GB",
     "thumb": "media/fab-202612231711-alpine-wildflower-meadow.jpg",
     "preview": "https://github.com/igorturcanu/cadru-studio/releases/download/clip-2026-12-23-1711-alpine-wildflower-meadow/previzualizare.mp4",
-    "download": "https://gofile.io/d/CjgprINS",
+    "download": "https://github.com/igorturcanu/cadru-studio/releases/tag/clip-2026-12-23-1711-alpine-wildflower-meadow",
     "short": null,
     "youtube": null,
     "seen": "O pajiște alpină însorită plină de flori multicolore de munte, sub vârfuri zimțate cu zăpadă și un cer senin. 20 poze, treceri lente variate, butoanele canalului la început, mijloc și final.",
@@ -149,7 +149,8 @@
       "poze": "https://github.com/igorturcanu/cadru-studio/releases/download/clip-2026-12-21-1317-alpine-meadow-wildflowers/poze.jpg",
       "tema": "Pajiște alpină cu flori",
       "program_zi": "2026-12-23"
-    }
+    },
+    "expirat": "gofile l-a mutat în „cold storage” (cere abonament) și nu există copie pe GitHub; verificat 30 dec 2026"
   },
   {
     "id": "fab-2026-12-12-1642-serene-alpine-lake-sunrise",
@@ -564,7 +565,8 @@
       ],
       "music": "Muzică: pian original generat cu Google Lyria (AI) pentru canalul Sounds and Dreamscapes."
     },
-    "note": "Se vede: Lagună tropicală: 22 fotografii 4K cu apă turcoaz, bungalouri pe apă, debarcadere de lemn, limbi de nisip, plaje cu palmieri și un apus auriu, fără zoom, treceri lente variate, butoanele canalului la început, mijloc și final. Se aude: Pian cald și blând (8 piese Lyria noi), valuri mici de lagună la 12 dB sub pian. Fotografii: Unsplash (28 fotografii, lista completă în credits). Muzică: pian original generat cu Google Lyria (AI) pentru canalul Sounds and Dreamscapes."
+    "note": "Se vede: Lagună tropicală: 22 fotografii 4K cu apă turcoaz, bungalouri pe apă, debarcadere de lemn, limbi de nisip, plaje cu palmieri și un apus auriu, fără zoom, treceri lente variate, butoanele canalului la început, mijloc și final. Se aude: Pian cald și blând (8 piese Lyria noi), valuri mici de lagună la 12 dB sub pian. Fotografii: Unsplash (28 fotografii, lista completă în credits). Muzică: pian original generat cu Google Lyria (AI) pentru canalul Sounds and Dreamscapes.",
+    "expirat": "gofile l-a mutat în „cold storage” (cere abonament) și nu există copie pe GitHub; verificat 30 dec 2026"
   },
   {
     "id": "sd-2026-12-20-tropical-waterfall-10min",
@@ -598,7 +600,8 @@
       ],
       "music": "Muzică: pian original compus pentru acest video, cântat cu sample-urile Salamander Grand Piano V3 de Alexander Holm (CC BY 3.0) și harpă tonejs-instruments de Nicholaus Brosowsky (CC BY 3.0). Nu e generată cu AI."
     },
-    "note": "Se vede: Cascadă tropicală în junglă: 14 fotografii 4K cu cascade limpezi, bazine turcoaz, pietre cu mușchi, lumină printre palmieri și pădure tropicală în ceață, fără zoom, treceri lente variate, butoanele canalului la început, mijloc și final, cadru de final. Se aude: Pian calm, original (3 piese noi compuse pentru acest video, cu harpă discretă), apă curgătoare la 12 dB sub pian. Fotografii: Unsplash (14 fotografii, lista completă în credits). Muzică: pian original compus pentru acest video, cântat cu sample-urile Salamander Grand Piano V3 de Alexander Holm (CC BY 3.0) și harpă tonejs-instruments de Nicholaus Brosowsky (CC BY 3.0). Nu e generată cu AI. Video de 10 minute, așteaptă aprobarea lui Igor."
+    "note": "Se vede: Cascadă tropicală în junglă: 14 fotografii 4K cu cascade limpezi, bazine turcoaz, pietre cu mușchi, lumină printre palmieri și pădure tropicală în ceață, fără zoom, treceri lente variate, butoanele canalului la început, mijloc și final, cadru de final. Se aude: Pian calm, original (3 piese noi compuse pentru acest video, cu harpă discretă), apă curgătoare la 12 dB sub pian. Fotografii: Unsplash (14 fotografii, lista completă în credits). Muzică: pian original compus pentru acest video, cântat cu sample-urile Salamander Grand Piano V3 de Alexander Holm (CC BY 3.0) și harpă tonejs-instruments de Nicholaus Brosowsky (CC BY 3.0). Nu e generată cu AI. Video de 10 minute, așteaptă aprobarea lui Igor.",
+    "expirat": "gofile l-a mutat în „cold storage” (cere abonament) și nu există copie pe GitHub; verificat 30 dec 2026"
   },
   {
     "id": "sd-2026-12-25-winter-sunrise",

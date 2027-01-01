@@ -1,0 +1,14 @@
+{
+  "nota": "Site-urile lui Igor pe care Paznicul web le verifică (OWASP ZAP, scanare pasivă: citește paginile ca un vizitator, nu atacă). Doar site-uri proprii. Se editează fără cod.",
+  "site_uri": [
+    "https://igorturcanu.github.io/cadru-studio/",
+    "https://igorturcanu.github.io/cadru-studio/mester/",
+    "https://igorturcanu.github.io/cadru-studio/randare-3d/",
+    "https://igorturcanu.github.io/cadru-studio/voce/",
+    "https://igorturcanu.github.io/cadru-studio/muzica/",
+    "https://igorturcanu.github.io/cadru-studio/depou/",
+    "https://igorturcanu.github.io/cadru-studio/canal/",
+    "https://igorturcanu.github.io/cristina-collection/",
+    "https://madipopescu.nl/"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "nota": "Proiectele lui Igor din Meșter. Se poate edita fără cod: depozit = autor/nume pe GitHub, site = adresa publică (dacă are).",
+  "proiecte": [
+    { "depozit": "igorturcanu/cadru-studio", "nume": "Cadru Studio (Site pentru copierea saiturilor)", "descriere": "Studio video pentru YouTube, fabrica de clipuri, Planora 3D, Glas Studio, Depou Video, site-ul canalului și Meșter.", "site": "https://igorturcanu.github.io/cadru-studio/",
+      "aplicatii": [
+        { "nume": "Cadru Studio", "site": "https://igorturcanu.github.io/cadru-studio/", "dosar": "/" },
+        { "nume": "Planora 3D", "site": "https://igorturcanu.github.io/cadru-studio/randare-3d/", "dosar": "randare-3d" },
+        { "nume": "Glas Studio (voce)", "site": "https://igorturcanu.github.io/cadru-studio/voce/", "dosar": "voce" },
+        { "nume": "Generator de muzică", "site": "https://igorturcanu.github.io/cadru-studio/muzica/", "dosar": "muzica" },
+        { "nume": "Depou Video", "site": "https://igorturcanu.github.io/cadru-studio/depou/", "dosar": "depou" },
+        { "nume": "Site-ul canalului", "site": "https://igorturcanu.github.io/cadru-studio/canal/", "dosar": "canal" },
+        { "nume": "Meșter", "site": "https://igorturcanu.github.io/cadru-studio/mester/", "dosar": "mester" }
+      ] },
+    { "depozit": "igorturcanu/ai-personal", "nume": "AI Personal (Kitty)", "descriere": "Asistentul tău personal: email, calendar, mementouri, imagini, muzică, skill-uri.", "privat": true },
+    { "depozit": "igorturcanu/madi-popescu", "nume": "Madi Popescu", "descriere": "Site de prezentare.", "site": "https://madipopescu.nl/" },
+    { "depozit": "igorturcanu/cristina-collection", "nume": "Cristina Collection", "descriere": "Site-ul atelierului de croitorie din Schiedam, cu pagină de administrare.", "site": "https://igorturcanu.github.io/cristina-collection/" },
+    { "depozit": "igorturcanu/mobcheck", "nume": "MobCheck", "descriere": "Teste pentru telefon: SIM, semnal, cameră, încărcare.", "privat": true },
+    { "depozit": "igorturcanu/ecou", "nume": "Ecou", "descriere": "Proiect privat.", "privat": true },
+    { "depozit": "igorturcanu/cistig", "nume": "Câștig", "descriere": "Proiect public." },
+    { "depozit": "igorturcanu/igor-turcanu1", "nume": "igor-turcanu1", "descriere": "Depozit mai vechi (2026)." },
+    { "depozit": "igorturcanu/globus-inter-com", "nume": "Globus Inter Com", "descriere": "Depozit vechi (2018)." },
+    { "depozit": "igorturcanu/-script-function-d-s-h-var-p-location.protocol.indexOf-h-h-var-m-d.getElementsBy", "nume": "Script vechi (2018)", "descriere": "Depozit vechi cu un script." }
+  ]
+}

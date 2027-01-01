@@ -1,0 +1,116 @@
+{
+  "_ce_este": "Regulile robotului muzician (tools/compune_muzica.py). Le poți schimba fără cod; robotul le citește la fiecare piesă.",
+  "bpm_min": 62,
+  "bpm_max": 78,
+  "pauza_max_sec": 1.2,
+  "lufs": -18,
+  "varf_db": -1.5,
+  "reverb": 0.3,
+  "stralucire_db": 1.5,
+  "taiere_sus_hz": 17500,
+  "moduri": [
+    "major",
+    "major",
+    "lidian",
+    "mixolidian",
+    "minor",
+    "doric"
+  ],
+  "palete_interzise": [],
+  "somn": {
+    "_ce_este": "Modul „Somn” (fabrica --muzica somn sau automat când titlul vorbește de somn): muzică foarte lină pentru adormit. palete_interzise se referă la PALETE_SOMN.",
+    "bpm_min": 50,
+    "bpm_max": 56,
+    "pauza_max_sec": 1.5,
+    "lufs": -21,
+    "varf_db": -3,
+    "reverb": 0.42,
+    "stralucire_db": -1.5,
+    "taiere_sus_hz": 7500,
+    "moduri": [
+      "major",
+      "lidian",
+      "major",
+      "mixolidian",
+      "doric"
+    ],
+    "palete_interzise": []
+  },
+  "terapeutic": {
+    "_ce_este": "Modul „Terapeutic” (fabrica --muzica terapeutic sau automat când titlul are 432/528 Hz, meditation, healing): ambient fără ritm, pad cald continuu, note rare de pian/harpă/clopoței, acorduri lungi de 15-20 s, sală foarte mare. palete_interzise se referă la PALETE_TERAPEUTIC.",
+    "bpm_min": 50,
+    "bpm_max": 56,
+    "pauza_max_sec": 10,
+    "lufs": -20,
+    "varf_db": -2.5,
+    "reverb": 0.55,
+    "sala_sec": 1.4,
+    "stralucire_db": 0,
+    "taiere_sus_hz": 10000,
+    "moduri": [
+      "lidian",
+      "major",
+      "major",
+      "mixolidian"
+    ],
+    "palete_interzise": []
+  },
+  "zen": {
+    "_ce_este": "Modul „Zen” (fabrica --muzica zen sau automat când titlul are zen, bamboo, guzheng, erhu, chinese): gamă pentatonică chinezească (gong, shang, jue, zhi, yu), guzheng care curge, melodie de flaut de bambus, xiao sau erhu cu respirații. palete_interzise se referă la PALETE_ZEN (0-7).",
+    "bpm_min": 56,
+    "bpm_max": 66,
+    "pauza_max_sec": 1.5,
+    "lufs": -19,
+    "varf_db": -2,
+    "reverb": 0.5,
+    "sala_sec": 1.1,
+    "stralucire_db": 0,
+    "taiere_sus_hz": 12000,
+    "moduri": [
+      "gong",
+      "zhi",
+      "yu",
+      "gong",
+      "shang"
+    ],
+    "palete_interzise": []
+  },
+  "handpan": {
+    "_ce_este": "Modul „Handpan” (fabrica --muzica handpan sau automat când titlul are handpan, hang drum, didgeridoo): învățat de la Malte Marten și Yatao. Ding-ul (nota de jos) pe prima bătaie, figuri curgătoare în șaisprezecimi pe gama celtică, kurd sau amara, uneori nai (flaut de Pan) sau violoncel deasupra și o dronă de didgeridoo. palete_interzise se referă la PALETE_HANDPAN (0-5).",
+    "bpm_min": 62,
+    "bpm_max": 76,
+    "pauza_max_sec": 1.2,
+    "lufs": -18,
+    "varf_db": -1.5,
+    "reverb": 0.38,
+    "sala_sec": 0.9,
+    "stralucire_db": 0,
+    "taiere_sus_hz": 14000,
+    "moduri": [
+      "celtic",
+      "kurd",
+      "celtic",
+      "amara"
+    ],
+    "palete_interzise": []
+  },
+  "noapte": {
+    "_ce_este": "Modul „Noapte” (fabrica --muzica noapte sau automat când titlul are aurora, starry, stars, moon, milky way, night sky): învățat din clipurile Pinterest cu cer înstelat (31 dec 2026). Pad continuu, dronă foarte joasă ~40-60 Hz, clopoței cristalini rari împrăștiați larg, lidian, sală uriașă. palete_interzise se referă la PALETE_NOAPTE (0-5).",
+    "bpm_min": 48,
+    "bpm_max": 54,
+    "pauza_max_sec": 10,
+    "lufs": -19,
+    "varf_db": -2.0,
+    "reverb": 0.7,
+    "sala_sec": 2.0,
+    "stralucire_db": 1.5,
+    "taiere_sus_hz": 14000,
+    "moduri": [
+      "lidian",
+      "lidian",
+      "major",
+      "mixolidian"
+    ],
+    "palete_interzise": []
+  }
+}

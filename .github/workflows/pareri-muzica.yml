@@ -1,0 +1,59 @@
+# Pagina muzica/pareri.html: „👍 Îmi place” / „👎 Nu-mi place” deschide un issue „Părere muzică: 👍 nume.mp3”.
+# Robotul măsoară mostra cu Urechea ca omul (tools/urechea_om.py) și scrie părerea.
+# Câte un fișier pe părere (muzica/pareri-urechea/NR.json): clicurile apropiate rulează în paralel fără să se calce.
+# Urechea își reglează limitele din toate părerile și robotul răspunde în issue ce s-a schimbat.
+name: Părere muzică
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  parere:
+    if: github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Părere muzică')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - run: pip install -q numpy
+      - name: Ascultă mostra și reglează urechea
+        env:
+          TITLU: ${{ github.event.issue.title }}
+          NR: ${{ github.event.issue.number }}
+        run: python3 tools/urechea_om.py --din-issue "$TITLU" --nr "$NR" --raport-out parere.md
+      - name: Salvează părerea
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NR: ${{ github.event.issue.number }}
+        run: |
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git config http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH"
+          git config user.name "fabrica-bot"
+          git config user.email "fabrica-bot@users.noreply.github.com"
+          git add muzica/pareri-urechea/
+          git commit -m "Părere muzică: issue $NR" || exit 0
+          ok=""
+          for i in 1 2 3 4 5; do
+            if git pull --rebase -q && git push -q; then ok=1; break; fi
+            sleep $((i * 5))
+          done
+          if [ -z "$ok" ]; then
+            printf '\n⚠️ Părerea NU s-a salvat: push-ul pe GitHub a picat de 5 ori. Deschide din nou issue-ul de pe pagină.\n' >> parere.md
+            exit 1
+          fi
+      - name: Răspunde în issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NR: ${{ github.event.issue.number }}
+        run: |
+          [ -f parere.md ] || echo "Părerea nu s-a putut salva; vezi Actions." > parere.md
+          gh api "repos/${{ github.repository }}/issues/$NR/comments" -F body=@parere.md
+          gh api -X PATCH "repos/${{ github.repository }}/issues/$NR" -f state=closed

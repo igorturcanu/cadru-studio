@@ -1,0 +1,89 @@
+# Robotul Descoperiri GitHub: în fiecare luni dimineață se uită la oamenii pe care îi urmărește Igor (ce publică,
+# ce marchează cu stea), la versiunile noi ale stelelor lui și la ce e nou și popular pe GitHub, apoi scrie
+# în română o dare de seamă: ce se poate folosi în proiectele lui, cum, idei de proiecte noi și sugestii.
+# Raportul vine ca issue „🔭 Descoperiri GitHub …” (GitHub îl anunță pe Igor). Totul gratuit.
+# Pornești oricând: Actions → Descoperiri GitHub → Run workflow, sau un issue nou cu titlul „Descoperiri GitHub”.
+name: Descoperiri GitHub
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"          # luni, 08:00 ora Moldovei iarna (09:00 vara)
+  workflow_dispatch:
+    inputs:
+      zile:
+        description: "Câte zile în urmă (implicit 7)"
+        required: false
+        default: "7"
+  issues:
+    types: [opened]
+  pull_request:
+    paths:
+      - "tools/descoperiri.py"
+      - "tools/test_descoperiri.py"
+      - "tools/paznic.py"
+      - "descoperiri.json"
+      - ".github/workflows/descoperiri.yml"
+
+concurrency:
+  group: descoperiri
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+  models: read          # GitHub Models: AI gratuit, de rezervă când Gemini nu răspunde
+
+jobs:
+  descopera:
+    if: >-
+      github.event_name != 'issues' ||
+      (github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Descoperiri GitHub'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Teste (fără internet)
+        run: python3 tools/test_descoperiri.py && python3 tools/test_paznic.py
+      - name: Unelte
+        run: python -m pip install -q google-genai
+      - name: Caută și scrie raportul
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ZILE: ${{ github.event.inputs.zile || '7' }}
+        run: |
+          python3 tools/descoperiri.py --zile "$ZILE" --paznic 10 --raport raport-descoperiri.md --date date-descoperiri.json
+          cat raport-descoperiri.md >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then cat raport-descoperiri.md; fi
+      - name: Păstrează raportul și datele (14 zile)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: descoperiri
+          path: |
+            raport-descoperiri.md
+            date-descoperiri.json
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Trimite raportul lui Igor
+        # pe un PR doar arătăm raportul în rezumatul rulării (fără issue); dacă scriptul a ieșit roșu,
+        # raportul (cu ce n-a mers) tot ajunge la Igor
+        if: always() && github.event_name != 'pull_request' && hashFiles('raport-descoperiri.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NR_ISSUE: ${{ github.event.issue.number }}
+        run: |
+          if [ -n "$NR_ISSUE" ]; then
+            gh api "repos/${{ github.repository }}/issues/$NR_ISSUE/comments" -F body=@raport-descoperiri.md > /dev/null
+          else
+            TITLU="🔭 Descoperiri GitHub · $(date -u +%Y-%m-%d)"
+            NOU=$(gh api "repos/${{ github.repository }}/issues" -f title="$TITLU" -F body=@raport-descoperiri.md --jq .number)
+            # abia după ce e gata cel nou, rapoartele săptămânilor trecute se închid
+            for N in $(gh api "repos/${{ github.repository }}/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+                         --jq '.[] | select(.title | startswith("🔭 Descoperiri GitHub")) | .number'); do
+              [ "$N" = "$NOU" ] || gh api -X PATCH "repos/${{ github.repository }}/issues/$N" -f state=closed > /dev/null || true
+            done
+          fi

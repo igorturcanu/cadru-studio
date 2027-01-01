@@ -1,0 +1,170 @@
+# Dispecerul: scrii ce vrei într-un singur mesaj, iar agenții fac singuri tot lanțul, fiecare cu uneltele lui
+# și cu un verificator după fiecare etapă (tools/dispecer.py). Ca un flux n8n cu agenți, dar gratuit și al nostru.
+# Pornești: un „issue” cu titlul „Fă: un Short cu o lagună tropicală, culori vii, pian și valuri”
+# (merge de pe telefon), sau Actions → Dispecer → Run workflow. Primești un Release cu fișierele și raportul.
+# Clipurile lungi de 3 ore le predă liniei Fabrica (fabrica.yml), care le face și le livrează ca de obicei.
+name: Dispecer
+
+on:
+  workflow_dispatch:
+    inputs:
+      cerere:
+        description: "Ce vrei (ex. Short cu aurora boreală, stil neon, pian și vânt)"
+        required: true
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+jobs:
+  lucreaza:
+    if: >-
+      github.event_name != 'issues' ||
+      (github.event.issue.user.login == github.repository_owner &&
+       (startsWith(github.event.issue.title, 'Fă:') || startsWith(github.event.issue.title, 'Fa:')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    concurrency:
+      group: dispecer-${{ github.event.issue.number || github.run_id }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false    # tokenul nu rămâne în .git pentru pașii cu unelte; push-ul îl primește explicit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unelte
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install -q google-genai pillow numpy
+      - name: Cererea
+        id: c
+        env:
+          TITLU: ${{ github.event.issue.title }}
+          CORP: ${{ github.event.issue.body }}
+          CERERE_IN: ${{ github.event.inputs.cerere }}
+        run: |
+          python3 - <<'PY'
+          import os, re, secrets, time
+          c = os.environ.get("CERERE_IN") or re.sub(r"^F[aă]\s*:\s*", "", os.environ.get("TITLU") or "")
+          c = " ".join((c + " " + (os.environ.get("CORP") or "")).split())[:500]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              sep = "EOF" + secrets.token_hex(8)
+              f.write(f"cerere<<{sep}\n{c}\n{sep}\ntag=dispecer-{time.strftime('%Y%m%d-%H%M%S')}\n")
+          PY
+      - name: Planul agenților
+        id: p
+        env:
+          CERERE: ${{ steps.c.outputs.cerere }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if ! python tools/dispecer.py --doar-plan --out iesire -- "$CERERE"; then
+            echo "plan=nu" >> "$GITHUB_OUTPUT"; exit 0         # motivul e în iesire/raport.md (ex. temă de sărbători)
+          fi
+          echo "plan=da" >> "$GITHUB_OUTPUT"
+          python3 -c "import json;p=json.load(open('iesire/plan.json'));print('fabrica=' + ('da' if p['pasi'] and p['pasi'][0]['unealta']=='fabrica' else 'nu'));print('unelte=' + ','.join(x['unealta'] for x in p['pasi']))" >> "$GITHUB_OUTPUT"
+      - name: Clip lung → linia Fabrica
+        if: steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica == 'da'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TEMA=$(python3 -c "import json;print(json.load(open('iesire/plan.json'))['pasi'][0]['param'].get('tema',''))")
+          SCH=$(python3 -c "import json;p=json.load(open('iesire/plan.json'))['pasi'][0]['param'];print(', '.join(x for x in [('stil de culoare ' + p['stil']) if p.get('stil') else '', ('muzică ' + p['muzica']) if p.get('muzica') not in (None, '', 'auto') else ''] if x))")
+          gh workflow run fabrica.yml -f tema="$TEMA" -f schimbari="$SCH" -f format=lung
+          printf '🏭 Cererea e un clip lung: am dat-o liniei **Fabrica** (tema: %s). Îl primești ca de obicei, gata de urcat, în 1–2 ore: %s\n' \
+            "$TEMA" "${{ github.server_url }}/${{ github.repository }}/actions/workflows/fabrica.yml" > iesire/raport.md
+      - name: Comentariul de progres
+        id: pr
+        if: github.event_name == 'issues' && steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica != 'da'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ID=$(gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments \
+                 -f body="🤖 Dispecerul pornește… (aici vezi etapa la care a ajuns)" --jq .id || true)
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+      - name: Separatorul are nevoie de Demucs
+        if: steps.p.outputs.plan == 'da' && contains(steps.p.outputs.unelte, 'separa')
+        continue-on-error: true            # dacă nu se instalează, separatorul cade singur în raport, restul merge
+        run: python -m pip install -q "demucs==4.0.1" "torchaudio<2.9"
+      - uses: actions/setup-node@v4
+        if: steps.p.outputs.plan == 'da' && contains(steps.p.outputs.unelte, 'animatie')
+        with:
+          node-version: '22'
+      - name: Animatorul are nevoie de HyperFrames (gratuit, versiune fixată, fără scripturi la instalare)
+        if: steps.p.outputs.plan == 'da' && contains(steps.p.outputs.unelte, 'animatie')
+        continue-on-error: true            # dacă nu se instalează, animația cade singură în raport, restul merge
+        run: cd tools/hyperframes && npm ci --ignore-scripts --no-audit --no-fund   # versiuni fixate în package-lock.json
+      - name: Agenții lucrează
+        if: steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica != 'da'
+        env:
+          CERERE: ${{ steps.c.outputs.cerere }}
+          DISPECER_GH_TOKEN: ${{ github.token }}      # doar pentru comentariul de progres; uneltele nu-l primesc
+          DISPECER_COMENTARIU: ${{ steps.pr.outputs.id }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          POLLINATIONS_TOKEN: ${{ secrets.POLLINATIONS_TOKEN }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        # execută exact planul de mai sus (nu se mai face altul); 100 de minute pentru tot lanțul, raport după fiecare pas
+        run: |
+          HYPERFRAMES_BROWSER_PATH="$(command -v google-chrome || command -v chromium || true)"
+          [ -n "$HYPERFRAMES_BROWSER_PATH" ] && export HYPERFRAMES_BROWSER_PATH    # fără Chrome, Animatorul cade clar (nu descarcă nimic)
+          python tools/dispecer.py --plan iesire/plan.json --buget 100 --out iesire -- "$CERERE" || echo "Unii pași nu au mers; vezi raportul."
+      - name: Trimite rezultatul (Release)
+        id: r
+        if: always() && steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica != 'da'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.c.outputs.tag }}
+        run: |
+          cd iesire
+          FIS=$(ls *.mp4 *.jpg *.mp3 texte.txt 2>/dev/null || true)
+          if [ -d poze ] && ls poze/*.jpg >/dev/null 2>&1; then zip -q -j poze.zip poze/*.jpg; FIS="$FIS poze.zip"; fi
+          if [ -d instrumente ] && ls instrumente/*.mp3 >/dev/null 2>&1; then zip -q -j instrumente.zip instrumente/*.mp3; FIS="$FIS instrumente.zip"; fi
+          [ -n "$FIS" ] || { echo "Nu a ieșit niciun fișier."; exit 0; }
+          cp raport.md raport_release.md
+          gh release create "$TAG" --title "🤖 Dispecer: ${TAG#dispecer-}" --notes-file raport_release.md $FIS raport.md
+          echo "url=https://github.com/${{ github.repository }}/releases/tag/$TAG" >> "$GITHUB_OUTPUT"
+      - name: Ține minte cererea
+        if: always() && steps.p.outputs.plan == 'da' && steps.p.outputs.fabrica != 'da'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REL_URL: ${{ steps.r.outputs.url }}
+          REL_TAG: ${{ steps.c.outputs.tag }}
+        run: |
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git config http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH"
+          git config user.name "fabrica-bot"
+          git config user.email "fabrica-bot@users.noreply.github.com"
+          # Short-ul ajunge în Cadru Studio la „De aprobat” (✅ Aprob = urcă pe YouTube, ↻ Refă = îl face din nou)
+          if [ -n "$REL_URL" ]; then python tools/dispecer.py --livreaza "$REL_TAG" --out iesire || true; fi
+          git add fabrica/dispecer-istoric.json 2>/dev/null || true
+          git add videos.json 2>/dev/null || true
+          git add fabrica/reteta-stil.json 2>/dev/null || true     # rețeta de stil învățată (Analistul de stil)
+          git add fabrica/reteta-stil.md 2>/dev/null || true
+          git commit -m "Dispecer: cererea ${{ github.event.issue.number || github.run_id }}" || exit 0
+          for i in 1 2 3 4 5; do
+            if git pull --rebase -q; then git push -q && break; else git rebase --abort || true; fi
+            sleep $((i * 5))
+          done
+      - name: Răspuns pe issue
+        if: always() && github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.r.outputs.url }}
+        run: |
+          {
+            [ -n "$URL" ] && echo "🤖 Gata! Fișierele sunt aici: $URL" && echo
+            [ -f iesire/short.mp4 ] && echo "👉 Îl găsești și în Cadru Studio › Videoclipuri › De aprobat: ✅ Aprob îl urcă pe YouTube, ↻ Refă îl face din nou cu ce scrii." && echo
+            cat iesire/raport.md 2>/dev/null || echo "⚠️ Dispecerul nu a reușit (jurnalul: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+          } > mesaj.md
+          gh api repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments -F body=@mesaj.md
+          gh api -X PATCH repos/${{ github.repository }}/issues/${{ github.event.issue.number }} -f state=closed

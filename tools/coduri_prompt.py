@@ -51,7 +51,7 @@ CODURI = {
                     "anamorfic, de cinema"),
     "/tiltshift": ("obiectiv", "tilt-shift lens, thin plane of focus, miniature model look", "machetă ★"),
     # --- lumină (captura 2 „light codes”, 11, 14)
-    "/godrays": ("lumina", "volumetric god rays streaming through trees and mist", "raze de soare ★"),
+    "/godrays": ("lumina", "volumetric god rays streaming through the trees, crystal clear air", "raze de soare ★"),
     "/volumetriclight": ("lumina", "volumetric light beams cutting through haze", "fascicule în ceață ★"),
     "/lightburst": ("lumina", "sun starburst with crisp rays and subtle lens ghosts", "stea de lumină ★"),
     "/lightleak": ("lumina", "warm analog light leak on the frame edge, orange and red film glow",
@@ -135,6 +135,22 @@ CODURI = {
     "/blurtransition": ("tranzitie", "defocus blur bridging two scenes", "trecere prin neclar"),
     "/objecttransition": ("tranzitie", "foreground object wipes the frame into a new place", "trecere după obiect"),
     # --- stiluri (capturile 14 și 15: „30 secret codes”, „Effects & reality bends”)
+    # stiluri „tablou viu” din clipurile Pinterest (31 dec 2026); pe video le face tools/efecte_vii.py (--efect, --aspect)
+    "/aurora": ("stil", "vivid green and violet aurora borealis curtains glowing above the horizon, starry night sky",
+                "aurora boreală (efecte_vii: aurora) ★"),
+    "/starfield": ("stil", "crystal clear starry night sky, Milky Way band, tiny twinkling stars", "cer înstelat (efecte_vii: stele) ★"),
+    "/bioluminescent": ("stil", "bioluminescent electric-blue glowing surf foam rolling onto the dark shore",
+                        "valuri luminoase (efecte_vii: apa_luminoasa) ★"),
+    "/dreamglow": ("stil", "dreamy fantasy look, hyper-saturated teal and gold complementary palette, soft bloom glow on "
+                   "every light, lifted shadows, ultra sharp detail", "aspect de vis (efecte_vii --aspect 1) ★"),
+    "/livingwallpaper": ("stil", "living wallpaper cinemagraph, static camera, only water, light and small birds move",
+                         "tablou viu: doar apa și lumina se mișcă"),
+    "/moonlitgarden": ("stil", "enchanted moonlit garden, huge full moon, glowing lanterns, swans on a still pond, "
+                       "peacock, blooming wisteria", "grădină de basm sub lună"),
+    "/floatingislands": ("stil", "floating sky islands with waterfalls pouring into clouds, pagodas, cosmic nebula sky",
+                         "insule plutitoare cu cascade"),
+    "/fireglow": ("stil", "warm crackling campfire and glowing cabin windows reflected in calm water at blue hour",
+                  "foc și ferestre calde (efecte_vii: lumini_calde) ★"),
     "/tinyhumans": ("stil", "tiny people on giant everyday objects", "oameni mici"),
     "/miniatureworld": ("stil", "detailed miniature diorama world", "lume în miniatură ★"),
     "/iceversion": ("stil", "everything frozen into crystal ice", "totul de gheață"),
@@ -144,6 +160,11 @@ CODURI = {
     "/clay": ("stil", "soft clay sculpture look", "din lut"),
     "/sketch": ("stil", "hand-drawn pencil sketch", "schiță"),
     "/isometric": ("stil", "clean isometric 3D diorama", "izometric"),
+    # --- planuri de casă 3D (pinurile cu planuri, 31 dec 2026; tools/arhitect.py)
+    "/floorplan3d": ("stil", "3D floor plan of a furnished house seen from above, roof removed, walls cut at mid height, every room furnished, soft daylight, clean white walls, wooden floors", "plan 3D de casă"),
+    "/cutaway": ("stil", "architectural cutaway section revealing the interior rooms behind the facade", "secțiune tăiată"),
+    "/explodedfloors": ("stil", "exploded axonometric view, floors of the house lifted apart and stacked with gaps, roof floating on top", "etaje desfăcute"),
+    "/dollhouse": ("stil", "dollhouse view of a house interior from a 45 degree high angle, front wall open", "casă de păpuși"),
     "/glassart": ("stil", "transparent glass sculpture", "din sticlă"),
     "/holographic": ("stil", "iridescent holographic material", "holografic"),
     "/dreamcore": ("stil", "surreal dreamlike pastel atmosphere, floating islands", "vis ★"),
@@ -153,6 +174,24 @@ CODURI = {
     "/chromaticshift": ("stil", "chromatic aberration fringes", "aberație ★"),
     # restul celor „30 secret codes” (captura 14), ca robotul să le aibă pe toate
     "/giantmode": ("stil", "one ordinary object made enormous in the landscape", "obiect uriaș"),
+    # lumi fantastice de noapte (învățate din capturile Pinterest trimise de Igor pe 26 dec; doar stilul, descris cu
+    # cuvintele noastre). Fiecare are muzica și sunetul de natură potrivit în LUMI_FANTASTICE, mai jos.
+    "/cosmicnight": ("stil", "dreamlike fantasy night, enormous glowing full moon and the Milky Way, deep sapphire blue "
+                     "palette, mirror-calm water reflecting warm golden cabin lights", "noapte cosmică ★"),
+    "/floatingworlds": ("stil", "fantasy floating cliff islands with silver waterfalls pouring into a sea of clouds, "
+                        "giant planets and a starry galaxy above, tiny glowing castle lights", "lumi plutitoare ★"),
+    "/spacevista": ("stil", "cosmic panorama, colorful spiral galaxy, ringed planets and drifting asteroids above "
+                    "luminous golden clouds, glowing stars", "priveliște cosmică ★"),
+    "/lavaocean": ("stil", "glowing orange lava rivers meeting bioluminescent electric-blue waves on a black shore, "
+                   "Milky Way overhead, vivid fire and ice contrast", "lavă și valuri ★"),
+    "/lanternforest": ("stil", "enchanted forest of glowing pink and orange blossom trees, thousands of floating "
+                       "lanterns, turquoise glowing waterfalls, magical vivid colors", "pădurea cu lampioane ★"),
+    "/worldinside": ("stil", "a giant pearl seashell on a moonlit beach holding a tiny lush world with a glowing "
+                     "waterfall spilling into the sea", "lume în scoică ★"),
+    "/sacredglow": ("stil", "abstract glowing crystal geometry floating among soft sculpted petals and clouds, "
+                    "golden light particles, ethereal and calm", "geometrie luminoasă ★"),
+    "/povride": ("stil", "first-person view from the handlebars gliding forward on an empty road toward the "
+                 "vanishing point, gentle motion blur at the edges", "drum la persoana întâi ★"),
     "/postapocalypse": ("stil", "abandoned overgrown world reclaimed by nature", "lume părăsită"),
     "/candyversion": ("stil", "everything rebuilt from colorful candy and sweets", "din bomboane"),
     "/futureversion": ("stil", "the same place in a clean green future", "în viitor"),
@@ -218,6 +257,21 @@ def senzor_info(nume):
     w, h = SENZORI[nume]
     return {"mm": (w, h), "crop": round((36 ** 2 + 24 ** 2) ** 0.5 / (w ** 2 + h ** 2) ** 0.5, 2)}
 
+
+# pentru fiecare lume fantastică: sunetul de natură (tools/natura.py), modul robotului muzician, mișcarea camerei
+# și micile detalii vii care se potrivesc scenei
+LUMI_FANTASTICE = {
+    "/cosmicnight": ("lac", "terapeutic", "/dollyin",
+                     ["a shooting star", "a warm light in a far cabin window", "fireflies over the water"]),
+    "/floatingworlds": ("cascada", "terapeutic", "/aerialorbit",
+                        ["a shooting star", "birds gliding between the islands", "sparkling spray at the falls"]),
+    "/spacevista": (None, "terapeutic", "/dollyin", ["a shooting star", "a distant comet with a glowing tail"]),
+    "/lavaocean": ("valuri", "terapeutic", "/panright", ["glowing sparks rising in the air", "a shooting star"]),
+    "/lanternforest": ("parau", "somn", "/dollyin", ["lanterns drifting slowly upward", "fireflies"]),
+    "/worldinside": ("valuri", "terapeutic", "/dollyin", ["glowing plankton in the waves", "a shooting star"]),
+    "/sacredglow": (None, "terapeutic", "/aerialorbit", ["floating golden light particles"]),
+    "/povride": ("vant", "calm", "/dollyin", ["a shooting star", "distant warm lights on the horizon"]),
+}
 
 # manualul robotului: ce a învățat din fiecare din cele 20 de capturi și cu ce unealtă lucrează
 CAPTURI = [   # aceeași numerotare ca în darea de seamă trimisă lui Igor
@@ -293,6 +347,9 @@ def test():
     assert unghi_vedere(14) == 114 and unghi_vedere(600) == 4 and 40 < unghi_vedere(60) < 46
     assert rezolutie(3840, 2160)["nume"] == "4K" and rezolutie(1080, 1920)["verdict"].startswith("merge")
     assert senzor_info("aps-c")["crop"] == 1.53, senzor_info("aps-c")
+    for cod, (sunet, muzica, miscare, detalii) in LUMI_FANTASTICE.items():
+        assert CODURI[cod][0] == "stil" and muzica in ("calm", "somn", "terapeutic") and miscare in CODURI, cod
+        assert detalii and all(isinstance(d, str) for d in detalii), cod
     assert len(CAPTURI) == 20 and [c[0] for c in CAPTURI] == list(range(1, 21))
     for _, _, cat, _ in CAPTURI:
         assert cat == "-" or all(any(v[0] == k for v in CODURI.values()) for k in cat.split(",")), cat

@@ -1,0 +1,1756 @@
+{
+ "referinte": [
+  {
+   "link": "https://youtu.be/EwUMC_Cj2GY",
+   "tema_ro": "terasa de pe malul marii sub cer instelat",
+   "cuvinte_cheie": [
+    "terasa",
+    "noapte",
+    "mare",
+    "luna",
+    "stele",
+    "terrace",
+    "night",
+    "sea",
+    "moon",
+    "stars"
+   ],
+   "paleta": [
+    {
+     "hex": "#050b14",
+     "procent": 45.0
+    },
+    {
+     "hex": "#0c1b2e",
+     "procent": 25.0
+    },
+    {
+     "hex": "#1a2c42",
+     "procent": 15.0
+    },
+    {
+     "hex": "#e09f3e",
+     "procent": 10.0
+    },
+    {
+     "hex": "#f4d35e",
+     "procent": 5.0
+    }
+   ],
+   "luminozitate": 18,
+   "contrast": 75,
+   "saturatie": 60,
+   "caldura": -45,
+   "claritate": 85,
+   "calitate": "4k",
+   "lumina": "lumina calda de la lumanari si felinare contrastand cu albastrul profund al noptii luminate de luna",
+   "efecte": [
+    "apa_curge",
+    "stele"
+   ],
+   "camera": "fix",
+   "prompt_en": "Cinematic 4k night photography of a luxurious seaside terrace lit by warm candles and lanterns, starry night sky with a full moon reflecting on calm ocean water, cozy seating area, elegant architectural design, masterpiece, highly detailed",
+   "de_ce_arata_bine": [
+    "contrastul puternic dintre tonurile reci ale noptii si cele calde ale iluminatului",
+    "compozitia echilibrata si detaliile arhitecturale elegante",
+    "atmosfera relaxanta si romantica subliniata de elemente naturale"
+   ]
+  },
+  {
+   "link": "https://youtu.be/bQX7Bt-a1Vs",
+   "tema_ro": "câmp de floarea-soarelui în plină vară",
+   "cuvinte_cheie": [
+    "floarea-soarelui",
+    "sunflower",
+    "câmp",
+    "field",
+    "vară",
+    "summer",
+    "natură"
+   ],
+   "paleta": [
+    {
+     "hex": "#f5cc1a",
+     "procent": 45.0
+    },
+    {
+     "hex": "#2e7d32",
+     "procent": 30.0
+    },
+    {
+     "hex": "#29b6f6",
+     "procent": 15.0
+    },
+    {
+     "hex": "#ffffff",
+     "procent": 10.0
+    }
+   ],
+   "luminozitate": 78,
+   "contrast": 75,
+   "saturatie": 85,
+   "caldura": 60,
+   "claritate": 90,
+   "calitate": "4k",
+   "lumina": "lumină puternică și caldă de amiază, cer senin",
+   "efecte": [],
+   "camera": "fix",
+   "prompt_en": "Vibrant sunflower field in full bloom under a bright blue sky with fluffy white clouds, vivid yellow petals, rich green foliage, photorealistic nature landscape, warm golden sunlight, 4k resolution, crisp detail.",
+   "de_ce_arata_bine": [
+    "culori vii și contrastante",
+    "claritate excelentă",
+    "compoziție naturală armonioasă"
+   ]
+  },
+  {
+   "link": "https://youtu.be/bv8fS-5dsuM",
+   "tema_ro": "peisaj nocturn magic cu piscină zen, cascadă și flori strălucitoare",
+   "cuvinte_cheie": [
+    "zen",
+    "waterfall",
+    "cascadă",
+    "lavandă",
+    "noapte",
+    "relaxare",
+    "magical",
+    "spa"
+   ],
+   "paleta": [
+    {
+     "hex": "#0b203c",
+     "procent": 40.0
+    },
+    {
+     "hex": "#1d6c8b",
+     "procent": 30.0
+    },
+    {
+     "hex": "#76427d",
+     "procent": 15.0
+    },
+    {
+     "hex": "#3d85c6",
+     "procent": 10.0
+    },
+    {
+     "hex": "#e0a96d",
+     "procent": 5.0
+    }
+   ],
+   "luminozitate": 35,
+   "contrast": 75,
+   "saturatie": 85,
+   "caldura": -60,
+   "claritate": 95,
+   "calitate": "8k",
+   "lumina": "lumină difuză de amurg combinată cu licurici magici și lumini calde de felinare",
+   "efecte": [
+    "apa_curge",
+    "licurici",
+    "ceata",
+    "stele"
+   ],
+   "camera": "fix",
+   "prompt_en": "8k resolution magical zen garden at twilight, cascading stone waterfall, glowing blue pool with water lilies, lavender fields, lanterns, massage oils and towels on wooden deck, ethereal lighting, dreamy fantasy atmosphere, hyper-detailed nature photography",
+   "de_ce_arata_bine": [
+    "contrastul superb rece-cald între albastrul nocturn și lumina caldă a felinarelor",
+    "detaliile extrem de clare și texturile realiste ale apei și pietrelor",
+    "atmosfera profund relaxantă și mistică creată de elementele feerice"
+   ]
+  },
+  {
+   "link": "https://youtu.be/vjQUC5ubgoc",
+   "tema_ro": "muzician cântând la hang lângă lac",
+   "cuvinte_cheie": [
+    "hang",
+    "handpan",
+    "music",
+    "lake",
+    "nature",
+    "relaxing",
+    "peisaj"
+   ],
+   "paleta": [
+    {
+     "hex": "#423226",
+     "procent": 40.0
+    },
+    {
+     "hex": "#d1b588",
+     "procent": 30.0
+    },
+    {
+     "hex": "#7d6b56",
+     "procent": 20.0
+    },
+    {
+     "hex": "#e8e1d5",
+     "procent": 10.0
+    }
+   ],
+   "luminozitate": 55,
+   "contrast": 60,
+   "saturatie": 45,
+   "caldura": 40,
+   "claritate": 70,
+   "calitate": "1080p",
+   "lumina": "lumină naturală caldă de apus",
+   "efecte": [],
+   "camera": "fix",
+   "prompt_en": "Professional portrait of a musician playing handpan instrument by a serene lake with forested hills in background, warm golden hour sunset lighting, peaceful meditative atmosphere, photorealistic, 4k",
+   "de_ce_arata_bine": [
+    "Compoziție centrată pe subiect",
+    "Armonie între tonurile calde ale apusului și elementele naturale",
+    "At atmosferă calmă și relaxantă"
+   ]
+  },
+  {
+   "link": "https://youtu.be/hzSwPXiPJuE",
+   "tema_ro": "muzicanți stradali cântând la instrumente etnice lângă un zid vechi de piatră",
+   "cuvinte_cheie": [
+    "muzicanți",
+    "street",
+    "musicians",
+    "percuție",
+    "handpan",
+    "didgeridoo",
+    "arhitectură",
+    "urban"
+   ],
+   "paleta": [
+    {
+     "hex": "#4a4038",
+     "procent": 35.0
+    },
+    {
+     "hex": "#8a7a69",
+     "procent": 30.0
+    },
+    {
+     "hex": "#2e2b28",
+     "procent": 20.0
+    },
+    {
+     "hex": "#b39c89",
+     "procent": 15.0
+    }
+   ],
+   "luminozitate": 42,
+   "contrast": 58,
+   "saturatie": 45,
+   "caldura": 15,
+   "claritate": 70,
+   "calitate": "1080p",
+   "lumina": "lumină difuză de exterior în zi înnorată",
+   "efecte": [],
+   "camera": "fix",
+   "prompt_en": "Professional street photography of two musicians performing with a handpan and a didgeridoo in front of an ancient weathered stone wall, overcast daylight, earthy tones, cinematic composition, high resolution, realistic documentary style.",
+   "de_ce_arata_bine": [
+    "compoziție simetrică și echilibrată",
+    "culori naturale și calde inspirate din piatră",
+    "atmosferă autentică și relaxantă"
+   ]
+  },
+  {
+   "link": "https://youtu.be/hRK179E1s3c",
+   "tema_ro": "foc de tabără lângă lac sub cer înstelat",
+   "cuvinte_cheie": [
+    "foc de tabără",
+    "campfire",
+    "lac",
+    "lake",
+    "lună",
+    "moon",
+    "noapte",
+    "night"
+   ],
+   "paleta": [
+    {
+     "hex": "#050b14",
+     "procent": 50.0
+    },
+    {
+     "hex": "#102035",
+     "procent": 30.0
+    },
+    {
+     "hex": "#c2531b",
+     "procent": 12.0
+    },
+    {
+     "hex": "#f4a340",
+     "procent": 8.0
+    }
+   ],
+   "luminozitate": 18,
+   "contrast": 75,
+   "saturatie": 65,
+   "caldura": -40,
+   "claritate": 90,
+   "calitate": "4k",
+   "lumina": "lumină caldă de la foc contrastând cu lumina rece albă a lunii",
+   "efecte": [
+    "stele"
+   ],
+   "camera": "fix",
+   "prompt_en": "Cinematic night photography of a warm campfire by a calm alpine lake under a starry night sky and bright full moon, pine forest silhouette, professional color grading, ultra-detailed 4k resolution.",
+   "de_ce_arata_bine": [
+    "contrast frumos între focul cald și noaptea rece",
+    "reflexia lunii și a focului pe apă",
+    "cer plin de stele cu Calea Lactee vizibilă"
+   ]
+  },
+  {
+   "link": "https://youtu.be/0ebsbln62ZU",
+   "tema_ro": "peisaj asiatic mistic cu munti si ceata",
+   "cuvinte_cheie": [
+    "mistic",
+    "misty",
+    "munti",
+    "mountains",
+    "asian",
+    "peaceful",
+    "nature",
+    "serenitate"
+   ],
+   "paleta": [
+    {
+     "hex": "#e2e8f0",
+     "procent": 40.0
+    },
+    {
+     "hex": "#94a3b8",
+     "procent": 30.0
+    },
+    {
+     "hex": "#334155",
+     "procent": 20.0
+    },
+    {
+     "hex": "#0f172a",
+     "procent": 10.0
+    }
+   ],
+   "luminozitate": 75,
+   "contrast": 50,
+   "saturatie": 30,
+   "caldura": -20,
+   "claritate": 90,
+   "calitate": "4k",
+   "lumina": "lumină difuză, atmosferă de dimineață cețoasă",
+   "efecte": [
+    "ceata"
+   ],
+   "camera": "fix",
+   "prompt_en": "Misty ethereal Asian landscape with dramatic layered mountains, soft morning fog, minimalist serene atmosphere, high detail digital fantasy art, 8k resolution",
+   "de_ce_arata_bine": [
+    "paletă de culori rece și liniștitoare",
+    "compoziție aerisită cu mult spațiu negativ",
+    "detalii clare și texturi fine"
+   ]
+  },
+  {
+   "link": "https://youtu.be/601WMXSjItM",
+   "tema_ro": "peisaj zen asiatic relaxant cu apă și muzică",
+   "cuvinte_cheie": [
+    "zen",
+    "asian",
+    "nature",
+    "water",
+    "peaceful",
+    "relaxing",
+    "peisaj"
+   ],
+   "paleta": [
+    {
+     "hex": "#2d3828",
+     "procent": 40.0
+    },
+    {
+     "hex": "#6b8e5c",
+     "procent": 30.0
+    },
+    {
+     "hex": "#1b2416",
+     "procent": 20.0
+    },
+    {
+     "hex": "#c8b488",
+     "procent": 10.0
+    }
+   ],
+   "luminozitate": 42,
+   "contrast": 58,
+   "saturatie": 62,
+   "caldura": 15,
+   "claritate": 85,
+   "calitate": "4k",
+   "lumina": "lumină naturală difuză de pădure cu accente calde pe subiect",
+   "efecte": [
+    "apa_curge",
+    "petale",
+    "frunze"
+   ],
+   "camera": "fix",
+   "prompt_en": "Zen asiatic serene landscape featuring a tranquil pond, bonsai tree on a stone island, soft natural lighting, peaceful atmosphere, photorealistic 4k nature photography",
+   "de_ce_arata_bine": [
+    "compoziție simetrică și echilibrată",
+    "paletă de culori naturală și odihnitoare",
+    "detalii clare și luminozitate armonioasă"
+   ]
+  },
+  {
+   "link": "https://youtu.be/58QzmpU9-qE",
+   "tema_ro": "grădină zen asiatică cu bonsai și fântână din bambus",
+   "cuvinte_cheie": [
+    "zen",
+    "garden",
+    "bonsai",
+    "asian",
+    "grădină",
+    "bambus",
+    "natură"
+   ],
+   "paleta": [
+    {
+     "hex": "#1a3b1c",
+     "procent": 35.0
+    },
+    {
+     "hex": "#407a33",
+     "procent": 25.0
+    },
+    {
+     "hex": "#8bc34a",
+     "procent": 20.0
+    },
+    {
+     "hex": "#0f1c16",
+     "procent": 15.0
+    },
+    {
+     "hex": "#d4af37",
+     "procent": 5.0
+    }
+   ],
+   "luminozitate": 42,
+   "contrast": 75,
+   "saturatie": 80,
+   "caldura": 15,
+   "claritate": 95,
+   "calitate": "8k",
+   "lumina": "lumină difuză verde și caldă de la lămpi",
+   "efecte": [
+    "apa_curge",
+    "ceata"
+   ],
+   "camera": "fix",
+   "prompt_en": "An enchanting zen garden at twilight, lush green bonsai tree over calm water, bamboo water fountain, mossy stones, soft ambient lantern light, peaceful and relaxing atmosphere, 8k resolution, cinematic composition.",
+   "de_ce_arata_bine": [
+    "paletă armonioasă de nuanțe de verde natural",
+    "iluminare ambientală caldă care creează atmosferă zen",
+    "detalii extrem de clare și texturi bogate de mușchi și apă"
+   ]
+  },
+  {
+   "link": "https://youtu.be/tT0Jj7fjo1I",
+   "tema_ro": "femeie în alb cântând la guzgan chinezesc în peisaj feeric cu cascadă și bonsai",
+   "cuvinte_cheie": [
+    "guzheng",
+    "china",
+    "cascades",
+    "nature",
+    "bonsai",
+    "waterfall",
+    "serenity"
+   ],
+   "paleta": [
+    {
+     "hex": "#1b4d3e",
+     "procent": 35.0
+    },
+    {
+     "hex": "#84b59f",
+     "procent": 25.0
+    },
+    {
+     "hex": "#f5f5f5",
+     "procent": 20.0
+    },
+    {
+     "hex": "#d4a373",
+     "procent": 12.0
+    },
+    {
+     "hex": "#2c6b56",
+     "procent": 8.0
+    }
+   ],
+   "luminozitate": 68,
+   "contrast": 72,
+   "saturatie": 80,
+   "caldura": -15,
+   "claritate": 95,
+   "calitate": "8k",
+   "lumina": "lumină naturală difuză de zi, strălucire curată pe apă",
+   "efecte": [
+    "apa_curge",
+    "petale",
+    "raze"
+   ],
+   "camera": "fix",
+   "prompt_en": "Hyper-realistic 8k fantasy nature scene featuring a serene waterfall, lush green moss, a traditional Chinese bonsai tree, and a graceful woman in flowing white silk playing a guzheng by a tranquil turquoise pool, magical soft lighting, vibrant botanical details, cinematic masterpiece.",
+   "de_ce_arata_bine": [
+    "Culorile vibrante de verde și turcoaz creează un ambient extrem de relaxant și natural",
+    "Detaliile extrem de clare și lumina difuză oferă o profunzime fotografică de calitate superioară",
+    "Compoziția echilibrată îmbină elemente tradiționale asiatice cu un peisaj de basm"
+   ]
+  },
+  {
+   "link": "https://youtu.be/fpSnj6rRDBw",
+   "tema_ro": "bărbat cântând la flautul Pan în natură",
+   "cuvinte_cheie": [
+    "muzician",
+    "flaut pan",
+    "pan flute",
+    "munți",
+    "natură",
+    "portret",
+    "folclor"
+   ],
+   "paleta": [
+    {
+     "hex": "#466c98",
+     "procent": 35.0
+    },
+    {
+     "hex": "#d3aa67",
+     "procent": 25.0
+    },
+    {
+     "hex": "#986f3b",
+     "procent": 20.0
+    },
+    {
+     "hex": "#e8e1cf",
+     "procent": 15.0
+    },
+    {
+     "hex": "#212832",
+     "procent": 5.0
+    }
+   ],
+   "luminozitate": 58,
+   "contrast": 60,
+   "saturatie": 65,
+   "caldura": 40,
+   "claritate": 85,
+   "calitate": "4k",
+   "lumina": "lumină caldă de după-amiază cu nuanțe aurii",
+   "efecte": [],
+   "camera": "fix",
+   "prompt_en": "Professional 4K portrait of a traditional musician playing a pan flute outdoors in a picturesque mountain landscape during golden hour, vibrant ethnic poncho, detailed wooden instrument, cinematic lighting, shallow depth of field, sharp focus.",
+   "de_ce_arata_bine": [
+    "contrastul plăcut între tonurile reci ale cerului și cele calde ale peisajului",
+    "detaliile clare ale instrumentului și vestimentației",
+    "atmosfera liniștită și culturală"
+   ]
+  },
+  {
+   "link": "https://youtu.be/nejiQ39DWrU",
+   "tema_ro": "pădure mistică verde cu ochi de apă",
+   "cuvinte_cheie": [
+    "pădure",
+    "forest",
+    "verde",
+    "green",
+    "mistic",
+    "mystical",
+    "apă",
+    "water"
+   ],
+   "paleta": [
+    {
+     "hex": "#0a1c12",
+     "procent": 50.0
+    },
+    {
+     "hex": "#1b3a26",
+     "procent": 30.0
+    },
+    {
+     "hex": "#024e24",
+     "procent": 20.0
+    }
+   ],
+   "luminozitate": 15,
+   "contrast": 75,
+   "saturatie": 60,
+   "caldura": -40,
+   "claritate": 85,
+   "calitate": "4k",
+   "lumina": "lumină difuză verde și reflexii pe apă",
+   "efecte": [
+    "apa_curge"
+   ],
+   "camera": "fix",
+   "prompt_en": "Cinematic 4k shot of a mystical dark green forest with a glowing water droplet splash, rich deep shadows, cinematic lighting, ultra-detailed nature photography.",
+   "de_ce_arata_bine": [
+    "Contrast puternic între nuanțele închise și stropul luminos",
+    "Paletă verde profundă care creează o atmosferă relaxantă",
+    "Claritate ridicată a detaliilor acvatice"
+   ]
+  },
+  {
+   "link": "https://youtu.be/bRgH8fLxbGM",
+   "tema_ro": "peisaj asiatic relaxant cu elemente tradiționale",
+   "cuvinte_cheie": [
+    "asian",
+    "peisaj",
+    "tradițional",
+    "cascadă",
+    "bonsai",
+    "zen",
+    "relaxant",
+    "natura"
+   ],
+   "paleta": [
+    {
+     "hex": "#2c4a3b",
+     "procent": 40.0
+    },
+    {
+     "hex": "#5e7c65",
+     "procent": 25.0
+    },
+    {
+     "hex": "#c45c85",
+     "procent": 20.0
+    },
+    {
+     "hex": "#c4a47e",
+     "procent": 15.0
+    }
+   ],
+   "luminozitate": 55,
+   "contrast": 68,
+   "saturatie": 75,
+   "caldura": 15,
+   "claritate": 90,
+   "calitate": "8k",
+   "lumina": "lumină naturală difuză, cu accente calde de la felinare",
+   "efecte": [
+    "apa_curge",
+    "petale",
+    "ceata"
+   ],
+   "camera": "fix",
+   "prompt_en": "Cinematic 8k fantasy Asian landscape with a serene waterfall, traditional pagoda, blooming pink bonsai tree, gentle mist, vibrant colors, photorealistic, highly detailed, peaceful zen atmosphere, masterpiece nature photography",
+   "de_ce_arata_bine": [
+    "Paletă armonioasă de verde și roz vibrant",
+    "Nivel ridicat de detaliu și claritate în stil 8K",
+    "Iluminare echilibrată ce creează o atmosferă zen și relaxantă"
+   ]
+  },
+  {
+   "link": "https://youtu.be/BaxOx6A6ZGI",
+   "tema_ro": "clopote tibetane în natură cu râu",
+   "cuvinte_cheie": [
+    "clopote",
+    "bells",
+    "natură",
+    "nature",
+    "râu",
+    "river",
+    "verde",
+    "green"
+   ],
+   "paleta": [
+    {
+     "hex": "#42672b",
+     "procent": 40.0
+    },
+    {
+     "hex": "#c6a667",
+     "procent": 25.0
+    },
+    {
+     "hex": "#738a55",
+     "procent": 20.0
+    },
+    {
+     "hex": "#84603a",
+     "procent": 15.0
+    }
+   ],
+   "luminozitate": 55,
+   "contrast": 60,
+   "saturatie": 65,
+   "caldura": 40,
+   "claritate": 85,
+   "calitate": "4k",
+   "lumina": "lumină caldă de soare matinal prin frunziș",
+   "efecte": [
+    "apa_curge",
+    "raze"
+   ],
+   "camera": "fix",
+   "prompt_en": "Close up of ornate bronze Tibetan meditation bells hanging on a wooden rod against a lush green forest background with a gentle river stream, soft golden morning sunrays filtering through trees, highly detailed 4k nature photography.",
+   "de_ce_arata_bine": [
+    "compoziție armonioasă între elementul metalic detaliat și fundalul natural estompat",
+    "paletă de culori calde și verzi relaxante, perfecte pentru meditație",
+    "iluminare ambientală cu efect de lumină filtrată prin frunziș"
+   ]
+  },
+  {
+   "link": "https://youtu.be/_TzTpbT4XiQ",
+   "tema_ro": "râu linistit în pădure la răsărit",
+   "cuvinte_cheie": [
+    "râu",
+    "river",
+    "pădure",
+    "forest",
+    "natura",
+    "nature",
+    "dimineață"
+   ],
+   "paleta": [
+    {
+     "hex": "#2c3b35",
+     "procent": 40.0
+    },
+    {
+     "hex": "#5e6951",
+     "procent": 25.0
+    },
+    {
+     "hex": "#d4a359",
+     "procent": 20.0
+    },
+    {
+     "hex": "#1b2420",
+     "procent": 15.0
+    }
+   ],
+   "luminozitate": 38,
+   "contrast": 70,
+   "saturatie": 45,
+   "caldura": 65,
+   "claritate": 90,
+   "calitate": "4k",
+   "lumina": "lumina caldă de dimineață, reflexii pe apă",
+   "efecte": [
+    "apa_curge",
+    "raze"
+   ],
+   "camera": "panoramare lentă",
+   "prompt_en": "Cinematic 4K shot of a serene winding river through an ancient green forest at sunrise, golden morning light filtering through tall trees, soft mist hovering over the water, photorealistic, peaceful mood, rich textures.",
+   "de_ce_arata_bine": [
+    "contrast echilibrat între umbrele reci ale pădurii și lumina caldă a soarelui",
+    "compoziție fluidă ghidată de cursul apei",
+    "culori naturale bogate cu nuanțe aurii"
+   ]
+  },
+  {
+   "link": "https://youtu.be/2N-opmmsick",
+   "tema_ro": "ploaie în pădurea tropicală cu râu liniștit",
+   "cuvinte_cheie": [
+    "ploaie",
+    "rain",
+    "pădure",
+    "forest",
+    "râu",
+    "river",
+    "natura",
+    "nature"
+   ],
+   "paleta": [
+    {
+     "hex": "#29452b",
+     "procent": 45.0
+    },
+    {
+     "hex": "#587842",
+     "procent": 25.0
+    },
+    {
+     "hex": "#132117",
+     "procent": 20.0
+    },
+    {
+     "hex": "#a38c4c",
+     "procent": 10.0
+    }
+   ],
+   "luminozitate": 42,
+   "contrast": 58,
+   "saturatie": 52,
+   "caldura": 22,
+   "claritate": 88,
+   "calitate": "4k",
+   "lumina": "lumină difuză caldă filtrată prin coronament și ploaie",
+   "efecte": [
+    "ploaie",
+    "apa_curge",
+    "raze"
+   ],
+   "camera": "fix",
+   "prompt_en": "Cinematic 4k shot of a serene tropical river in a lush green rainforest during a gentle rain, warm soft sunlight filtering through dense foliage, realistic water ripples, moody and tranquil atmosphere, highly detailed nature photography.",
+   "de_ce_arata_bine": [
+    "combinația armonioasă dintre verdele vibrant și tonurile aurii de lumină",
+    "atmosfera relaxantă creată de ploaie și reflexii pe apă",
+    "detaliile bogate ale vegetației luxuriante"
+   ]
+  },
+  {
+   "link": "https://youtu.be/KKp7hbKIN5k",
+   "tema_ro": "pasăre pe creangă în natură",
+   "cuvinte_cheie": [
+    "pasăre",
+    "bird",
+    "natură",
+    "nature",
+    "creangă",
+    "branch",
+    "wildlife"
+   ],
+   "paleta": [
+    {
+     "hex": "#3d5166",
+     "procent": 35.0
+    },
+    {
+     "hex": "#8ba3b8",
+     "procent": 25.0
+    },
+    {
+     "hex": "#4e3526",
+     "procent": 20.0
+    },
+    {
+     "hex": "#8cb07a",
+     "procent": 20.0
+    }
+   ],
+   "luminozitate": 55,
+   "contrast": 75,
+   "saturatie": 65,
+   "caldura": -20,
+   "claritate": 95,
+   "calitate": "4k",
+   "lumina": "lumină naturală difuză de zi",
+   "efecte": [
+    "frunze"
+   ],
+   "camera": "fix",
+   "prompt_en": "Professional wildlife photography of a vibrant songbird perched delicately on a mossy branch, lush green background with soft bokeh, cinematic lighting, ultra-detailed feathers, 8k resolution.",
+   "de_ce_arata_bine": [
+    "subiect clar delimitat de fundal",
+    "culori saturate și naturale",
+    "claritate excelentă a detaliilor"
+   ]
+  },
+  {
+   "link": "https://youtu.be/y1Z-4Q526Yc",
+   "tema_ro": "pasăre albastră pe zăpadă cu flori",
+   "cuvinte_cheie": [
+    "pasăre",
+    "bird",
+    "zăpadă",
+    "snow",
+    "flori",
+    "flowers",
+    "natură",
+    "nature"
+   ],
+   "paleta": [
+    {
+     "hex": "#ffffff",
+     "procent": 40.0
+    },
+    {
+     "hex": "#5887bd",
+     "procent": 30.0
+    },
+    {
+     "hex": "#846c4f",
+     "procent": 15.0
+    },
+    {
+     "hex": "#2c4868",
+     "procent": 15.0
+    }
+   ],
+   "luminozitate": 75,
+   "contrast": 70,
+   "saturatie": 65,
+   "caldura": -20,
+   "claritate": 92,
+   "calitate": "8k",
+   "lumina": "lumină naturală de iarnă luminoasă și difuză",
+   "efecte": [
+    "zapada"
+   ],
+   "camera": "fix",
+   "prompt_en": "Hyperrealistic macro nature photography of a vibrant blue bird perched on a snowy rock surrounded by white snowdrops and blooming spring branches, soft winter lighting, pristine snow texture, 8k resolution, photorealistic, sharp focus, serene atmosphere.",
+   "de_ce_arata_bine": [
+    "contrastează frumos nuanțele reci ale zăpezii cu penajul albastru vibrant al păsării",
+    "detaliile extrem de clare redau textura fină a fulgilor de zăpadă și a penajului",
+    "compoziția echilibrată creează o atmosferă de liniște și armonie naturală"
+   ]
+  },
+  {
+   "link": "https://youtu.be/WRZBSK8UtJc",
+   "tema_ro": "pasăre exotică colorată pe ramură înflorită",
+   "cuvinte_cheie": [
+    "pasăre",
+    "bird",
+    "flori",
+    "flowers",
+    "primăvară",
+    "spring",
+    "natură",
+    "nature"
+   ],
+   "paleta": [
+    {
+     "hex": "#4a7c23",
+     "procent": 35.0
+    },
+    {
+     "hex": "#f2e2b3",
+     "procent": 25.0
+    },
+    {
+     "hex": "#e35d6a",
+     "procent": 20.0
+    },
+    {
+     "hex": "#385b7c",
+     "procent": 20.0
+    }
+   ],
+   "luminozitate": 68,
+   "contrast": 75,
+   "saturatie": 85,
+   "caldura": 20,
+   "claritate": 95,
+   "calitate": "4k",
+   "lumina": "lumină naturală difuză de zi, strălucire caldă pe penaj",
+   "efecte": [
+    "frunze"
+   ],
+   "camera": "fix",
+   "prompt_en": "Professional wildlife photography of a vibrant exotic bird perched gracefully on a blossoming branch, soft blurred bokeh background with colorful spring flowers, crystal clear details, natural daylight, 8k resolution, photorealistic",
+   "de_ce_arata_bine": [
+    "Subiectul colorat iese în evidență pe fundalul estompat",
+    "Culorile vii ale florilor creează o atmosferă vibrantă",
+    "Claritatea detaliilor evidențiază textura penajului"
+   ]
+  },
+  {
+   "link": "https://youtu.be/XoIIoFy9DGY",
+   "tema_ro": "peisaj asiatic montan liniştit cu templu pe malul apei",
+   "cuvinte_cheie": [
+    "templu",
+    "temple",
+    "munti",
+    "mountains",
+    "ceata",
+    "mist",
+    "lac",
+    "lake",
+    "calm"
+   ],
+   "paleta": [
+    {
+     "hex": "#4f6555",
+     "procent": 40.0
+    },
+    {
+     "hex": "#849885",
+     "procent": 25.0
+    },
+    {
+     "hex": "#2e3b33",
+     "procent": 20.0
+    },
+    {
+     "hex": "#8c4d3b",
+     "procent": 15.0
+    }
+   ],
+   "luminozitate": 42,
+   "contrast": 38,
+   "saturatie": 32,
+   "caldura": -15,
+   "claritate": 75,
+   "calitate": "4k",
+   "lumina": "lumină difuză de dimineață brumată",
+   "efecte": [
+    "ceata"
+   ],
+   "camera": "fix",
+   "prompt_en": "Serene Asian landscape featuring a traditional wooden temple by a tranquil misty lake, dramatic karst mountains in the background, soft morning mist, peaceful and meditative atmosphere, highly detailed, 4k resolution.",
+   "de_ce_arata_bine": [
+    "armonie cromatică bazată pe tonuri naturale de verde și gri",
+    "compoziție echilibrată cu punct focal clar în stânga",
+    "atmosferă liniștitoare creată de ceață și reflexii în apă"
+   ]
+  },
+  {
+   "link": "https://youtu.be/ztnf3sT1FSk",
+   "tema_ro": "lup singuratic pe zăpadă în peisaj montan nordic",
+   "cuvinte_cheie": [
+    "lup",
+    "wolf",
+    "iarnă",
+    "winter",
+    "zăpadă",
+    "snow",
+    "munte",
+    "mountain"
+   ],
+   "paleta": [
+    {
+     "hex": "#d3e2ed",
+     "procent": 45.0
+    },
+    {
+     "hex": "#849ab2",
+     "procent": 25.0
+    },
+    {
+     "hex": "#405b76",
+     "procent": 20.0
+    },
+    {
+     "hex": "#1a2c3f",
+     "procent": 10.0
+    }
+   ],
+   "luminozitate": 75,
+   "contrast": 55,
+   "saturatie": 35,
+   "caldura": -60,
+   "claritate": 85,
+   "calitate": "4k",
+   "lumina": "lumină naturală rece de zi montană, cer senin",
+   "efecte": [
+    "zapada"
+   ],
+   "camera": "dronă",
+   "prompt_en": "Cinematic 4K shot of a lonely wolf walking across a snowy arctic landscape under a clear blue sky, crisp details, documentary nature style, realistic lighting",
+   "de_ce_arata_bine": [
+    "Contrast puternic între blana caldă a lupului și nuanțele reci de alb și albastru ale zăpezii",
+    "Compoziție aerisită, specifică documentarelor naturii de înaltă clasă",
+    "Claritate excelentă care redă textura fină a zăpezii și detaliile blănii"
+   ]
+  },
+  {
+   "link": "https://youtu.be/qiaPciGOjG8",
+   "tema_ro": "pădure verde mistică iluminată de razele soarelui",
+   "cuvinte_cheie": [
+    "padure",
+    "forest",
+    "raze",
+    "sunbeams",
+    "natura",
+    "nature",
+    "verde",
+    "green"
+   ],
+   "paleta": [
+    {
+     "hex": "#405c2a",
+     "procent": 45.0
+    },
+    {
+     "hex": "#8ba84e",
+     "procent": 30.0
+    },
+    {
+     "hex": "#c4a35d",
+     "procent": 15.0
+    },
+    {
+     "hex": "#213017",
+     "procent": 10.0
+    }
+   ],
+   "luminozitate": 60,
+   "contrast": 70,
+   "saturatie": 65,
+   "caldura": 40,
+   "claritate": 85,
+   "calitate": "4k",
+   "lumina": "raze puternice de soare filtrate prin coroana copacilor",
+   "efecte": [
+    "raze",
+    "ceata"
+   ],
+   "camera": "dronă",
+   "prompt_en": "Cinematic 4K aerial drone shot of a lush green forest at sunrise, dramatic sunbeams piercing through the morning mist, vibrant foliage, rich textures, ethereal and peaceful mood, professional nature photography.",
+   "de_ce_arata_bine": [
+    "lumina dramatică a razelor de soare",
+    "paleta naturală bogată în tonuri verzi",
+    "compoziția aeriană spectaculoasă"
+   ]
+  },
+  {
+   "link": "https://youtu.be/vIn3AFpzeuo",
+   "tema_ro": "pădure verde și râu curgător la apus",
+   "cuvinte_cheie": [
+    "pădure",
+    "forest",
+    "râu",
+    "river",
+    "natură",
+    "nature",
+    "verde",
+    "green"
+   ],
+   "paleta": [
+    {
+     "hex": "#2d5218",
+     "procent": 40.0
+    },
+    {
+     "hex": "#669933",
+     "procent": 30.0
+    },
+    {
+     "hex": "#8ab858",
+     "procent": 20.0
+    },
+    {
+     "hex": "#1a2e10",
+     "procent": 10.0
+    }
+   ],
+   "luminozitate": 50,
+   "contrast": 70,
+   "saturatie": 65,
+   "caldura": 20,
+   "claritate": 85,
+   "calitate": "4k",
+   "lumina": "lumină naturală difuză de pădure cu tonuri calde",
+   "efecte": [
+    "apa_curge",
+    "frunze"
+   ],
+   "camera": "montaj de cadre",
+   "prompt_en": "Cinematic 4K nature photography of a lush green forest with a crystal clear river flowing over smooth rocks, vibrant foliage, soft warm natural light filtering through the trees, highly detailed, photorealistic landscape",
+   "de_ce_arata_bine": [
+    "Paletă verde vibrantă și naturală",
+    "Contrast clar între apă și pietre",
+    "Compoziție dinamică cu mișcare de râu"
+   ]
+  },
+  {
+   "link": "https://youtu.be/ovnE1DE5XZI",
+   "tema_ro": "grădină japoneză zen relaxantă cu lac și lumânări",
+   "cuvinte_cheie": [
+    "grădină",
+    "garden",
+    "zen",
+    "apă",
+    "water",
+    "flori",
+    "flowers",
+    "relaxant"
+   ],
+   "paleta": [
+    {
+     "hex": "#2c4a35",
+     "procent": 40.0
+    },
+    {
+     "hex": "#d48194",
+     "procent": 20.0
+    },
+    {
+     "hex": "#e3b878",
+     "procent": 20.0
+    },
+    {
+     "hex": "#6b8e23",
+     "procent": 20.0
+    }
+   ],
+   "luminozitate": 55,
+   "contrast": 60,
+   "saturatie": 65,
+   "caldura": 40,
+   "claritate": 90,
+   "calitate": "4k",
+   "lumina": "lumină caldă de apus filtrată prin vegetație cu accent pe felinare și lumânări",
+   "efecte": [
+    "apa_curge",
+    "petale",
+    "fluturi"
+   ],
+   "camera": "fix",
+   "prompt_en": "Serene Japanese zen garden, tranquil pond with flowing water, blooming pink cherry blossoms, moss-covered rocks, glowing lanterns and candles, soft natural lighting, peaceful atmosphere, photorealistic, 4k resolution.",
+   "de_ce_arata_bine": [
+    "compoziție armonioasă specifică grădinilor zen",
+    "paletă cromatică caldă și relaxantă",
+    "detalii clare și iluminate natural"
+   ]
+  },
+  {
+   "link": "https://youtu.be/zNLyGTKbwC0",
+   "tema_ro": "oază nocturnă zen cu fântână și cascadă luminată de lună",
+   "cuvinte_cheie": [
+    "fântână",
+    "waterfall",
+    "noapte",
+    "night",
+    "lună",
+    "moon",
+    "zen",
+    "relaxare"
+   ],
+   "paleta": [
+    {
+     "hex": "#0a111a",
+     "procent": 45.0
+    },
+    {
+     "hex": "#192837",
+     "procent": 25.0
+    },
+    {
+     "hex": "#5c829e",
+     "procent": 15.0
+    },
+    {
+     "hex": "#d4af37",
+     "procent": 10.0
+    },
+    {
+     "hex": "#ffffff",
+     "procent": 5.0
+    }
+   ],
+   "luminozitate": 35,
+   "contrast": 85,
+   "saturatie": 60,
+   "caldura": -40,
+   "claritate": 95,
+   "calitate": "8k",
+   "lumina": "lumină argintie de lună plină combinată cu accente calde de lumânare",
+   "efecte": [
+    "apa_curge"
+   ],
+   "camera": "fix",
+   "prompt_en": "A serene night oasis featuring a multi-tiered marble fountain with cascading water, illuminated by a full moon and soft warm lantern light, lush tropical plants, pebbles, and a distant waterfall in a magical forest, 8k resolution, photorealistic, cinematic nature photography.",
+   "de_ce_arata_bine": [
+    "contrastul elegant dintre lumina rece a lunii și tonurile calde ale lumânării",
+    "detaliile extrem de clare ale apei și texturilor de marmură",
+    "atmosfera profund relaxantă și feerică"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/415668240630340495/",
+   "tema_ro": "plajă tropicală noaptea cu aurora și lună plină",
+   "cuvinte_cheie": [
+    "plajă",
+    "noapte",
+    "aurora",
+    "lună",
+    "palmieri",
+    "beach",
+    "night",
+    "aurora",
+    "moon",
+    "palms"
+   ],
+   "paleta": [
+    {
+     "hex": "#434f70",
+     "procent": 27.5
+    },
+    {
+     "hex": "#081838",
+     "procent": 24.1
+    },
+    {
+     "hex": "#2c232d",
+     "procent": 20.2
+    },
+    {
+     "hex": "#5e7a93",
+     "procent": 16.7
+    },
+    {
+     "hex": "#78b5b1",
+     "procent": 11.5
+    }
+   ],
+   "luminozitate": 28,
+   "contrast": 63,
+   "saturatie": 48,
+   "caldura": -25,
+   "claritate": 77,
+   "calitate": "1080p",
+   "lumina": "lună plină cu halou, aurora turcoaz-mov, ferestre și felinare calde reflectate în nisipul ud, spumă albastră luminoasă",
+   "efecte": [
+    "stele",
+    "aurora",
+    "apa_luminoasa",
+    "lumini_calde"
+   ],
+   "camera": "fix",
+   "prompt_en": "Fantasy night tropical beach, giant glowing full moon, Milky Way, turquoise and violet aurora borealis, palm silhouettes, wooden hut with warm lit windows, bioluminescent electric-blue surf, glowing orange flowers in foreground, hyper-saturated teal and gold, soft bloom, ultra detailed, 4k",
+   "de_ce_arata_bine": [
+    "albastru adânc contra auriu cald (culori complementare)",
+    "doar apa, aurora și norii se mișcă; camera stă",
+    "strălucire (bloom) pe tot ce e luminos"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/724727765035618332/",
+   "tema_ro": "glob de cristal cu peisaj și cascadă în ocean",
+   "cuvinte_cheie": [
+    "glob",
+    "cascadă",
+    "ocean",
+    "delfin",
+    "colibri",
+    "globe",
+    "waterfall",
+    "dolphin",
+    "hummingbird"
+   ],
+   "paleta": [
+    {
+     "hex": "#cae6cc",
+     "procent": 27.6
+    },
+    {
+     "hex": "#031162",
+     "procent": 24.7
+    },
+    {
+     "hex": "#61d6ed",
+     "procent": 23.9
+    },
+    {
+     "hex": "#0371cd",
+     "procent": 16.5
+    },
+    {
+     "hex": "#478b92",
+     "procent": 7.2
+    }
+   ],
+   "luminozitate": 52,
+   "contrast": 97,
+   "saturatie": 79,
+   "caldura": -61,
+   "claritate": 45,
+   "calitate": "1080p",
+   "lumina": "zi însorită, soare jos la orizont, lumină plată și foarte saturată",
+   "efecte": [
+    "apa_curge",
+    "pasari",
+    "raze"
+   ],
+   "camera": "fix",
+   "prompt_en": "Surreal living wallpaper painting, crystal sphere holding a snowy mountain and pine forest, waterfall pouring out of the sphere into a deep blue sea, golden sunrise on the horizon, green meadow with deer, flock of birds, extremely vivid colors, sharp, 4k",
+   "de_ce_arata_bine": [
+    "compoziție centrală simplă, ușor de citit pe telefon",
+    "multe lucruri mici care se mișcă (păsări, apă, valuri)",
+    "culori foarte vii, aproape de poster"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/1068690186559117195/",
+   "tema_ro": "palat pastel cu trandafir uriaș și raze de soare",
+   "cuvinte_cheie": [
+    "palat",
+    "trandafir",
+    "grădină",
+    "raze",
+    "palace",
+    "rose",
+    "garden",
+    "sun rays"
+   ],
+   "paleta": [
+    {
+     "hex": "#337faa",
+     "procent": 24.5
+    },
+    {
+     "hex": "#1e426f",
+     "procent": 22.7
+    },
+    {
+     "hex": "#b8abc9",
+     "procent": 22.4
+    },
+    {
+     "hex": "#41afae",
+     "procent": 17.0
+    },
+    {
+     "hex": "#ccdac0",
+     "procent": 13.4
+    }
+   ],
+   "luminozitate": 51,
+   "contrast": 67,
+   "saturatie": 78,
+   "caldura": -50,
+   "claritate": 82,
+   "calitate": "1080p",
+   "lumina": "soare puternic în spatele palatului, raze care pulsează, ceață luminoasă, pasteluri",
+   "efecte": [
+    "raze",
+    "pasari",
+    "sclipiri",
+    "ceata"
+   ],
+   "camera": "apropiere lentă",
+   "prompt_en": "Dreamy pastel fantasy palace with arched bridge, giant glowing pink rose in the foreground, white doves flying, radiant sun rays behind, mint green and lavender clouds, sparkles, soft bloom, hyper saturated, 4k",
+   "de_ce_arata_bine": [
+    "pasteluri luminoase (mentă, lavandă, roz) pe cer turcoaz",
+    "razele soarelui care pulsează lent",
+    "sclipiri pe flori"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/1081989879243857587/",
+   "tema_ro": "insule plutitoare cu cascade și meduze luminoase",
+   "cuvinte_cheie": [
+    "insule plutitoare",
+    "cascade",
+    "meduze",
+    "lotus",
+    "floating islands",
+    "waterfalls",
+    "jellyfish",
+    "lotus"
+   ],
+   "paleta": [
+    {
+     "hex": "#486190",
+     "procent": 28.4
+    },
+    {
+     "hex": "#6e84af",
+     "procent": 23.3
+    },
+    {
+     "hex": "#27375c",
+     "procent": 20.4
+    },
+    {
+     "hex": "#87aad6",
+     "procent": 14.7
+    },
+    {
+     "hex": "#ccc8da",
+     "procent": 13.2
+    }
+   ],
+   "luminozitate": 46,
+   "contrast": 64,
+   "saturatie": 43,
+   "caldura": -38,
+   "claritate": 74,
+   "calitate": "1080p",
+   "lumina": "cer cosmic cu nebuloasă, cascade albe strălucitoare, meduze translucide luminoase",
+   "efecte": [
+    "apa_curge",
+    "sclipiri",
+    "stele"
+   ],
+   "camera": "montaj de cadre",
+   "prompt_en": "Floating sky islands with glowing waterfalls pouring into clouds, Chinese pagodas, purple blossom trees, cosmic nebula sky, translucent glowing jellyfish over a lotus pond, sparkle particles, blue and violet palette, soft bloom, 4k",
+   "de_ce_arata_bine": [
+    "dizolvări de 0,5 s între scene",
+    "praf de lumină care plutește peste tot",
+    "albastru-violet cu alb strălucitor"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/3307399722389668/",
+   "tema_ro": "grădină de basm sub lună plină cu păuni și lebede",
+   "cuvinte_cheie": [
+    "grădină",
+    "lună",
+    "păun",
+    "lebede",
+    "fântână",
+    "garden",
+    "moon",
+    "peacock",
+    "swans"
+   ],
+   "paleta": [
+    {
+     "hex": "#071524",
+     "procent": 26.5
+    },
+    {
+     "hex": "#474d57",
+     "procent": 22.2
+    },
+    {
+     "hex": "#2f2830",
+     "procent": 22.1
+    },
+    {
+     "hex": "#6a7378",
+     "procent": 17.2
+    },
+    {
+     "hex": "#a0b0b2",
+     "procent": 12.0
+    }
+   ],
+   "luminozitate": 28,
+   "contrast": 66,
+   "saturatie": 30,
+   "caldura": -10,
+   "claritate": 93,
+   "calitate": "1080p",
+   "lumina": "lună plină mare, felinare calde, apă care reflectă luna",
+   "efecte": [
+    "lumini_calde",
+    "raze",
+    "pasari",
+    "sclipiri"
+   ],
+   "camera": "montaj de cadre",
+   "prompt_en": "Enchanted moonlit palace garden, huge full moon, glowing lanterns along stone paths, marble fountain, white swans on a still pond, peacock with open tail, wisteria and cherry blossom, deep blue night with warm amber lights, 4k",
+   "de_ce_arata_bine": [
+    "multe scene scurte (2-4 s) legate prin dizolvări",
+    "noapte albastră + felinare aurii",
+    "animale care dau viață (lebede, păuni, păsări)"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/835558537156021351/",
+   "tema_ro": "cabană de lemn la lac cu foc de tabără la ora albastră",
+   "cuvinte_cheie": [
+    "cabană",
+    "lac",
+    "foc de tabără",
+    "cabin",
+    "lake",
+    "campfire",
+    "blue hour"
+   ],
+   "paleta": [
+    {
+     "hex": "#4a4a48",
+     "procent": 25.4
+    },
+    {
+     "hex": "#8a8d92",
+     "procent": 21.8
+    },
+    {
+     "hex": "#0d151a",
+     "procent": 21.0
+    },
+    {
+     "hex": "#212726",
+     "procent": 19.7
+    },
+    {
+     "hex": "#392c24",
+     "procent": 12.1
+    }
+   ],
+   "luminozitate": 27,
+   "contrast": 61,
+   "saturatie": 21,
+   "caldura": -1,
+   "claritate": 95,
+   "calitate": "1080p",
+   "lumina": "ora albastră, ferestre calde, focul pâlpâie și se reflectă în apă",
+   "efecte": [
+    "lumini_calde",
+    "apa_curge"
+   ],
+   "camera": "orbită lentă",
+   "prompt_en": "Cozy log cabin on a rocky lake shore at blue hour, warm glowing windows, crackling campfire in a stone ring with Adirondack chairs, calm water reflections, tall pines, photorealistic, 4k",
+   "de_ce_arata_bine": [
+    "contrast cald-rece (focul și ferestrele pe albastru)",
+    "camera se apropie și ocolește puțin (orbită)",
+    "foc care pâlpâie viu"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/1022246815447702772/",
+   "tema_ro": "cascadă uriașă și drum cu cireși înfloriți",
+   "cuvinte_cheie": [
+    "cascadă",
+    "cireși",
+    "drum",
+    "felinare",
+    "waterfall",
+    "cherry blossom",
+    "road",
+    "lanterns"
+   ],
+   "paleta": [
+    {
+     "hex": "#061929",
+     "procent": 28.9
+    },
+    {
+     "hex": "#2e3349",
+     "procent": 20.9
+    },
+    {
+     "hex": "#3d1921",
+     "procent": 20.4
+    },
+    {
+     "hex": "#7b6a77",
+     "procent": 16.4
+    },
+    {
+     "hex": "#40435c",
+     "procent": 13.4
+    }
+   ],
+   "luminozitate": 21,
+   "contrast": 44,
+   "saturatie": 39,
+   "caldura": -6,
+   "claritate": 95,
+   "calitate": "1080p",
+   "lumina": "amurg albastru, felinare care pâlpâie, drum ud care reflectă luminile",
+   "efecte": [
+    "apa_curge",
+    "lumini_calde",
+    "ceata",
+    "petale"
+   ],
+   "camera": "fix",
+   "prompt_en": "Towering waterfall above a wet road lined with blooming pink cherry trees and glowing street lamps at dusk, mist at the mountain top, reflections on wet asphalt, magenta and slate blue, 4k",
+   "de_ce_arata_bine": [
+    "cascada curge repede, restul stă",
+    "magenta contra albastru",
+    "reflexii pe drumul ud"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/872361390335807683/",
+   "tema_ro": "cascade de basm cu căprioare, lebede și papagali",
+   "cuvinte_cheie": [
+    "cascadă",
+    "căprioară",
+    "lebede",
+    "papagali",
+    "waterfall",
+    "deer",
+    "swans",
+    "parrots"
+   ],
+   "paleta": [
+    {
+     "hex": "#061f39",
+     "procent": 28.3
+    },
+    {
+     "hex": "#7f8d8d",
+     "procent": 23.8
+    },
+    {
+     "hex": "#583b3b",
+     "procent": 18.8
+    },
+    {
+     "hex": "#f5eed1",
+     "procent": 15.5
+    },
+    {
+     "hex": "#adcecf",
+     "procent": 13.7
+    }
+   ],
+   "luminozitate": 45,
+   "contrast": 95,
+   "saturatie": 46,
+   "caldura": -4,
+   "claritate": 100,
+   "calitate": "1080p",
+   "lumina": "apus auriu și lună galbenă, lanterne, lumină de basm",
+   "efecte": [
+    "apa_curge",
+    "pasari",
+    "sclipiri",
+    "lumini_calde"
+   ],
+   "camera": "apropiere lentă",
+   "prompt_en": "Fantasy waterfalls and lotus ponds with deer, swans and colorful parrots, golden sunset and a big yellow moon, glowing lanterns, bamboo, neon-saturated blues and gold, floating sparkles, 4k",
+   "de_ce_arata_bine": [
+    "fiecare scenă se apropie lent (2-3%)",
+    "dizolvări de 0,5 s",
+    "culori neon saturate"
+   ]
+  },
+  {
+   "link": "https://www.pinterest.com/pin/628111479364200364/",
+   "tema_ro": "oraș ceresc cu cascade sub cer înstelat",
+   "cuvinte_cheie": [
+    "oraș ceresc",
+    "cascade",
+    "stele",
+    "celestial city",
+    "waterfalls",
+    "stars"
+   ],
+   "paleta": [
+    {
+     "hex": "#21488c",
+     "procent": 27.6
+    },
+    {
+     "hex": "#040c22",
+     "procent": 24.1
+    },
+    {
+     "hex": "#5e8dd3",
+     "procent": 21.1
+    },
+    {
+     "hex": "#062355",
+     "procent": 14.4
+    },
+    {
+     "hex": "#152852",
+     "procent": 12.9
+    }
+   ],
+   "luminozitate": 24,
+   "contrast": 63,
+   "saturatie": 54,
+   "caldura": -54,
+   "claritate": 100,
+   "calitate": "1080p",
+   "lumina": "albastru adânc, cascade albe strălucitoare, lumini care sclipesc",
+   "efecte": [
+    "apa_curge",
+    "stele",
+    "sclipiri"
+   ],
+   "camera": "apropiere lentă",
+   "prompt_en": "Celestial fantasy city on cliffs with waterfalls falling into clouds under a deep blue starry sky, glowing white water, shimmering lights, crystal chimes mood, heavy bloom, 4k",
+   "de_ce_arata_bine": [
+    "albastru și turcoaz cu alb strălucitor",
+    "sclipiri peste tot",
+    "apropiere foarte lentă"
+   ]
+  }
+ ],
+ "actualizat": "2026-12-31"
+}

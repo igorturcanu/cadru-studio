@@ -1,0 +1,9 @@
+{
+  "name": "cadru-animator-hyperframes",
+  "private": true,
+  "description": "HyperFrames pentru Animator (tools/animator.py), versiune fixată; se instalează cu: npm ci --ignore-scripts",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "hyperframes": "0.10.79"
+  }
+}

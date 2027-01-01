@@ -15,6 +15,7 @@ import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
 import { M, sbox, cylinder, ball } from './realism.js';
 import * as INST from './instalatii.js';
 import { initCasaSmart } from './casa-smart.js';
+import { initPlanuri3D } from './planuri3d.js';
 
 const { t, LANG } = window.I18N;
 const $ = (s) => document.querySelector(s);
@@ -1634,11 +1635,42 @@ function setTool(tl) {
 $$('.tool[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
 
 // ================= Scena 3D =================
+// ---------- Culori vii ----------
+// ACES (filtrul de ton folosit înainte) spălăcește culorile și trage roșul spre portocaliu.
+// „Culori vii” folosește curba neutră Khronos PBR Neutral (păstrează nuanța: roșul rămâne roșu,
+// verdele verde, albastrul albastru) plus puțină vibranță și contrast, ca detaliile să fie pronunțate.
+const VIVID_OK = THREE.ShaderChunk.tonemapping_pars_fragment.includes('vec3 CustomToneMapping( vec3 color ) { return color; }');
+if (!VIVID_OK) console.warn('Culori vii: three.js nu mai are locul pentru filtrul propriu; folosesc ACES.');
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
+  'vec3 CustomToneMapping( vec3 color ) { return color; }',
+  `vec3 CustomToneMapping( vec3 color ) {
+  color *= toneMappingExposure * 1.05;
+  float x = min( color.r, min( color.g, color.b ) );
+  float off = 0.5 * ( x < 0.08 ? x - 6.25 * x * x : 0.04 );
+  color -= off;
+  float peak = max( color.r, max( color.g, color.b ) );
+  if ( peak >= 0.76 ) {
+    float d = 0.24;
+    float np = 1.0 - d * d / ( peak + d - 0.76 );
+    color *= np / peak;
+    float g = 1.0 - 1.0 / ( 0.15 * ( peak - np ) + 1.0 );
+    color = mix( color, vec3( np ), g );
+  }
+  color = clamp( color, 0.0, 1.0 );
+  float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
+  float s = max( color.r, max( color.g, color.b ) ) - min( color.r, min( color.g, color.b ) );
+  color = clamp( mix( vec3( l ), color, 1.0 + 0.3 * ( 1.0 - s ) * ( 1.0 - s ) ), 0.0, 1.0 );
+  vec3 pc = pow( max( color, 0.0 ), vec3( 0.4545 ) );
+  pc = mix( pc, pc * pc * ( 3.0 - 2.0 * pc ), 0.22 );
+  color = pow( pc, vec3( 2.2 ) );
+  return clamp( color, 0.0, 1.0 );
+}`);
+const toneFor = () => (P.env.vivid === false || !VIVID_OK ? THREE.ACESFilmicToneMapping : THREE.CustomToneMapping);
 const host3 = $('#v3d');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.CustomToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
 host3.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -1717,7 +1749,8 @@ function lightsOn() {
 }
 
 let sceneCenter = new THREE.Vector3(5, 0, 3), sceneRadius = 10;
-function applyEnv() { invalidate();
+function applyEnv() {
+  renderer.toneMapping = toneFor(); invalidate();
   const { el, az, day } = sunState();
   const dir = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
   sun.position.copy(sceneCenter).addScaledVector(dir, sceneRadius * 2.5);
@@ -1733,8 +1766,10 @@ function applyEnv() { invalidate();
   hemi.color.set('#3a4d75').lerp(new THREE.Color('#cfe3f7'), day);
   const sc = sun.shadow.camera, r = sceneRadius * 1.3;
   sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 0.5; sc.far = sceneRadius * 6; sc.updateProjectionMatrix();
-  const top = new THREE.Color('#0b1426').lerp(new THREE.Color('#5d8fc9'), day);
-  const mid = new THREE.Color('#1c2740').lerp(new THREE.Color(warm < 0.6 && day > 0.05 ? '#f3b58a' : '#cfe1f1'), day);
+  // cu „Culori vii” cerul de zi e albastru curat, nu alb-cenușiu
+  const viv = P.env.vivid !== false;
+  const top = new THREE.Color('#0b1426').lerp(new THREE.Color(viv ? '#3a7ed8' : '#5d8fc9'), day);
+  const mid = new THREE.Color('#1c2740').lerp(new THREE.Color(warm < 0.6 && day > 0.05 ? '#f3b58a' : viv ? '#b2d2f2' : '#cfe1f1'), day);
   const bot = new THREE.Color('#141a22').lerp(new THREE.Color('#9fb08f'), day);
   if (scene.background) scene.background.dispose();
   scene.background = natureSky({ top: '#' + top.getHexString(), mid: '#' + mid.getHexString(), bottom: '#' + bot.getHexString(), sunDir: dir, sunColor: '#' + sun.color.getHexString(), day, cloudiness: P.env.clouds ?? 1 });
@@ -1744,7 +1779,7 @@ function applyEnv() { invalidate();
   scene.fog.color.copy(mid).lerp(bot, 0.35); scene.fog.near = Math.max(50, sceneRadius * 3.5); scene.fog.far = scene.fog.near + 200;
   baseLight.exposure = P.env.exposure * (0.85 + 0.35 * (1 - day));
   applyInterior(true);
-  ground.material.color.set('#ffffff').multiplyScalar(0.35 + 0.65 * day);
+  ground.material.color.set(viv ? '#f2f2e4' : '#ffffff').multiplyScalar(0.35 + 0.65 * day);
   if (lastLights !== lightsOn()) rebuild3D();
 }
 let lastLights = null;
@@ -3184,6 +3219,7 @@ function envHTML(collapsed) {
     <div class="field"><label>${t('Expunere')}</label><input type="range" data-env="exposure" min="0.4" max="2" step="0.05" value="${e.exposure}"></div>
     <div class="field"><label>${t('Lămpi')}</label><select data-env="lights"><option value="auto" ${e.lights === 'auto' ? 'selected' : ''}>${t('Automat (seara)')}</option><option value="on" ${e.lights === 'on' ? 'selected' : ''}>${t('Aprinse')}</option><option value="off" ${e.lights === 'off' ? 'selected' : ''}>${t('Stinse')}</option></select></div>
     <div class="field"><label>${t('Tavan mereu')}</label><input type="checkbox" data-env="ceiling" ${e.ceiling ? 'checked' : ''} style="justify-self:start"></div>
+    <div class="field"><label>${t('Culori vii')}</label><input type="checkbox" data-env="vivid" ${e.vivid !== false ? 'checked' : ''} style="justify-self:start"></div>
     <div class="field"><label>${t('Iarbă 3D')}</label><input type="checkbox" data-env="grass3d" ${e.grass3d !== false ? 'checked' : ''} style="justify-self:start"></div>
   </div>
   <div class="sec"><h3>${t('Acoperiș')}</h3>
@@ -3956,15 +3992,15 @@ $('#vGo').addEventListener('click', async () => {
   $('#vGo').disabled = true; $('#vRow').hidden = true; $('#mVid').classList.remove('open');
   const bar = $('#vBar'); bar.hidden = false;
   try {
-    const mode = $('#vMode').value;
-    const { blob, ext } = await recordTour(sec, (k) => { bar.firstElementChild.style.width = (k * 100).toFixed(1) + '%'; }, vw, vh, mode);
+    const mode = $('#vMode').value, prog = (k) => { bar.firstElementChild.style.width = (k * 100).toFixed(1) + '%'; };
+    const { blob, ext } = mode === 'prezentare' ? await planuri3D.prezentare.inregistreaza({ W: vw, H: vh, secunde: sec }, prog) : await recordTour(sec, prog, vw, vh, mode);
     const url = URL.createObjectURL(blob);
-    $('#vPlay').src = url; $('#vDl').href = url; $('#vDl').download = fileName(mode === 'iso' ? 'anatomie-izometrica' : 'video-tur', ext);
+    $('#vPlay').src = url; $('#vDl').href = url; $('#vDl').download = fileName(mode === 'iso' ? 'anatomie-izometrica' : mode === 'prezentare' ? 'prezentare-casa' : 'video-tur', ext);
     $('#vRow').hidden = false; $('#vStatus').textContent = `${t('Gata.')} ${(blob.size / 1048576).toFixed(1)} MB`;
   } catch (e) { console.error(e); $('#vStatus').textContent = t('Nu a reușit') + ': ' + e.message; }
   bar.hidden = true; $('#vGo').disabled = false; openModal('#mVid');
 });
-$('#vBar').addEventListener('click', () => { if (tourRun) tourRun.stop = true; });
+$('#vBar').addEventListener('click', () => { if (tourRun) tourRun.stop = true; planuri3D.prezentare.opreste(); });
 
 $('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo);
 $('#projName').addEventListener('change', (e) => { P.name = e.target.value || t('Proiect'); commit(); });
@@ -4253,11 +4289,77 @@ $('#btnPlan').addEventListener('click', () => {
   const a = document.createElement('a'); a.href = planCanvas().toDataURL('image/png'); a.download = fileName('plan-2d', 'png'); a.click();
 });
 $('#zoomFit').addEventListener('click', zoomFit);
-$$('#viewBtns .chip').forEach((b) => b.addEventListener('click', () => {
-  $$('#viewBtns .chip').forEach((x) => x.classList.toggle('on', x === b));
+$$('#viewBtns .chip[data-view]').forEach((b) => b.addEventListener('click', () => {
+  $$('#viewBtns .chip[data-view]').forEach((x) => x.classList.toggle('on', x === b));
   const st = $('#stage'); st.classList.remove('split', 'only2d', 'only3d'); st.classList.add(b.dataset.view);
   setTimeout(() => { resize2D(); resize3D(); }, 0);
 }));
+// ---------- bare de instrumente (se deschid și se închid) și proiectul pe tot ecranul ----------
+const WIDE = () => matchMedia('(min-width: 1001px)').matches;
+const UI_KEY = 'planora-ui';
+const uiState = (() => { try { const v = JSON.parse(localStorage.getItem(UI_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } })();
+const uiSave = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(uiState)); } catch (e) { console.warn('Planora: aranjarea panourilor nu s-a putut păstra', e); } };
+function setTray(id, open) {
+  const tr = $(id); tr.classList.toggle('open', open);
+  tr.querySelector('.tray-btn').setAttribute('aria-expanded', String(open));
+  // cât alegi dintr-o bară pe un ecran strâmt, modul persoană (și pe telefon bara cealaltă) se dau la o parte
+  $('#v3d').classList.toggle('picking', !roomy() && $('#camTray').classList.contains('open'));
+  $('#v3d').classList.toggle('picking-tools', !roomy() && $('#toolsTray').classList.contains('open'));
+  placeWalk();
+}
+// modul persoană stă sub bara de cameră când s-ar suprapune, dar nu iese din vederea 3D și nu coboară peste bara Instrumente
+function placeWalk() {
+  const wh = $('#walkHint'), ct = $('#camTray'), v = $('#v3d'); if (!wh || !ct || !v) return;
+  wh.style.top = '';
+  if (wh.hidden || !ct.classList.contains('open')) return;
+  const a = wh.getBoundingClientRect(), b = ct.getBoundingClientRect(), vr = v.getBoundingClientRect();
+  if (a.right <= b.left || b.right <= a.left || a.top >= b.bottom) return;
+  let limit = vr.height - a.height - 56;
+  const tb = $('#toolsTray.open #toolsTrayBody');
+  if (tb) { const r = tb.getBoundingClientRect(); if (!(a.right <= r.left || r.right <= a.left)) limit = Math.min(limit, r.top - vr.top - a.height - 6); }
+  wh.style.top = Math.max(40, Math.min(b.bottom - vr.top + 6, limit)) + 'px';
+}
+new MutationObserver(placeWalk).observe($('#walkHint'), { attributes: true, attributeFilter: ['hidden'] });
+// pe calculator barele stau deschise (dacă nu le-ai închis tu), dar nu când vederea 3D e prea îngustă; pe telefon și tabletă stau închise
+const roomy = () => WIDE() && $('#v3d').offsetWidth >= 480;
+// ce ai deschis tu de mână pe calculator rămâne deschis; altfel barele stau deschise doar când e loc
+const trayOpen = (k) => WIDE() && (uiState[k] === true || (roomy() && uiState[k] !== false));
+function trayDefaults() { setTray('#toolsTray', trayOpen('tools')); setTray('#camTray', trayOpen('cam')); }
+trayDefaults();
+matchMedia('(min-width: 1001px)').addEventListener('change', trayDefaults);
+let roomyWas = roomy();
+new ResizeObserver(() => { const r = roomy(); if (r !== roomyWas) { roomyWas = r; trayDefaults(); } else placeWalk(); }).observe($('#v3d'));
+$('#toolsTrayBtn').addEventListener('click', () => { const o = !$('#toolsTray').classList.contains('open');
+  // vederea 3D prea scundă pentru instrumente (telefon culcat în 2D + 3D): trecem pe 3D, ca bara să încapă
+  if (o && $('#v3d').offsetHeight < 240) { const b3 = $('#viewBtns [data-view="only3d"]'); if (b3 && !b3.classList.contains('on')) b3.click(); }
+  setTray('#toolsTray', o); if (o && !roomy()) setTray('#camTray', false); if (WIDE()) { uiState.tools = o; uiSave(); } });
+$('#camTrayBtn').addEventListener('click', () => { const o = !$('#camTray').classList.contains('open'); setTray('#camTray', o); if (o && !roomy()) setTray('#toolsTray', false); if (WIDE()) { uiState.cam = o; uiSave(); } });
+// pe telefon (și când vederea 3D e strâmtă) e deschisă o singură bară; după ce alegi o cameră sau un instrument, bara se închide singură
+$('#camBtns').addEventListener('click', (e) => { if (e.target.closest('[data-cam]') && !roomy()) setTray('#camTray', false); });
+$('#toolsTrayBody').addEventListener('click', (e) => { if (e.target.closest('button') && !roomy()) setTray('#toolsTray', false); });
+// eticheta barei de cameră arată camera aleasă
+new MutationObserver(() => { const on = $('#camBtns .chip.on'); $('#camTrayLbl').textContent = on ? on.textContent : t('Unghi de vedere'); }).observe($('#camBtns'), { subtree: true, attributes: true, attributeFilter: ['class'] });
+// panourile din părți: pe calculator se ascund cu ‹ ›, pe telefon se închid și când atingi proiectul
+function sides() { $('.main').classList.toggle('no-left', !!uiState.noLeft); $('.main').classList.toggle('no-right', !!uiState.noRight); $('#edgeL').textContent = uiState.noLeft ? '›' : '‹'; $('#edgeR').textContent = uiState.noRight ? '‹' : '›'; }
+sides();
+$('#edgeL').addEventListener('click', () => { uiState.noLeft = !uiState.noLeft; uiSave(); sides(); });
+$('#edgeR').addEventListener('click', () => { uiState.noRight = !uiState.noRight; uiSave(); sides(); });
+$('#stage').addEventListener('pointerdown', () => { if (!WIDE()) { $('#left').classList.remove('show'); $('#right').classList.remove('show'); } });
+// ⛶ proiectul pe tot ecranul: fără bara de sus și fără panouri; încă o apăsare le aduce înapoi
+function setFocus(on) {
+  $('.app').classList.toggle('focus', on); $('#focusBtn').classList.toggle('on', on);
+  const el = document.documentElement;
+  if (on && !document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => { /* fără ecran întreg al browserului: rămâne modul fără panouri */ });
+  if (!on && document.fullscreenElement) document.exitFullscreen().catch((e) => console.warn(e));
+  setTimeout(() => { resize2D(); resize3D(); }, 50);
+}
+$('#focusBtn').addEventListener('click', () => setFocus(!$('.app').classList.contains('focus')));
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !$('.app').classList.contains('focus') || $('.modal.open')) return;
+  if (e.target.closest && e.target.closest('input, select, textarea') || wallChain || pathDraft || roomDraft || (measure && measure.active)) return; // Esc termină întâi desenul
+  setFocus(false);
+});
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && $('.app').classList.contains('focus') && !$('.modal.open')) setFocus(false); });
 $('#mLeft').addEventListener('click', () => { $('#left').classList.toggle('show'); $('#right').classList.remove('show'); });
 $('#mRight').addEventListener('click', () => { $('#right').classList.toggle('show'); $('#left').classList.remove('show'); });
 
@@ -4478,10 +4580,70 @@ $('#btnSheet').addEventListener('click', async () => {
 });
 $('#shPrint').addEventListener('click', () => window.print());
 
+// ================= Robotul Arhitect: casa din dimensiuni =================
+// Primește planul făcut de js/arhitect.js (camere, uși, ferestre, scară, garaj) și construiește proiectul:
+// pereții (cei de afară de 30 cm), golurile, mobila din fiecare cameră și o curte simplă în față.
+function buildArhitect(plan, opt = {}) {
+  storeProject(true);
+  P = emptyProject(); const nd = plan.cerere.dorm;
+  P.name = `${t('Casă')} ${Math.round(plan.arie)} m² · ${nd} ${nd === 1 ? t('dormitor') : t('dormitoare')} · ${plan.niveluri > 1 ? 'P+' + (plan.niveluri - 1) : t('parter')}`;
+  const FEL = { door: 'door', door2: 'door2', slide: 'slide' };
+  plan.niveluri_plan.forEach((L, li) => {
+    if (li > 0) addLevel0Copy();
+    P.levels[P.cur].name = li === 0 ? t('Parter') : `${t('Etaj')} ${li}`;
+    const made = [];
+    for (const c of L.camere) {
+      const nume = c.nume.replace(/^(Dormitor|Baie) (\d+)$/, (m, a, n) => `${t(a)} ${n}`);
+      const rm = addRoom(c.x1, c.y1, c.x2, c.y2, /\d$/.test(c.nume) ? nume : t(c.nume), PF_FLOOR[c.tip] || (c.tip === 'living' || c.tip === 'bedroom' || c.tip === 'office' ? 'stejar' : 'gresie'));
+      if (rm) made.push({ rm, c });
+    }
+    // pereții de pe conturul casei: mai groși
+    const pe = (x, y, c) => (Math.abs(x - c.x1) < 0.02 || Math.abs(x - c.x2) < 0.02) && y > c.y1 - 0.02 && y < c.y2 + 0.02 || (Math.abs(y - c.y1) < 0.02 || Math.abs(y - c.y2) < 0.02) && x > c.x1 - 0.02 && x < c.x2 + 0.02;
+    for (const w of P.walls) { const mx = (w.x1 + w.x2) / 2, my = (w.y1 + w.y2) / 2; if (made.filter((m) => pe(mx, my, m.c)).length <= 1) w.t = 0.3; }
+    for (const u of L.usi) {
+      if (u.fel === 'intrare') addOpening('door', u.x, u.y, { style: 'ent_orizontal', w: 1.1, h: 2.3 });
+      else if (u.fel === 'garaj') addOpening('garage', u.x, u.y, { w: u.w });
+      else addOpening(FEL[u.fel] || 'door', u.x, u.y, { w: u.w });
+    }
+    for (const f of L.ferestre) addOpening(f.balcon ? 'balcony' : 'window', f.x, f.y, f.balcon ? {} : { w: f.w, h: f.h, sill: f.sill });
+    if (L.scara) addItem('scara', L.scara.x, L.scara.y, L.scara.rot);
+    // deasupra garajului (care are doar parter) se face o terasă, ca garajul să aibă acoperiș
+    if (li === 1 && plan.garaj) { const g = plan.garaj; floorOnly(g.x1, g.y1, g.x2, g.y2, t('Terasă'), 'gresie').terasa = true; }
+    // mobila: camerele obișnuite ca la „Plan din poză”; biroul, dressingul și cămara primesc mobila lor
+    if (opt.mobila !== false) for (const m of made) {
+      const b = roomInner(m.rm), w = b[2] - b[0], h = b[3] - b[1], lung = w >= h;
+      if (m.c.tip === 'office') { if (w >= 1.8 && h >= 1.8) { addItem('birou', (b[0] + b[2]) / 2, b[1] + 0.4, 0); addItem('raft', b[0] + 0.25, (b[1] + b[3]) / 2, 90, { w: Math.min(1.6, h - 0.6) }); } }
+      else if (m.c.tip === 'storage') {
+        const tip = /dressing/i.test(m.c.nume) ? 'dulap' : 'raft', L2 = Math.min(3, (lung ? w : h) - 0.3);
+        if (/spălătorie/i.test(m.c.nume) && w >= 1.2 && h >= 1.2) { addItem('masina_spalat', b[0] + 0.4, b[3] - 0.4, 180); continue; }
+        if (L2 >= 0.8) { if (lung) addItem(tip, (b[0] + b[2]) / 2, b[1] + 0.32, 0, { w: L2 }); else addItem(tip, b[0] + 0.32, (b[1] + b[3]) / 2, 270, { w: L2 }); }
+      } else pfFurnish(m.rm, m.c.tip);
+    }
+    if (made.some((m) => m.c.tip === 'garage')) { const g = made.find((m) => m.c.tip === 'garage').c; addItem('masina', (g.x1 + g.x2) / 2, (g.y1 + g.y2) / 2, 0); }
+  });
+  // curtea din față: terasă în fața livingului, alee spre intrare, gazon, copaci și gard
+  P.cur = 0;
+  const W = plan.W, D = plan.D, liv = plan.niveluri_plan[0].camere.find((c) => c.tip === 'living'), intr = plan.niveluri_plan[0].usi.find((u) => u.fel === 'intrare');
+  if (opt.curte !== false) {
+    if (liv) P.zones.push({ id: uid('z'), type: 'terasa', pts: [[liv.x1 + 0.3, D + 0.15], [liv.x2 - 0.3, D + 0.15], [liv.x2 - 0.3, D + 2.6], [liv.x1 + 0.3, D + 2.6]] });
+    if (intr) P.paths.push({ id: uid('a'), pts: [[intr.x, D + 0.3], [intr.x, D + 7]], w: 1.2, mat: 'dale' });
+    if (plan.garaj) P.paths.push({ id: uid('a'), pts: [[plan.garaj.x1 + 1.8, D + 0.3], [plan.garaj.x1 + 1.8, D + 7]], w: 3.0, mat: 'pavele' });
+    for (let x = 0.6; x < (liv ? liv.x2 : W / 2) - 0.4; x += 0.9) if (!liv || x < liv.x1 + 0.3 || x > liv.x2 - 0.3) addItem('tufis', x, D + 0.5, 0, { w: 0.8, h: 0.6 });
+    addItem('copac', -3, -1.5); addItem('pom', -3, D + 4); addItem('copac', W + (plan.garaj ? 6 : 3), -1, 0, { w: 3.4, h: 6 });
+    addItem('felinar', intr ? intr.x + 1 : W / 2, D + 3.5);
+    fenceLine('gard', -4, D + 7.2, W + (plan.garaj ? 7 : 4), D + 7.2, [[intr ? intr.x : W / 2, 1.4], ...(plan.garaj ? [[plan.garaj.x1 + 1.8, 3.4]] : [])]);
+  }
+  P.env.roof = plan.acoperis || 'doua_ape'; P.env.allLevels = true; P.env.hour = 15; P.env.north = 20;
+  delete P.id; history = []; hIndex = -1; freshLoad = true; sel = null;
+  refreshAll(); zoomFit(); setCam('persp'); commit();
+  toast(`${t('Gata')}: ${P.name}`);
+  return P;
+}
+
 // ================= Planșa de prezentare =================
 // Ca planșele de arhitect: casa randată din față, apoi fiecare nivel văzut de sus, mobilat, fără tavan,
 // cu numele camerelor, suprafețele și cotele generale. Totul se compune într-o singură imagine.
-async function plan3D(li, W = 1600, S = 10) {
+async function plan3D(li, W = 1600, S = 10, labels = true) {
   const keep = { cur: P.cur, cut: P.env.cutaway, all: P.env.allLevels, hour: P.env.hour, lights: P.env.lights, pos: camera.position.clone(), tgt: controls.target.clone(), fov: camera.fov, aspect: camera.aspect, walk };
   try {
     P.cur = li; P.env.cutaway = true; P.env.allLevels = false; P.env.hour = 13; P.env.lights = 'off';
@@ -4494,9 +4656,10 @@ async function plan3D(li, W = 1600, S = 10) {
     const dist = Math.max(bd / 2, bw / 2 * H / W) / Math.tan(fov / 2 * DEG) * 1.04;
     setWalk(false); camera.fov = fov; camera.aspect = W / H;
     camera.position.set(cx, el + dist, cz + dist * tilt); controls.target.set(cx, el, cz); camera.lookAt(controls.target); camera.updateProjectionMatrix(); controls.update();
-    const cv = await renderPhoto(W, H, S, null, true);
+    const cv = await renderPhoto(W, H, Math.max(1, S), null, S > 1);
     const cam = camera.clone(); cam.aspect = W / H; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const pr = (x, y, z) => { const v = new THREE.Vector3(x, z, y).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
+    cv.pr = pr; cv.el = el;    // pentru video de prezentare: unde cade fiecare cameră pe imagine
     // planurile mici (două pe rând în planșă) primesc etichete mai mari, ca să rămână lizibile după micșorare
     const g = cv.getContext('2d'), fs = Math.round(W / (W < 1700 ? 42 : 60));
     // cote generale: lățimea sus, adâncimea în stânga
@@ -4512,7 +4675,7 @@ async function plan3D(li, W = 1600, S = 10) {
     g.save(); g.translate((l1[0] + l2[0]) / 2 - fs * 0.9, (l1[1] + l2[1]) / 2); g.rotate(-Math.PI / 2); g.fillText(`${fmt(y2 - y1)} m`, 0, 0); g.restore();
     g.shadowBlur = 0;
     // etichete pentru camere: nume și suprafață pe o plăcuță albă semitransparentă
-    for (const r of L.rooms) {
+    for (const r of labels ? L.rooms : []) {
       const A = polyArea(r.pts); if (A < 1.5) continue;
       let sx = 0, sy = 0; for (const [x, y] of r.pts) { sx += x; sy += y; } const [px, py] = pr(sx / r.pts.length, sy / r.pts.length, el + 0.9);
       const name = String(r.name || '').toUpperCase(), sub = `${fmt(A)} m²`, f1 = Math.round(fs * 0.95), f2 = Math.round(fs * 0.78);
@@ -4689,6 +4852,11 @@ async function orbitFrames(n = 36, w = 560, h = 420) {
   }
   return frames;
 }
+const planuri3D = initPlanuri3D({
+  THREE, camera, controls, renderer, scene, t, fmt, project: () => P, getWalk: () => walk, setWalk, syncLevelUI, rebuild3D, applyEnv, resize3D, updateCeiling, invalidate,
+  setRendering: (b) => { rendering = b; }, renderPhoto, renderSize: () => renderer.getSize(new THREE.Vector2()), plan3D, houseBounds, levelElev, levelTop, polyArea, inPoly, entranceSide,
+  itemInfo: (type) => BY_TYPE[type], faraSelectie: () => { sel = null; highlight3D(); }, buildArhitect, galleryAdd, fileName, toast,
+});
 const casaSmart = initCasaSmart({
   project: () => P, polyArea, orbitFrames, openModal, toast, instalatii: () => INST.planHouse(P.levels, instOpts()), region: () => costState.region,
   setScene(hour, lights) { if (hour != null) P.env.hour = hour; P.env.lights = lights; rebuild3D(); applyEnv(); renderProps(); commit(); },
@@ -4699,5 +4867,5 @@ window.planora = {
   get project() { return P; }, costData, scene, loadTemplate, setCam, renderPhoto, renderPanorama, recordTour, tourPlan, tourSet, isoSet, isoReset, setLevel, addLevel, setWalk, get walk() { return walk; },
   setEnv(o) { Object.assign(P.env, o); rebuild3D(); applyEnv(); renderProps(); },
   instalatii: () => INST.planHouse(P.levels, instOpts()), verificaUsi: () => INST.checkDoors(P.levels[P.cur]), reparaUsi: () => { const m = INST.fixDoors(P.levels[P.cur]); changed(); return m; }, sectoareUsi: () => INST.swingSectors(P.levels[P.cur]), incape: (id) => { const it = P.levels[P.cur].items.find((x) => x.id === id); return it ? INST.fitCheck(P.levels[P.cur], it) : null; }, setInst, separaBucataria, comanda: (text) => runVoice(text), aplica: (acts) => applyVoice(acts), select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
-  camera, controls, presentationBoard, plan3D, frontView, casaSmart, orbitFrames, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
+  camera, controls, presentationBoard, plan3D, frontView, casaSmart, arhitect: planuri3D.genereaza, planCasa: planuri3D.planCasa, planse3D: planuri3D.planse3D, izometric: planuri3D.izometric, prezentare: planuri3D.prezentare, orbitFrames, select(kind, id) { sel = { kind, id }; renderProps(); draw2D(); highlight3D(); },
 };

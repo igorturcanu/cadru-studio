@@ -90,7 +90,7 @@
   "/eyelevel": "natural eye-level shot",
   "/foregroundframe": "out-of-focus leaves in the foreground framing the scene",
   "/framewithinframe": "framed through an arch, window or doorway",
-  "/godrays": "volumetric god rays streaming through trees and mist",
+  "/godrays": "volumetric god rays streaming through the trees, crystal clear air",
   "/goldenhour": "golden hour, low warm sun, long soft shadows",
   "/leadinglines": "strong leading lines guiding the eye to the subject",
   "/lightburst": "sun starburst with crisp rays and subtle lens ghosts",
@@ -163,16 +163,25 @@
  "stiluri": [
   "/actionfigure",
   "/aging",
+  "/aurora",
+  "/bioluminescent",
   "/blueprint",
   "/candyversion",
   "/chromaticshift",
   "/clay",
+  "/cosmicnight",
   "/crystal",
   "/cutaway",
   "/cyberpunk",
   "/dollhouse",
   "/dreamcore",
+  "/dreamglow",
+  "/explodedfloors",
   "/explodedview",
+  "/fireglow",
+  "/floatingislands",
+  "/floatingworlds",
+  "/floorplan3d",
   "/futureversion",
   "/giantmode",
   "/glass",
@@ -182,20 +191,29 @@
   "/holographic",
   "/iceversion",
   "/isometric",
+  "/lanternforest",
+  "/lavaocean",
   "/legoify",
+  "/livingwallpaper",
   "/lowpoly",
   "/miniatureworld",
+  "/moonlitgarden",
   "/neon",
   "/papercraft",
   "/pixelart",
   "/postapocalypse",
+  "/povride",
+  "/sacredglow",
   "/sketch",
+  "/spacevista",
+  "/starfield",
   "/timetravel",
   "/tinyhumans",
   "/toyversion",
   "/underwater",
   "/weatherchange",
-  "/wireframe"
+  "/wireframe",
+  "/worldinside"
  ],
  "texte_extra": {
   "/dronepullaway": "drone pull-away rising backwards to reveal the vast landscape",
@@ -208,16 +226,25 @@
   "/steadicam": "stable smooth steadicam glide",
   "/actionfigure": "realistic boxed action figure",
   "/aging": "the same subject shown across decades",
+  "/aurora": "vivid green and violet aurora borealis curtains glowing above the horizon, starry night sky",
+  "/bioluminescent": "bioluminescent electric-blue glowing surf foam rolling onto the dark shore",
   "/blueprint": "technical blueprint drawing, white lines on blue",
   "/candyversion": "everything rebuilt from colorful candy and sweets",
   "/chromaticshift": "chromatic aberration fringes",
   "/clay": "soft clay sculpture look",
+  "/cosmicnight": "dreamlike fantasy night, enormous glowing full moon and the Milky Way, deep sapphire blue palette, mirror-calm water reflecting warm golden cabin lights",
   "/crystal": "translucent crystal version",
   "/cutaway": "cutaway view revealing the inside",
   "/cyberpunk": "cyberpunk city mood, neon reflections",
   "/dollhouse": "miniature dollhouse cutaway",
   "/dreamcore": "surreal dreamlike pastel atmosphere, floating islands",
+  "/dreamglow": "dreamy fantasy look, hyper-saturated teal and gold complementary palette, soft bloom glow on every light, lifted shadows, ultra sharp detail",
+  "/explodedfloors": "exploded axonometric view, floors of the house lifted apart and stacked with gaps, roof floating on top",
   "/explodedview": "exploded view with parts separated",
+  "/fireglow": "warm crackling campfire and glowing cabin windows reflected in calm water at blue hour",
+  "/floatingislands": "floating sky islands with waterfalls pouring into clouds, pagodas, cosmic nebula sky",
+  "/floatingworlds": "fantasy floating cliff islands with silver waterfalls pouring into a sea of clouds, giant planets and a starry galaxy above, tiny glowing castle lights",
+  "/floorplan3d": "3D floor plan of a furnished house seen from above, roof removed, walls cut at mid height, every room furnished, soft daylight, clean white walls, wooden floors",
   "/futureversion": "the same place in a clean green future",
   "/giantmode": "one ordinary object made enormous in the landscape",
   "/glass": "rebuilt entirely from clear glass",
@@ -227,20 +254,29 @@
   "/holographic": "iridescent holographic material",
   "/iceversion": "everything frozen into crystal ice",
   "/isometric": "clean isometric 3D diorama",
+  "/lanternforest": "enchanted forest of glowing pink and orange blossom trees, thousands of floating lanterns, turquoise glowing waterfalls, magical vivid colors",
+  "/lavaocean": "glowing orange lava rivers meeting bioluminescent electric-blue waves on a black shore, Milky Way overhead, vivid fire and ice contrast",
   "/legoify": "rebuilt from colorful plastic toy bricks",
+  "/livingwallpaper": "living wallpaper cinemagraph, static camera, only water, light and small birds move",
   "/lowpoly": "low-poly geometric 3D",
   "/miniatureworld": "detailed miniature diorama world",
+  "/moonlitgarden": "enchanted moonlit garden, huge full moon, glowing lanterns, swans on a still pond, peacock, blooming wisteria",
   "/neon": "glowing neon light aesthetic",
   "/papercraft": "layered paper-cut art",
   "/pixelart": "retro 16-bit pixel art",
   "/postapocalypse": "abandoned overgrown world reclaimed by nature",
+  "/povride": "first-person view from the handlebars gliding forward on an empty road toward the vanishing point, gentle motion blur at the edges",
+  "/sacredglow": "abstract glowing crystal geometry floating among soft sculpted petals and clouds, golden light particles, ethereal and calm",
   "/sketch": "hand-drawn pencil sketch",
+  "/spacevista": "cosmic panorama, colorful spiral galaxy, ringed planets and drifting asteroids above luminous golden clouds, glowing stars",
+  "/starfield": "crystal clear starry night sky, Milky Way band, tiny twinkling stars",
   "/timetravel": "same place in another era",
   "/tinyhumans": "tiny people on giant everyday objects",
   "/toyversion": "turned into a cute collectible toy",
   "/underwater": "scene submerged underwater with light caustics",
   "/weatherchange": "same scene across four seasons",
   "/wireframe": "glowing 3D wireframe model",
+  "/worldinside": "a giant pearl seashell on a moonlit beach holding a tiny lush world with a glowing waterfall spilling into the sea",
   "/seamlessloop": "seamless loop, first and last frame match perfectly"
  },
  "ro_extra": {
@@ -254,16 +290,25 @@
   "/steadicam": "steadicam lin",
   "/actionfigure": "figurină",
   "/aging": "trecerea anilor",
+  "/aurora": "aurora boreală (efecte_vii: aurora)",
+  "/bioluminescent": "valuri luminoase (efecte_vii: apa_luminoasa)",
   "/blueprint": "plan tehnic",
   "/candyversion": "din bomboane",
   "/chromaticshift": "aberație",
   "/clay": "din lut",
+  "/cosmicnight": "noapte cosmică",
   "/crystal": "din cristal",
   "/cutaway": "secțiune",
   "/cyberpunk": "cyberpunk",
   "/dollhouse": "casă de păpuși",
   "/dreamcore": "vis",
+  "/dreamglow": "aspect de vis (efecte_vii --aspect 1)",
+  "/explodedfloors": "etaje desfăcute",
   "/explodedview": "piese desfăcute",
+  "/fireglow": "foc și ferestre calde (efecte_vii: lumini_calde)",
+  "/floatingislands": "insule plutitoare cu cascade",
+  "/floatingworlds": "lumi plutitoare",
+  "/floorplan3d": "plan 3D de casă",
   "/futureversion": "în viitor",
   "/giantmode": "obiect uriaș",
   "/glass": "din sticlă clară",
@@ -273,22 +318,106 @@
   "/holographic": "holografic",
   "/iceversion": "totul de gheață",
   "/isometric": "izometric",
+  "/lanternforest": "pădurea cu lampioane",
+  "/lavaocean": "lavă și valuri",
   "/legoify": "din cărămizi de jucărie",
+  "/livingwallpaper": "tablou viu: doar apa și lumina se mișcă",
   "/lowpoly": "low poly",
   "/miniatureworld": "lume în miniatură",
+  "/moonlitgarden": "grădină de basm sub lună",
   "/neon": "neon",
   "/papercraft": "din hârtie",
   "/pixelart": "pixel art",
   "/postapocalypse": "lume părăsită",
+  "/povride": "drum la persoana întâi",
+  "/sacredglow": "geometrie luminoasă",
   "/sketch": "schiță",
+  "/spacevista": "priveliște cosmică",
+  "/starfield": "cer înstelat (efecte_vii: stele)",
   "/timetravel": "altă epocă",
   "/tinyhumans": "oameni mici",
   "/toyversion": "jucărie",
   "/underwater": "sub apă",
   "/weatherchange": "anotimpuri",
-  "/wireframe": "wireframe 3D"
+  "/wireframe": "wireframe 3D",
+  "/worldinside": "lume în scoică"
  },
  "calitate_video": "single continuous shot, smooth stable camera, no shaking, photorealistic, 4K, no text, no graphics, no people unless asked",
+ "lumi_fantastice": {
+  "/cosmicnight": {
+   "sunet": "lac",
+   "muzica": "terapeutic",
+   "miscare": "/dollyin",
+   "detalii": [
+    "a shooting star",
+    "a warm light in a far cabin window",
+    "fireflies over the water"
+   ]
+  },
+  "/floatingworlds": {
+   "sunet": "cascada",
+   "muzica": "terapeutic",
+   "miscare": "/aerialorbit",
+   "detalii": [
+    "a shooting star",
+    "birds gliding between the islands",
+    "sparkling spray at the falls"
+   ]
+  },
+  "/spacevista": {
+   "sunet": null,
+   "muzica": "terapeutic",
+   "miscare": "/dollyin",
+   "detalii": [
+    "a shooting star",
+    "a distant comet with a glowing tail"
+   ]
+  },
+  "/lavaocean": {
+   "sunet": "valuri",
+   "muzica": "terapeutic",
+   "miscare": "/panright",
+   "detalii": [
+    "glowing sparks rising in the air",
+    "a shooting star"
+   ]
+  },
+  "/lanternforest": {
+   "sunet": "parau",
+   "muzica": "somn",
+   "miscare": "/dollyin",
+   "detalii": [
+    "lanterns drifting slowly upward",
+    "fireflies"
+   ]
+  },
+  "/worldinside": {
+   "sunet": "valuri",
+   "muzica": "terapeutic",
+   "miscare": "/dollyin",
+   "detalii": [
+    "glowing plankton in the waves",
+    "a shooting star"
+   ]
+  },
+  "/sacredglow": {
+   "sunet": null,
+   "muzica": "terapeutic",
+   "miscare": "/aerialorbit",
+   "detalii": [
+    "floating golden light particles"
+   ]
+  },
+  "/povride": {
+   "sunet": "vant",
+   "muzica": "calm",
+   "miscare": "/dollyin",
+   "detalii": [
+    "a shooting star",
+    "distant warm lights on the horizon"
+   ]
+  }
+ },
  "capturi": [
   {
    "nr": 1,

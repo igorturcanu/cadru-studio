@@ -107,6 +107,9 @@ aside.right { border-right: 0; border-left: 1px solid var(--line); }
 .x { border: 0; background: none; font-size: 22px; line-height: 1; color: var(--muted); }
 .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .opts .field { grid-template-columns: 1fr; gap: 4px; margin: 0; }
+details.arh { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; background: #fbfaf7; }
+details.arh > summary { cursor: pointer; font-size: 15px; }
+@media (max-width: 640px) { details.arh .opts { grid-template-columns: 1fr 1fr; } }
 .progress { height: 8px; background: var(--soft); border-radius: 99px; overflow: hidden; margin: 14px 0 6px; }
 .progress div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), #f2b45c); transition: width .15s; }
 .result img { width: 100%; border-radius: 8px; display: block; background: #eee; }
@@ -156,7 +159,7 @@ table.qty small { color: var(--muted); }
 .cs-card h4 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #bfeaff; }
 .cs-weather { justify-self: end; min-width: 190px; }
 .cs-w1 { display: flex; align-items: center; gap: 10px; } .cs-w1 div { display: flex; flex-direction: column; font-size: 13px; } .cs-w1 div span { color: #8fb3c7; }
-.cs-wi { font-size: 30px; } .cs-wt { margin-left: auto; font-size: 30px; font-weight: 300; } .cs-w2 { font-size: 12px; color: #9cc3d6; margin-top: 4px; text-align: right; }
+.cs-gps { background: none; border: 1px solid rgba(80,200,255,.35); border-radius: 99px; padding: 0 6px; cursor: pointer; font-size: 12px; } .cs-wi { font-size: 30px; } .cs-wt { margin-left: auto; font-size: 30px; font-weight: 300; } .cs-w2 { font-size: 12px; color: #9cc3d6; margin-top: 4px; text-align: right; }
 .cs-stage { position: relative; height: 330px; display: flex; align-items: center; justify-content: center; margin: 8px 0 4px; }
 .cs-globe { position: relative; width: 290px; height: 290px; border-radius: 50%; overflow: hidden; z-index: 2; box-shadow: 0 0 0 6px rgba(15,40,58,.9), 0 0 0 9px rgba(67,211,255,.55), 0 0 40px 8px rgba(67,211,255,.35), inset 0 0 40px rgba(0,0,0,.6); }
 .cs-globe canvas { position: absolute; left: 50%; top: 50%; width: 390px; height: 292px; transform: translate(-50%,-50%); }
@@ -257,6 +260,7 @@ table.cost small { display: block; color: var(--muted); font-size: 11px; }
   #v3d .overlay.br { bottom: 50px; }
   #v3d .overlay.tl { display: none; }
   .walkhint .txt { display: none; }
+  .walkhint { top: 10px; padding: 4px; background: rgba(20,28,38,.55); } .walkhint > span:first-child { display: none; } .walkhint .pad { flex-direction: row; }
 }
   #vBar { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 60; background: rgba(20,22,26,.86); color: #fff; padding: 10px 16px 14px; border-radius: 12px; font-size: 13px; cursor: pointer; min-width: 260px; max-width: calc(100vw - 32px); text-align: center; }
   #vBar i { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: #e0a050; border-radius: 0 0 0 12px; }
@@ -331,6 +335,57 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
 .obj-actions { position: sticky; bottom: 0; display: flex; gap: 6px; padding: 12px 16px; background: #fff; border-top: 1px solid var(--line); }
 .obj-actions .btn { flex: 1; }
 @media (min-width: 1001px) { .main { grid-template-columns: 300px 1fr 320px; } }
+/* ---------- bare de instrumente care se deschid și se închid; proiectul pe tot ecranul ---------- */
+.tray { flex-direction: column; align-items: flex-end; gap: 6px; flex-wrap: nowrap; }
+.tray.up { flex-direction: column; }
+.tray-btn { font-weight: 600; white-space: nowrap; }
+.tray-btn .car { font-size: 10px; opacity: .7; }
+.tray-body { display: none; }
+.tray.open .tray-body { display: flex; }
+.tray-body.cam { flex-direction: column; align-items: stretch; gap: 4px; background: rgba(255,255,255,.9); backdrop-filter: blur(8px); padding: 6px; border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.15); }
+.tray-body.tools3d { flex-direction: column; gap: 8px; background: rgba(255,255,255,.92); backdrop-filter: blur(8px); padding: 10px; border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,.18); max-height: calc(100% - 20px); overflow: auto; }
+.tray-grp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.tray-grp b { grid-column: 1 / -1; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 2px 2px 0; }
+.tray-grp .chip { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: none; background: var(--soft); }
+.tray-grp .chip.on { background: var(--accent); color: #fff; }
+#v3d .overlay.br.tray { bottom: 52px; max-height: calc(100% - 110px); }
+.edge { display: none; position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 18px; height: 56px; border: 1px solid var(--line); background: rgba(255,255,255,.95); color: var(--muted); font-size: 14px; padding: 0; box-shadow: var(--shadow); cursor: pointer; }
+.edge.l { left: 0; border-radius: 0 10px 10px 0; } .edge.r { right: 0; border-radius: 10px 0 0 10px; }
+.edge:hover { color: var(--accent); }
+@media (min-width: 1001px) {
+  .edge { display: block; }
+  .tray-body.cam { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 420px; }
+  .main.no-left aside.left, .main.no-right aside.right { display: none; }
+  .main.no-left:not(.no-right) { grid-template-columns: 1fr 320px; }
+  .main.no-right:not(.no-left) { grid-template-columns: 300px 1fr; }
+  .main.no-left.no-right { grid-template-columns: 1fr; }
+}
+.app.focus { grid-template-rows: 0 1fr; }
+.app.focus header.top { overflow: hidden; padding: 0; border: 0; }
+.app.focus .main { grid-template-columns: 1fr !important; grid-template-rows: 1fr !important; }
+.app.focus aside.left, .app.focus aside.right, .app.focus .mobile-tabs, .app.focus .edge { display: none !important; }
+#focusBtn.on { background: var(--accent); color: #fff; }
+#viewBtns { flex-wrap: nowrap; width: max-content; } #viewBtns .chip { white-space: nowrap; }
+@media (max-width: 400px) { #viewBtns .chip { padding: 6px 9px; } }
+/* pe telefon și tabletă camerele stau pe un singur rând care se derulează: încape pe orice înălțime */
+@media (max-width: 1000px) {
+  #camTray { max-width: calc(100% - 20px); }
+  .tray-body.cam { flex-direction: row; flex-wrap: nowrap; max-width: 100%; min-width: 0; overflow-x: auto; overscroll-behavior: contain; }
+  .tray-body.cam .chip { flex: 0 0 auto; white-space: nowrap; }
+  /* cât alegi camera, restul butoanelor din 3D se dau la o parte; bara se închide singură după alegere */
+  #v3d.picking #toolsTray { visibility: hidden; }
+}
+#v3d.picking .walkhint, #v3d.picking-tools .walkhint { visibility: hidden; }
+/* vedere 3D scundă (telefon culcat): modul persoană strâns pe un rând */
+@media (max-height: 520px) and (max-width: 1000px) {
+  .walkhint .txt, .walkhint > span:first-child { display: none; }
+  .walkhint { top: 8px; padding: 4px; background: rgba(20,28,38,.55); } .walkhint .pad { flex-direction: row; }
+}
+@media (max-width: 600px) {
+  .tray-grp { grid-template-columns: minmax(0, 230px); }
+  .tray-body.tools3d { max-height: min(60vh, calc(100% - 20px)); }
+}
+
 </style>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
@@ -421,30 +476,45 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
           <span><b data-i18n>Mod persoană</b><span class="txt"> · </span><span class="txt" data-i18n>Trage ca să te rotești 360°. Rotița, W/S sau săgețile te duc înainte și înapoi. Dublu-clic pe podea ca să mergi acolo.</span></span>
           <span class="pad"><button class="chip" id="walkDoor">🚪 Ieși afară</button><button class="chip" data-walk="w" aria-label="↑">▲</button><button class="chip" data-walk="s" aria-label="↓">▼</button></span>
         </div>
-        <div class="overlay tr" id="camBtns">
+        <div class="overlay tr tray" id="camTray">
+          <button class="chip tray-btn" id="camTrayBtn" aria-expanded="false" aria-controls="camBtns">🎥 <span id="camTrayLbl" data-i18n>Perspectivă</span> <span class="car">▾</span></button>
+          <div class="tray-body cam" id="camBtns">
           <button class="chip on" data-cam="persp" data-i18n>Perspectivă</button>
           <button class="chip" data-cam="top" data-i18n>De sus</button>
           <button class="chip" data-cam="interior" data-i18n>Interior</button>
           <button class="chip" data-cam="exterior" data-i18n>Exterior</button>
           <button class="chip" data-cam="gradina" data-i18n>Grădină</button>
+          </div>
         </div>
-        <div class="overlay br">
-          <button class="chip" id="hqBtn">✨ <span data-i18n>Calitate înaltă</span></button>
-          <button class="chip" id="lvlAllBtn" hidden>🏢 <span data-i18n>Toate nivelurile</span></button>
-          <button class="chip" id="shopBtn">🛒 <span data-i18n>Magazine</span></button>
-          <button class="chip" id="voiceBtn">🎤 <span data-i18n>Voce</span></button>
-          <button class="chip" id="instBtn">🔌 <span data-i18n>Instalații</span></button>
-          <button class="chip" id="casaBtn">🏡 <span data-i18n>Casa inteligentă</span></button>
-          <button class="chip" id="doorBtn">🚪 <span data-i18n>Verifică ușile</span></button>
-          <button class="chip" id="cutBtn">✂ <span data-i18n>Pereți tăiați</span></button>
-          <button class="chip" id="explodeBtn">🧩 <span data-i18n>Desface casa</span></button>
+        <div class="overlay br tray up" id="toolsTray">
+          <div class="tray-body tools3d" id="toolsTrayBody">
+            <div class="tray-grp"><b data-i18n>Vedere</b>
+              <button class="chip" id="hqBtn">✨ <span data-i18n>Calitate înaltă</span></button>
+              <button class="chip" id="lvlAllBtn" hidden>🏢 <span data-i18n>Toate nivelurile</span></button>
+              <button class="chip" id="cutBtn">✂ <span data-i18n>Pereți tăiați</span></button>
+              <button class="chip" id="explodeBtn">🧩 <span data-i18n>Desface casa</span></button>
+            </div>
+            <div class="tray-grp"><b data-i18n>Casa</b>
+              <button class="chip" id="instBtn">🔌 <span data-i18n>Instalații</span></button>
+              <button class="chip" id="doorBtn">🚪 <span data-i18n>Verifică ușile</span></button>
+              <button class="chip" id="casaBtn">🏡 <span data-i18n>Casa inteligentă</span></button>
+            </div>
+            <div class="tray-grp"><b data-i18n>Ajutoare</b>
+              <button class="chip" id="shopBtn">🛒 <span data-i18n>Magazine</span></button>
+              <button class="chip" id="voiceBtn">🎤 <span data-i18n>Voce</span></button>
+            </div>
+          </div>
+          <button class="chip tray-btn" id="toolsTrayBtn" aria-expanded="false" aria-controls="toolsTrayBody">🧰 <span data-i18n>Instrumente</span> <span class="car">▴</span></button>
         </div>
       </div>
       <div class="overlay" style="left:50%;transform:translateX(-50%);bottom:10px" id="viewBtns">
         <button class="chip" data-view="only2d">2D</button>
         <button class="chip on" data-view="split">2D + 3D</button>
         <button class="chip" data-view="only3d">3D</button>
+        <button class="chip" id="focusBtn" title="Proiectul pe tot ecranul" data-i18n-attr="title:" aria-label="Proiectul pe tot ecranul">⛶</button>
       </div>
+      <button class="edge l" id="edgeL" title="Ascunde / arată uneltele" data-i18n-attr="title:" aria-label="Ascunde / arată uneltele">‹</button>
+      <button class="edge r" id="edgeR" title="Ascunde / arată proprietățile" data-i18n-attr="title:" aria-label="Ascunde / arată proprietățile">›</button>
     </section>
 
     <aside class="right" id="right">
@@ -537,7 +607,7 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
     <header><h2 id="mVidT" data-i18n>Video tur</h2><button class="x" data-close>×</button></header>
     <div class="body">
       <p class="hint" style="margin-top:0" data-i18n>Camera zboară în jurul casei, se apropie de ușa de la intrare, intră și se uită de jur împrejur în cea mai mare cameră. Clipul se înregistrează din vederea 3D, la calitatea aleasă.</p>
-      <div class="row" style="margin:0 0 8px"><label><span data-i18n>Tip clip</span> <select id="vMode"><option value="tur" selected data-i18n>Tur: zbor în jur și intrare în casă</option><option value="iso" data-i18n>Anatomie izometrică: casa se rotește, etajele se desfac</option></select></label></div>
+      <div class="row" style="margin:0 0 8px"><label><span data-i18n>Tip clip</span> <select id="vMode"><option value="tur" selected data-i18n>Tur: zbor în jur și intrare în casă</option><option value="iso" data-i18n>Anatomie izometrică: casa se rotește, etajele se desfac</option><option value="prezentare" data-i18n>Prezentare pentru clienți: planul, fiecare cameră și detaliile</option></select></label></div>
       <div class="row" style="margin:0 0 12px"><label><span data-i18n>Durata</span> <select id="vLen"><option value="20">20 s</option><option value="30" selected>30 s</option><option value="45">45 s</option><option value="60">60 s</option></select></label>
         <label><span data-i18n>Calitate</span> <select id="vRes"><option value="1280x720" selected>720p</option><option value="1920x1080">1080p</option><option value="1080x1920">9:16 (Reels)</option></select></label>
         <button class="btn primary" id="vGo" data-i18n>Înregistrează video</button><span class="hint" id="vStatus"></span></div>
@@ -581,7 +651,7 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
   <div class="dialog wide">
     <header><h2 id="mSheetT" data-i18n>Fișă client</h2><button class="x" data-close>×</button></header>
     <div class="body">
-      <div class="row noprint" style="margin:0 0 14px"><button class="btn primary" id="shPrint">🖨 <span data-i18n>Tipărește / Salvează PDF</span></button><button class="btn" id="shBoard">🖼 <span data-i18n>Descarcă planșa de prezentare</span></button><span class="hint" id="shStatus"></span></div>
+      <div class="row noprint" style="margin:0 0 14px"><button class="btn primary" id="shPrint">🖨 <span data-i18n>Tipărește / Salvează PDF</span></button><button class="btn" id="shBoard">🖼 <span data-i18n>Descarcă planșa de prezentare</span></button><button class="btn" id="shBoard3D">🧊 <span data-i18n>Planșă 3D: izometric, față, spate, etaje</span></button><span class="hint" id="shStatus"></span></div>
       <div class="sheet" id="sheet"></div>
     </div>
   </div>
@@ -627,6 +697,21 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
     <header><h2 id="mTplT">🏠 <span data-i18n>Modele de case</span></h2><button class="x" data-close>×</button></header>
     <div class="body">
       <p class="hint" style="margin:0 0 12px" data-i18n>Alege un model și apoi modifică-l: apasă pe un perete ca să-i schimbi lungimea, grosimea și înălțimea sau să adaugi ușă și fereastră. Proiectul deschis acum se păstrează în Proiecte.</p>
+      <details class="arh" id="arhBox" open>
+        <summary>🏗 <b data-i18n>Casă după dimensiuni</b> <small class="hint" data-i18n>robotul face planul, interiorul și exteriorul</small></summary>
+        <p class="hint" style="margin:6px 0 8px" data-i18n>Scrie ce casă vrei sau completează câmpurile. Robotul face camerele, holul, scara, ușile, ferestrele, mobila și curtea, apoi poți schimba orice.</p>
+        <div class="opts">
+          <div class="field" style="grid-column:1/-1"><label data-i18n>Scrie pe scurt (opțional)</label><input type="text" id="arhText" data-i18n-attr="placeholder:" placeholder="ex: casă 140 mp, 3 dormitoare, 2 băi, cu etaj și garaj"></div>
+          <div class="field"><label data-i18n>Suprafața totală (m²)</label><input type="number" id="arhArie" min="30" max="900" step="1" placeholder="120"></div>
+          <div class="field"><label data-i18n>sau lungime × lățime (m)</label><div style="display:flex;gap:4px"><input type="number" id="arhL" min="5" max="40" step="0.1" placeholder="12"><input type="number" id="arhl" min="5" max="30" step="0.1" placeholder="9"></div></div>
+          <div class="field"><label data-i18n>Dormitoare</label><input type="number" id="arhDorm" min="1" max="8" step="1" placeholder="3"></div>
+          <div class="field"><label data-i18n>Băi</label><input type="number" id="arhBai" min="1" max="5" step="1" placeholder="2"></div>
+          <div class="field"><label data-i18n>Niveluri</label><select id="arhNiv"><option value="1" data-i18n>Parter</option><option value="2" data-i18n>Parter + etaj</option><option value="3" data-i18n>Parter + 2 etaje</option></select></div>
+          <div class="field"><label data-i18n>Acoperiș</label><select id="arhRoof"><option value="" data-i18n>Ales singur</option><option value="doua_ape" data-i18n>În două ape</option><option value="patru_ape" data-i18n>În patru ape</option><option value="plat" data-i18n>Plat</option><option value="o_apa" data-i18n>Într-o apă</option></select></div>
+          <div class="field"><label><input type="checkbox" id="arhGaraj"> <span data-i18n>Garaj</span></label><label><input type="checkbox" id="arhBirou"> <span data-i18n>Birou</span></label></div>
+        </div>
+        <div class="row"><button class="btn primary" id="arhGo">🏗 <span data-i18n>Construiește casa</span></button><button class="btn" id="arhGoPl">🧊 <span data-i18n>Construiește + planșa 3D</span></button><span class="hint" id="arhStatus"></span></div>
+      </details>
       <div class="tplgrid" id="tplGrid"></div>
     </div>
   </div>
