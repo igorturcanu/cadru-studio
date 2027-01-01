@@ -20,7 +20,7 @@ const TIP = {
   kitchen: { nume: 'Bucătărie', tinta: 12, min: 2.4 },
   bedroom: { nume: 'Dormitor', tinta: 13, min: 2.8 },
   bathroom: { nume: 'Baie', tinta: 5.5, min: 1.8 },
-  wc: { nume: 'Baie de serviciu', tinta: 3, min: 1.3 },
+  wc: { nume: 'Baie de serviciu', tinta: 3.2, min: 1.6 },   // 1,6 m: WC-ul (65 cm) plus 60 cm liber în fața lui
   office: { nume: 'Birou', tinta: 9, min: 2.4 },
   storage: { nume: 'Cămară', tinta: 4, min: 1.5 },
 };
@@ -131,13 +131,16 @@ export function planCasa(cerere = {}) {
       n = { ...n, D: D2, W: W2 - hw >= 6 ? W2 : n.W };
     }
     const p2 = planIncercare(n);
-    if (stramte(p2).length <= stramte(p).length) p = p2;
+    if (stramte(p2).length <= stramte(p).length && verificaPlan(p2).length <= verificaPlan(p).length) p = p2;
   }
   const st = stramte(p);
   if (st.length) p.avertizari.push('Unele camere ies mai mici decât e bine; mărește suprafața sau scade numărul de camere.');
   p.stramte = st;
   return p;
 }
+
+// camerele care pot sta lângă garaj (fără fereastră spre el) și cât de potrivite sunt pentru ușa spre casă
+const GARAJ_LANGA = { bathroom: 1, wc: 2, storage: 3 };
 
 function planIncercare(n) {
   const { W, D, niveluri } = n, avertizari = [];
@@ -194,7 +197,15 @@ function planIncercare(n) {
       A = ordoneaza(A); B = ordoneaza(B);
       // camera din spate de lângă scară are nevoie de loc pentru ușă, după scară (cât permite adâncimea)
       A[0].min = Math.max(A[0].min, Math.min(4.2, D - (minBloc(A) - A[0].min)));
-    } else B = ordoneaza(B);
+    } else {
+      B = ordoneaza(B);
+      // cu garaj: băile și cămara vin în față (cămara sau spălătoria cea mai aproape de garaj), lângă garaj (dormitoarele rămân cu ferestre spre afară)
+      if (n.garaj) {
+        // o spălătorie (intrarea de serviciu) lângă garaj, ca din garaj să nu se intre prin baie
+        if (!B.some((c) => c.tip === 'storage') && minBloc(B) + TIP.storage.min <= D) B.push(camera('storage', 'Spălătorie', 1));
+        B = [...B.filter((c) => !GARAJ_LANGA[c.tip]), ...B.filter((c) => GARAJ_LANGA[c.tip]).sort((a, b) => GARAJ_LANGA[a.tip] - GARAJ_LANGA[b.tip])];
+      }
+    }
     const camere = [], usi = [], ferestre = [];
     const blocuri = [[A, 0, hx, 'st'], [B, xr, W, 'dr']];
     for (const [bl, x1, x2, parte] of blocuri) {
@@ -231,12 +242,23 @@ function planIncercare(n) {
     niv.push({ nume: li === 0 ? 'Parter' : `Etaj ${li}`, camere, usi, ferestre, scara });
   }
 
-  // garajul, lipit în dreapta parterului, cu poarta spre stradă
+  // garajul, lipit în dreapta parterului, cu poarta spre stradă. Stă doar lângă camerele fără nevoie de
+  // fereastră (cămară, baie, spălătorie); dacă acestea sunt scurte, garajul iese în fața casei.
+  // Din garaj se intră direct în casă, printr-o ușă în camera cea mai potrivită.
   let garaj = null;
   if (n.garaj) {
-    const gd = q(Math.min(D, 6.2)), g = { nume: 'Garaj', tip: 'garage', x1: W, y1: q(D - gd), x2: q(W + 3.6), y2: D };
-    niv[0].camere.push(g); garaj = g;
-    niv[0].usi.push({ x: r2(W + 1.8), y: D, w: 2.6, fel: 'garaj' });
+    const L0 = niv[0], dr = L0.camere.filter((c) => c.x2 === W && c.tip !== 'hall').sort((a, b) => b.y2 - a.y2), langa = [];
+    for (const c of dr) { if (!GARAJ_LANGA[c.tip]) break; langa.push(c); }
+    const cover = langa.length ? D - langa[langa.length - 1].y1 : 0, lung = 5.6;
+    const y1 = q(D - Math.min(cover, 6.2)), y2 = cover >= lung ? D : q(y1 + lung);
+    const g = { nume: 'Garaj', tip: 'garage', x1: W, y1, x2: q(W + 3.6), y2 };
+    L0.camere.push(g); garaj = g;
+    L0.ferestre = L0.ferestre.filter((f) => !(f.x === W && f.y > y1 - 0.1 && f.y < y2 + 0.1));
+    const bun = langa.map((c) => ({ c, a: Math.max(c.y1, y1), b: Math.min(c.y2, y2) })).filter((o) => o.b - o.a >= 1.15)
+      .sort((p, r) => GARAJ_LANGA[r.c.tip] - GARAJ_LANGA[p.c.tip])[0];
+    if (bun) L0.usi.push({ x: W, y: r2((bun.a + bun.b) / 2), w: Math.min(0.9, r2(bun.b - bun.a - 0.3)), fel: 'door' });
+    else avertizari.push('Garajul nu are ușă spre casă: se intră pe afară.');
+    L0.usi.push({ x: r2(W + 1.8), y: y2, w: 2.6, fel: 'garaj' });
   }
 
   const arie = niv.reduce((a, L) => a + L.camere.reduce((s, c) => s + (c.x2 - c.x1) * (c.y2 - c.y1), 0), 0);
