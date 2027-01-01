@@ -199,8 +199,9 @@ export function initPlanVanzare(d) {
     o.mobila = $('#sv_mobila').checked; salveaza(o);
     return o;
   };
+  const LOGO_OK = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
   async function logo(o) {
-    if (!o.logo) return o;
+    if (!o.logo || !LOGO_OK.test(o.logo)) { delete o.logo; return o; }
     if (!o.logoImg) { o.logoImg = new Image(); o.logoImg.src = o.logo; try { await o.logoImg.decode(); } catch (e) { console.warn('Planora: logo-ul nu s-a putut citi', e); o.logoImg = null; } }
     return o;
   }
@@ -216,7 +217,7 @@ export function initPlanVanzare(d) {
       + (sp.anex ? ` · ${esc(t('Alte spații interioare'))} ${fmt(sp.anex)} m²` : '') + (sp.ext ? ` · ${esc(t('Spații exterioare (terasă, balcon)'))} ${fmt(sp.ext)} m²` : '')
       + `<br><span class="hint">${esc(t('Din plan: suprafața dintre pereți; golurile de scară peste 4 m² nu se socotesc. Înălțimea sub 1,5 m (sub acoperiș) nu e scăzută. Pentru anunț, o măsurătoare oficială o face un specialist.'))}</span>`;
   }
-  const nume = (f) => d.fileName((P().levels.length > 1 ? f.nume + '-' : '') + (setari().mod === 'inchiriere' ? 'plan-inchiriere' : 'plan-vanzare'), 'png');
+  const nume = (f) => d.fileName((P().levels.length > 1 ? String(f.nume).replace(/[^\p{L}\p{N}]+/gu, '-') + '-' : '') + (setari().mod === 'inchiriere' ? 'plan-inchiriere' : 'plan-vanzare'), 'png');
   function descarca(f) { const a = document.createElement('a'); a.href = f.cv.toDataURL('image/png'); a.download = nume(f); a.click(); }
   function descarcaDXF() {
     const url = URL.createObjectURL(new Blob([dxf()], { type: 'application/dxf' }));
@@ -261,7 +262,7 @@ export function initPlanVanzare(d) {
     $('#sv_logo').addEventListener('change', (ev) => {
       const f = ev.target.files[0]; if (!f) return;
       if (f.size > 400 * 1024) { d.toast(t('Logo-ul e prea mare: alege o imagine sub 400 KB.')); ev.target.value = ''; return; }
-      const r = new FileReader(); r.onload = () => { const o = setari(); o.logo = String(r.result); salveaza(o); deseneaza(); }; r.readAsDataURL(f);
+      const r = new FileReader(); r.onload = () => { if (!LOGO_OK.test(String(r.result))) { d.toast(t('Logo (imagine sub 400 KB)')); return; } const o = setari(); o.logo = String(r.result); salveaza(o); deseneaza(); }; r.readAsDataURL(f);
     });
     $('#svFaraLogo').addEventListener('click', () => { const o = setari(); delete o.logo; salveaza(o); $('#sv_logo').value = ''; deseneaza(); });
     $('#svPdf').addEventListener('click', tipareste);
