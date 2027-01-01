@@ -4589,12 +4589,14 @@ $('#shPrint').addEventListener('click', () => window.print());
 // `arhLiber` repară: mută ușa sau fereastra pe același perete, mută toată mobila camerei, apoi fiecare piesă;
 // piesele mici care tot nu au loc se scot.
 const LIBER = { lat: 0.5, fata: 0.7, drept: 0.9 };
-const FATA = [[/^(lavoar|wc|bideu|cada|dus|masina_spalat|uscator|canapea)/, 0.6], [/^(dulap|comoda|raft|frigider|coloana|bucatarie|bufet|biblioteca|vitrina|cuptor|corp)/, 0.7], [/^pat/, 0.6]];
+const FATA = [[/^(lavoar|wc|bideu|masina_spalat|uscator|canapea)/, 0.6], [/^(dulap|comoda|raft|frigider|coloana|bucatarie|bufet|biblioteca|vitrina|cuptor|corp)/, 0.7], [/^pat/, 0.6]];
 const LIBER_SCOT = /^(fotoliu|comoda|raft|masuta|scaun|planta|puf|taburet|lampadar|noptiera|cos|pouf)/;
 // piese care stau cu spatele lipit de perete (nu „plutesc” în mijlocul camerei)
 const PERETE = /^(pat|dulap|raft|bucatarie|coloana|frigider|wc|lavoar|cada(?!_libera)|dus|masina_spalat|comoda)/;
 function lbPerete(it, b) {
   if (!PERETE.test(it.type)) return true;
+  // dușul și cada: ajunge să atingă un perete cu oricare latură (de obicei stau în colț)
+  if (/^(dus|cada)/.test(it.type)) { const f = lbBox(INST.footprint(it)); return f[0] - b[0] <= 0.08 || b[2] - f[2] <= 0.08 || f[1] - b[1] <= 0.08 || b[3] - f[3] <= 0.08; }
   const r = (it.rot || 0) * DEG, s = Math.sin(r), c = Math.cos(r), px = it.x + it.d / 2 * s, py = it.y - it.d / 2 * c;
   const d = Math.abs(s) > 0.5 ? (s > 0 ? b[2] - px : px - b[0]) : (c > 0 ? py - b[1] : b[3] - py);
   return d <= 0.08 && d >= -0.03;
@@ -4632,7 +4634,8 @@ function lbDe(it, ctx, items) {
   const f = lbBox(INST.footprint(it)), b = roomInner(rm), out = [];
   if (!lbPerete(it, b)) out.push('perete');
   if (ctx.usi.some((z) => lbHit(z.b, f, 0))) out.push('usa');
-  if (ctx.geam.some((z) => it.h > z.sill + 0.05 && lbHit(z.b, f))) out.push('geam');
+  // excepție: geamul mic și sus din baie (pervaz de la 1,4 m) poate sta deasupra dușului, ca în orice baie
+  if (ctx.geam.some((z) => it.h > z.sill + 0.05 && !(z.sill >= 1.4 && /^dus/.test(it.type)) && lbHit(z.b, f))) out.push('geam');
   const fa = lbFata(it);
   if (fa && (fa[0] < b[0] - 0.02 || fa[1] < b[1] - 0.02 || fa[2] > b[2] + 0.02 || fa[3] > b[3] + 0.02)) out.push('fata');
   for (const o of items) {
@@ -4737,19 +4740,31 @@ function arhLiber(L, mine) {
 }
 // mobilează o cameră a robotului: încearcă aranjamentele de la cel mai mare la cel mai mic și îl păstrează
 // pe primul care lasă ușile, ferestrele și fețele dulapurilor libere (sau pe cel cu cele mai puține probleme)
-function arhMobila(L, rm, furnish) {
-  const vars = furnish(), rez = [];
-  for (let i = 0; i < vars.length; i++) {
+function arhMobila(L, rm, furnish, opt = {}) {
+  // opt.trebuie: o piesă fără de care camera nu e bună (baia fără duș sau cadă) — contează ca 100 de probleme
+  // opt.extra: piese puse la urmă doar dacă încap fără să încurce (dulapul din dormitor)
+  const vars = furnish(), rez = [], scor = (mine, r) => r.raman.length + (opt.trebuie && !mine.some((it) => opt.trebuie.test(it.type)) ? 100 : 0);
+  let gata = null;
+  for (let i = 0; i < vars.length && !gata; i++) {
     const n0 = L.items.length; vars[i](); const mine = L.items.slice(n0);
     if (!mine.length) continue;
-    const snap = JSON.stringify(L.openings.map((o) => o.pos)), r = arhLiber(L, mine);
-    if (!r.raman.length) return r;
-    rez.push({ i, n: r.raman.length, r }); L.items.splice(n0);
-    JSON.parse(snap).forEach((p, k) => { L.openings[k].pos = p; });
+    const snap = L.openings.map((o) => [o.pos, o.style]), r = arhLiber(L, mine), n = scor(L.items.slice(n0), r);
+    if (!n) { gata = r; break; }
+    rez.push({ i, n, r }); L.items.splice(n0);
+    snap.forEach(([p, st], k) => { L.openings[k].pos = p; L.openings[k].style = st; });
   }
-  if (!rez.length) return null;
-  const best = rez.sort((a, b) => a.n - b.n)[0], n0 = L.items.length; vars[best.i]();
-  return arhLiber(L, L.items.slice(n0));
+  if (!gata) {
+    if (!rez.length) return null;
+    const best = rez.sort((a, b) => a.n - b.n)[0], n0 = L.items.length; vars[best.i]();
+    gata = arhLiber(L, L.items.slice(n0));
+  }
+  for (const ex of opt.extra || []) {
+    const n0 = L.items.length; ex(); const mine = L.items.slice(n0); if (!mine.length) continue;
+    const r = arhLiber(L, mine);
+    if (r.raman.length || mine.some((it) => !L.items.includes(it))) { for (const it of mine) { const k = L.items.indexOf(it); if (k >= 0) L.items.splice(k, 1); } }
+    else gata.mutate += r.mutate;
+  }
+  return gata;
 }
 // pat cu tăblia la peretele din spatele lui (rot 0: peretele de sus), centrat pe perete, cu noptiere și lampă
 function patLaPerete(b, rot, tp = 'pat', w = 1.6, nopt = true) {
@@ -4790,7 +4805,11 @@ function buildArhitect(plan, opt = {}) {
     // mobila: camerele obișnuite ca la „Plan din poză”; biroul, dressingul și cămara primesc mobila lor
     if (opt.mobila !== false) for (const m of made) {
       const b = roomInner(m.rm), w = b[2] - b[0], h = b[3] - b[1], lung = w >= h, c = m.c, Lv = P.levels[P.cur], cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
-      const lay = (list) => list.filter((q) => w >= q.minW - 0.05 && h >= q.minD - 0.05).sort((p, q) => q.minW * q.minD - p.minW * p.minD).map((q) => () => { const out = []; q.build(b, out); for (const o of out) addItem(o.type, o.x, o.y, o.rot, o.extra); });
+      // fiecare aranjament și în oglindă (stânga-dreapta, sus-jos), ca ușa și geamul să cadă pe partea liberă
+      const lay = (list) => list.filter((q) => w >= q.minW - 0.05 && h >= q.minD - 0.05).sort((p, q) => q.minW * q.minD - p.minW * p.minD)
+        .flatMap((q) => [[0, 0], [1, 0], [0, 1], [1, 1]].map(([mx, my]) => () => { const out = []; q.build(b, out); for (const o of out) {
+          let x = o.x, y = o.y, r = o.rot || 0; if (mx) { x = b[0] + b[2] - x; r = (360 - r) % 360; } if (my) { y = b[1] + b[3] - y; r = (540 - r) % 360; }
+          addItem(o.type, x, y, r, o.extra); } }));
       let v = [];
       if (c.tip === 'office') { if (w >= 1.8 && h >= 1.8) v = [() => { addItem('birou', cx, b[1] + 0.4, 0); addItem('raft', b[0] + 0.25, cy, 270, { w: Math.min(1.6, h - 0.6) }); }, () => { addItem('birou', cx, b[3] - 0.4, 180); addItem('raft', b[2] - 0.25, cy, 90, { w: Math.min(1.6, h - 0.6) }); }, () => addItem('birou', cx, b[1] + 0.4, 0)]; }
       else if (c.tip === 'storage') {
@@ -4805,7 +4824,8 @@ function buildArhitect(plan, opt = {}) {
         for (const [tp, pw, nopt] of [['pat', 1.8, true], ['pat', 1.6, true], ['pat', 1.4, false], ['pat_simplu', 0.9, false]]) for (const r of [0, 90, 180, 270]) v.push(() => patLaPerete(b, r, tp, pw, nopt)); }
       else if (c.tip === 'living') { if (Math.max(w, h) >= 3.8 && Math.min(w, h) >= 3.3) v = (w >= h ? [0, 180, 90, 270] : [90, 270, 0, 180]).map((r) => () => livingSet(cx, cy, r)); }
       else v = [() => pfFurnish(m.rm, c.tip)];
-      const r = arhMobila(Lv, m.rm, () => v); if (r) arhLiberRep.push({ nivel: P.cur, camera: m.rm.name, ...r });
+      const mo = c.tip === 'bathroom' ? { trebuie: /^(dus|cada)/ } : c.tip === 'bedroom' ? { extra: [() => addItem('dulap', cx, cy, 0, { w: Math.min(1.8, Math.max(w, h) - 1.2) })] } : {};
+      const r = arhMobila(Lv, m.rm, () => v, mo); if (r) arhLiberRep.push({ nivel: P.cur, camera: m.rm.name, ...r });
     }
     // mașina mai spre marginea de afară, ca ușa dintre garaj și casă și poarta să rămână libere
     if (made.some((m) => m.c.tip === 'garage')) { const g = made.find((m) => m.c.tip === 'garage').c; addItem('masina', g.x2 - 1.35, Math.max(g.y1 + 2.35, g.y2 - 3.3), 0); }
