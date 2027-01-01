@@ -101,32 +101,54 @@ def flori_vad(baza):
     return parte, [c for _, c in sorted(culori, reverse=True)]
 
 
-def ce_efecte_vad(baza):
+def ce_efecte_vad(baza, intreaba=True):
     """Ce efecte se potrivesc unei poze (le alege tablou_montaj când nu i se spune): noaptea stele (dacă e cer),
     sursa de lumină -> raze, apă albastră -> apa_luminoasa, lumini calde -> lumini_calde, ziua cu cer -> pasari,
-    flori printre iarbă -> petale (în culoarea florilor) și fluturi. Pe munți, lacuri și păduri fără flori nu cad petale."""
+    flori -> petale (în culoarea florilor) și fluturi, păpădii -> puf. Pe munți, lacuri și păduri fără flori nu cad
+    petale. Dacă poate, întreabă o dată Ochiul scenei (Gemini, tools/ochi_scena.py) ce se vede; fără el alege prudent."""
     m = mic(baza, 256)
     cer, apa, cald = masca_cer(m).mean(), masca_apa(m).mean(), masca_calda(m).mean()
     noapte = e_noapte(m)
+    ai = None
+    if intreaba:
+        import ochi_scena
+        ai = ochi_scena.vede(baza)
     ef = []
     if noapte and cer > 0.06:
         ef.append("stele")
     if sursa_lumina(m) is not None:
         ef.append("raze")
-    if (apa > 0.04) if noapte else apa_sigura(m):            # ziua, sclipirea doar pe un lac care chiar se vede jos
-        ef.append("apa_luminoasa")
-    flori = not noapte and flori_vad(baza)[0] >= PRAG_FLORI
-    if cald > (0.004 if noapte else 0.03) and not flori:      # ziua, stânca aurie și florile galbene nu pâlpâie
-        ef.append("lumini_calde")
-    # ziua, apa care curge NU se pune singură: pantele de munte în ceață și norii seamănă cu apa, iar un lac liniștit
-    # nu curge. O cere tema („waterfall”, „cascadă”, „river”), și atunci doar unde chiar e apă (apa_curgatoare).
-    if noapte and apa_curgatoare(baza):                      # noaptea (cascadele luminate de lună din clipurile Pinterest)
+    if noapte and apa > 0.04:                                 # ziua, sclipirile pe un lac oglindă arată a praf sau
+        ef.append("apa_luminoasa")                            # a fulgi: lacul rămâne liniștit (se poate cere din temă)
+    parte_flori = flori_vad(baza)[0]
+    flori = not noapte and (ai["flori"] if ai else parte_flori >= PRAG_FLORI)
+    if noapte:
+        if cald > 0.004:
+            ef.append("lumini_calde")
+    elif ai and ai["lumini_aprinse"] and cald > 0.004:       # ziua pâlpâie doar ce chiar e aprins (felinar, foc),
+        ef.append("lumini_calde")                             # nu frunzele de toamnă în soare sau un apus
+    # apa care curge: noaptea ca în clipurile Pinterest; ziua doar când Ochiul scenei vede o cascadă sau un râu
+    # (singur, robotul confundă pantele de munte în ceață și norii cu apa). Tema o poate cere și ea (apa_curgatoare).
+    if (noapte and apa_curgatoare(baza)) or (not noapte and ai and (ai["cascada"] or ai["rau_curge"])):
         ef.insert(0, "apa_curge")
     if not noapte and cer > (0.18 if flori else 0.05):         # printre flori, de aproape: păsări doar dacă e cer larg
         ef.append("pasari")
     if flori:                                                 # petale și fluturi doar unde chiar sunt flori
         ef += ["petale", "fluturi"]
+        if ai and ai["papadii"]:                              # puf de păpădie doar când Ochiul vede păpădii (singur,
+            ef.append("puf")                                  # robotul confundă puful cu florile albe mici)
     return ef
+
+
+def puncte_flori(baza, n=300, seed=1):
+    """Până la n locuri cu flori, ca fracțiuni (x, y) din cadru: de aici pornesc petalele și aici se așază fluturii."""
+    m = mic(baza, 256)
+    ys, xs = np.nonzero(masca_flori(m))
+    if not len(xs):
+        return []
+    alese = np.random.default_rng(seed).choice(len(xs), size=min(n, len(xs)), replace=False)
+    h, w = m.shape[:2]
+    return [((xs[i] + 0.5) / w, (ys[i] + 0.5) / h) for i in alese]
 
 
 def apa_sigura(m):
@@ -147,7 +169,11 @@ def apa_curgatoare(baza):
     f = baza[::4, ::4].astype(np.float32)
     spuma = ((f.mean(axis=2) > 205) & (f.max(axis=2) - f.min(axis=2) < 30)).astype(np.float32) * (1 - np.clip(cer_mc * 2, 0, 1))
     spuma[: int(spuma.shape[0] * 0.5)] = 0                 # apa albă (cascadă, repezișuri) sub linia cerului
-    return apa_sigura(m) or (float(apa_mc.mean()) > 0.015 and sus < 0.5 and float(spuma.mean()) > 0.03)
+    if apa_sigura(m) or (float(apa_mc.mean()) > 0.015 and sus < 0.5 and float(spuma.mean()) > 0.03):
+        return True
+    import ochi_scena                                      # tema cere cascadă: dacă Ochiul scenei vede apă care curge
+    ai = ochi_scena.vede(baza)
+    return bool(ai and (ai["cascada"] or ai["rau_curge"]))
 
 
 def mic(baza, latime):
