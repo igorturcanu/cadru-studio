@@ -342,8 +342,18 @@ def pregateste(efecte, baza, W, H, durata, nr, seed):
         rnd = random.Random(f"{seed}-popas")
         jos = [p for p in flori if 0.35 < p[1] < 0.95 and 0.06 < p[0] < 0.94]
         for f in zbor:
-            if jos and rnd.random() < 0.6:                         # cei mai mulți se opresc pe o floare
-                f.se_aseaza(*rnd.choice(jos), rnd)
+            if not jos or rnd.random() >= 0.6:                     # cei mai mulți se opresc pe o floare
+                continue
+            stop = rnd.uniform(2.0, 4.0) if durata >= 12 else rnd.uniform(1.5, 2.5)
+            bune = []                                              # flori unde apucă să stea și să plece în scenă
+            for x, y in rnd.sample(jos, min(40, len(jos))):
+                d1 = math.hypot(x - f.a[0], y - f.a[1])
+                d2 = math.hypot(f.b[0] - x, f.b[1] - y)
+                sosire = f.durata * min(0.8, max(0.2, d1 / max(1e-6, d1 + d2)))
+                if f.t0 + sosire + stop + 1.0 <= durata:
+                    bune.append((x, y))
+            if bune:
+                f.se_aseaza(*rnd.choice(bune), rnd, stop=stop)
     return bucati, zbor
 
 

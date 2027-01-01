@@ -91,7 +91,7 @@ UNELTE = {
     "short": {"agent": "Editorul", "descriere": "Short vertical 58 s 2160x3840 din poze + muzică, cu butoanele canalului",
               "param": {"hook": "text scurt în engleză, | = rând nou",
                         "fluturi": "true dacă cererea vrea fluturi care zboară peste clip (tools/fluturi.py)",
-                        "efecte": "tablou viu peste clip (tools/efecte_vii.py): listă din petale, frunze, licurici, ceata, stele, aurora, pasari, raze, sclipiri, apa_luminoasa, apa_curge, lumini_calde; "
+                        "efecte": "tablou viu peste clip (tools/efecte_vii.py): listă din petale, frunze, licurici, puf (de păpădie), ceata, stele, aurora, pasari, raze, sclipiri, apa_luminoasa, apa_curge, lumini_calde; "
                                   "doar dacă cererea le pomenește"}},
     "miniatura": {"agent": "Editorul", "descriere": "miniatura cu cea mai frumoasă poză și textul pe ea",
                   "param": {"text": "tema în engleză, scurt"}},

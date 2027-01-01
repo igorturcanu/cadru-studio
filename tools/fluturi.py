@@ -143,18 +143,29 @@ class Fluture:
         self.W, self.H = W, H
         self.popas = None
 
-    def se_aseaza(self, x, y, rnd):
+    def se_aseaza(self, x, y, rnd, stop=None):
         """Pe drum se așază 2-4 s pe floarea din (x, y) (fracțiuni din cadru), cu aripile care se deschid și se
-        închid încet, apoi pleacă mai departe. Drumul de zbor rămâne la fel de lung, doar se adaugă oprirea."""
-        stop = rnd.uniform(2.0, 4.0)
-        self.popas = (np.array([x, y - 0.012]), self.durata * rnd.uniform(0.35, 0.6), stop, rnd.uniform(-12, 12))
+        închid încet, apoi pleacă mai departe. Timpul de zbor se împarte după lungimea celor două bucăți de drum,
+        ca fluturele să nu zboare mai repede decât ceilalți; doar se adaugă oprirea."""
+        stop = rnd.uniform(2.0, 4.0) if stop is None else stop
+        p = np.array([x, y - 0.012])
+        d1, d2 = float(np.linalg.norm(p - self.a)), float(np.linalg.norm(self.b - p))
+        sosire = self.durata * min(0.8, max(0.2, d1 / max(1e-6, d1 + d2)))
+        self.popas = (p, sosire, stop, rnd.uniform(-12, 12))
         self.durata += stop
 
-    def _pe_drum(self, a, b, s, faza):
-        """Un punct pe drumul lin de la a la b (s de la 0 la 1); undele se sting la capete (pornire, aterizare)."""
-        s_lin = s * s * (3 - 2 * s) * 0.35 + s * 0.65
+    @staticmethod
+    def _franeaza(s, c=0.7):
+        """De la 0 la 1: merge constant, apoi pe ultimii 30% încetinește până la oprire (viteza 0 la capăt)."""
+        v = 2 / (1 + c)
+        return v * s if s < c else v * c + v * (s - c) - v * (s - c) ** 2 / (2 * (1 - c))
+
+    def _pe_drum(self, a, b, s, faza, aterizeaza):
+        """Un punct pe drumul de la a la b (s de la 0 la 1). Spre floare frânează lin până la oprire, de pe floare
+        pornește lin; undele se sting la capete, fără smucituri."""
+        s_lin = self._franeaza(s) if aterizeaza else 1 - self._franeaza(1 - s)
         x, y = a + (b - a) * s_lin
-        stinge = math.sin(math.pi * s)
+        stinge = math.sin(math.pi * s) ** 2 * min(1.0, float(np.linalg.norm(b - a)) / 1.16)   # drum scurt: unde mici
         for amp, f, ph in self.unde:
             y += amp * math.sin(2 * math.pi * f * (s + faza) + ph) * 0.6 * stinge
             x += amp * 0.4 * math.sin(2 * math.pi * f * 0.7 * (s + faza) + ph * 1.3) * stinge
@@ -173,11 +184,11 @@ class Fluture:
                 return None
             p, sosire, stop, _ = self.popas
             if u < sosire:
-                return self._pe_drum(self.a, p, u / sosire, 0.0)
+                return self._pe_drum(self.a, p, u / sosire, 0.0, True)
             if u <= sosire + stop:
                 return p[0] * self.W, p[1] * self.H
             rest = self.durata - sosire - stop
-            return self._pe_drum(p, self.b, (u - sosire - stop) / max(1e-6, rest), 0.37)
+            return self._pe_drum(p, self.b, (u - sosire - stop) / max(1e-6, rest), 0.37, False)
         u = (t - self.t0) / self.durata
         if not 0 <= u <= 1:
             return None
@@ -197,12 +208,28 @@ class Fluture:
             dt = t - self.t0 - self.popas[1]
             return p[0], p[1], self.popas[3], 0.42 * (0.5 - 0.5 * math.cos(2 * math.pi * 0.3 * dt))
         q = self.poz(min(self.t0 + self.durata, t + 0.08)) or p
-        unghi = math.degrees(math.atan2(q[0] - p[0], -(q[1] - p[1]) + 1e-9))   # capul spre unde zboară
+        if self.popas is not None:                         # lângă floare viteza e mică: direcția pe o bucată mai lungă
+            o = self.poz(max(self.t0, t - 0.15)) or p
+            q = self.poz(min(self.t0 + self.durata, t + 0.3)) or q
+            p_dir = o
+        else:
+            p_dir = p
+        unghi = -math.degrees(math.atan2(q[0] - p_dir[0], -(q[1] - p_dir[1]) + 1e-9))   # capul spre unde zboară
         cicluri = (t - self.t0) * self.bataie
         planare = (math.sin(2 * math.pi * (t - self.t0) / 2.7 + self.faza0 * 6) > 0.55)   # din când în când planează
         faza = 0.0 if planare else (cicluri + self.faza0) % 1.0
         balans = 0.012 * self.H * math.sin(2 * math.pi * cicluri) * (0 if planare else 1)
-        return p[0], p[1] + balans, -unghi, faza
+        if self.popas is not None:                         # aproape de floare se întoarce treptat cu capul în sus
+            _, sosire, stop, tinta = self.popas
+            u = t - self.t0
+            lang = min(abs(u - sosire), abs(u - sosire - stop))
+            w = max(0.0, 1 - lang / 0.9)
+            w = w * w * (3 - 2 * w)
+            if w > 0:
+                unghi += (((tinta - unghi + 180) % 360) - 180) * w
+                balans *= 1 - w
+                faza *= 1 - w                              # bătăile se liniștesc, ca pe floare
+        return p[0], p[1] + balans, unghi, faza
 
 
 def program(W, H, secunde, nr, marime, seed, zona=(0.15, 0.85)):
