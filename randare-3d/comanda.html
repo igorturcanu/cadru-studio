@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan de vânzare la comandă · Planora 3D</title>
+<meta name="description" content="Plan de vânzare sau de închiriere pentru anunț, făcut din schița sau poza planului tău vechi.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f3a5f'/%3E%3Cpath d='M6 17 16 8l10 9v8H6z' fill='none' stroke='%23f2a541' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root { --ink: #17212c; --muted: #5b6875; --line: #e3e8ee; --soft: #f4f6f9; --brand: #1f3a5f; --accent: #e8892b; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #fff; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+header { border-bottom: 1px solid var(--line); }
+header .wrap { display: flex; align-items: center; gap: 14px; height: 60px; }
+.logo { display: flex; align-items: center; gap: 9px; font-weight: 800; text-decoration: none; color: var(--brand); flex: 1; }
+.logo svg { width: 28px; height: 28px; }
+select { font: inherit; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.erou { padding: 44px 0 26px; }
+.erou h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.15; margin: 0 0 12px; color: var(--brand); }
+.erou p { color: var(--muted); max-width: 640px; margin: 0; font-size: 18px; }
+.pret { display: inline-block; margin-top: 16px; font-weight: 700; color: var(--accent); font-size: 20px; }
+.pasi { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 18px 0 30px; padding: 0; list-style: none; counter-reset: p; }
+.pasi li { border: 1px solid var(--line); border-radius: 12px; padding: 16px; counter-increment: p; }
+.pasi li::before { content: counter(p); display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; margin-bottom: 8px; }
+.pasi b { display: block; }
+.pasi span { color: var(--muted); font-size: 15px; }
+h2 { color: var(--brand); font-size: 22px; margin: 26px 0 10px; }
+.primesti { margin: 0; padding-left: 20px; }
+form { display: grid; gap: 10px; background: var(--soft); border-radius: 14px; padding: 18px; margin: 10px 0 30px; }
+label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+input, textarea { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; min-height: 44px; }
+.btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 10px; font: inherit; font-weight: 600; text-decoration: none; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.nota { color: var(--muted); font-size: 14px; }
+footer { border-top: 1px solid var(--line); padding: 18px 0 30px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="./index.html"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1f3a5f"/><path d="M6 17 16 8l10 9v8H6z" fill="none" stroke="#f2a541" stroke-width="3" stroke-linejoin="round"/></svg>Planora 3D</a>
+  <select id="langSel" aria-label="Language"></select>
+</div></header>
+<main class="wrap">
+  <section class="erou">
+    <h1 data-i18n="cmd.title">Plan de vânzare pentru anunț, din schița ta</h1>
+    <p data-i18n="cmd.lead">Trimite poza planului vechi sau o schiță cu dimensiuni. Primești planul curat, cu numele și m² pe fiecare cameră, suprafața utilă, planșa 3D și, la cerere, un video de prezentare.</p>
+    <span class="pret" id="pret" hidden></span>
+  </section>
+  <ol class="pasi">
+    <li><b data-i18n="cmd.s1t">Trimiți poza sau schița</b><span data-i18n="cmd.s1p">Un plan vechi, o schiță de mână cu dimensiuni sau câteva poze cu metrul.</span></li>
+    <li><b data-i18n="cmd.s2t">Facem planul în Planora</b><span data-i18n="cmd.s2p">Pereți, uși, ferestre, camere și mobilă, verificate de un om, nu doar de AI.</span></li>
+    <li><b data-i18n="cmd.s3t">Primești fișierele</b><span data-i18n="cmd.s3p">PDF și PNG pentru anunț, DXF pentru arhitect, planșa 3D și video, de obicei în</span> <span id="zile">2-3</span> <span data-i18n="cmd.days">zile lucrătoare.</span></li>
+  </ol>
+  <h2 data-i18n="cmd.gett">Ce primești</h2>
+  <ul class="primesti">
+    <li data-i18n="cmd.g1">Plan de vânzare sau de închiriere, A4, câte o foaie pe nivel</li>
+    <li data-i18n="cmd.g2">Suprafața utilă pe fiecare cameră, estimată după regulile NEN 2580</li>
+    <li data-i18n="cmd.g3">Logo-ul și contactul agenției pe plan, alb-negru sau în culorile ei</li>
+    <li data-i18n="cmd.g4">Planșă 3D a casei și video de prezentare pentru clienți</li>
+  </ul>
+  <h2 data-i18n="cmd.formt">Cere planul</h2>
+  <form id="f" novalidate>
+    <label><span data-i18n="cmd.name">Numele tău</span><input id="fNume" maxlength="80" autocomplete="name"></label>
+    <label><span data-i18n="cmd.addr">Adresa casei sau a apartamentului</span><input id="fAdr" maxlength="120"></label>
+    <label><span data-i18n="cmd.floors">Câte niveluri are</span><input id="fNiv" type="number" min="1" max="6" value="1"></label>
+    <label><span data-i18n="cmd.msg">Ce mai vrei (închiriere, 3D, video, termen)</span><textarea id="fMsg" rows="3" maxlength="600"></textarea></label>
+    <p class="nota" data-i18n="cmd.photos">Pozele planului le atașezi în emailul sau mesajul care se deschide.</p>
+    <div class="btns" id="trimite"></div>
+    <p class="nota" id="inCurand" hidden data-i18n="cmd.soon">Comenzile se deschid în curând. Până atunci poți face planul singur, gratuit, în Planora.</p>
+    <div class="btns"><a class="btn" href="./editor.html" data-i18n="cmd.diy">Fă-l singur, gratuit, în Planora →</a></div>
+  </form>
+  <p class="nota" data-i18n="cmd.note">Suprafețele din plan sunt estimate. Pentru o măsurătoare oficială (de exemplu NEN 2580 certificată) e nevoie de un măsurător autorizat.</p>
+</main>
+<footer><div class="wrap">Planora 3D · <a href="./index.html">planora</a></div></footer>
+<script src="./js/i18n.js"></script>
+<script>
+I18N.apply(document); I18N.mountSelector(document.getElementById('langSel'));
+const t = I18N.t;
+fetch('./contact.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch((e) => { console.warn('Planora: contact.json nu s-a putut citi', e); return {}; }).then((c) => {
+  const email = /^[^\s@<>"?&%]+@[^\s@<>"?&%]+\.[a-z]{2,}$/i.test(c.email || '') ? c.email : '';
+  const wa = /^\d{8,15}$/.test(c.whatsapp || '') ? c.whatsapp : '';
+  const pret = /^\d{1,5}$/.test(String(c.pret_de_la || '')) ? c.pret_de_la : '';
+  if (/^[\d–-]{1,7}$/.test(c.zile_livrare || '')) document.getElementById('zile').textContent = c.zile_livrare;
+  if (pret) { const p = document.getElementById('pret'); p.textContent = t('de la') + ' ' + pret + ' €'; p.hidden = false; }
+  const box = document.getElementById('trimite');
+  const text = () => {
+    const v = (id) => document.getElementById(id).value.trim();
+    return [t('Bună ziua, aș vrea un plan de vânzare.'), t('Numele tău') + ': ' + v('fNume'), t('Adresa casei sau a apartamentului') + ': ' + v('fAdr'),
+      t('Câte niveluri are') + ': ' + v('fNiv'), v('fMsg')].filter(Boolean).join('\n');
+  };
+  const buton = (cls, eticheta, link) => { const a = document.createElement('a'); a.className = 'btn ' + cls; a.textContent = eticheta; a.href = '#'; a.rel = 'noopener'; a.addEventListener('click', (e) => { e.preventDefault(); location.href = link(); }); box.appendChild(a); };
+  if (email) buton('primary', t('Trimite pe email'), () => 'mailto:' + email + '?subject=' + encodeURIComponent(t('Plan de vânzare')) + '&body=' + encodeURIComponent(text()));
+  if (wa) buton(email ? '' : 'primary', t('Trimite pe WhatsApp'), () => 'https://wa.me/' + wa + '?text=' + encodeURIComponent(text()));
+  if (!email && !wa) document.getElementById('inCurand').hidden = false;
+});
+</script>
+</body>
+</html>

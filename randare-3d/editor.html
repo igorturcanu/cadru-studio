@@ -226,7 +226,18 @@ table.qty small { color: var(--muted); }
   body.print-cost #mCost .body { padding: 0; }
   body.print-cost #mCost header .x, body.print-cost #mCost .opts { display: none; }
   table.cost input { border: 0; }
+  body.print-vanzare > *:not(#svPrint) { display: none !important; }
+  body.print-vanzare #svPrint { display: block !important; }
+  #svPrint img { width: 297mm; height: 210mm; display: block; break-after: page; }
 }
+#svPrint { display: none; }
+.sv-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px 12px; margin-bottom: 10px; }
+.sv-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.sv-form input[type=text], .sv-form select { min-height: 38px; }
+#svFoi { display: grid; gap: 14px; }
+#svFoi figure { margin: 0; } #svFoi img { width: 100%; border: 1px solid var(--line); border-radius: 6px; background: #fff; display: block; }
+#svFoi figcaption { display: flex; align-items: center; gap: 10px; justify-content: space-between; font-size: 13px; margin-top: 4px; }
+#svNen { background: var(--soft); border-radius: 8px; padding: 8px 10px; margin: 0 0 10px; font-size: 13px; }
 table.cost { width: 100%; border-collapse: collapse; font-size: 13px; }
 table.cost td, table.cost th { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
 table.cost td:last-child, table.cost th:last-child { text-align: right; white-space: nowrap; }
@@ -407,6 +418,7 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
       <button class="tbtn" id="btnProj">📁<span class="hide-m"> <span data-i18n>Proiecte</span></span></button>
       <button class="tbtn" id="btnCost">💶<span class="hide-s"> <span data-i18n>Costuri</span></span></button>
     <button class="tbtn hide-s" id="btnSheet">📄<span class="hide-m"> <span data-i18n>Fișă client</span></span></button>
+    <button class="tbtn" id="btnVanzare" title="Plan de vânzare" data-i18n-attr="title:">🏷<span class="hide-m"> <span data-i18n>Plan de vânzare</span></span></button>
       <button class="tbtn hide-m" id="btnPlan" data-i18n>Plan PNG</button>
     </div>
     <div class="sp"></div>
@@ -657,6 +669,34 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
   </div>
 </div>
 
+<div class="modal" id="mVanzare" role="dialog" aria-modal="true" aria-labelledby="mVanzareT">
+  <div class="dialog wide">
+    <header><h2 id="mVanzareT">🏷 <span data-i18n>Plan de vânzare sau de închiriere</span></h2><button class="x" data-close>×</button></header>
+    <div class="body">
+      <p class="hint" style="margin-top:0" data-i18n>Foaie A4 pe fiecare nivel, ca planurile din anunțuri: numele și m² pe fiecare cameră, nordul, scara și suprafața utilă. Se descarcă PNG, PDF sau DXF.</p>
+      <div class="sv-form">
+        <label><span data-i18n>Tip</span><select id="sv_mod"><option value="vanzare" data-i18n>Plan de vânzare</option><option value="inchiriere" data-i18n>Plan pentru închiriere</option></select></label>
+        <label><span data-i18n>Titlu (gol = numele proiectului)</span><input type="text" id="sv_titlu" maxlength="80"></label>
+        <label><span data-i18n>Adresa sau obiectul</span><input type="text" id="sv_adresa" maxlength="100"></label>
+        <label><span data-i18n>Firma</span><input type="text" id="sv_firma" maxlength="60"></label>
+        <label><span data-i18n>Contact (telefon, email, site)</span><input type="text" id="sv_contact" maxlength="100"></label>
+        <label><span data-i18n>Culori</span><select id="sv_culoare"><option value="alb" data-i18n>Alb-negru</option><option value="firma" data-i18n>Culoarea firmei</option></select></label>
+        <label><span data-i18n>Culoarea firmei</span><input type="color" id="sv_accent" value="#2b4f7e"></label>
+        <label><span data-i18n>Logo (imagine sub 400 KB)</span><input type="file" id="sv_logo" accept="image/png,image/jpeg,image/webp"><button class="btn" type="button" id="svFaraLogo" data-i18n>Fără logo</button></label>
+        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="sv_mobila" checked> <span data-i18n>Arată mobila</span></label>
+      </div>
+      <div id="svNen"></div>
+      <div class="row" style="margin:0 0 12px;flex-wrap:wrap;gap:8px">
+        <button class="btn primary" id="svPdf">🖨 <span data-i18n>PDF (toate nivelurile)</span></button>
+        <button class="btn" id="svDxf">📐 <span data-i18n>DXF pentru AutoCAD</span></button>
+        <button class="btn" id="svPachet">📦 <span data-i18n>Pachet de anunț: planuri + planșă 3D + video</span></button>
+        <span class="hint" id="svStatus"></span>
+      </div>
+      <div id="svFoi"></div>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="mShop" role="dialog" aria-modal="true" aria-labelledby="mShopT">
   <div class="dialog wide">
     <header><h2 id="mShopT">🛒 <span data-i18n>Produse din magazine (Olanda, Moldova, România)</span></h2><button class="x" data-close>×</button></header>
@@ -737,5 +777,6 @@ details.acc > .acc-b { padding: 2px 16px 16px; }
 <link rel="modulepreload" href="./vendor/three.module.min.js"><link rel="modulepreload" href="./vendor/OrbitControls.js"><link rel="modulepreload" href="./js/catalog.js"><link rel="modulepreload" href="./js/costs.js"><link rel="modulepreload" href="./vendor/jsm/environments/RoomEnvironment.js">
 <script src="./js/i18n.js"></script>
 <script type="module" src="./js/editor.js"></script>
+<div id="svPrint"></div>
 </body>
 </html>
