@@ -414,7 +414,8 @@ await test('Android fără fereastra de instalare: buton „Deschide în Chrome�
   await p.click('#btnInstaleaza');
   const href = await p.getAttribute('.deschide-chrome', 'href');
   asigura(href.startsWith('intent://localhost') && href.includes('package=com.android.chrome') && href.includes('browser_fallback_url='), 'linkul: ' + href);
-  asigura((await p.textContent('.mesaje')).includes('browserul din altă aplicație'), 'nu explică de ce');
+  asigura((await p.textContent('.mesaje')).includes('din altă aplicație') && (await p.textContent('.mesaje')).includes('deja în Chrome'), 'nu explică de ce');
+  await p.click('#btnInstaleaza'); asigura((await p.$$('.deschide-chrome')).length === 1, 'butoanele se adună');
   await ctx.close();
 });
 

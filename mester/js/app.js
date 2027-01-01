@@ -684,13 +684,14 @@ if (instalata() && !sessionStorage.getItem('mester:salutApp')) { sessionStorage.
 if (!instalata()) $('#btnInstaleaza').hidden = false;
 $('#btnInstaleaza').onclick = async () => {
   if (promptInstalare) { promptInstalare.prompt(); const r = await promptInstalare.userChoice.catch(() => null); promptInstalare = null; if (r?.outcome === 'accepted') aratGhidul(); return; }
-  // pe Android, fără fereastra de instalare, pagina e de obicei deschisă în browserul din altă aplicație
-  // (unde nu se poate instala): îi dăm un buton care o deschide direct în Chrome
-  if (/Android/i.test(navigator.userAgent)) {
-    adaugaMesaj('model', '## Instalează Meșter\nAici nu se poate instala: pagina pare deschisă **în browserul din altă aplicație** (cel cu ✕ sus). Apasă butonul de mai jos ca s-o deschizi în **Chrome**, apoi acolo apasă din nou **Instalează** (sau ⋮ → **Instalează aplicația**).');
+  // pe Android fără fereastra de instalare: de obicei pagina e deschisă din altă aplicație (cu ✕ sus), unde nu se poate
+  // instala; un tab din altă aplicație arată ca Chrome, deci spunem ambele căi și dăm butonul care o deschide în Chrome
+  if (/Android/i.test(navigator.userAgent) && !/SamsungBrowser|Firefox|EdgA|OPR\//i.test(navigator.userAgent)) {
+    document.querySelectorAll('.rand-chrome').forEach(x => x.remove());
+    adaugaMesaj('model', '## Instalează Meșter\n- **Dacă pagina e deschisă din altă aplicație** (cu ✕ în stânga sus), acolo nu se poate instala: apasă **Deschide în Chrome** de mai jos, apoi în Chrome apasă din nou **Instalează**.\n- **Dacă ești deja în Chrome:** meniul ⋮ → **Instalează aplicația** (sau „Adaugă pe ecranul de pornire”).\n- **Dacă ai instalat-o deja:** o găsești în lista de aplicații (glisează în sus și caută „Meșter”).');
     const a = el('a', 'btn principal deschide-chrome', 'Deschide în Chrome');
-    a.href = 'intent://' + location.host + location.pathname + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(location.href) + ';end';
-    const d = el('div', 'rand-btn'); d.appendChild(a); mesaje.appendChild(d); jos();
+    a.href = 'intent://' + location.host + location.pathname + location.search + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(location.href) + ';end';
+    const d = el('div', 'rand-btn rand-chrome'); d.appendChild(a); mesaje.appendChild(d); jos();
     return;
   }
   adaugaMesaj('model', '## Instalează Meșter ca aplicație\n- **Android (Chrome):** meniul ⋮, apoi **Instalează aplicația** (sau „Adaugă pe ecranul de pornire”).\n- **iPad / iPhone (Safari):** butonul **Partajează**, apoi **Adaugă pe ecranul principal**.\n- **Calculator (Chrome sau Edge):** iconița de instalare din bara de adrese, sau meniul ⋮ → **Instalează Meșter**.\n\nDupă instalare se deschide ca o aplicație separată și merge și fără internet (doar modelul și GitHub au nevoie de internet).');
