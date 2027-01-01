@@ -47,56 +47,96 @@ def neted(puncte, pasi=10):
     return out
 
 
-def deseneaza_fluture(marime, specie, faza):
-    """Un fluture la poziția `faza` (0..1) a bătăii de aripi, privit de sus, cu capul în sus. RGBA, pătrat."""
-    sus, jos, margine, pete = SPECII[specie]
-    S = 4                                                  # desenăm de 4 ori mai mare, apoi micșorăm (margini fine)
-    L = int(marime * S)
-    im = Image.new("RGBA", (L, L), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    deschidere = 0.22 + 0.78 * abs(math.cos(math.pi * faza))   # aripile se strâng și se desfac
-    cx, cy = L / 2, L / 2
+MODEL = {                      # modelul aripilor: banda de pe margine, nervurile (opacitate, grosime), vârf negru, pete
+    "monarh": dict(banda=0.16, vene=(230, 2.2), varf=False, pete=True),
+    "albastru": dict(banda=0.20, vene=(120, 1.0), varf=False, pete=True),
+    "alb": dict(banda=0.0, vene=(70, 0.8), varf=True, pete=False),
+    "lamaie": dict(banda=0.0, vene=(90, 0.8), varf=False, pete=False)}
 
-    def inchis(c, k):                                      # culoarea, mai închisă spre corp
-        return tuple(int(v * k) for v in c) + (255,)
+
+def deseneaza_fluture(marime, specie, faza):
+    """Un fluture la poziția `faza` (0..1) a bătăii de aripi, privit de sus, cu capul în sus. RGBA, pătrat.
+    Aripile au culoarea mai închisă lângă corp, granulație fină de solzi, nervuri și modelul speciei (banda neagră
+    cu pete albe la monarh și la cel albastru, vârful negru la cel alb)."""
+    sus, jos, margine, pete = SPECII[specie]
+    md = MODEL[specie]
+    zg = np.random.default_rng(sorted(SPECII).index(specie))        # aceeași granulație la fiecare rulare
+    S = 4
+    L = int(marime * S)
+    deschidere = 0.22 + 0.78 * abs(math.cos(math.pi * faza))
+    cx, cy = L / 2, L / 2
+    yy, xx = np.mgrid[0:L, 0:L].astype(np.float32)
+    rgb = np.zeros((L, L, 3), np.float32)
+    alpha = np.zeros((L, L), np.float32)
+    ar_sus = [(0.025, -0.03), (0.10, -0.24), (0.27, -0.40), (0.47, -0.45), (0.48, -0.33), (0.41, -0.15), (0.24, -0.05), (0.08, 0.0)]
+    ar_jos = [(0.03, 0.04), (0.17, 0.05), (0.29, 0.10), (0.31, 0.21), (0.22, 0.31), (0.11, 0.33), (0.04, 0.20)]
+    for puncte, culoare, raza in ((ar_jos, jos, 0.33), (ar_sus, sus, 0.52)):
+        for semn in (-1, 1):
+            def p(x, y):
+                return (cx + semn * x * deschidere * L, cy + y * L)
+            poly = neted([p(x, y) for x, y in puncte])
+            m = Image.new("L", (L, L), 0)
+            ImageDraw.Draw(m).polygon(poly, fill=255)
+            mk = np.asarray(m, np.float32) / 255
+            # cât de departe de margine (0 pe margine, 1 înăuntru)
+            ad = np.asarray(m.filter(ImageFilter.GaussianBlur(L * 0.035)), np.float32) / 255
+            # distanța de la corp, în unități de aripă (nu depinde de deschidere)
+            dx = (xx - cx) / max(1e-3, deschidere * L)
+            dy = (yy - cy) / L
+            r = np.sqrt(dx * dx + dy * dy) / raza
+            c = np.array(culoare, np.float32)
+            col = c * (0.55 + 0.45 * np.clip(r / 0.45, 0, 1))[..., None]          # mai închis lângă corp (solzi de păr)
+            col = col * (1 + 0.12 * np.clip(1 - r, 0, 1))[..., None] * 0.97
+            banda = np.clip((0.5 + md["banda"] * 2.2 - ad) / 0.06, 0, 1) if md["banda"] else np.zeros_like(ad)
+            col = col * (1 - banda[..., None]) + np.array(margine, np.float32) * banda[..., None]
+            if md["varf"] and raza > 0.4:                                          # vârful negru al fluturelui alb
+                varf = (np.sqrt((dx * semn - 0.46) ** 2 + (dy + 0.42) ** 2) < 0.13).astype(np.float32)
+                col = col * (1 - varf[..., None]) + np.array([55, 50, 48], np.float32) * varf[..., None]
+            col = col * (1 + 0.05 * (zg.random((L, L)) - 0.5))[..., None]                     # solzii: granulație fină
+            rgb = rgb * (1 - mk[..., None]) + col * mk[..., None]
+            alpha = np.maximum(alpha, mk)
+    im = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha * 255]).astype(np.uint8), "RGBA")
+    d = ImageDraw.Draw(im)
     for semn in (-1, 1):
         def p(x, y):
             return (cx + semn * x * deschidere * L, cy + y * L)
-        # aripa de sus: mare, triunghiulară, cu vârful sus-afară; cea de jos: mai mică și rotundă, cu o crestătură între ele
-        aripa_sus = neted([p(0.025, -0.03), p(0.10, -0.24), p(0.27, -0.40), p(0.47, -0.45), p(0.48, -0.33),
-                           p(0.41, -0.15), p(0.24, -0.05), p(0.08, 0.0)])
-        aripa_jos = neted([p(0.03, 0.04), p(0.17, 0.05), p(0.29, 0.10), p(0.31, 0.21), p(0.22, 0.31), p(0.11, 0.33),
-                           p(0.04, 0.20)])
-        for aripa, culoare in ((aripa_jos, jos), (aripa_sus, sus)):
-            d.polygon(aripa, fill=margine + (255,))
-            mx = sum(x for x, _ in aripa) / len(aripa)
-            my = sum(y for _, y in aripa) / len(aripa)
-            for k, f in ((0.86, 0.78), (0.7, 0.92), (0.5, 1.0)):           # straturi: întuneric la bază, lumină în mijloc
-                d.polygon([(mx + (x - mx) * k, my + (y - my) * k) for x, y in aripa], fill=inchis(culoare, f))
-        for a, b in ((p(0.04, -0.02), p(0.38, -0.36)), (p(0.04, -0.02), p(0.36, -0.16)), (p(0.04, 0.04), p(0.24, 0.25))):
-            d.line([a, b], fill=inchis(margine, 1.0)[:3] + (110,), width=max(1, L // 160))   # nervurile aripilor
-        for x, y, r in ((0.44, -0.40, 0.014), (0.45, -0.32, 0.012), (0.24, 0.28, 0.012), (0.29, 0.19, 0.010)):
+        vene = [((0.03, -0.02), (0.20, -0.26), (0.44, -0.43)), ((0.03, -0.02), (0.22, -0.18), (0.46, -0.30)),
+                ((0.03, -0.02), (0.22, -0.10), (0.40, -0.16)), ((0.04, 0.0), (0.18, -0.03), (0.28, -0.06)),
+                ((0.04, 0.04), (0.16, 0.12), (0.27, 0.20)), ((0.04, 0.05), (0.12, 0.18), (0.19, 0.29)),
+                ((0.04, 0.05), (0.07, 0.18), (0.10, 0.31))]
+        for v in vene:
+            d.line([p(*q) for q in v], fill=tuple(int(x * 0.8) for x in margine) + (md['vene'][0],), width=max(1, int(L / 150 * md['vene'][1])), joint="curve")
+        for x, y, rr in (() if not md['pete'] else ((0.45, -0.41, 0.011), (0.465, -0.36, 0.009), (0.45, -0.30, 0.008), (0.40, -0.44, 0.009),
+                         (0.26, 0.27, 0.010), (0.29, 0.20, 0.009), (0.19, 0.31, 0.009), (0.30, 0.13, 0.008))):
             a, b = p(x, y)
-            rr = r * L * max(0.45, deschidere)
-            d.ellipse([a - rr, b - rr, a + rr, b + rr], fill=pete + (235,))
-    d.ellipse([cx - 0.022 * L, cy - 0.17 * L, cx + 0.022 * L, cy + 0.2 * L], fill=(35, 28, 24, 255))   # corpul
-    d.ellipse([cx - 0.03 * L, cy - 0.22 * L, cx + 0.03 * L, cy - 0.15 * L], fill=(35, 28, 24, 255))    # capul
-    for semn in (-1, 1):                                                              # antenele
-        d.line([(cx, cy - 0.2 * L), (cx + semn * 0.08 * L, cy - 0.36 * L)], fill=(35, 28, 24, 255), width=max(1, L // 110))
-    im = im.filter(ImageFilter.GaussianBlur(S * 0.35))
+            r_ = rr * L * max(0.45, deschidere)
+            d.ellipse([a - r_, b - r_, a + r_, b + r_], fill=pete + (230,))
+    corp = (40, 32, 28, 255)
+    for k in range(7):                                                   # abdomenul pe segmente
+        y0 = cy + (-0.02 + k * 0.03) * L
+        w = 0.021 * L * (1 - k * 0.07)
+        d.ellipse([cx - w, y0, cx + w, y0 + 0.04 * L], fill=tuple(int(v * (1 + 0.05 * (k % 2))) for v in corp[:3]) + (255,))
+    d.ellipse([cx - 0.028 * L, cy - 0.15 * L, cx + 0.028 * L, cy + 0.01 * L], fill=(55, 45, 38, 255))       # toracele, păros
+    d.ellipse([cx - 0.026 * L, cy - 0.205 * L, cx + 0.026 * L, cy - 0.145 * L], fill=corp)                  # capul
+    for semn in (-1, 1):
+        a = (cx + semn * 0.01 * L, cy - 0.2 * L)
+        b = (cx + semn * 0.075 * L, cy - 0.35 * L)
+        d.line([a, ((a[0] + b[0]) / 2 + semn * 0.01 * L, (a[1] + b[1]) / 2), b], fill=corp, width=max(1, L // 140), joint="curve")
+        d.ellipse([b[0] - 0.007 * L, b[1] - 0.009 * L, b[0] + 0.007 * L, b[1] + 0.009 * L], fill=corp)
+    im = im.filter(ImageFilter.GaussianBlur(S * 0.3))
     return im.resize((int(marime), int(marime)), Image.LANCZOS)
 
 
 class Fluture:
-    def __init__(self, rnd, W, H, marime, t0, durata):
+    def __init__(self, rnd, W, H, marime, t0, durata, zona=(0.15, 0.85)):
         self.rnd = rnd
         self.specie = rnd.choice(list(SPECII))
         self.marime = marime * rnd.uniform(0.8, 1.15)
         self.t0, self.durata = t0, durata
         # intră pe o margine, iese pe alta; drumul e o curbă lină (sume de sinusuri cu faze întâmplătoare)
         stanga = rnd.random() < 0.5
-        self.a = np.array([-0.08 if stanga else 1.08, rnd.uniform(0.15, 0.85)])
-        self.b = np.array([1.08 if stanga else -0.08, rnd.uniform(0.15, 0.85)])
+        self.a = np.array([-0.08 if stanga else 1.08, rnd.uniform(*zona)])      # zona: între ce înălțimi zboară (0 sus, 1 jos)
+        self.b = np.array([1.08 if stanga else -0.08, rnd.uniform(*zona)])
         self.unde = [(rnd.uniform(0.03, 0.08), rnd.uniform(0.6, 1.6), rnd.uniform(0, 6.3)) for _ in range(3)]
         self.bataie = rnd.uniform(3.2, 4.5)                 # bătăi de aripi pe secundă (lin, nu agitat)
         self.faza0 = rnd.uniform(0, 1)
@@ -127,7 +167,7 @@ class Fluture:
         return p[0], p[1] + balans, -unghi, faza
 
 
-def program(W, H, secunde, nr, marime, seed):
+def program(W, H, secunde, nr, marime, seed, zona=(0.15, 0.85)):
     """Cine zboară și când: cel mult `nr` fluturi deodată, intrări eșalonate, fiecare trece în 6-11 s."""
     rnd = random.Random(seed)
     fluturi, t = [], rnd.uniform(0.3, 1.5)
@@ -136,7 +176,7 @@ def program(W, H, secunde, nr, marime, seed):
         activi = [f for f in fluturi if f.t0 <= t <= f.t0 + f.durata]
         if len(activi) < nr:
             durata = max(rnd.uniform(6, 11), 1.25 * W / viteza_max)
-            fluturi.append(Fluture(rnd, W, H, marime * W, t, durata))
+            fluturi.append(Fluture(rnd, W, H, marime * W, t, durata, zona))
             t += rnd.uniform(1.5, 4.0)
         else:
             t += 0.5

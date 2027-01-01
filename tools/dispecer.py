@@ -299,7 +299,11 @@ def curata_plan(pasi, cerere=""):
                 par.pop("fluturi", None)
             ef = par.get("efecte")
             ef = ef.split(",") if isinstance(ef, str) else ef if isinstance(ef, list) else []
-            ef = list(dict.fromkeys(e.strip() for e in ef if isinstance(e, str) and e.strip() in efecte_vii.EFECTE))[:3]
+            ef = list(dict.fromkeys(e.strip() for e in ef if isinstance(e, str) and e.strip() in efecte_vii.EFECTE))
+            if "fluturi" in ef:                          # fluturii au pasul lor (fluturi.py): o singură dată, nu dublați
+                ef.remove("fluturi")
+                par["fluturi"] = True
+            ef = ef[:3]
             if ef:
                 par["efecte"] = ef
             else:
@@ -1552,6 +1556,9 @@ def verifica():
     assert hp["short"]["efecte"] == ["petale", "ceata", "apa_curge"], hp
     rau = curata_plan([{"unealta": "short", "param": {"efecte": "zapada, licurici,licurici"}}])
     assert next(x for x in rau if x["unealta"] == "short")["param"]["efecte"] == ["licurici"], rau
+    dublu = curata_plan([{"unealta": "short", "param": {"efecte": ["fluturi", "petale"]}}])
+    dp = next(x for x in dublu if x["unealta"] == "short")["param"]
+    assert dp["fluturi"] is True and dp["efecte"] == ["petale"], f"fluturii o singură dată, nu dublați: {dp}"
     fara = {x["unealta"]: x["param"] for x in curata_plan(planifica_reguli("Short cu lac la apus"))}
     assert "efecte" not in fara["short"] and "fluturi" not in fara["short"] and fara["muzica"]["stil"] == "calm", fara
     z3 = curata_plan(planifica_reguli("video lung de 3 ore, grădină zen cu bambus"))
