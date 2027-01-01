@@ -164,3 +164,4 @@ code,pre{font-family:var(--mono);font-size:13px}
 .rulare.rau{border-color:#d06b5c}
 .rulare span{color:var(--sters);font-size:13px}
 .rulare small{display:block;color:var(--sters);font-size:12px}
+.deschide-chrome{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;text-decoration:none;margin:4px 0 10px}
