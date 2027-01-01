@@ -1437,7 +1437,8 @@
     "Casă": ["House", "Дом", "Maison", "Haus"],
     "parter": ["single storey", "одноэтажный", "plain-pied", "eingeschossig"],
     "dormitoare": ["bedrooms", "спальни", "chambres", "Schlafzimmer"],
-    "dormitor": ["bedroom", "спальня", "chambre", "Schlafzimmer"],    // pagina comanda.html (plan de vânzare la comandă)
+    "dormitor": ["bedroom", "спальня", "chambre", "Schlafzimmer"],
+    // pagina comanda.html (plan de vânzare la comandă)
     "cmd.title": ["Sales floor plan for your listing, from your sketch", "План для продажи для объявления — по вашему эскизу", "Plan de vente pour votre annonce, à partir de votre croquis", "Verkaufsgrundriss für Ihr Inserat, aus Ihrer Skizze"],
     "cmd.lead": ["Send a photo of the old plan or a sketch with dimensions. You get a clean plan with the name and m² of every room, the usable area, a 3D board and, on request, a presentation video.", "Пришлите фото старого плана или эскиз с размерами. Вы получите чистый план с названием и м² каждой комнаты, полезной площадью, 3D-планшетом и, по желанию, видеопрезентацией.", "Envoyez la photo de l’ancien plan ou un croquis coté. Vous recevez un plan net avec le nom et les m² de chaque pièce, la surface utile, une planche 3D et, sur demande, une vidéo de présentation.", "Schicken Sie ein Foto des alten Plans oder eine Skizze mit Maßen. Sie erhalten einen sauberen Grundriss mit Name und m² jedes Raums, der Nutzfläche, einer 3D-Tafel und auf Wunsch einem Präsentationsvideo."],
     "cmd.s1t": ["You send the photo or sketch", "Вы присылаете фото или эскиз", "Vous envoyez la photo ou le croquis", "Sie schicken Foto oder Skizze"],

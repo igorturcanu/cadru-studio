@@ -4305,19 +4305,23 @@ $('#fileIn').addEventListener('change', async (e) => {
   e.target.value = '';
 });
 function planCanvas(o = {}) {
-  const prev = { ...view }, prevSel = sel; sel = null;
-  const b = o.bounds || bounds(), s = o.s || 80, pad = o.pad ?? 1.2, prevStyle = planStyle; planStyle = o.style || null;
+  const prev = { ...view }, prevSel = sel, prevStyle = planStyle, prevCur = P.cur; sel = null;
+  if (o.level != null) P.cur = o.level;
+  const b = o.bounds || bounds(), s = o.s || 80, pad = o.pad ?? 1.2; planStyle = o.style || null;
   const W = Math.round((b.x2 - b.x1 + pad * 2) * s), H = Math.round((b.y2 - b.y1 + pad * 2) * s);
   const oldW = c2d.width, oldH = c2d.height, oldDpr = dpr;
-  // desenează pe o pânză separată la scară fixă
+  // desenează pe o pânză separată la scară fixă; orice s-ar întâmpla, editorul revine exact cum era
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  view.s = s; view.ox = (pad - b.x1) * s; view.oy = (pad - b.y1) * s;
   const r = c2d.getBoundingClientRect;
-  c2d.getBoundingClientRect = () => ({ width: W, height: H, left: 0, top: 0 });
-  c2d.width = W; c2d.height = H; dpr = 1;
-  draw2D();
-  cv.getContext('2d').drawImage(c2d, 0, 0);
-  c2d.getBoundingClientRect = r; Object.assign(view, prev); sel = prevSel; planStyle = prevStyle; dpr = oldDpr; c2d.width = oldW; c2d.height = oldH; draw2D();
+  try {
+    view.s = s; view.ox = (pad - b.x1) * s; view.oy = (pad - b.y1) * s;
+    c2d.getBoundingClientRect = () => ({ width: W, height: H, left: 0, top: 0 });
+    c2d.width = W; c2d.height = H; dpr = 1;
+    draw2D();
+    cv.getContext('2d').drawImage(c2d, 0, 0);
+  } finally {
+    c2d.getBoundingClientRect = r; Object.assign(view, prev); sel = prevSel; planStyle = prevStyle; P.cur = prevCur; dpr = oldDpr; c2d.width = oldW; c2d.height = oldH; draw2D();
+  }
   return cv;
 }
 $('#btnPlan').addEventListener('click', () => {

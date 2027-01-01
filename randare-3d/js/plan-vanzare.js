@@ -33,7 +33,7 @@ export function initPlanVanzare(d) {
 
   // suprafața în interiorul pereților: conturul camerei e pe axa pereților, deci scădem jumătate din grosime pe tot perimetrul
   function interior(rm) {
-    const A = polyArea(rm.pts), h = d.grosimePerete(rm) / 2;
+    const A = polyArea(rm.pts), h = categorie(rm) === 'ext' ? 0 : d.grosimePerete(rm) / 2;
     let per = 0; rm.pts.forEach((p, i) => { const q = rm.pts[(i + 1) % rm.pts.length]; per += Math.hypot(q[0] - p[0], q[1] - p[1]); });
     return Math.max(0, A - per * h + 4 * h * h);
   }
@@ -79,10 +79,8 @@ export function initPlanVanzare(d) {
     const accent = o.culoare === 'firma' && /^#[0-9a-f]{6}$/i.test(o.accent || '') ? o.accent : null;
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
     // planul, centrat în zona lui
-    const sp = suprafete(), n = sp.niveluri[li], goDe = new Map(n.camere.map((c) => [c.id, c.go]));
-    const keep = p.cur; p.cur = li;
-    let plan;
-    try { plan = d.planCanvas({ s, pad, bounds: b, style: { accent, mobila: o.mobila !== false, arie: (rm) => goDe.get(rm.id) ?? polyArea(rm.pts) } }); } finally { p.cur = keep; }
+    const sp = o.sp || suprafete(), n = sp.niveluri[li], goDe = new Map(n.camere.map((c) => [c.id, c.go]));
+    const plan = d.planCanvas({ level: li, s, pad, bounds: b, style: { accent, mobila: o.mobila !== false, arie: (rm) => goDe.get(rm.id) ?? polyArea(rm.pts) } });
     g.drawImage(plan, m + (zonaW - plan.width) / 2, m + (zonaH - plan.height) / 2);
     // coloana din dreapta
     const x = W - m - colW; let y = m;
@@ -98,7 +96,8 @@ export function initPlanVanzare(d) {
     g.strokeStyle = '#d6d6d6'; g.lineWidth = 1;
     const linie = () => { g.beginPath(); g.moveTo(x, y - 3.8 * MM); g.lineTo(x + colW, y - 3.8 * MM); g.stroke(); };
     rand(t('Cameră'), 'm²', true, '#555'); linie(); y += 1 * MM;
-    const maxR = Math.floor((H - y - 72 * MM) / (5.6 * MM));
+    const totaluri = 2 + (n.anex ? 1 : 0) + (n.ext ? 1 : 0) + (sp.niveluri.length > 1 ? 1 : 0), jos = H - m - 56 * MM;
+    const maxR = Math.max(1, Math.floor((jos - y) / (5.6 * MM)) - totaluri - 1);
     n.camere.slice(0, maxR).forEach((c) => rand(c.nume + (o.mod === 'inchiriere' ? ' · ' + t(NUME_CAT[c.catI]) : ''), fmt(c.go)));
     if (n.camere.length > maxR) rand('… +' + (n.camere.length - maxR), '');
     y += 2 * MM; linie(); y += 1 * MM;
@@ -137,13 +136,14 @@ export function initPlanVanzare(d) {
     const p = P(), b = margini() || { x1: 0, y1: 0, x2: 10, y2: 10 }, pas = (b.x2 - b.x1) + 4, o = [];
     const e = (...kv) => { for (let i = 0; i < kv.length; i += 2) o.push(String(kv[i]), String(kv[i + 1])); };
     const nr = (v) => (Math.round(v * 1000) / 1000).toFixed(3);
-    const curat = (s2) => String(s2).replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e\u00a0-\u024f]/g, '?').slice(0, 200);
-    e(0, 'SECTION', 2, 'HEADER', 9, '$INSUNITS', 70, 6, 0, 'ENDSEC');
+    // literele din afara ASCII (ă, î, ș, ț, ë…) ca \U+XXXX, forma pe care AutoCAD o citește în orice limbă
+    const curat = (s2) => String(s2).replace(/[\r\n]+/g, ' ').slice(0, 200).replace(/[^\x20-\x7e]/g, (c) => { const k = c.codePointAt(0); return k <= 0xffff ? '\\U+' + k.toString(16).toUpperCase().padStart(4, '0') : '?'; });
+    e(0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1009', 0, 'ENDSEC');
     e(0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LAYER', 70, 5);
     [['PERETI', 7], ['GOLURI', 4], ['CAMERE', 8], ['TEXT', 7], ['MOBILA', 9]].forEach(([n, c]) => e(0, 'LAYER', 2, n, 70, 0, 62, c, 6, 'CONTINUOUS'));
     e(0, 'ENDTAB', 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
     const line = (ly, x1, y1, x2, y2) => e(0, 'LINE', 8, ly, 10, nr(x1), 20, nr(y1), 30, 0, 11, nr(x2), 21, nr(y2), 31, 0);
-    const poly = (ly, pts) => { e(0, 'POLYLINE', 8, ly, 66, 1, 70, 1); pts.forEach(([x, y]) => e(0, 'VERTEX', 8, ly, 10, nr(x), 20, nr(y), 30, 0)); e(0, 'SEQEND', 8, ly); };
+    const poly = (ly, pts) => { e(0, 'POLYLINE', 8, ly, 66, 1, 10, 0, 20, 0, 30, 0, 70, 1); pts.forEach(([x, y]) => e(0, 'VERTEX', 8, ly, 10, nr(x), 20, nr(y), 30, 0)); e(0, 'SEQEND', 8, ly); };
     const text = (x, y, h, s2) => e(0, 'TEXT', 8, 'TEXT', 10, nr(x), 20, nr(y), 30, 0, 40, nr(h), 1, curat(s2), 72, 1, 11, nr(x), 21, nr(y), 31, 0);
     const arc = (ly, cx, cy, r, a0, a1) => e(0, 'ARC', 8, ly, 10, nr(cx), 20, nr(cy), 30, 0, 40, nr(r), 50, nr(a0), 51, nr(a1));
     p.levels.forEach((L, li) => {
@@ -166,11 +166,14 @@ export function initPlanVanzare(d) {
           const a = q.pos - q.w / 2, c = q.pos + q.w / 2, p0 = [w.x1 + ux * a, w.y1 + uy * a], p1 = [w.x1 + ux * c, w.y1 + uy * c];
           if (q.type === 'window') line('GOLURI', X(p0[0]), Y(p0[1]), X(p1[0]), Y(p1[1]));
           else if (!/glisant|role|granar|garaj|garage/.test(q.style || '') && q.type !== 'garage') {
-            const nxu = -uy, nyu = ux, leaf = [p0[0] + nxu * q.w, p0[1] + nyu * q.w];
-            line('GOLURI', X(p0[0]), Y(p0[1]), X(leaf[0]), Y(leaf[1]));
-            const ang = (vx, vy) => Math.atan2(-vy, vx) * 180 / Math.PI;
-            let a0 = ang(ux, uy), a1 = ang(nxu, nyu); if (((a1 - a0) % 360 + 360) % 360 > 180) [a0, a1] = [a1, a0];
-            arc('GOLURI', X(p0[0]), Y(p0[1]), q.w, a0, a1);
+            // foaia ușii și arcul de deschidere (ușa dublă: două foi, câte una din fiecare toc); flip = se deschide pe partea cealaltă
+            const sg = q.flip ? -1 : 1, nxu = -uy * sg, nyu = ux * sg, ang = (vx, vy) => Math.atan2(-vy, vx) * 180 / Math.PI;
+            const foi = q.style === 'dubla' ? [[p0, ux, uy, q.w / 2], [p1, -ux, -uy, q.w / 2]] : [[p0, ux, uy, q.w]];
+            for (const [pp, dx2, dy2, r] of foi) {
+              line('GOLURI', X(pp[0]), Y(pp[1]), X(pp[0] + nxu * r), Y(pp[1] + nyu * r));
+              let a0 = ang(dx2, dy2), a1 = ang(nxu, nyu); if (((a1 - a0) % 360 + 360) % 360 > 180) [a0, a1] = [a1, a0];
+              arc('GOLURI', X(pp[0]), Y(pp[1]), r, a0, a1);
+            }
           } else line('GOLURI', X(p0[0]), Y(p0[1]), X(p1[0]), Y(p1[1]));
         }
       }
@@ -204,10 +207,11 @@ export function initPlanVanzare(d) {
   async function deseneaza() {
     const o = await logo(citeste()), box = $('#svFoi');
     if (!margini()) { box.innerHTML = `<p class="hint">${esc(t('Desenează întâi camerele sau pereții casei.'))}</p>`; foi = []; return; }
+    o.sp = suprafete();
     foi = niveluriCuPlan().map(([L, i]) => ({ nume: L.name, cv: foaie(i, o) }));
     box.innerHTML = foi.map((f, i) => `<figure><img src="${f.cv.toDataURL('image/png')}" alt="${esc(f.nume)}"><figcaption>${esc(f.nume)} · 1:${f.cv.scara} <button class="btn" data-png="${i}">PNG</button></figcaption></figure>`).join('');
     box.querySelectorAll('[data-png]').forEach((b2) => b2.addEventListener('click', () => descarca(foi[+b2.dataset.png])));
-    const sp = suprafete();
+    const sp = o.sp;
     $('#svNen').innerHTML = `<b>${esc(t('Suprafață utilă estimată (NEN 2580)'))}</b>: ${esc(t('Locuire'))} ${fmt(sp.loc)} m²`
       + (sp.anex ? ` · ${esc(t('Alte spații interioare'))} ${fmt(sp.anex)} m²` : '') + (sp.ext ? ` · ${esc(t('Spații exterioare (terasă, balcon)'))} ${fmt(sp.ext)} m²` : '')
       + `<br><span class="hint">${esc(t('Din plan: suprafața dintre pereți; golurile de scară peste 4 m² nu se socotesc. Înălțimea sub 1,5 m (sub acoperiș) nu e scăzută. Pentru anunț, o măsurătoare oficială o face un specialist.'))}</span>`;
@@ -223,8 +227,11 @@ export function initPlanVanzare(d) {
     const zona = $('#svPrint'); zona.innerHTML = foi.map((f) => `<img src="${f.cv.toDataURL('image/png')}" alt="">`).join('');
     // foaia A4 culcată, fără margini, doar cât se tipărește planul de vânzare
     const pg = document.createElement('style'); pg.textContent = '@page { size: A4 landscape; margin: 0; }'; document.head.appendChild(pg);
+    let gata = false;
+    const curata = () => { if (gata) return; gata = true; document.body.classList.remove('print-vanzare'); zona.innerHTML = ''; pg.remove(); };
+    // pe telefon print() nu așteaptă: curățăm abia după tipărire (plasă de siguranță: un minut)
+    window.addEventListener('afterprint', curata, { once: true }); setTimeout(curata, 60000);
     document.body.classList.add('print-vanzare'); window.print();
-    setTimeout(() => { document.body.classList.remove('print-vanzare'); zona.innerHTML = ''; pg.remove(); }, 800);
   }
   async function pachet() {
     const st = (m) => { $('#svStatus').textContent = m; }, btn = $('#svPachet'); btn.disabled = true;
@@ -238,7 +245,7 @@ export function initPlanVanzare(d) {
       d.galleryAdd(cv, 'foto');
       st(t('Planurile și planșa 3D s-au descărcat. Acum fac video de prezentare.'));
       // video de prezentare pentru clienți: aceeași fereastră 🎬, pornită singură
-      $('#mVanzare').classList.remove('open'); $('#vMode').value = 'prezentare'; $('#vGo').click();
+      $('#mVanzare').classList.remove('open'); const vm = $('#vMode'), era = vm.value; vm.value = 'prezentare'; $('#vGo').click(); vm.value = era;
     } catch (e) { console.error(e); st(t('Nu a reușit') + ': ' + e.message); }
     finally { btn.disabled = false; }
   }

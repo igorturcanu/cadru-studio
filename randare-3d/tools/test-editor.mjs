@@ -352,13 +352,13 @@ for (const tpl of TEMPLATES) {
   await page.goto(`${base}/editor.html?lang=ro`, { waitUntil: 'networkidle', timeout: 60000 });
   await page.waitForFunction(() => window.planora && window.planora.planVanzare, null, { timeout: 30000 });
   await page.evaluate(() => window.planora.arhitect('casă 150 mp P+1, 3 dormitoare, 2 băi, garaj'));
-  await page.evaluate(() => document.querySelector('#btnVanzare').click());
+  await page.evaluate(() => { window.planora.setLevel(0); document.querySelector('#btnVanzare').click(); });
   await page.waitForFunction(() => document.querySelectorAll('#svFoi img').length >= 2, null, { timeout: 60000 });
   const r = await page.evaluate(() => {
     const pv = window.planora.planVanzare, sp = pv.suprafete();
     const br = sp.niveluri.reduce((a, n) => a + n.camere.reduce((b, c) => b + c.bruto, 0), 0), go = sp.loc + sp.anex + sp.ext;
     const dxf = pv.dxf(), foi = pv.foi().map((f) => [f.cv.width, f.cv.height, f.cv.scara]);
-    return { foi, br, go, loc: sp.loc, anex: sp.anex, garajAnex: sp.niveluri[0].camere.some((c) => /Garaj/.test(c.nume) && c.cat === 'anex'),
+    return { cur: window.planora.project.cur, foi, br, go, loc: sp.loc, anex: sp.anex, garajAnex: sp.niveluri[0].camere.some((c) => /Garaj/.test(c.nume) && c.cat === 'anex'),
       dxf: { len: dxf.length, pereti: (dxf.match(/\nPERETI\r/g) || []).length, camere: (dxf.match(/POLYLINE\r\n8\r\nCAMERE/g) || []).length, eof: dxf.trim().endsWith('EOF'), arce: (dxf.match(/\nARC\r/g) || []).length },
       png: pv.foi()[0].cv.toDataURL('image/png') };
   });
@@ -377,7 +377,7 @@ for (const tpl of TEMPLATES) {
   await nl.fill('#fNume', 'Ana'); await nl.fill('#fAdr', 'Strada <b>1</b>');
   const cmd1 = await nl.evaluate(() => ({ soon: !document.querySelector('#inCurand').hidden, btn: document.querySelectorAll('#trimite a').length, pret: document.querySelector('#pret').textContent }));
   await nl.evaluate(() => { localStorage.removeItem('planora-lang'); }); await nl.close();
-  const bad = errors.length || r.foi.length !== 2 || r.foi.some(([w, h, sc]) => w !== 1754 || h !== 1240 || ![50, 100, 200].includes(sc)) || r.go > r.br || r.go < r.br * 0.7 || !r.garajAnex
+  const bad = errors.length || r.cur !== 0 || r.foi.length !== 2 || r.foi.some(([w, h, sc]) => w !== 1754 || h !== 1240 || ![50, 100, 200].includes(sc)) || r.go > r.br || r.go < r.br * 0.7 || !r.garajAnex
     || r.dxf.pereti < 40 || r.dxf.camere < 8 || !r.dxf.eof || r.dxf.arce < 5 || !nlTxt.opt.includes('nl') || !cmd0.soon || cmd0.btn !== 0 || !/verkooptekening/i.test(cmd0.h1) || cmd1.soon || cmd1.btn !== 2 || !/99/.test(cmd1.pret) || /Modele de case/.test(nlTxt.tpl) || /Plan de vânzare/.test(nlTxt.sale);
   if (bad) fail('plan de vânzare', JSON.stringify({ errors: errors.slice(0, 2), ...r, png: undefined, nlTxt, cmd0, cmd1 }));
   console.log(`${bad ? '✗' : '✓'} plan de vânzare: ${r.foi.length} foi A4 1:${r.foi[0] && r.foi[0][2]}, suprafață utilă ${r.go.toFixed(1)} din ${r.br.toFixed(1)} m² pe axe (garajul la „alte spații”), DXF ${Math.round(r.dxf.len / 1024)} KB (${r.dxf.pereti} linii de perete, ${r.dxf.arce} uși), olandeză: „${nlTxt.tpl}”, „${nlTxt.sale}”; pagina de comandă: „${cmd0.h1}”, ${cmd1.btn} butoane cu contact`);

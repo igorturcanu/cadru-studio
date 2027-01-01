@@ -78,8 +78,8 @@ footer { border-top: 1px solid var(--line); padding: 18px 0 30px; color: var(--m
 <script>
 I18N.apply(document); I18N.mountSelector(document.getElementById('langSel'));
 const t = I18N.t;
-fetch('./contact.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((c) => {
-  const email = /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(c.email || '') ? c.email : '';
+fetch('./contact.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch((e) => { console.warn('Planora: contact.json nu s-a putut citi', e); return {}; }).then((c) => {
+  const email = /^[^\s@<>"?&%]+@[^\s@<>"?&%]+\.[a-z]{2,}$/i.test(c.email || '') ? c.email : '';
   const wa = /^\d{8,15}$/.test(c.whatsapp || '') ? c.whatsapp : '';
   const pret = /^\d{1,5}$/.test(String(c.pret_de_la || '')) ? c.pret_de_la : '';
   if (/^[\d–-]{1,7}$/.test(c.zile_livrare || '')) document.getElementById('zile').textContent = c.zile_livrare;
