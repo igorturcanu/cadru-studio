@@ -13,6 +13,9 @@ Efecte: petale (petale adevărate, în culoarea florilor din poză; se întorc l
 și puțin neclare), fluturi (printre flori, jos în cadru), frunze (verzi și aurii), licurici (lumini calde care clipesc,
 pentru noapte), ceata (văl alb care trece încet prin partea de jos). Se pot pune mai multe, despărțite prin virgulă.
 Cu --efect auto, petalele și fluturii apar doar pe pozele cu flori (1 ian 2027, Igor: „la munți petale nu sunt”).
+puf = puf de păpădie care se ridică din iarbă și pleacă în bătaia vântului. Petalele se desprind mai ales de pe
+flori, iar fluturii se așază din când în când 2-4 s pe o floare. Auto întreabă o dată pe poză Ochiul scenei
+(tools/ochi_scena.py, Gemini gratuit) dacă vede cascadă, râu, flori, păpădii sau lumini aprinse; fără el alege prudent.
 Efectele „cer viu” (tools/efecte_cer.py, din clipurile Pinterest de pe 31 dec): stele, aurora, pasari, raze, sclipiri,
 apa_luminoasa, lumini_calde. --efect auto = robotul alege singur după ce vede în poză.
 
@@ -37,9 +40,9 @@ from PIL import Image, ImageDraw, ImageFilter
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fluturi  # noqa: E402
 from fluturi import are_sunet, info_video, lipeste, neted  # noqa: E402
-from efecte_cer import EFECTE_CER, PRAG_FLORI, CerViu, aspect_vis, ce_efecte_vad, flori_vad  # noqa: E402
+from efecte_cer import EFECTE_CER, PRAG_FLORI, CerViu, aspect_vis, ce_efecte_vad, flori_vad, puncte_flori  # noqa: E402
 
-EFECTE_VECHI = ("petale", "frunze", "licurici", "ceata", "fluturi")
+EFECTE_VECHI = ("petale", "frunze", "licurici", "ceata", "fluturi", "puf")
 EFECTE = EFECTE_VECHI + EFECTE_CER
 CAMERE = ("fix", "apropiere", "spirala", "orbita")
 CULORI = {
@@ -158,10 +161,21 @@ def lumina(marime):
 class Bucata:
     """Petală / frunză / licurici cu drumul lui: cade (sau plutește), se leagănă și se rotește lin."""
 
-    def __init__(self, rnd, efect, W, H, t0, durata, culori=None):
+    def __init__(self, rnd, efect, W, H, t0, durata, culori=None, de_pe=None):
         self.efect, self.t0, self.durata = efect, t0, durata
         self.x0 = rnd.uniform(-0.05, 1.05) * W
-        if efect == "licurici":
+        self.intrare = 0.0                                          # secunde în care apare (se desprinde de pe floare)
+        if efect == "puf":
+            # puful de păpădie: se ridică încet din iarbă și pleacă în bătaia vântului (toate în aceeași parte)
+            self.x0, self.y0 = (de_pe[0] * W, de_pe[1] * H) if de_pe else (rnd.uniform(-0.05, 1.0) * W,
+                                                                             rnd.uniform(0.15, 0.8) * H)
+            self.vx = rnd.uniform(0.025, 0.055) * W
+            self.vy = -rnd.uniform(0.015, 0.04) * H
+            aproape = rnd.random() ** 2.5
+            self.marime = round((0.022 + 0.026 * aproape) * W / 3) * 3
+            self.neclar = round(max(0.0, aproape - 0.55) * 4, 1)
+            self.intrare = 1.5
+        elif efect == "licurici":
             self.y0 = rnd.uniform(0.35, 0.95) * H
             self.vx, self.vy = rnd.uniform(-0.012, 0.012) * W, rnd.uniform(-0.01, 0.004) * H
             self.marime = rnd.uniform(0.014, 0.024) * W
@@ -182,6 +196,10 @@ class Bucata:
                 self.faza_int = rnd.uniform(0, 2 * math.pi)
                 self.curb = rnd.choice((-1, 1)) * rnd.uniform(0.4, 1.0)
                 self.crestata = rnd.random() < 0.5
+                if de_pe:                                           # se desprinde de pe o floare și cade de acolo
+                    self.x0, self.y0 = de_pe[0] * W, de_pe[1] * H
+                    self.vy *= 0.8
+                    self.intrare = 0.8
         self.leagan = rnd.uniform(0.02, 0.05) * W
         self.f = rnd.uniform(0.15, 0.35)
         self.faza = rnd.uniform(0, 2 * math.pi)
@@ -197,27 +215,58 @@ class Bucata:
             clipire = 0.5 + 0.5 * math.sin(2 * math.pi * 0.35 * u + self.faza)
             intrare = min(1.0, u / 1.5, (self.durata - u) / 1.5)
             return x, y, 0.0, max(0.0, clipire ** 2 * intrare)
+        if self.efect == "puf":                                     # plutește: se leagănă puțin, abia se rotește
+            y += self.leagan * 0.25 * math.sin(2 * math.pi * self.f * 0.6 * u + self.faza)
+            return x, y, 12 * math.sin(2 * math.pi * self.f * 0.5 * u + self.faza), min(1.0, u / self.intrare)
         unghi = self.rot * u + 25 * math.sin(2 * math.pi * self.f * u + self.faza)
-        return x, y, unghi, 1.0
+        return x, y, unghi, min(1.0, u / self.intrare) if self.intrare else 1.0
 
     def latime(self, t):
         """Petala se întoarce încet în aer: 1 = o vedem întreagă, 0 = din muchie, negativ = fața de dedesubt."""
         return math.cos(2 * math.pi * self.intoarcere * (t - self.t0) + self.faza_int)
 
 
-def program(efect, W, H, secunde, nr, seed, culori=None):
-    """Cine apare și când: aproximativ `nr` bucăți în cadru în fiecare moment, intrate pe rând."""
+def program(efect, W, H, secunde, nr, seed, culori=None, flori=None):
+    """Cine apare și când: aproximativ `nr` bucăți în cadru în fiecare moment, intrate pe rând. `flori`: locuri cu
+    flori (fracțiuni x, y); de acolo se desprind cele mai multe petale și se ridică puful."""
     rnd = random.Random(f"{seed}-{efect}")
-    medie = 14.0 if efect == "licurici" else 1.14 / 0.065      # cât stă o bucată în cadru, în medie (secunde)
+    medie = {"licurici": 14.0, "puf": 30.0}.get(efect, 1.14 / 0.065)   # cât stă o bucată în cadru, în medie (secunde)
     pas = medie / max(1, nr)
     bucati, t = [], -medie                                     # unele sunt deja în cadru la început
     while t < secunde:
-        b = Bucata(rnd, efect, W, H, t, medie, culori)
-        if efect != "licurici":
-            b.durata = 1.14 * H / b.vy                         # până iese pe jos
+        de_pe = None
+        if flori and efect in ("petale", "puf") and rnd.random() < (0.6 if efect == "petale" else 0.8) and t >= 0:
+            de_pe = rnd.choice(flori)
+        b = Bucata(rnd, efect, W, H, t, medie, culori, de_pe)
+        if efect == "puf":
+            b.durata = min((1.08 * W - b.x0) / b.vx, (b.y0 + 0.08 * H) / -b.vy)   # până iese în dreapta sau sus
+        elif efect != "licurici":
+            b.durata = (1.14 * H - max(0.0, b.y0)) / b.vy         # până iese pe jos
         bucati.append(b)
         t += pas * rnd.uniform(0.5, 1.5)
     return bucati
+
+
+def puf_papadie(marime):
+    """Un fir de puf de păpădie (RGBA, desenat de 4 ori mai mare): sămânța mică maro, codița subțire și umbrela de
+    fire albe, fine, care lasă lumina să treacă."""
+    S = 4
+    L = max(12, int(marime * S))
+    im = Image.new("RGBA", (L, L), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    cx, cy = L / 2, L * 0.36                                   # centrul umbrelei
+    raza = L * 0.34
+    for k in range(34):                                        # firele, în evantai larg, mai dese spre margini
+        a = math.radians(-170 + 340 * (k + 0.5) / 34 + 6 * math.sin(k * 2.3))
+        lung = raza * (0.78 + 0.22 * math.sin(k * 1.7) ** 2)
+        x1, y1 = cx + lung * math.sin(a), cy - lung * math.cos(a) * 0.62
+        d.line([(cx, cy), (x1, y1)], fill=(255, 255, 252, 210), width=max(1, S // 2))
+        d.ellipse([x1 - S * 0.8, y1 - S * 0.8, x1 + S * 0.8, y1 + S * 0.8], fill=(255, 255, 255, 230))
+    d.line([(cx, cy), (cx, L * 0.78)], fill=(225, 220, 205, 190), width=max(1, S // 2))      # codița
+    d.ellipse([cx - L * 0.022, L * 0.78, cx + L * 0.022, L * 0.9], fill=(120, 92, 60, 230))     # sămânța
+    halou = im.filter(ImageFilter.GaussianBlur(S * 2.5))         # strălucire moale în lumină
+    im = Image.alpha_composite(Image.alpha_composite(halou, halou), im)
+    return im.resize((max(3, int(marime)), max(3, int(marime))), Image.LANCZOS)
 
 
 def textura_ceata(W, H, seed):
@@ -275,6 +324,39 @@ def camera_pe_cadru(cadru, zoom, unghi, dx):
     return np.asarray(Image.fromarray(cadru).transform((W, H), Image.AFFINE, coef, resample=Image.BICUBIC))
 
 
+def pregateste(efecte, baza, W, H, durata, nr, seed):
+    """Bucățile (petale, frunze, licurici, puf) și fluturii pentru efectele cerute. Cu poza (`baza`): petalele iau
+    culoarea florilor și se desprind de pe ele, puful se ridică din iarbă, fluturii se așază din când în când pe o
+    floare."""
+    flori, culori = [], None
+    if baza is not None and any(e in efecte for e in ("petale", "fluturi", "puf")):
+        flori = puncte_flori(baza, seed=seed)
+        if "petale" in efecte:                                     # fără flori văzute: cireșul roz de până acum
+            culori = culori_petale(flori_vad(baza)[1])
+    bucati = [b for e in efecte if e in EFECTE_VECHI and e not in ("ceata", "fluturi")
+              for b in program(e, W, H, durata, nr if e != "licurici" else nr + 4, seed,
+                               culori if e == "petale" else None, flori if e in ("petale", "puf") else None)]
+    zbor = []
+    if "fluturi" in efecte:                                        # fluturii zboară jos, printre flori, nu pe cer
+        zbor = fluturi.program(W, H, durata, max(1, min(3, nr // 4)), MARIME_FLUTURE, seed, zona=(0.4, 0.88))
+        rnd = random.Random(f"{seed}-popas")
+        jos = [p for p in flori if 0.35 < p[1] < 0.95 and 0.06 < p[0] < 0.94]
+        for f in zbor:
+            if not jos or rnd.random() >= 0.6:                     # cei mai mulți se opresc pe o floare
+                continue
+            stop = rnd.uniform(2.0, 4.0) if durata >= 12 else rnd.uniform(1.5, 2.5)
+            bune = []                                              # flori unde apucă să stea și să plece în scenă
+            for x, y in rnd.sample(jos, min(40, len(jos))):
+                d1 = math.hypot(x - f.a[0], y - f.a[1])
+                d2 = math.hypot(f.b[0] - x, f.b[1] - y)
+                sosire = f.durata * min(0.8, max(0.2, d1 / max(1e-6, d1 + d2)))
+                if f.t0 + sosire + stop + 1.0 <= durata:
+                    bune.append((x, y))
+            if bune:
+                f.se_aseaza(*rnd.choice(bune), rnd, stop=stop)
+    return bucati, zbor
+
+
 def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18, camera="fix", aspect=0.0):
     """aspect: 0..1, cât de tare se pune aspectul „de vis” (umbre ridicate, culori vii, strălucire) din efecte_cer."""
     efecte = [e.strip() for e in (efecte.split(",") if isinstance(efecte, str) else efecte) if e.strip()]
@@ -302,13 +384,7 @@ def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18, camera=
     nr = max(1, min(30, nr))
     if auto and e_poza:
         efecte = list(dict.fromkeys(efecte + vazute))
-    culori = None
-    if "petale" in efecte and e_poza:                             # petalele au culoarea florilor din poză
-        culori = culori_petale(flori_vad(np.asarray(im.crop((0, 0, W, H))))[1])
-    bucati = [b for e in efecte if e in EFECTE_VECHI and e not in ("ceata", "fluturi")
-              for b in program(e, W, H, durata, nr if e != "licurici" else nr + 4, seed, culori if e == "petale" else None)]
-    zbor = fluturi.program(W, H, durata, max(1, min(3, nr // 4)), MARIME_FLUTURE, seed, zona=(0.4, 0.88)) \
-        if "fluturi" in efecte else []                               # fluturii zboară jos, printre flori, nu pe cer
+    bucati, zbor = pregateste(efecte, np.asarray(im.crop((0, 0, W, H))), W, H, durata, nr, seed) if e_poza else ([], [])
     cer = None                                                    # efectele „cer viu”: pregătite pe primul cadru
     ceata = textura_ceata(W, H, seed) if "ceata" in efecte else None
     sprite, glow, desen_fluture = {}, {}, {}
@@ -334,11 +410,8 @@ def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18, camera=
             if i == 0 and auto and not e_poza:
                 noi = [e for e in ce_efecte_vad(cadru) if e not in efecte]
                 efecte = list(dict.fromkeys(efecte + noi))
-                if "petale" in noi:
-                    culori = culori_petale(flori_vad(cadru)[1])
-                    bucati += program("petale", W, H, durata, nr, seed, culori)
-                if "fluturi" in noi:
-                    zbor = fluturi.program(W, H, durata, max(1, min(3, nr // 4)), MARIME_FLUTURE, seed, zona=(0.4, 0.88))
+            if i == 0 and not e_poza:                                   # la clip: după primul cadru (florile din el)
+                bucati, zbor = pregateste(efecte, cadru, W, H, durata, nr, seed)
             if i == 0 and any(e in EFECTE_CER for e in efecte):
                 cer = CerViu(efecte, cadru, durata, nr, seed)
             if cer is not None:
@@ -367,6 +440,15 @@ def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18, camera=
                         cadru[Y0:Y1, X0:X1] = np.clip(z, 0, 255).astype(np.uint8)
                     continue
                 treapta = int(unghi % 360 / (360 / UNGHIURI))
+                if b.efect == "puf":
+                    k = ("puf", int(b.marime), treapta, b.neclar)
+                    if k not in sprite:
+                        p = puf_papadie(b.marime)
+                        if b.neclar:
+                            p = p.filter(ImageFilter.GaussianBlur(b.neclar))
+                        sprite[k] = p.rotate(treapta * 360 / UNGHIURI, resample=Image.BICUBIC, expand=True)
+                    lipeste(cadru, sprite[k], x, y, tarie)
+                    continue
                 if b.efect == "petale":
                     lat = b.latime(t)
                     k = ("petale", int(b.marime), b.culoare, treapta, round(abs(lat) * INTOARCERI), lat < 0, b.curb > 0,
@@ -378,7 +460,7 @@ def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18, camera=
                     if k not in sprite:
                         sprite[k] = forma(b.efect, b.marime, b.culoare).rotate(treapta * 360 / UNGHIURI,
                                                                                resample=Image.BICUBIC, expand=True)
-                lipeste(cadru, sprite[k], x, y)
+                lipeste(cadru, sprite[k], x, y, tarie)
             for f in zbor:
                 st = f.stare(t)
                 if st is None:
@@ -413,6 +495,7 @@ def efecte_din_text(text):
     reguli = {"petale": ("petal", "cireș", "cires", "sakura", "cherry blossom"),
               "frunze": ("frunze care cad", "frunze care plutesc", "falling leaves", "floating leaves", "frunze plutind"),
               "licurici": ("licurici", "firefl"),
+              "puf": ("păpădi", "papadi", "dandelion"),
               "ceata": ("ceață", "ceata", "negur", "mist", "misty", "fog", "foggy"),
               "stele": ("stele", "starry", "stars", "milky way", "calea lactee", "galax", "night sky", "cer înstelat"),
               "aurora": ("aurora", "northern lights", "aurora boreal", "lumini nordice"),
@@ -427,7 +510,11 @@ def efecte_din_text(text):
 
 
 def test():
+    import os
+    import ochi_scena
+    os.environ["EFECTE_AI"] = "0"                                   # testele nu întreabă Gemini
     assert efecte_din_text("Cascadă cu petale de cireș și ceață") == ["petale", "ceata", "apa_curge"]
+    assert efecte_din_text("dandelion meadow") == ["puf"]
     assert efecte_din_text("starry beach with aurora borealis") == ["stele", "aurora"]
     assert abs(scala_fara_margini(1080, 1920, 0) - 1) < 1e-9 and scala_fara_margini(1080, 1920, 3) > 1.08
     for cam in CAMERE:                                               # pornește și se oprește lin, fără salt
@@ -477,12 +564,42 @@ def test():
     assert {"petale", "fluturi"} <= set(vad(pajiste)), vad(pajiste)
     for nume, poza in (("munte", munte), ("toamna", toamna)):
         assert flori(poza)[0] < PRAG_FLORI and not {"petale", "fluturi"} & set(vad(poza)), (nume, vad(poza))
+    assert "lumini_calde" not in vad(toamna), "ziua, frunzele de toamnă în soare nu pâlpâie"
+    # cu Ochiul scenei (Gemini, aici simulat): cascada curge, puful de păpădie zboară, felinarul aprins pâlpâie
+    vechi = ochi_scena.vede
+    try:
+        raspuns = dict.fromkeys(ochi_scena.CAMPURI, False)
+        ochi_scena.vede = lambda b: dict(raspuns, cascada=True)
+        assert "apa_curge" in vad(munte), vad(munte)
+        ochi_scena.vede = lambda b: dict(raspuns, flori=True, papadii=True)
+        assert {"petale", "fluturi", "puf"} <= set(vad(pajiste)), vad(pajiste)
+        ochi_scena.vede = lambda b: dict(raspuns, lumini_aprinse=True)
+        assert "lumini_calde" in vad(toamna), vad(toamna)
+        ochi_scena.vede = lambda b: dict(raspuns)                  # Ochiul nu vede flori: nici petale
+        assert not {"petale", "apa_curge", "lumini_calde"} & set(vad(pajiste)), vad(pajiste)
+    finally:
+        ochi_scena.vede = vechi
+    # petalele se desprind de pe flori, fluturii se așază pe una, puful se ridică din iarbă
+    bucati, zbor = pregateste(["petale", "fluturi", "puf"], pajiste, 960, 540, 30, 10, 2)
+    pet = [b for b in bucati if b.efect == "petale" and b.t0 >= 0]
+    assert sum(b.y0 > 0 for b in pet) >= len(pet) * 0.3, "petalele trebuie să pornească și de pe flori"
+    pf = [b for b in bucati if b.efect == "puf"]
+    assert pf and all(b.vy < 0 and b.vx > 0 for b in pf), "puful urcă și pleacă în bătaia vântului"
+    asezati = [f for f in zbor if f.popas is not None]
+    assert asezati, "cel puțin un fluture se așază pe o floare"
+    f = asezati[0]
+    t_stat = f.t0 + f.popas[1] + f.popas[2] / 2
+    assert f.pe_floare(t_stat) and f.poz(t_stat) == f.poz(t_stat + 0.3), "pe floare stă pe loc"
+    x, y = f.poz(t_stat)
+    assert abs(x / 960 - f.popas[0][0]) < 0.01 and f.stare(t_stat)[3] <= 0.42
+    im_puf = np.asarray(puf_papadie(90), np.float32)
+    assert im_puf[..., 3].max() > 100 and (im_puf[..., 3] > 30).mean() < 0.5, "puful e fin, nu o pată"
     assert efecte_din_text("lac liniștit") == [] and efecte_din_text("mystic mistic forest") == []
     with tempfile.TemporaryDirectory() as d:
         poza = Path(d) / "poza.jpg"
         y, x = np.mgrid[0:640, 0:360]
         Image.fromarray(np.stack([30 + y // 10, 50 + x // 8, 70 + 0 * x], -1).astype(np.uint8)).save(poza)
-        for ef in ("petale", "frunze", "licurici,ceata", "fluturi"):
+        for ef in ("petale", "frunze", "licurici,ceata", "fluturi", "puf"):
             out = Path(d) / f"{ef.replace(',', '_')}.mp4"
             r = aplica(ef, poza, out, secunde=6, nr=8, seed=3)
             W, H, fps, dur = info_video(out)

@@ -16,6 +16,7 @@ Ce am măsurat în clipuri și folosim aici:
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -51,7 +52,7 @@ def scena(poza, out, secunde, tema="", camera="apropiere", aspect=0.85, efecte_e
         din_tema = [e for e in din_tema if e not in ("stele", "aurora", "licurici")]
     if flori_vad(baza)[0] < PRAG_FLORI / 3:                     # petalele și fluturii din temă doar unde sunt flori
         #                                                         (prag mai blând: tema le cere, ajung câteva flori),
-        din_tema = [e for e in din_tema if e not in ("petale", "fluturi")]      # nu pe munți sau lacuri
+        din_tema = [e for e in din_tema if e not in ("petale", "fluturi", "puf")]      # nu pe munți sau lacuri
     if "apa_curge" in din_tema and not apa_curgatoare(baza):     # cascada din temă doar pe pozele cu apă
         din_tema.remove("apa_curge")
     efecte = list(dict.fromkeys(ce_efecte_vad(baza) + din_tema + list(efecte_extra)))
@@ -149,6 +150,7 @@ def monteaza(poze, out, tema="", secunde_scena=6.0, tranzitie="dizolvare", forma
 
 
 def test():
+    os.environ["EFECTE_AI"] = "0"                                   # testele nu întreabă Gemini
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         y, x = np.mgrid[0:800, 0:450]
