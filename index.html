@@ -2477,7 +2477,7 @@ function vtDesc(v){
   return [v.title, '', intro, '', '🔔 Subscribe for new 3-hour videos: ' + VT_SUB, ph ? '\n📷 Photos:\n' + ph : '', '', mus].join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 function vtTags(v){
-  const base = ['sleep music','relaxing piano','relaxing music','calm music','deep sleep','study music','stress relief','Sounds and Dreamscapes'];
+  const base = ['sleep music', /handpan/i.test(v.title || '') ? 'handpan music' : 'relaxing piano','relaxing music','calm music','deep sleep','study music','stress relief','Sounds and Dreamscapes'];
   const words = String(v.title || '').split(/[•|·]|\p{Extended_Pictographic}/u)[0].replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
   return [...new Set([words, ...base].filter(Boolean))].join(', ');
 }
