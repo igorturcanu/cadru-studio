@@ -2421,7 +2421,11 @@ const vtUrl = u => typeof u === 'string' && /^(https:\/\/|media\/)/i.test(u) ? u
 function vtDesc(v){
   // descrierea pentru YouTube rămâne în engleză (fișa videoului e în română, așa că nu intră aici)
   const ph = (v.credits && v.credits.photos || []).map(x => '- ' + x).join('\n');
-  return [v.title, '', 'Gentle original piano with soft nature sounds for deep sleep, relaxation and study. Put it on, dim the lights and let your mind rest.', '', '🔔 Subscribe for new 3-hour videos: ' + VT_SUB, ph ? '\n📷 Photos:\n' + ph : '', '', 'Music: original piano made with AI tools (altered/synthetic content).'].join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  // handpan: piese compuse din note reale (CC0), nu cu AI, deci fără nota „altered/synthetic”
+  const hp = /handpan/i.test(v.title || '');
+  const intro = hp ? 'Gentle original handpan music with soft nature sounds for deep sleep, relaxation and study. Put it on, dim the lights and let your mind rest.' : 'Gentle original piano with soft nature sounds for deep sleep, relaxation and study. Put it on, dim the lights and let your mind rest.';
+  const mus = hp ? 'Music: original handpan pieces played from real handpan note recordings (CC0), not AI-generated.' : 'Music: original piano made with AI tools (altered/synthetic content).';
+  return [v.title, '', intro, '', '🔔 Subscribe for new 3-hour videos: ' + VT_SUB, ph ? '\n📷 Photos:\n' + ph : '', '', mus].join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 function vtTags(v){
   const base = ['sleep music','relaxing piano','relaxing music','calm music','deep sleep','study music','stress relief','Sounds and Dreamscapes'];
