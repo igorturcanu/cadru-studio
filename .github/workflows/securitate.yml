@@ -89,7 +89,7 @@ jobs:
           i=0
           while read -r site; do
             i=$((i+1))
-            echo "ZAP: $site"
+            echo "ZAP: $site"; printf '%s' "$site" > "zap/zap-$i.url"
             docker run --rm -v "$PWD/zap:/zap/wrk:rw" "$ZAP_IMAGE" zap-baseline.py -t "$site" -m 1 -I -J "zap-$i.json" >/dev/null 2>&1 || true
           done < site-uri.txt
           python3 tools/raport_zap.py zap/zap-*.json --raport raport-web.md

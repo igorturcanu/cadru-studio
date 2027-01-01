@@ -51,7 +51,17 @@ json.dump({"site": [{"@name": "https://igorturcanu.github.io/x/", "alerts": [
     {"pluginid": "10038", "alert": "CSP Header Not Set", "riskcode": "2", "count": "3"},
     {"pluginid": "99999", "alert": "Ceva nou", "riskcode": "1", "count": "1"},
     {"pluginid": "10109", "alert": "Modern Web Application", "riskcode": "0", "count": "1"}]}]}, open(f, "w"))
+open(f[:-5] + ".url", "w").write("https://igorturcanu.github.io/x/mester/")
 t, mari = z.raport(z.citeste([f, os.path.join(d, "lipsa.json")]))
+assert "https://igorturcanu.github.io/x/mester/" in t, t
 assert "Lipsește regula CSP" in t and "Ceva nou" in t and "Modern" not in t and mari == 0, t
 assert "nu pot citi raportul ZAP" in t, t
 print("Paznicul web: toate testele trec")
+g = os.path.join(d, "zap2.json")
+json.dump({"site": [{"@name": "https://igorturcanu.github.io", "alerts": [{"pluginid": "10038", "riskcode": "2", "count": "2"}, {"pluginid": "10116", "riskcode": "1", "count": "1"}]},
+                    {"@name": "https://fonts.example", "alerts": [{"pluginid": "10038", "riskcode": "2", "count": "3"}]}]}, open(g, "w"))
+t2, _ = z.raport(z.citeste([g]))
+assert t2.count("Lipsește regula CSP") == 1 and "(5 locuri)" in t2 and "Out of Date" not in t2 and "MEDIU 1" in t2, t2
+json.dump({"site": [{"@name": "a", "alerts": [{"pluginid": "1", "riskcode": "x", "count": "x"}]}, {"@name": "b", "alerts": [{"pluginid": "1", "riskcode": "2", "count": None}]}]}, open(g, "w"))
+z.raport(z.citeste([g]))  # valori ciudate nu opresc raportul
+print("Paznicul web: rapoartele se unesc corect")
