@@ -321,7 +321,10 @@ for (const tpl of TEMPLATES) {
     const n = (L, re) => L.rooms.filter((r) => re.test(r.name)).length;
     return { niv: P.levels.length, dorm: n(L1, /^Dormitor/), bai: n(L1, /^Baie/), liv: n(L0, /^Living/), garaj: n(L0, /^Garaj/), scara: L0.items.some((i) => i.type === 'scara'),
       mobila: P.levels.reduce((s, L) => s + L.items.length, 0), usi: P.levels.reduce((s, L) => s + L.openings.filter((o) => o.type === 'door').length, 0), fer: P.levels.reduce((s, L) => s + L.openings.filter((o) => o.type === 'window').length, 0),
-      intrare: L0.openings.some((o) => /^ent_/.test(o.style)), roof: P.env.roof, open: document.querySelector('#mTpl').classList.contains('open') };
+      intrare: L0.openings.some((o) => /^ent_/.test(o.style)), roof: P.env.roof, masina: L0.items.some((i) => i.type === 'masina'), open: document.querySelector('#mTpl').classList.contains('open'),
+      // regula lui Igor: 50 cm pe lângă uși, 70 cm în fața ușilor și a dulapurilor, nimic înalt la geamuri; din garaj direct în casă
+      liber: window.planora.problemeLiber().map((p) => `${p.obiect} în ${p.camera}: ${p.de}`), usaGaraj: (() => { const g = L0.rooms.find((r) => /^Garaj/.test(r.name)); if (!g) return false; const gx = Math.min(...g.pts.map((p) => p[0]));
+        return L0.openings.some((o) => { const w = L0.walls.find((x) => x.id === o.wall); return o.type === 'door' && !/^garaj/.test(o.style || '') && w && Math.abs(w.x1 - gx) < 0.05 && Math.abs(w.x2 - gx) < 0.05; }); })() };
   });
   await page.screenshot({ path: join(OUT, 'arhitect-casa.png'), timeout: 120000 });
   // planșa 3D (randare rapidă) și primele cadre din video de prezentare
@@ -339,11 +342,13 @@ for (const tpl of TEMPLATES) {
   const plan = await page.evaluate(() => window.planora.planCasa('casă 250 mp P+1, 5 dormitoare, 3 băi'));
   // casele parter cu multe camere: nicio cameră strâmtă (casa se face mai adâncă singură)
   const parter = await page.evaluate(() => ['120 mp, 4 dormitoare, 2 băi', '100 mp, 3 dormitoare, 3 băi', '60 mp, 2 dormitoare, 2 băi', '12x9, 3 dormitoare, 2 băi'].map((c) => window.planora.planCasa(c).stramte.length).reduce((x, y) => x + y, 0));
-  const bad = errors.length || a.niv !== 2 || a.dorm < 2 || a.bai < 2 || a.liv !== 1 || a.garaj !== 1 || !a.scara || a.mobila < 15 || a.usi < 10 || a.fer < 10 || !a.intrare || a.open
+  // alte case: tot cu ușile, ferestrele și fețele dulapurilor libere
+  const liber = await page.evaluate(() => ['casă 120 mp, 3 dormitoare, parter, garaj', 'casă 200 mp, 4 dormitoare, 2 băi, P+1, garaj', '8x10, 2 dormitoare, acoperiș plat', 'casă 100 mp, 2 dormitoare, parter, garaj'].flatMap((c) => { window.planora.arhitect(c); const P = window.planora.project, I = window.planora; const fara = P.levels.flatMap((L) => L.rooms.filter((r) => /^Baie( \d)?$/.test(r.name) && !L.items.some((it) => /^(dus|cada)/.test(it.type) && it.x > Math.min(...r.pts.map((p) => p[0])) && it.x < Math.max(...r.pts.map((p) => p[0])) && it.y > Math.min(...r.pts.map((p) => p[1])) && it.y < Math.max(...r.pts.map((p) => p[1])))).map((r) => `${c}: ${r.name} fără duș sau cadă`)); return [...fara, ...I.problemeLiber().map((p) => `${c}: ${p.obiect} în ${p.camera} (${p.de})`)]; }));
+  const bad = errors.length || a.liber.length || !a.usaGaraj || liber.length || a.niv !== 2 || a.dorm < 2 || a.bai < 2 || a.liv !== 1 || a.garaj !== 1 || !a.masina || !a.scara || a.mobila < 15 || a.usi < 10 || a.fer < 10 || !a.intrare || a.open
     || pl.h < pl.w || !['ext', 'plan', 'zoom', 'cam', 'det', 'final'].every((x) => v.seg.includes(x)) || v.sec !== 30 || v.cadre.some((n) => n < 2000) || v.still
     || parter > 0 || w.niveluri !== 1 || w.W !== 12 || w.D !== 10 || !w.camere[0].includes('Dormitor 3') || plan.niveluri_plan[1].camere.filter((c) => c.tip === 'bedroom').length < 4;
-  if (bad) fail('robotul Arhitect', JSON.stringify({ errors: errors.slice(0, 2), a, pl: [pl.w, pl.h], v, w, parter }));
-  console.log(`${bad ? '✗' : '✓'} robotul Arhitect: casă P+1 din formă (${a.dorm} dormitoare, ${a.bai} băi, garaj, scară, ${a.mobila} obiecte, ${a.usi} uși, ${a.fer} ferestre), planșă 3D ${pl.w}×${pl.h}, video ${v.sec} s (${v.seg.join(' → ')}), cererea „10x12” → ${w.W}×${w.D} m`);
+  if (bad) fail('robotul Arhitect', JSON.stringify({ errors: errors.slice(0, 2), a, liber, pl: [pl.w, pl.h], v, w, parter }));
+  console.log(`${bad ? '✗' : '✓'} robotul Arhitect: casă P+1 din formă (${a.dorm} dormitoare, ${a.bai} băi, garaj, scară, ${a.mobila} obiecte, ${a.usi} uși, ${a.fer} ferestre, ușă din garaj în casă, uși, geamuri și dulapuri libere în 5 case, fiecare baie cu duș sau cadă), planșă 3D ${pl.w}×${pl.h}, video ${v.sec} s (${v.seg.join(' → ')}), cererea „10x12” → ${w.W}×${w.D} m`);
   await page.close();
 }
 await browser.close(); server.close();
