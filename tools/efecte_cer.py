@@ -144,7 +144,10 @@ def apa_curgatoare(baza):
     cer_mc = np.asarray(Image.fromarray((masca_cer(m) * 255).astype(np.uint8)).resize(mc.shape[::-1]), np.float32) / 255
     apa_mc = mc * (1 - np.clip(cer_mc * 2, 0, 1))
     sus = float(apa_mc[: int(apa_mc.shape[0] * 0.4)].sum() / max(1e-6, apa_mc.sum()))
-    return float(apa_mc.mean()) > 0.015 and sus < 0.5
+    f = baza[::4, ::4].astype(np.float32)
+    spuma = ((f.mean(axis=2) > 205) & (f.max(axis=2) - f.min(axis=2) < 30)).astype(np.float32) * (1 - np.clip(cer_mc * 2, 0, 1))
+    spuma[: int(spuma.shape[0] * 0.5)] = 0                 # apa albă (cascadă, repezișuri) sub linia cerului
+    return apa_sigura(m) or (float(apa_mc.mean()) > 0.015 and sus < 0.5 and float(spuma.mean()) > 0.03)
 
 
 def mic(baza, latime):

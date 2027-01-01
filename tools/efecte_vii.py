@@ -128,6 +128,8 @@ def culori_petale(culori_flori):
         c = np.array(c, np.float32)
         gri = c.mean()
         c = np.clip(gri + (c - gri) * 1.4, 0, 255)                   # puțin mai vie
+        if c[0] > c[2] + 60 and c[1] > c[2] + 60:                      # galben-măsliniu: spre galben curat, să nu
+            c = c + (np.array([255, 214, 70], np.float32) - c) * 0.4   # pară frunzulițe pe iarbă
         out.append(tuple(int(v) for v in c + (255 - c) * 0.1))
     return out + [(250, 242, 246)]
 
@@ -173,7 +175,7 @@ class Bucata:
                 # adâncime: cele mai multe petale sunt departe (mici, încete), câteva trec aproape de cameră (mari,
                 # mai repede și puțin neclare, ca într-o fotografie cu fundal estompat)
                 aproape = rnd.random() ** 2.2
-                self.marime = (0.018 + 0.022 * aproape) * W
+                self.marime = round((0.018 + 0.022 * aproape) * W / 3) * 3        # în trepte: mai puține desene
                 self.vy *= 0.75 + 0.5 * aproape
                 self.neclar = round(max(0.0, aproape - 0.6) * 4, 1)          # 0 … 1,6 px
                 self.intoarcere = rnd.uniform(0.12, 0.32)                     # întoarceri pe secundă (lin)
@@ -309,7 +311,7 @@ def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18, camera=
         if "fluturi" in efecte else []                               # fluturii zboară jos, printre flori, nu pe cer
     cer = None                                                    # efectele „cer viu”: pregătite pe primul cadru
     ceata = textura_ceata(W, H, seed) if "ceata" in efecte else None
-    sprite, glow = {}, {}
+    sprite, glow, desen_fluture = {}, {}, {}
     sunet = [] if e_poza or not are_sunet(intrare) else ["-i", str(intrare), "-map", "0:v", "-map", "1:a", "-c:a", "copy"]
     harta = ["-map", "0:v"] if not sunet else []
     enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
@@ -345,6 +347,8 @@ def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18, camera=
                 dx = int((t * W / 180.0) % (2 * W))
                 a = np.take(ceata, np.arange(dx, dx + W) % (2 * W), axis=1)[..., None]
                 cadru = (cadru * (1 - a) + 235 * a).astype(np.uint8)
+            if len(sprite) > 3000:                                      # clipuri lungi: memoria nu crește la nesfârșit
+                sprite.clear()
             for b in bucati:
                 st = b.stare(t)
                 if st is None:
@@ -382,8 +386,9 @@ def aplica(efecte, intrare, iesire, secunde=None, nr=10, seed=1, crf=18, camera=
                 x, y, unghi, faza = st
                 k = ("fluture", f.specie, int(f.marime), int(faza * fluturi.FAZE) % fluturi.FAZE, int(unghi) // 6)
                 if k not in sprite:
-                    sprite[k] = fluturi.deseneaza_fluture(f.marime, f.specie, k[3] / fluturi.FAZE).rotate(
-                        k[4] * 6, resample=Image.BICUBIC, expand=True)
+                    if k[:4] not in desen_fluture:                          # desenul o dată, apoi doar rotit
+                        desen_fluture[k[:4]] = fluturi.deseneaza_fluture(f.marime, f.specie, k[3] / fluturi.FAZE)
+                    sprite[k] = desen_fluture[k[:4]].rotate(k[4] * 6, resample=Image.BICUBIC, expand=True)
                 lipeste(cadru, sprite[k], x, y)
             cadru = camera_pe_cadru(cadru, *miscare_camera(camera, t, durata, W, H))
             enc.stdin.write(cadru.tobytes())

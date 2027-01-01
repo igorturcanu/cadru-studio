@@ -49,7 +49,8 @@ def scena(poza, out, secunde, tema="", camera="apropiere", aspect=0.85, efecte_e
     din_tema = efecte_vii.efecte_din_text(tema)
     if not e_noapte(mic(baza, 256)):                            # stelele și aurora din temă doar pe pozele de noapte
         din_tema = [e for e in din_tema if e not in ("stele", "aurora", "licurici")]
-    if flori_vad(baza)[0] < PRAG_FLORI:                         # petalele și fluturii din temă doar unde sunt flori,
+    if flori_vad(baza)[0] < PRAG_FLORI / 3:                     # petalele și fluturii din temă doar unde sunt flori
+        #                                                         (prag mai blând: tema le cere, ajung câteva flori),
         din_tema = [e for e in din_tema if e not in ("petale", "fluturi")]      # nu pe munți sau lacuri
     if "apa_curge" in din_tema and not apa_curgatoare(baza):     # cascada din temă doar pe pozele cu apă
         din_tema.remove("apa_curge")
