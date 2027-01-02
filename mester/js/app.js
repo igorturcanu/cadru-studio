@@ -226,7 +226,8 @@ $('#dlgSetari').addEventListener('close', () => {
   arataRoboti();
   const linii = (t) => t.split('\n').map(s => s.trim()).filter(Boolean);
   cfg.permise = linii($('#sPermise').value); cfg.interzise = linii($('#sInterzise').value); cfg.ruteaza = $('#sRuteaza').checked; cfg.echipaSingura = $('#sEchipa').checked; cfg.limitaCereri = Math.min(200, Math.max(5, parseInt($('#sLimita').value, 10) || 40));
-  const g = eGratuit(cfgModel()); if (!g.ok) { cfg.model = ''; alert(g.motiv + '\n\nAm pus înapoi modelul gratuit implicit.'); }
+  const g = eGratuit(cfgModel());
+  if (!g.ok) { cfg.model = ''; const g2 = eGratuit(cfgModel()); alert(g.motiv + (g2.ok ? '\n\nAm pus înapoi modelul gratuit implicit.' : '\n\nSchimbă adresa: până atunci Meșter nu trimite nimic.')); }
   salveazaCfg(); arataModel(); toast('Setările sunt salvate în acest browser.');
 });
 $('#btnModele').onclick = async () => {
