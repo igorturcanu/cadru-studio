@@ -19,7 +19,8 @@ jobs:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: sudo apt-get install -y fonts-dejavu-core
-      - run: pip install numpy pillow onnxruntime==1.29.0 onnx==1.24.0
+      # pillow 13.1 schimbă puțin notele Ochiului pe miniaturi (testul ochi.py pică la 92 față de 100); rămânem pe 13.0 până îl reglăm
+      - run: pip install numpy "pillow<13.1" onnxruntime==1.29.0 onnx==1.24.0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
