@@ -295,14 +295,18 @@ def descarca(r, dest, calitate="4k", orientare="landscape"):
     return f
 
 
-def mareste_clip(f):
-    """Clip 1080p -> 4K cu tools/mareste_4k.py (ffmpeg, gratuit). Întoarce fișierul 4K sau None dacă n-a mers."""
+def mareste_clip(f, secunde=60):
+    """Clip 1080p -> 4K cu tools/mareste_4k.py (ffmpeg, gratuit), doar primele `secunde` (montajul folosește ~40 s
+    dintr-un clip, în buclă). Întoarce fișierul 4K sau None dacă n-a mers."""
+    f = Path(f)
     out = f.with_name(f.stem + "_4k.mp4")
     if TEST["activ"]:
         return out
+    cmd = [sys.executable, str(Path(__file__).with_name("mareste_4k.py")), "mareste", str(f), "-o", str(out)]
+    if secunde:
+        cmd += ["--secunde", str(secunde)]
     try:
-        subprocess.run([sys.executable, str(Path(__file__).with_name("mareste_4k.py")), "mareste", str(f), "-o", str(out)],
-                       check=True, timeout=3600, stdout=subprocess.DEVNULL)
+        subprocess.run(cmd, check=True, timeout=3600, stdout=subprocess.DEVNULL)
     except (subprocess.SubprocessError, OSError) as e:
         log(f"   {f.name}: mărirea la 4K n-a mers ({e})")
         return None
@@ -310,9 +314,18 @@ def mareste_clip(f):
     return out
 
 
+def dupa_marire(r, f4):
+    """Actualizează un rezultat după mărire: fișierul, rezoluția și dimensiunile (pentru galerie)."""
+    w, h = (r["latime"], r["inaltime"])
+    r["latime"], r["inaltime"] = (3840, round(3840 * h / w / 2) * 2) if w >= h else (round(3840 * w / h / 2) * 2, 3840)
+    r["fisier"], r["rezolutie"], r["mareste"] = str(f4), "4K (mărit din 1080p)", False
+    return r
+
+
 def aduna(cautari, dest, n, tip="ambele", calitate="4k", orientare="landscape", surse=None, prag_dublura=6,
-          mareste_clipuri=False):
-    """Caută, descarcă și păstrează n fișiere fără dubluri (amprentă) și la rezoluția cerută."""
+          mareste_clipuri=False, mareste_acum=True):
+    """Caută, descarcă și păstrează n fișiere fără dubluri (amprentă) și la rezoluția cerută.
+    Cu mareste_acum=False, clipurile 1080p rămân marcate (r["mareste"]) și le mărește cine le alege (fabrica)."""
     candidati = cauta(cautari, tip, calitate, orientare, n * 2 + 10, surse, mareste_clipuri=mareste_clipuri)
     pastrate, amprente = [], []
     for r in candidati:
@@ -342,12 +355,12 @@ def aduna(cautari, dest, n, tip="ambele", calitate="4k", orientare="landscape", 
             except Exception as e:
                 log(f"   {r['id']}: nu se deschide ({e})")
                 continue
-        if r.get("mareste"):
+        r["fisier"] = str(f)
+        if r.get("mareste") and mareste_acum:
             f4 = mareste_clip(f)
             if not f4:
                 continue
-            f, r["rezolutie"] = f4, "4K (mărit din 1080p)"
-        r["fisier"] = str(f)
+            dupa_marire(r, f4)
         pastrate.append(r)
     return pastrate
 

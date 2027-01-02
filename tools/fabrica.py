@@ -353,13 +353,29 @@ def poze_fotograf(plan, dest, n, vertical=False, calitate="4k", clipuri=True, ma
     surse = ["pexels", "unsplash", "pixabay"]          # cele mai bune pentru peisaje; Wikimedia/Openverse ca rezervă
     rez = fotograf.aduna(plan["cautari"], dest, n + 16, tip="ambele" if are_clipuri else "poze",
                          calitate=calitate, orientare="portrait" if vertical else "landscape", surse=surse,
-                         mareste_clipuri=mareste_clipuri and are_clipuri)
+                         mareste_clipuri=mareste_clipuri and are_clipuri, mareste_acum=False)
     if len(rez) < n:
         log(f"   Fotograful are {len(rez)}; caut și în Wikimedia și Openverse")
         rez += fotograf.aduna(plan["cautari"][:4], dest, n + 16 - len(rez), tip="poze", calitate=calitate,
                               orientare="portrait" if vertical else "landscape", surse=["wikimedia", "openverse"])
     return [{"fisier": Path(r["fisier"]), "credit": r["credit"], "id": r["id"], "tip": r["tip"],
-             "amprenta": r.get("amprenta")} for r in rez]
+             "amprenta": r.get("amprenta"), "mareste": r.get("mareste", False)} for r in rez]
+
+
+def mareste_alese(bune):
+    """Clipurile 1080p primite cu --mareste-clipuri se măresc la 4K abia după control, doar cele alese
+    (tools/mareste_4k.py, ffmpeg, gratuit). Un clip care nu se poate mări iese din listă."""
+    import fotograf
+    rez = []
+    for p in bune:
+        if p.get("mareste"):
+            log(f"   Măresc la 4K: {p['fisier'].name}")
+            f4 = fotograf.mareste_clip(p["fisier"])
+            if not f4:
+                continue
+            p = dict(p, fisier=Path(f4), mareste=False)
+        rez.append(p)
+    return rez
 
 
 def poze_gemini(client, plan, dest, n, vertical=False):
@@ -1432,6 +1448,7 @@ def main():
             log("Tot nu ajung; încerc și Gemini.")
             poze += poze_gemini(client, plan, brute, a.poze - len(poze))
         bune, respinse = controleaza_poze(client, poze, plan["tema_en"], a.poze)
+        bune = mareste_alese(bune)
     verifica("Pozele", len(bune) >= max(min(12, a.poze), int(a.poze * 0.7)),
              f"{len(bune)} bune, {len(respinse)} respinse la control")
     if len(bune) < 2:

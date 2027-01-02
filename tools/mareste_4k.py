@@ -29,6 +29,7 @@ MODEL_ONNX = "real_esrgan_general_x4v3-onnx-float/real_esrgan_general_x4v3_onnx/
 CACHE = Path(os.environ.get("CADRU_CACHE", Path.home() / ".cache" / "cadru-studio")) / "real-esrgan"
 MAXRATE_MIN = 8_000_000          # regula lui Igor pentru 4K
 LATURA_4K = 3840
+FORMATE_VIDEO = ("mov", "mp4", "m4a", "3gp", "matroska", "webm", "avi")   # nume de format ffprobe primite (fără liste HLS/concat)
 
 
 def log(*a):
@@ -57,15 +58,18 @@ def sonda(f):
     if r.returncode != 0:
         die(f"ffprobe nu poate citi {f}: {r.stderr.strip()[:300]}")
     d = json.loads(r.stdout)
+    fmt = d.get("format", {})
     v = next((s for s in d.get("streams", []) if s.get("codec_type") == "video"), None)
     if not v:
         die(f"{f} nu are imagine video")
     a = next((s for s in d.get("streams", []) if s.get("codec_type") == "audio"), None)
-    num, _, den = (v.get("avg_frame_rate") or v.get("r_frame_rate") or "30/1").partition("/")
+    fr = v.get("avg_frame_rate") or ""
+    if not fr or fr.startswith("0/"):                  # unele fluxuri dau „0/0”
+        fr = v.get("r_frame_rate") or "30/1"
+    num, _, den = fr.partition("/")
     fps = float(num) / float(den or 1) if float(den or 1) else 30.0
-    fmt = d.get("format", {})
     return {"latime": int(v["width"]), "inaltime": int(v["height"]), "codec": v.get("codec_name"),
-            "pix_fmt": v.get("pix_fmt"), "fps": round(fps, 3), "fps_txt": v.get("avg_frame_rate") or v.get("r_frame_rate"),
+            "pix_fmt": v.get("pix_fmt"), "fps": round(fps, 3), "fps_txt": fr, "format": fmt.get("format_name", ""),
             "durata": float(fmt.get("duration") or v.get("duration") or 0),
             "bitrate": int(fmt.get("bit_rate") or v.get("bit_rate") or 0),
             "marime": int(fmt.get("size") or 0), "audio": a.get("codec_name") if a else None}
@@ -107,7 +111,7 @@ def codare(maxrate, crf, codec):
         return ["-c:v", "libx265", "-preset", "medium", "-crf", str(crf), "-tag:v", "hvc1",
                 "-x265-params", f"vbv-maxrate={maxrate // 1000}:vbv-bufsize={maxrate * 2 // 1000}:log-level=error"]
     return ["-c:v", "libx264", "-preset", "slow", "-crf", str(crf), "-maxrate", str(maxrate), "-bufsize", buf,
-            "-profile:v", "high", "-level", "5.1"]
+            "-profile:v", "high"]          # nivelul îl alege x264 (5.1 la 30 fps, 5.2 la 50/60 fps)
 
 
 def audio_args(info, idx):
@@ -149,16 +153,26 @@ def model_ai():
         z = CACHE / "model.zip"
         log("Descarc modelul Real-ESRGAN (4,5 MB, o singură dată)…")
         with urllib.request.urlopen(MODEL_URL, timeout=120) as r, open(z, "wb") as fh:
-            shutil.copyfileobj(r, fh)
+            n = 0
+            while b := r.read(1 << 20):
+                n += len(b)
+                if n > 50 << 20:
+                    die("modelul descărcat e prea mare; nu-l folosesc")
+                fh.write(b)
         h = hashlib.sha256(z.read_bytes()).hexdigest()
         if h != MODEL_SHA256:
             z.unlink()
             die(f"modelul descărcat nu se potrivește (sha256 {h[:12]}…); nu-l folosesc")
+        lucru = Path(tempfile.mkdtemp(dir=CACHE))   # se extrage întâi aici; dosarul final apare doar când e complet
         with zipfile.ZipFile(z) as zf:
             for n in zf.namelist():             # doar fișierele modelului, fără căi ciudate
                 if n.startswith("real_esrgan_general_x4v3-onnx-float/") and ".." not in n and not n.startswith("/"):
-                    zf.extract(n, CACHE)
+                    zf.extract(n, lucru)
         z.unlink()
+        final = CACHE / "real_esrgan_general_x4v3-onnx-float"
+        shutil.rmtree(final, ignore_errors=True)
+        (lucru / "real_esrgan_general_x4v3-onnx-float").rename(final)
+        shutil.rmtree(lucru, ignore_errors=True)
     import onnx, onnxruntime as ort
     m = onnx.load(str(onnx_path))
     for t, (hh, ww) in ((m.graph.input[0], ("h", "w")), (m.graph.output[0], ("h4", "w4"))):
@@ -343,6 +357,8 @@ def main():
         if not src.exists():
             die(f"nu există {src}")
         info = sonda(src)
+        if not any(x in info["format"].split(",") for x in FORMATE_VIDEO):
+            die(f"{src.name} nu e un fișier video obișnuit (format „{info['format']}”); primesc mp4, mov, mkv, webm, avi")
         W, H = tinta(info["latime"], info["inaltime"])
         log(f"{src.name}: {info['latime']}x{info['inaltime']} {info['fps']:g} fps, {info['durata']:.1f} s -> {W}x{H}, "
             f"metoda {a.metoda}{' (' + a.ai_viteza + ')' if a.metoda == 'ai' else ''}, maxrate {a.maxrate / 1e6:g}M")
@@ -351,14 +367,23 @@ def main():
         out.parent.mkdir(parents=True, exist_ok=True)
         tmp = out.with_name(out.stem + ".lucru" + out.suffix)
         t0 = time.time()
-        (mareste_ai if a.metoda == "ai" else mareste_ffmpeg)(src, tmp, info, a)
-        tmp.replace(out)
-        log(f"Gata în {time.time() - t0:.0f} s: {out}")
+        try:
+            (mareste_ai if a.metoda == "ai" else mareste_ffmpeg)(src, tmp, info, a)
+        except (subprocess.CalledProcessError, OSError) as e:
+            tmp.unlink(missing_ok=True)
+            die(f"ffmpeg a eșuat ({e})")
+        except SystemExit:
+            tmp.unlink(missing_ok=True)
+            raise
         if not a.fara_verificare:
-            r = verifica(out)
+            r = verifica(tmp)
+            r["fisier"] = str(out)
             print(json.dumps(r, ensure_ascii=False, indent=1))
             if not r["ok"]:
+                tmp.unlink(missing_ok=True)
                 die("fișierul nu trece verificarea: " + "; ".join(r["probleme"]))
+        tmp.replace(out)
+        log(f"Gata în {time.time() - t0:.0f} s: {out}")
     elif a.cmd == "verifica":
         r = verifica(a.fisier)
         if a.json:

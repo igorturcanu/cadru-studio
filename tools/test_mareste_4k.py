@@ -46,7 +46,7 @@ def main():
     clip(src, 640, 360, 1.0)
     out = d / "mic_4k.mp4"
     r = subprocess.run([*UNEALTA, "mareste", str(src), "-o", str(out)], capture_output=True, text=True)
-    ok(r.returncode == 0, "mareste (ffmpeg) merge: " + r.stderr[-300:])
+    ok(r.returncode == 0, "mareste (ffmpeg) merge" + ("" if r.returncode == 0 else ": " + r.stderr[-300:]))
     rap = json.loads(r.stdout)
     ok(rap["ok"] and (rap["latime"], rap["inaltime"]) == (3840, 2160), "ieșirea e 3840x2160 și trece verificarea")
     ok(rap["maxrate"] == 20_000_000, "maxrate 20M scris în fișier (citit înapoi)")
@@ -58,7 +58,7 @@ def main():
     vout = d / "vertical_4k.mp4"
     r = subprocess.run([*UNEALTA, "mareste", str(vsrc), "-o", str(vout), "--codec", "h265", "--maxrate", "10M"],
                        capture_output=True, text=True)
-    ok(r.returncode == 0, "vertical fără sunet, H.265: " + r.stderr[-300:])
+    ok(r.returncode == 0, "vertical fără sunet, H.265" + ("" if r.returncode == 0 else ": " + r.stderr[-300:]))
     rap = json.loads(r.stdout)
     ok((rap["latime"], rap["inaltime"]) == (2160, 3840) and rap["audio"] is None, "vertical -> 2160x3840, fără sunet inventat")
     ok(rap["maxrate"] == 10_000_000, "maxrate citit și din H.265")
@@ -68,6 +68,24 @@ def main():
     ok(r.returncode != 0 and "8M" in r.stderr, "refuză maxrate sub 8M")
     r = subprocess.run([*UNEALTA, "verifica", str(src)], capture_output=True, text=True)
     ok(r.returncode == 2 and "nu e 4K" in r.stdout, "verifica spune că 640x360 nu e 4K")
+
+    # 3b. Intrări ciudate: listă de redare (nu video obișnuit) și fișier stricat, fără resturi pe disc
+    lista = d / "lista.txt"
+    lista.write_text("ffconcat version 1.0\nfile 'mic.mp4'\n")
+    r = subprocess.run([*UNEALTA, "mareste", str(lista), "-o", str(d / "l.mp4")], capture_output=True, text=True)
+    ok(r.returncode != 0, "refuză o listă de redare în loc de clip")
+    stricat = d / "stricat.mp4"
+    stricat.write_bytes(src.read_bytes()[:20000])
+    r = subprocess.run([*UNEALTA, "mareste", str(stricat), "-o", str(d / "s.mp4")], capture_output=True, text=True)
+    ok(not (d / "s.lucru.mp4").exists() and not (d / "s.mp4").exists(), "la eșec nu rămân fișiere pe jumătate")
+
+    # 3c. Nivelul H.264 se potrivește cu 60 fps (5.2, nu 5.1)
+    f60 = d / "f60.mp4"
+    clip(f60, 320, 180, 0.3, cu_sunet=False, fps=60)
+    r = subprocess.run([*UNEALTA, "mareste", str(f60), "-o", str(d / "f60_4k.mp4"), "--fara-verificare"], capture_output=True, text=True)
+    nivel = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=level", "-of", "csv=p=0", str(d / "f60_4k.mp4")],
+                           capture_output=True, text=True).stdout.strip()
+    ok(r.returncode == 0 and nivel == "52", f"4K la 60 fps are nivelul 5.2 (are {nivel})")
 
     # 4. Claritate: mărirea noastră e cel puțin la fel de clară ca o mărire simplă
     simplu = d / "simplu.mp4"
@@ -98,6 +116,11 @@ def main():
     ok(fara == [], "fără --mareste-clipuri, clipul 1080p e refuzat la 4K (ca înainte)")
     ok(len(cu) == 1 and cu[0].get("mareste") is True, "cu --mareste-clipuri, clipul 1080p e primit și marcat pentru mărire")
     ok(len(la1080) == 1 and not la1080[0].get("mareste"), "la calitate 1080p nu se mărește nimic")
+    r0 = fotograf.dupa_marire(dict(el, fisier="x.mp4"), "x_4k.mp4")
+    ok((r0["latime"], r0["inaltime"], r0["mareste"]) == (3840, 2160, False), "după mărire, dimensiunile din galerie sunt 3840x2160")
+    import fabrica
+    alese = fabrica.mareste_alese([{"fisier": Path("a.jpg"), "tip": "poza"}])
+    ok(len(alese) == 1 and alese[0]["fisier"] == Path("a.jpg"), "fabrica nu atinge pozele și clipurile fără marcaj")
 
     # 7. AI (Real-ESRGAN) doar dacă e instalat onnxruntime: un cadru mic, forma și culorile
     if importlib.util.find_spec("onnxruntime") and importlib.util.find_spec("onnx"):
@@ -110,7 +133,8 @@ def main():
         aout = d / "ai_4k.mp4"
         r = subprocess.run([*UNEALTA, "mareste", str(src), "--metoda", "ai", "--secunde", "0.2", "-o", str(aout)],
                            capture_output=True, text=True)
-        ok(r.returncode == 0 and json.loads(r.stdout)["ok"], "AI: clip de 0,2 s iese 4K și trece verificarea " + r.stderr[-300:])
+        ok(r.returncode == 0 and json.loads(r.stdout)["ok"], "AI: clip de 0,2 s iese 4K și trece verificarea"
+           + ("" if r.returncode == 0 else ": " + r.stderr[-300:]))
     else:
         print("sar peste AI (pip install onnxruntime onnx numpy)")
 

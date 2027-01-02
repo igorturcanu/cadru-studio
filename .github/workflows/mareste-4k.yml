@@ -7,14 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       link:
-        description: "Link direct https către clip (.mp4, .mov, .webm)"
+        description: "Link direct https către clip (.mp4, .mov, .webm). Depozitul e public: linkul apare în jurnal și clipul la Artifacts, deci nu pune linkuri private sau semnate."
         required: true
       metoda:
         description: "ffmpeg (rapid) sau ai (Real-ESRGAN, mai clar dar lent: max 10 s de clip, ~2 ore)"
         required: false
         default: "ffmpeg"
       secunde:
-        description: "Câte secunde din clip (gol = tot; ffmpeg max 600, ai max 10)"
+        description: "Câte secunde din clip (gol = primele 10 min la ffmpeg, primele 10 s la ai)"
         required: false
         default: ""
 
@@ -31,11 +31,13 @@ jobs:
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: pip install numpy pillow onnxruntime onnx
+      - run: pip install numpy pillow onnxruntime==1.29.0 onnx==1.24.0
       - name: Descarc clipul (doar https, max 1 GB)
         env:
           LINK: ${{ github.event.inputs.link }}
@@ -97,11 +99,13 @@ jobs:
           if r.returncode:
               sys.exit(r.returncode)
           rap = json.loads(r.stdout)
-          subprocess.run([sys.executable, "tools/mareste_4k.py", "compara", "intrare.bin", "iesire/clip_4k.mp4",
-                          "-o", "iesire/comparatie.png", "--la", str(min(2.0, sec / 2))], check=True)
+          c = subprocess.run([sys.executable, "tools/mareste_4k.py", "compara", "intrare.bin", "iesire/clip_4k.mp4",
+                              "-o", "iesire/comparatie.png", "--la", str(min(2.0, rap["durata"] / 2))])
+          if c.returncode:
+              print("Foaia de comparație n-a ieșit; clipul 4K e bun și urcă oricum.")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
               f.write("## Mărește la 4K\n\n")
-              f.write(f"- Metoda: **{metoda}**, secunde: {sec:g}\n")
+              f.write(f"- Metoda: **{metoda}**, secunde cerute: {sec:g} (limita: {lim} s)\n")
               f.write(f"- Ieșire: **{rap['latime']}x{rap['inaltime']}**, {rap['codec']}, {rap['fps']:g} fps, {rap['durata']:.1f} s, "
                       f"{rap['marime'] / 1048576:.1f} MB, maxrate {rap['maxrate'] / 1e6:g}M, claritate {rap['claritate']}\n")
               f.write("- Verificare: " + ("✅ trece regula de 4K" if rap["ok"] else "❌ " + "; ".join(rap["probleme"])) + "\n\n")
