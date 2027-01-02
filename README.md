@@ -65,6 +65,25 @@ Fila **Video AI 4K** generează clipuri AI și le pune direct în Materiale. Toa
 - **Regizor AI (gratuit cu Groq):** scrii câteva fraze, primești 3–10 scene cu prompt complet și mișcare de cameră. Le generezi aici sau copiezi prompturile în site-uri cu credite gratuite (ex. Digen AI, care nu are API) și încarci clipurile înapoi.
 - Pe calculator: `tools/ai_video_4k.py` (`gen`, `upscale`, `join`), cu `FAL_KEY` în mediu.
 
+### Mărire gratuită la 4K (`tools/mareste_4k.py`, robotul „Mărește la 4K”)
+
+Fără cont și fără plată. Două metode:
+
+- `ffmpeg` (implicit): deband pentru cer și apă, lanczos, claritate adaptivă `cas`, granulație fină. Rapidă (pe 4 nuclee, ~0,12× timp real la 4K).
+- `ai`: Real-ESRGAN General x4v3 (BSD-3, ONNX publicat de Qualcomm AI Hub, verificat prin sha256), pe procesor cu `onnxruntime`. `--ai-viteza fin` (implicit, ~23 s/cadru pe 4 nuclee, cel mai clar: la proba pe valuri claritatea a urcat de la 31 la 49 față de ffmpeg) sau `rapid` (~7 s/cadru, la probă n-a fost mai clar decât ffmpeg); `--amestec 0.7` păstrează 30% din clipul original ca imaginea să nu pară pictată. Potrivită pentru clipuri scurte care apoi se pun în buclă.
+
+```
+python3 tools/mareste_4k.py mareste clip_1080p.mp4 -o clip_4k.mp4
+python3 tools/mareste_4k.py mareste clip.mp4 --metoda ai -o clip_4k_ai.mp4
+python3 tools/mareste_4k.py verifica clip_4k.mp4      # 3840x2160 (sau 2160x3840), maxrate >= 8M citit din fișier, claritate
+python3 tools/mareste_4k.py compara clip.mp4 clip_4k.mp4 clip_4k_ai.mp4 -o foaie.png
+```
+
+- Regula canalului: refuză `--maxrate` sub 8M; implicit 20M.
+- Fabrica: `--mareste-clipuri` (sau `FABRICA_MARESTE=da`) primește și clipuri Pexels/Pixabay 1080p și le mărește înainte de montaj; fără el, totul rămâne ca înainte (doar 4K nativ). Fotograful: `--mareste-clipuri`.
+- Robotul `.github/workflows/mareste-4k.yml` (și în Meșter → Roboți): link direct https → clip 4K + foaie de comparație la „Artifacts” (7 zile). Nu descarcă de pe YouTube/TikTok.
+- Teste: `python3 tools/test_mareste_4k.py`.
+
 ## Voce: Glas Studio (studio audio în română)
 
 Fila **Voce** (și separat la `/voce/`) este un studio audio original, cu instrumentele unui site ca ElevenLabs, în română, care rulează în browser:

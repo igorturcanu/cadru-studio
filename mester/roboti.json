@@ -27,6 +27,12 @@
         { "nume": "tema", "eticheta": "Ce cauți", "obligatoriu": true },
         { "nume": "tip", "eticheta": "Tip", "implicit": "ambele", "optiuni": ["ambele", "poze", "clipuri"] },
         { "nume": "calitate", "eticheta": "Calitate", "implicit": "4k", "optiuni": ["4k", "1080p", "8k"] }] },
+    { "id": "mareste-4k", "nume": "Mărește la 4K", "depozit": "igorturcanu/cadru-studio", "fisier": "mareste-4k.yml",
+      "descriere": "Mărește gratuit un clip 1080p la 4K (ffmpeg sau Real-ESRGAN), îl verifică cu ffprobe și ți-l lasă la descărcat.",
+      "intrari": [
+        { "nume": "link", "eticheta": "Link direct https către clip", "obligatoriu": true },
+        { "nume": "metoda", "eticheta": "Metoda", "implicit": "ffmpeg", "optiuni": ["ffmpeg", "ai"] },
+        { "nume": "secunde", "eticheta": "Câte secunde (gol = tot; ai: max 10)" }] },
     { "id": "robot-youtube", "nume": "Robotul YouTube", "depozit": "igorturcanu/cadru-studio", "fisier": "robot-youtube.yml",
       "descriere": "Audit de canal, titluri, idei, calendar, comentarii.",
       "intrari": [{ "nume": "comanda", "eticheta": "Comanda (audit / titlu … / idei / calendar / comentarii)", "implicit": "audit" }] },

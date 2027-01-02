@@ -345,14 +345,15 @@ Răspunde DOAR cu JSON:
 # ----------------------------------------------------------------------------
 # 2-3. Pozele și controlul lor
 # ----------------------------------------------------------------------------
-def poze_fotograf(plan, dest, n, vertical=False, calitate="4k", clipuri=True):
+def poze_fotograf(plan, dest, n, vertical=False, calitate="4k", clipuri=True, mareste_clipuri=False):
     """Agentul Fotograf (tools/fotograf.py): poze și clipuri video din Pexels, Unsplash, Pixabay, Wikimedia, Openverse,
     la rezoluția cerută, fără ce s-a folosit în alte videouri și fără dubluri. Clipurile vin doar cu cheie Pexels/Pixabay."""
     import fotograf
     are_clipuri = clipuri and (os.environ.get("PEXELS_API_KEY") or os.environ.get("PIXABAY_API_KEY"))
     surse = ["pexels", "unsplash", "pixabay"]          # cele mai bune pentru peisaje; Wikimedia/Openverse ca rezervă
     rez = fotograf.aduna(plan["cautari"], dest, n + 16, tip="ambele" if are_clipuri else "poze",
-                         calitate=calitate, orientare="portrait" if vertical else "landscape", surse=surse)
+                         calitate=calitate, orientare="portrait" if vertical else "landscape", surse=surse,
+                         mareste_clipuri=mareste_clipuri and are_clipuri)
     if len(rez) < n:
         log(f"   Fotograful are {len(rez)}; caut și în Wikimedia și Openverse")
         rez += fotograf.aduna(plan["cautari"][:4], dest, n + 16 - len(rez), tip="poze", calitate=calitate,
@@ -1329,6 +1330,9 @@ def main():
                     help="4k = 3840x2160 la 8M (regula lui Igor); 1080p = 1920x1080 la 5M")
     ap.add_argument("--maxrate", default="", help="gol = după rezoluție (8M la 4K, 5M la 1080p)")
     ap.add_argument("--stil", default="", help="stil de culoare al agentului Colorist (tools/coloreaza.py --lista)")
+    ap.add_argument("--mareste-clipuri", dest="mareste_clipuri", action="store_true",
+                    default=os.environ.get("FABRICA_MARESTE", "").strip().lower() in ("1", "da", "true"),
+                    help="primește și clipuri Pexels/Pixabay 1080p și le mărește gratuit la 4K (tools/mareste_4k.py)")
     ap.add_argument("--poze-ai", dest="poze_ai", type=int, default=int(os.environ.get("FABRICA_POZE_AI", "0").strip() or 0)
                     if os.environ.get("FABRICA_POZE_AI", "0").strip().isdigit() else 0,
                     help="câte poze generează singur robotul foto (gratuit, FLUX) în fiecare clip; restul sunt reale")
@@ -1419,7 +1423,8 @@ def main():
         bune, respinse = poze[: a.poze], []
     else:
         poze = poze_robot(plan, brute, a.poze_ai, calitate=a.rezolutie) if a.poze_ai else []
-        poze += poze_fotograf(plan, brute, a.poze - len(poze), calitate=a.rezolutie)
+        poze += poze_fotograf(plan, brute, a.poze - len(poze), calitate=a.rezolutie,
+                              mareste_clipuri=getattr(a, "mareste_clipuri", False))
         if len(poze) < a.poze and a.poze_ai:  # rezerva AI doar când Igor a pornit pozele AI (FABRICA_POZE_AI)
             log("Pozele și clipurile găsite nu ajung; robotul foto generează restul (gratuit).")
             poze += poze_robot(plan, brute, a.poze - len(poze) + 2, calitate=a.rezolutie)
