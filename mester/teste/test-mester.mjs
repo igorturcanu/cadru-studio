@@ -285,13 +285,20 @@ await test('Ruflo în Meșter: rutare după greutate, lecții care se țin minte
     [fc('noteaza_lectie', { lectie: 'cheia e AIzaSyA12345678901234567890123456789' })],
     [{ text: 'Gata, am reparat.' }],
     [{ text: 'Echipa a terminat.' }],
+    [fc('scrie_fisier', { cale: '/de-pe-lite.js', continut: 'x' })],
+    [{ text: 'Răspuns de la modelul puternic.' }],
+    [{ text: 'Am continuat.' }],
   ], cereri) });
   const g = await p.evaluate(async () => { const m = await import('./js/modele.js'); return ['arată /a.js', 'ce face funcția salut?', 'repară butonul', 'adaugă un test', 'fă un site', 'x'.repeat(250), 'salut'].map(t => m.greutate(t).nivel); });
   asigura(g.join() === 'usor,usor,greu,greu,greu,greu,usor', 'greutate: ' + g.join());
   await scrie(p, 'arată /nu-exista.txt'); await liber(p);
   asigura(cereri[0].url.includes('gemini-flash-lite-latest'), 'întrebarea ușoară nu a mers pe lite: ' + cereri[0].url);
   asigura(!cereri[1].url.includes('lite'), 'după o eroare nu a trecut pe modelul puternic');
-  await scrie(p, 'repară funcția salut'); await liber(p);
+  await scrie(p, 'repară funcția salut');
+  await p.waitForSelector('.aprobare'); asigura((await p.textContent('.aprobare')).includes('toate proiectele'), 'lecția nu cere acord nici în Automat');
+  asigura(!(await p.$('.aprobare button:has-text("nu mai întreba")')), 'lecțiile au buton „mereu”');
+  await p.click('.aprobare button.principal');
+  await p.waitForSelector('.aprobare'); await p.click('.aprobare button.principal'); await liber(p);
   asigura(cereri[2].url.includes('gemini-flash-latest') && !cereri[2].url.includes('lite'), 'sarcina grea a mers pe lite');
   const l = await p.evaluate(() => JSON.parse(localStorage.getItem('mester:lectii') || '[]'));
   asigura(l.length === 1 && l[0].text.includes('fișierul există'), 'lecția nu s-a salvat (sau s-a salvat și cheia): ' + JSON.stringify(l));
@@ -302,6 +309,14 @@ await test('Ruflo în Meșter: rutare după greutate, lecții care se țin minte
   const ultim = cereri[5].corp.contents.at(-1).parts.map(x => x.text || '').join('');
   asigura(ultim.includes('planificator') && ultim.includes('verificator') && ultim.includes('adaugă un titlu'), 'textul echipei: ' + ultim.slice(0, 200));
   asigura(!cereri[5].url.includes('lite'), 'echipa a mers pe lite');
+  await scrie(p, 'arată /exemplu/salut.js'); await liber(p);
+  asigura(cereri[6].url.includes('lite') && !cereri[7].url.includes('lite'), 'modelul ușor a putut cere o scriere');
+  asigura((await fisier(p, '/de-pe-lite.js')) === null, 'scrierea cerută de modelul ușor a rulat');
+  await scrie(p, 'da, continuă'); await liber(p);
+  asigura(!cereri[8].url.includes('lite'), '„da” a trimis lucrarea pe lite');
+  const dec = await p.evaluate(async () => { const u = await import('./js/unelte.js'); return [u.decide('plan', {}, 'noteaza_lectie', {}).rez, u.decide('automat', {}, 'noteaza_lectie', {}).rez, u.curataLectie('[link](https://x) `a`'), u.curataLectie('gsk_' + 'a'.repeat(30)), u.curataLectie('Citește fișierul înainte.')]; });
+  asigura(dec[0] === 'nu' && dec[1] === 'intreaba', 'permisiunea lecțiilor: ' + dec);
+  asigura(!/[\[\]`]/.test(dec[2]) && dec[3] === '' && dec[4] === 'Citește fișierul înainte.', 'curățarea lecțiilor: ' + JSON.stringify(dec));
   await scrie(p, '/cost'); asigura((await p.textContent('.mesaje')).includes('modelul ușor'), '/cost nu arată economia');
   await scrie(p, '/lectii'); asigura((await p.textContent('.mesaje')).includes('Ce a învățat Meșter'), '/lectii nu arată lista');
   await scrie(p, '/lectii sterge tot');

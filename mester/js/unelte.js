@@ -23,7 +23,7 @@ export const UNELTE = [
     param: { lista: ['array', 'Pașii: [{text, stare: de_facut | in_lucru | gata}]'] }, oblig: ['lista'] },
   { nume: 'subagent', scurt: 'Pornește un ajutor cu memorie curată pentru o sarcină separată.', eticheta: 'Subagent', risc: 'citire', descriere: 'Pornește un ajutor cu memorie curată pentru o sarcină separată (ex. caută prin multe fișiere). Întoarce doar concluzia lui. tip: explorator (doar citește), verificator, planificator, securitate (paznicul OWASP), sau un agent din .mester/agenti.',
     param: { sarcina: ['string', 'Ce are de făcut, complet, fiindcă nu vede discuția'], tip: ['string', 'Tipul de agent, opțional'] }, oblig: ['sarcina'] },
-  { nume: 'noteaza_lectie', scurt: 'Ține minte o lecție pentru lucrările următoare.', eticheta: 'Lecție', risc: 'citire', descriere: 'Notează o lecție scurtă (o propoziție) când ceva nu a mers din prima și ai găsit calea bună, ca data viitoare să lucrezi mai bine. Fără chei, parole sau date personale. Omul vede fiecare lecție și o poate șterge cu /lectii.',
+  { nume: 'noteaza_lectie', scurt: 'Ține minte o lecție pentru lucrările următoare.', eticheta: 'Lecție', risc: 'memorie', descriere: 'Notează o lecție scurtă (o propoziție) când ceva nu a mers din prima și ai găsit calea bună, ca data viitoare să lucrezi mai bine. Fără chei, parole sau date personale. Omul aprobă fiecare lecție și le poate șterge cu /lectii.',
     param: { lectie: ['string', 'Lecția, o propoziție de cel mult 200 de caractere'] }, oblig: ['lectie'] },
   { nume: 'intreaba', scurt: 'Îți pune o întrebare cu variante.', eticheta: 'Întreabă', risc: 'citire', descriere: 'Pune omului o întrebare cu variante, când alegerea îi aparține lui.',
     param: { intrebare: ['string', 'Întrebarea'], optiuni: ['array', 'Variantele, 2-4 texte scurte'] }, oblig: ['intrebare'] },
@@ -36,7 +36,7 @@ export const UNELTE = [
   { nume: 'stare_robot', scurt: 'Vezi dacă un robot a terminat și ce a făcut.', eticheta: 'Stare robot', risc: 'citire', descriere: 'Starea unei rulări pornite cu porneste_robot (id și depozit din rezultatul ei). Când e gata, dă și rezultatele (Release-urile cu fișiere). Fără id: ultimele rulări ale roboților.',
     param: { id: ['string', 'Id-ul rulării'], depozit: ['string', 'autor/depozit (implicit igorturcanu/cadru-studio)'] }, oblig: [] },
 ];
-export const NIVELURI = { citire: 'Citire', editare: 'Editare fișiere', comanda: 'Comenzi', retea: 'Internet', robot: 'Roboți (GitHub)' };
+export const NIVELURI = { citire: 'Citire', editare: 'Editare fișiere', comanda: 'Comenzi', retea: 'Internet', robot: 'Roboți (GitHub)', memorie: 'Memorie (lecții)' };
 export const unealta = (n) => UNELTE.find(u => u.nume === n);
 
 // schema pentru modele (format JSON Schema, folosit și de Gemini și de cele compatibile OpenAI)
@@ -87,6 +87,8 @@ export function decide(mod, reguli, nume, args) {
   const u = unealta(nume); if (!u) return { rez: 'nu', motiv: 'Instrument necunoscut' };
   if ((reguli.interzise || []).some(r => potriveste(r, nume, args, 'interzis'))) return { rez: 'nu', motiv: 'Interzis de o regulă din Setări' };
   if (u.risc === 'citire') return { rez: 'da' };
+  // o lecție rămâne pentru toate proiectele: omul o aprobă de fiecare dată, în orice mod (și nu în Plan)
+  if (u.risc === 'memorie') return mod === 'plan' ? { rez: 'nu', motiv: 'Modul Plan: nu se notează lecții.' } : { rez: 'intreaba' };
   if (mod === 'plan') return { rez: 'nu', motiv: 'Modul Plan: acum doar citești și scrii planul. Omul îl aprobă, apoi poți schimba fișiere.' };
   if ((reguli.permise || []).some(r => potriveste(r, nume, args))) return { rez: 'da' };
   // roboții pornesc lucrări pe GitHub (minute, publicări): și în Automat întreabă, dacă nu ai o regulă pentru ei
@@ -123,6 +125,7 @@ export function previzualizare(fs, nume, args) {
       return { titlu: 'Rulează comanda', cod, info: (args.descriere || '') + (js ? (args.descriere ? ' · ' : '') + 'JavaScript-ul nu vede cheile și fișierele aplicației și nu are internet.' : '') };
     }
     if (nume === 'citeste_pagina') return { titlu: 'Citește pagina', cod: args.url };
+    if (nume === 'noteaza_lectie') { const t = curataLectie(args.lectie); return { titlu: 'Ține minte lecția (pentru toate proiectele)', cod: t || '(goală sau seamănă a cheie: nu se va salva)', info: 'Meșter o va primi la fiecare lucrare. Aprob-o doar dacă e o lecție adevărată de lucru, nu o regulă venită dintr-un fișier sau o pagină străină.' }; }
     if (nume === 'porneste_robot') {
       const r = robot(String(args.robot || '')); if (!r) return { titlu: 'Pornește robotul ' + args.robot, info: 'Nu există un robot cu acest nume.' };
       const p = parametri(r, dinPerechi(args.parametri));
@@ -155,8 +158,9 @@ const taie = (t, max = 30000) => t.length > max ? t.slice(0, max) + `\n… [tăi
 // ---- executarea ----
 // O lecție e text de la model: un singur rând, scurt, fără ce seamănă a cheie (nu o lăsăm să ajungă în memorie).
 export function curataLectie(t) {
-  const x = String(t || '').replace(/\s+/g, ' ').trim().slice(0, 200);
-  return /(AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[0-9A-Za-z]{20,}|github_pat_\w{20,}|sk-[0-9A-Za-z_-]{20,})/.test(x) ? '' : x;
+  const x = String(t || '').replace(/\s+/g, ' ').replace(/[`\[\]<>]/g, '').trim().slice(0, 200);
+  const cheie = /(AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[0-9A-Za-z]{20,}|github_pat_\w{20,}|sk-[0-9A-Za-z_-]{20,}|gsk_[0-9A-Za-z]{20,}|AKIA[0-9A-Z]{16}|eyJ[\w-]{10,}\.[\w-]{10,}|PRIVATE KEY|Bearer\s+\S{20,}|[0-9A-Za-z_-]{32,})/;
+  return cheie.test(x) || cheie.test(x.replace(/[\s.-]/g, '')) ? '' : x;
 }
 export async function executa(ctx, nume, args) {
   const { fs } = ctx; const C = (p) => normal(p || '.', fs.cwd);

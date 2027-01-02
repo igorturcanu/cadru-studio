@@ -68,7 +68,7 @@ export class Motor {
   }
   // cfg-ul pentru pasul curent: la o sarcină ușoară, modelul lite (doar la Gemini, dacă rutarea e pornită)
   cfgPentru(nivel = this.nivel) { return modelPentru(this.cfg(), nivel); }
-  numara(r, c) { this.tokeni.intrare += r.tokeni.intrare; this.tokeni.iesire += r.tokeni.iesire; if (/lite/.test(c.model || '') && c.modelPuternic) this.tokeniUsor += r.tokeni.intrare + r.tokeni.iesire; }
+  numara(r, c) { this.tokeni.intrare += r.tokeni.intrare; this.tokeni.iesire += r.tokeni.iesire; if (/lite/.test(r.model || c.model || '') && c.modelPuternic) this.tokeniUsor += r.tokeni.intrare + r.tokeni.iesire; }
   opreste() { this.ac?.abort(); }
   ctx(nivel = 0) {
     return {
@@ -80,7 +80,9 @@ export class Motor {
     };
   }
   async trimiteOm(text, imaginiNu, nivelFortat) {
-    this.nivel = nivelFortat || greutate(text).nivel;
+    // „da”, „ok”, „nu” răspund la o întrebare: păstrează nivelul lucrării de dinainte
+    const t = String(text).trim();
+    this.nivel = nivelFortat || (t.length < 40 && /^(da|ok|nu|bine|sigur|de acord|fă-o|continuă)(\s|[,.!]|$)/i.test(t) ? this.nivel : greutate(t).nivel);
     this.puncte.push({ index: this.istoric.length, fs: this.fs.instantaneu(), text, ora: Date.now() });
     if (this.puncte.length > 20) this.puncte.shift(); // pe tabletă memoria contează
     this.istoric.push({ rol: 'om', text });
@@ -95,6 +97,8 @@ export class Motor {
         this.ui.stare(c.modelPuternic ? 'Se gândește (sarcină ușoară, ' + c.model + ')…' : 'Se gândește…');
         const r = await trimite(c, { sistem: sistemPrincipal(this.fs, this.mod(), '', this.neaprobat?.('/MESTER.md'), this.globala?.(), this.lectii?.()), istoric: this.istoric, unelte, semnal: this.ac.signal }, (t) => this.ui.stare(t));
         this.numara(r, c); this.ultimContext = r.tokeni.intrare;
+        // modelul ușor doar citește: dacă vrea să schimbe ceva, nu rulăm nimic și îl întrebăm din nou pe modelul puternic
+        if (this.nivel === 'usor' && r.apeluri.some(a => unealta(a.nume)?.risc !== 'citire')) { this.nivel = 'greu'; continue; }
         this.istoric.push({ rol: 'model', text: r.text, apeluri: r.apeluri, raw: r.raw });
         if (r.text) this.ui.mesaj('model', r.text);
         if (!r.apeluri.length) return;

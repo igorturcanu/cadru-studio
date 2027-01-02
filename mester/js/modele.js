@@ -50,7 +50,7 @@ async function gemini(cfg, { sistem, istoric, unelte, semnal }) {
   const text = parts.filter(p => p.text && !p.thought).map(p => p.text).join('');
   const apeluri = parts.filter(p => p.functionCall).map((p, i) => ({ id: p.functionCall.id || 'g' + Date.now() + i, gid: p.functionCall.id, nume: p.functionCall.name, args: p.functionCall.args || {} }));
   if (!text && !apeluri.length && cand.finishReason && cand.finishReason !== 'STOP') throw new Error('Gemini s-a oprit: ' + cand.finishReason);
-  return { text, apeluri, raw: { gemini: parts }, tokeni: { intrare: j.usageMetadata?.promptTokenCount || 0, iesire: j.usageMetadata?.candidatesTokenCount || 0 } };
+  return { model, text, apeluri, raw: { gemini: parts }, tokeni: { intrare: j.usageMetadata?.promptTokenCount || 0, iesire: j.usageMetadata?.candidatesTokenCount || 0 } };
 }
 
 // ---------- compatibil OpenAI ----------
@@ -119,8 +119,8 @@ export async function trimite(cfg, cerereModel, laReincercare = () => {}) {
 
 // Rutare după greutate (idee din Ruflo, adusă la modelele gratuite): întrebările scurte de citit, căutat sau explicat
 // merg la modelul „lite” (are limita lui gratuită, separată); tot ce schimbă cod rămâne pe modelul ales de om.
-const USOR = /^(?:cite[șs]te|arat[ăa]|listeaz[ăa]|caut[ăa]|g[ăa]se[șs]te|unde|ce |care|c[âa]te|explic[ăa]|rezum[ăa]|tradu|spune-mi|salut|bun[ăa]|mul[țt]umesc|ok\b|da\b|nu\b)/i;
-const GREU = /(repar|schimb|modific|adaug|scrie|creeaz|construie|f[ăa] |refactor|rescrie|[șs]terge|mut[ăa]|redenume|test|eroare|bug|securit|arhitect|plan|optimiz|toate fi[șs]ierele|mai multe fi[șs]iere|nu merge)/i;
+const USOR = /^(?:cite[șs]te|arat[ăa]|listeaz[ăa]|caut[ăa]|g[ăa]se[șs]te|unde|ce |care|c[âa]te|explic[ăa]|rezum[ăa]|tradu|spune-mi|salut|bun[ăa]|mul[țt]umesc)/i;
+const GREU = /(repar|schimb|modific|adaug|scrie|creeaz|construie|f[ăa] |refactor|rescrie|[șs]terge|mut[ăa]|redenume|test|eroare|bug|securit|arhitect|plan|optimiz|pune|rezolv|implement|aplic|continu|instal|toate fi[șs]ierele|mai multe fi[șs]iere|nu merge)/i;
 export function greutate(text = '') {
   const t = String(text).trim();
   if (t.length > 200) return { nivel: 'greu', motiv: 'mesaj lung' };

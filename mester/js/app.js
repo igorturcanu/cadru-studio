@@ -70,6 +70,7 @@ function arataDif(dif) {
   return box;
 }
 function regulaMereu(a) {
+  if (a.nume === 'noteaza_lectie') return null; // fiecare lecție se aprobă separat
   if (a.nume === 'terminal') {
     const { comenzi, redirect } = comenziDin(a.args.comanda);
     // pentru JavaScript, > în fișiere sau comenzi legate întrebăm de fiecare dată
@@ -301,7 +302,7 @@ async function comanda(linie) {
     case 'echipa': case 'echipă': {
       if (!arg) return adaugaMesaj('sistem', 'Scrie și sarcina: /echipa adaugă un buton de temă întunecată în /site/index.html');
       if (cfg.furnizor === 'demo') return adaugaMesaj('sistem', 'Echipa are nevoie de un model adevărat (Setări).');
-      return trimite(TEXT_ECHIPA.replace('$SARCINA', arg), '/echipa ' + arg, 'greu');
+      return trimite(TEXT_ECHIPA.replace('$SARCINA', () => arg), '/echipa ' + arg, 'greu');
     }
     case 'lectii': case 'lecții': {
       const l = lectii(); const m = arg.match(/^(?:sterge|șterge)\s+(tot|\d+)$/i);
