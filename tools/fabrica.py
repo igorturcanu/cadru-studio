@@ -345,20 +345,37 @@ Răspunde DOAR cu JSON:
 # ----------------------------------------------------------------------------
 # 2-3. Pozele și controlul lor
 # ----------------------------------------------------------------------------
-def poze_fotograf(plan, dest, n, vertical=False, calitate="4k", clipuri=True):
+def poze_fotograf(plan, dest, n, vertical=False, calitate="4k", clipuri=True, mareste_clipuri=False):
     """Agentul Fotograf (tools/fotograf.py): poze și clipuri video din Pexels, Unsplash, Pixabay, Wikimedia, Openverse,
     la rezoluția cerută, fără ce s-a folosit în alte videouri și fără dubluri. Clipurile vin doar cu cheie Pexels/Pixabay."""
     import fotograf
     are_clipuri = clipuri and (os.environ.get("PEXELS_API_KEY") or os.environ.get("PIXABAY_API_KEY"))
     surse = ["pexels", "unsplash", "pixabay"]          # cele mai bune pentru peisaje; Wikimedia/Openverse ca rezervă
     rez = fotograf.aduna(plan["cautari"], dest, n + 16, tip="ambele" if are_clipuri else "poze",
-                         calitate=calitate, orientare="portrait" if vertical else "landscape", surse=surse)
+                         calitate=calitate, orientare="portrait" if vertical else "landscape", surse=surse,
+                         mareste_clipuri=mareste_clipuri and are_clipuri, mareste_acum=False)
     if len(rez) < n:
         log(f"   Fotograful are {len(rez)}; caut și în Wikimedia și Openverse")
         rez += fotograf.aduna(plan["cautari"][:4], dest, n + 16 - len(rez), tip="poze", calitate=calitate,
                               orientare="portrait" if vertical else "landscape", surse=["wikimedia", "openverse"])
     return [{"fisier": Path(r["fisier"]), "credit": r["credit"], "id": r["id"], "tip": r["tip"],
-             "amprenta": r.get("amprenta")} for r in rez]
+             "amprenta": r.get("amprenta"), "mareste": r.get("mareste", False)} for r in rez]
+
+
+def mareste_alese(bune):
+    """Clipurile 1080p primite cu --mareste-clipuri se măresc la 4K abia după control, doar cele alese
+    (tools/mareste_4k.py, ffmpeg, gratuit). Un clip care nu se poate mări iese din listă."""
+    import fotograf
+    rez = []
+    for p in bune:
+        if p.get("mareste"):
+            log(f"   Măresc la 4K: {p['fisier'].name}")
+            f4 = fotograf.mareste_clip(p["fisier"])
+            if not f4:
+                continue
+            p = dict(p, fisier=Path(f4), mareste=False)
+        rez.append(p)
+    return rez
 
 
 def poze_gemini(client, plan, dest, n, vertical=False):
@@ -1329,6 +1346,9 @@ def main():
                     help="4k = 3840x2160 la 8M (regula lui Igor); 1080p = 1920x1080 la 5M")
     ap.add_argument("--maxrate", default="", help="gol = după rezoluție (8M la 4K, 5M la 1080p)")
     ap.add_argument("--stil", default="", help="stil de culoare al agentului Colorist (tools/coloreaza.py --lista)")
+    ap.add_argument("--mareste-clipuri", dest="mareste_clipuri", action="store_true",
+                    default=os.environ.get("FABRICA_MARESTE", "").strip().lower() in ("1", "da", "true"),
+                    help="primește și clipuri Pexels/Pixabay 1080p și le mărește gratuit la 4K (tools/mareste_4k.py)")
     ap.add_argument("--poze-ai", dest="poze_ai", type=int, default=int(os.environ.get("FABRICA_POZE_AI", "0").strip() or 0)
                     if os.environ.get("FABRICA_POZE_AI", "0").strip().isdigit() else 0,
                     help="câte poze generează singur robotul foto (gratuit, FLUX) în fiecare clip; restul sunt reale")
@@ -1419,7 +1439,8 @@ def main():
         bune, respinse = poze[: a.poze], []
     else:
         poze = poze_robot(plan, brute, a.poze_ai, calitate=a.rezolutie) if a.poze_ai else []
-        poze += poze_fotograf(plan, brute, a.poze - len(poze), calitate=a.rezolutie)
+        poze += poze_fotograf(plan, brute, a.poze - len(poze), calitate=a.rezolutie,
+                              mareste_clipuri=getattr(a, "mareste_clipuri", False))
         if len(poze) < a.poze and a.poze_ai:  # rezerva AI doar când Igor a pornit pozele AI (FABRICA_POZE_AI)
             log("Pozele și clipurile găsite nu ajung; robotul foto generează restul (gratuit).")
             poze += poze_robot(plan, brute, a.poze - len(poze) + 2, calitate=a.rezolutie)
@@ -1427,6 +1448,7 @@ def main():
             log("Tot nu ajung; încerc și Gemini.")
             poze += poze_gemini(client, plan, brute, a.poze - len(poze))
         bune, respinse = controleaza_poze(client, poze, plan["tema_en"], a.poze)
+        bune = mareste_alese(bune)
     verifica("Pozele", len(bune) >= max(min(12, a.poze), int(a.poze * 0.7)),
              f"{len(bune)} bune, {len(respinse)} respinse la control")
     if len(bune) < 2:

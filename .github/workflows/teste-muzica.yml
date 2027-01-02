@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: ['tools/compune_muzica.py', 'tools/urechea.py', 'tools/taie_taceri.py', 'tools/test_robot_muzician.py', 'tools/fabrica.py', 'tools/construieste_samples.py',
             'tools/natura.py', 'tools/urechea_om.py', 'muzica/pareri/**', 'muzica/pareri-urechea/**', '.github/workflows/pareri-muzica.yml', 'tools/apa_curge.py', 'tools/make_video.py', 'muzica/natura/**', 'muzica/samples/**', 'muzica/robot-muzician.json', '.github/workflows/teste-muzica.yml',
-            'tools/dispecer.py', 'tools/coloreaza.py', 'tools/lumini.py', 'tools/make_short.py', 'tools/miniatura.py', 'tools/trei_formate.py', 'agenti/dispecer.md', 'tools/youtube_urca.py', 'tools/separa_muzica.py', 'tools/regizor_poze.py', 'tools/ochi.py', '.github/workflows/dispecer.yml', '.github/workflows/aprobare.yml', 'tools/reteta_stil.py', 'tools/animator.py', 'tools/hyperframes/**', 'tools/a_doua_parere.py', 'tools/echilibru.py', '.github/workflows/robot-foto.yml', 'tools/fluturi.py', 'tools/efecte_vii.py', 'tools/referinte_vizuale.py', 'tools/efecte_cer.py', 'tools/tablou_montaj.py', 'tools/coduri_prompt.py', 'tools/urechea_comparativa.py', 'tools/ochi_scena.py']
+            'tools/dispecer.py', 'tools/coloreaza.py', 'tools/lumini.py', 'tools/make_short.py', 'tools/miniatura.py', 'tools/trei_formate.py', 'agenti/dispecer.md', 'tools/youtube_urca.py', 'tools/separa_muzica.py', 'tools/regizor_poze.py', 'tools/ochi.py', '.github/workflows/dispecer.yml', '.github/workflows/aprobare.yml', 'tools/reteta_stil.py', 'tools/animator.py', 'tools/hyperframes/**', 'tools/a_doua_parere.py', 'tools/echilibru.py', '.github/workflows/robot-foto.yml', 'tools/fluturi.py', 'tools/efecte_vii.py', 'tools/referinte_vizuale.py', 'tools/efecte_cer.py', 'tools/tablou_montaj.py', 'tools/coduri_prompt.py', 'tools/urechea_comparativa.py', 'tools/ochi_scena.py', 'tools/mareste_4k.py', 'tools/test_mareste_4k.py', 'tools/fotograf.py', '.github/workflows/robot-4k.yml', 'tools/robot_4k.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,13 +19,14 @@ jobs:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: sudo apt-get install -y fonts-dejavu-core
-      - run: pip install numpy pillow
+      # pillow 13.1 schimbă puțin notele Ochiului pe miniaturi (testul ochi.py pică la 92 față de 100); rămânem pe 13.0 până îl reglăm
+      - run: pip install numpy "pillow<13.1" onnxruntime==1.29.0 onnx==1.24.0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: HyperFrames pentru Animator (versiune fixată, fără scripturi la instalare)
         run: cd tools/hyperframes && npm ci --ignore-scripts --no-audit --no-fund
-      - run: python3 tools/test_robot_muzician.py && python3 tools/urechea_om.py --test && python3 tools/apa_curge.py --test && python3 tools/fluturi.py --test && python3 tools/efecte_vii.py --test && python3 tools/tablou_montaj.py --test && python3 tools/referinte_vizuale.py --test && python3 tools/urechea_comparativa.py --test && python3 tools/ochi_scena.py --test
+      - run: python3 tools/test_robot_muzician.py && python3 tools/urechea_om.py --test && python3 tools/apa_curge.py --test && python3 tools/fluturi.py --test && python3 tools/efecte_vii.py --test && python3 tools/tablou_montaj.py --test && python3 tools/referinte_vizuale.py --test && python3 tools/urechea_comparativa.py --test && python3 tools/ochi_scena.py --test && python3 tools/test_mareste_4k.py && python3 tools/robot_4k.py --test
       - name: Dispecerul (planuri, verificatori, lanțul întreg fără internet)
         run: |
           export HYPERFRAMES_BROWSER_PATH="$(command -v google-chrome || command -v chromium || true)"

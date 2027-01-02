@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.parse
 import urllib.request
@@ -193,8 +194,9 @@ def folosite():
 
 
 def cauta(cautari, tip="ambele", calitate="4k", orientare="landscape", n=40, surse=None, sari_folosite=True,
-          durata_min=8):
-    """Caută în toate sursele active; întoarce cel mult n rezultate bune, cele mai mari primele, amestecate pe surse."""
+          durata_min=8, mareste_clipuri=False):
+    """Caută în toate sursele active; întoarce cel mult n rezultate bune, cele mai mari primele, amestecate pe surse.
+    Cu mareste_clipuri (doar la 4K), primește și clipuri 1080p, pe care aduna() le mărește gratuit (tools/mareste_4k.py)."""
     min_px = CALITATE_PX[calitate]
     deja = folosite() if sari_folosite else set()
     vazute, bune, motive = set(), [], {}
@@ -216,7 +218,8 @@ def cauta(cautari, tip="ambele", calitate="4k", orientare="landscape", n=40, sur
                     lung = max(r["latime"], r["inaltime"])
                     if r["id"] in deja:
                         motive["folosit în alt video"] = motive.get("folosit în alt video", 0) + 1
-                    elif lung and lung < min_px:
+                    elif lung and lung < min_px and not (mareste_clipuri and calitate == "4k" and r["tip"] == "clip"
+                                                          and lung >= CALITATE_PX["1080p"]):
                         motive[f"sub {calitate}"] = motive.get(f"sub {calitate}", 0) + 1
                     elif r.get("descarca_px") and r["descarca_px"] < min_px:
                         motive["API dă doar 1280 px"] = motive.get("API dă doar 1280 px", 0) + 1
@@ -228,6 +231,8 @@ def cauta(cautari, tip="ambele", calitate="4k", orientare="landscape", n=40, sur
                         motive["orientare greșită"] = motive.get("orientare greșită", 0) + 1
                     else:
                         r["rezolutie"] = eticheta(lung)
+                        if lung and lung < min_px:
+                            r["mareste"] = True                  # 1080p primit doar ca să fie mărit la 4K
                         bune.append(r)
     # amestecat: câte unul din fiecare sursă și tip, pe rând, cele mai mari primele
     pe = {}
@@ -290,9 +295,38 @@ def descarca(r, dest, calitate="4k", orientare="landscape"):
     return f
 
 
-def aduna(cautari, dest, n, tip="ambele", calitate="4k", orientare="landscape", surse=None, prag_dublura=6):
-    """Caută, descarcă și păstrează n fișiere fără dubluri (amprentă) și la rezoluția cerută."""
-    candidati = cauta(cautari, tip, calitate, orientare, n * 2 + 10, surse)
+def mareste_clip(f, secunde=60):
+    """Clip 1080p -> 4K cu tools/mareste_4k.py (ffmpeg, gratuit), doar primele `secunde` (montajul folosește ~40 s
+    dintr-un clip, în buclă). Întoarce fișierul 4K sau None dacă n-a mers."""
+    f = Path(f)
+    out = f.with_name(f.stem + "_4k.mp4")
+    if TEST["activ"]:
+        return out
+    cmd = [sys.executable, str(Path(__file__).with_name("mareste_4k.py")), "mareste", str(f), "-o", str(out)]
+    if secunde:
+        cmd += ["--secunde", str(secunde)]
+    try:
+        subprocess.run(cmd, check=True, timeout=3600, stdout=subprocess.DEVNULL)
+    except (subprocess.SubprocessError, OSError) as e:
+        log(f"   {f.name}: mărirea la 4K n-a mers ({e})")
+        return None
+    f.unlink(missing_ok=True)
+    return out
+
+
+def dupa_marire(r, f4):
+    """Actualizează un rezultat după mărire: fișierul, rezoluția și dimensiunile (pentru galerie)."""
+    w, h = (r["latime"], r["inaltime"])
+    r["latime"], r["inaltime"] = (3840, round(3840 * h / w / 2) * 2) if w >= h else (round(3840 * w / h / 2) * 2, 3840)
+    r["fisier"], r["rezolutie"], r["mareste"] = str(f4), "4K (mărit din 1080p)", False
+    return r
+
+
+def aduna(cautari, dest, n, tip="ambele", calitate="4k", orientare="landscape", surse=None, prag_dublura=6,
+          mareste_clipuri=False, mareste_acum=True):
+    """Caută, descarcă și păstrează n fișiere fără dubluri (amprentă) și la rezoluția cerută.
+    Cu mareste_acum=False, clipurile 1080p rămân marcate (r["mareste"]) și le mărește cine le alege (fabrica)."""
+    candidati = cauta(cautari, tip, calitate, orientare, n * 2 + 10, surse, mareste_clipuri=mareste_clipuri)
     pastrate, amprente = [], []
     for r in candidati:
         if len(pastrate) >= n:
@@ -322,6 +356,11 @@ def aduna(cautari, dest, n, tip="ambele", calitate="4k", orientare="landscape", 
                 log(f"   {r['id']}: nu se deschide ({e})")
                 continue
         r["fisier"] = str(f)
+        if r.get("mareste") and mareste_acum:
+            f4 = mareste_clip(f)
+            if not f4:
+                continue
+            dupa_marire(r, f4)
         pastrate.append(r)
     return pastrate
 
@@ -408,15 +447,18 @@ def main():
     ap.add_argument("--descarca", default="", help="dosarul în care descarcă și controlează")
     ap.add_argument("--galerie", action="store_true", help="adaugă rezultatele în galerie.json")
     ap.add_argument("--toate", action="store_true", help="arată și ce s-a mai folosit")
+    ap.add_argument("--mareste-clipuri", action="store_true",
+                    help="la 4K primește și clipuri 1080p și le mărește gratuit (tools/mareste_4k.py)")
     ap.add_argument("--test", action="store_true")
     a = ap.parse_args()
     TEST["activ"] = a.test
     cautari = a.cauta or [a.tema or "tropical lagoon turquoise water"]
     surse = [s.strip() for s in a.surse.split(",") if s.strip()] or None
     if a.descarca:
-        rez = aduna(cautari, Path(a.descarca), a.n, a.tip, a.calitate, a.orientare, surse)
+        rez = aduna(cautari, Path(a.descarca), a.n, a.tip, a.calitate, a.orientare, surse, mareste_clipuri=a.mareste_clipuri)
     else:
-        rez = cauta(cautari, a.tip, a.calitate, a.orientare, a.n, surse, sari_folosite=not a.toate)
+        rez = cauta(cautari, a.tip, a.calitate, a.orientare, a.n, surse, sari_folosite=not a.toate,
+                    mareste_clipuri=a.mareste_clipuri)
     if a.galerie:
         log(f"Galerie: {in_galerie(rez, a.tema or cautari[0])} noi în {GALERIE.name}")
     for r in rez:

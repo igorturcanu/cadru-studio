@@ -1,0 +1,118 @@
+# Robotul 4K: un singur robot care face GRATUIT și poze 4K, și clipuri 4K (tools/robot_4k.py).
+#  - cu o temă: generează poze (FLUX gratuit, rezervă poze reale), le mărește la 4K cu Real-ESRGAN
+#    și face din ele clipuri 4K cu apropiere lentă (maxrate >= 8M, verificate cu ffprobe);
+#  - cu un link direct către clipul tău (1080p, 720p): îl mărește la 4K (ffmpeg sau AI).
+# Totul rămâne la descărcat în „Artifacts” (7 zile). Pornești: Actions → Robotul 4K → Run workflow, sau din Meșter → Roboți.
+name: Robotul 4K
+
+on:
+  workflow_dispatch:
+    inputs:
+      tema:
+        description: "Ce poze și clipuri vrei (ex. lac de munte la răsărit). Gol = doar clipul de la link."
+        required: false
+        default: ""
+      poze:
+        description: "Câte poze 4K (1–16)"
+        required: false
+        default: "6"
+      clipuri:
+        description: "Câte clipuri 4K din poze (0–6)"
+        required: false
+        default: "2"
+      secunde:
+        description: "Lungimea fiecărui clip din poză, în secunde (1–60)"
+        required: false
+        default: "15"
+      vertical:
+        description: "da = 9:16 pentru Shorts"
+        required: false
+        default: "nu"
+      link:
+        description: "Opțional: link direct https către clipul tău de mărit. Depozitul e public: linkul apare în jurnal și clipul la Artifacts, deci nu pune linkuri private sau semnate."
+        required: false
+        default: ""
+      metoda:
+        description: "Pentru clipul de la link: ffmpeg (rapid, max 10 min) sau ai (Real-ESRGAN, mai clar, max 10 s)"
+        required: false
+        default: "ffmpeg"
+
+concurrency:
+  group: robot-4k
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  robot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install numpy "pillow<13.1" onnxruntime==1.29.0 onnx==1.24.0
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/cadru-studio/real-esrgan
+          key: real-esrgan-general-x4v3-b9201fd6
+      - name: Fac pozele și clipurile 4K
+        env:
+          TEMA: ${{ github.event.inputs.tema }}
+          POZE: ${{ github.event.inputs.poze }}
+          CLIPURI: ${{ github.event.inputs.clipuri }}
+          SECUNDE: ${{ github.event.inputs.secunde }}
+          VERTICAL: ${{ github.event.inputs.vertical }}
+          LINK: ${{ github.event.inputs.link }}
+          METODA: ${{ github.event.inputs.metoda }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          POLLINATIONS_TOKEN: ${{ secrets.POLLINATIONS_TOKEN }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, subprocess, sys
+          def nr(nume, implicit, lo, hi, tip=int):
+              s = (os.environ.get(nume) or "").strip() or str(implicit)
+              try:
+                  return max(lo, min(hi, tip(float(s))))
+              except ValueError:
+                  sys.exit(f"{nume.lower()} trebuie să fie un număr")
+          tema = (os.environ.get("TEMA") or "").strip()[:200]
+          link = (os.environ.get("LINK") or "").strip()
+          metoda = (os.environ.get("METODA") or "ffmpeg").strip().lower()
+          if metoda not in ("ffmpeg", "ai"):
+              sys.exit("Metoda e ffmpeg sau ai.")
+          if not tema and not link:
+              sys.exit("Dă o temă (pentru poze și clipuri) sau un link către clipul tău.")
+          if link and not link.startswith("https://"):
+              sys.exit("Linkul trebuie să fie https://… direct către fișier.")
+          cmd = [sys.executable, "tools/robot_4k.py", "--dir", "iesire", "--rezumat", os.environ["GITHUB_STEP_SUMMARY"]]
+          if tema:
+              cmd += [f"--tema={tema}", "--poze", str(nr("POZE", 6, 1, 16)), "--clipuri", str(nr("CLIPURI", 2, 0, 6)),
+                      "--secunde", str(nr("SECUNDE", 15, 1, 60, float))]
+              if (os.environ.get("VERTICAL") or "").strip().lower() in ("da", "yes", "1"):
+                  cmd.append("--vertical")
+          if link:
+              cmd += ["--clip", link, "--metoda", metoda, "--secunde-clip", "10" if metoda == "ai" else "600"]
+          sys.exit(subprocess.run(cmd).returncode)
+          PY
+      - name: Curăț fișierele de lucru
+        if: always()
+        run: rm -rf iesire/baza iesire/intrare.bin
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: robot-4k
+          path: iesire/
+          retention-days: 7
+          if-no-files-found: warn

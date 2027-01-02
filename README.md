@@ -65,6 +65,42 @@ Fila **Video AI 4K** generează clipuri AI și le pune direct în Materiale. Toa
 - **Regizor AI (gratuit cu Groq):** scrii câteva fraze, primești 3–10 scene cu prompt complet și mișcare de cameră. Le generezi aici sau copiezi prompturile în site-uri cu credite gratuite (ex. Digen AI, care nu are API) și încarci clipurile înapoi.
 - Pe calculator: `tools/ai_video_4k.py` (`gen`, `upscale`, `join`), cu `FAL_KEY` în mediu.
 
+### Mărire gratuită la 4K (`tools/mareste_4k.py`)
+
+Fără cont și fără plată. Două metode:
+
+- `ffmpeg` (implicit): deband pentru cer și apă, lanczos, claritate adaptivă `cas`, granulație fină. Rapidă (pe 4 nuclee, ~0,12× timp real la 4K).
+- `ai`: Real-ESRGAN General x4v3 (BSD-3, ONNX publicat de Qualcomm AI Hub, verificat prin sha256), pe procesor cu `onnxruntime`. `--ai-viteza fin` (implicit, ~23 s/cadru pe 4 nuclee, cel mai clar: la proba pe valuri claritatea a urcat de la 31 la 49 față de ffmpeg) sau `rapid` (~7 s/cadru, la probă n-a fost mai clar decât ffmpeg); `--amestec 0.7` păstrează 30% din clipul original ca imaginea să nu pară pictată. Potrivită pentru clipuri scurte care apoi se pun în buclă.
+
+```
+python3 tools/mareste_4k.py mareste clip_1080p.mp4 -o clip_4k.mp4
+python3 tools/mareste_4k.py mareste clip.mp4 --metoda ai -o clip_4k_ai.mp4
+python3 tools/mareste_4k.py verifica clip_4k.mp4      # 3840x2160 (sau 2160x3840), maxrate >= 8M citit din fișier, claritate
+python3 tools/mareste_4k.py compara clip.mp4 clip_4k.mp4 clip_4k_ai.mp4 -o foaie.png
+```
+
+- Regula canalului: refuză `--maxrate` sub 8M; implicit 20M.
+- Fabrica: `--mareste-clipuri` (sau `FABRICA_MARESTE=da`) primește și clipuri Pexels/Pixabay 1080p și le mărește înainte de montaj; fără el, totul rămâne ca înainte (doar 4K nativ). Fotograful: `--mareste-clipuri`.
+- Poze: `python3 tools/mareste_4k.py poza poza.jpg -o poza_4k.jpg` (Real-ESRGAN, tăiată la 16:9 sau 9:16; fără onnxruntime trece pe lanczos).
+- Teste: `python3 tools/test_mareste_4k.py` și `python3 tools/robot_4k.py --test`.
+
+### Robotul 4K (`tools/robot_4k.py`, `.github/workflows/robot-4k.yml`)
+
+Un singur robot, gratuit, pentru poze ȘI video 4K:
+
+1. generează poze pe o temă (robotul foto: FLUX gratuit, rezervă poze reale), sau ia pozele tale (`--poze-gata dosar/`);
+2. le mărește la 3840×2160 (vertical 2160×3840) cu Real-ESRGAN;
+3. face din primele clipuri 4K cu apropiere lentă, fără tremur (efecte de tablou viu doar la cerere, `--efect auto`), maxrate 20M;
+4. opțional mărește la 4K și clipul tău (`--clip fișier` sau link direct https; nu YouTube/TikTok);
+5. verifică tot (mărimea pozelor, ffprobe pe clipuri) și scrie `raport.json`.
+
+```
+python3 tools/robot_4k.py --tema "lac de munte la răsărit" --poze 6 --clipuri 2 --dir iesire_4k
+python3 tools/robot_4k.py --clip clip_1080p.mp4 --metoda ai --secunde-clip 8 --dir iesire_4k
+```
+
+Pe GitHub: Actions → **Robotul 4K** → Run workflow (sau Meșter → Roboți). Rezultatul stă la „Artifacts” 7 zile. Depozitul e public: nu pune linkuri private. Pe procesorul GitHub: o poză AI ~3 s, un clip de 15 s din poză ~1–2 min, AI pe clip ~23 s/cadru (de aceea max 10 s).
+
 ## Voce: Glas Studio (studio audio în română)
 
 Fila **Voce** (și separat la `/voce/`) este un studio audio original, cu instrumentele unui site ca ElevenLabs, în română, care rulează în browser:

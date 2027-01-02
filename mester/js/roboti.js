@@ -83,6 +83,10 @@ export async function stareRulare(token, depozit, id) {
     let rel = []; try { rel = await gh(token, `/repos/${depozit}/releases?per_page=5`); } catch (e) { rez.eroare = 'Nu pot citi rezultatele: ' + e.message; }
     rez.rezultate = (Array.isArray(rel) ? rel : []).filter(r => Date.parse(r.created_at) >= Date.parse(x.created_at))
       .map(r => ({ nume: r.name || r.tag_name, url: r.html_url, fisiere: (r.assets || []).slice(0, 12).map(a => ({ nume: a.name, url: a.browser_download_url })) }));
+    // unii roboți (ex. Robotul 4K) lasă fișierele la „Artifacts”, pe pagina rulării (se descarcă cu contul GitHub)
+    let art = {}; try { art = await gh(token, `/repos/${depozit}/actions/runs/${id}/artifacts`); } catch (e) { /* fără artifacts: rămân Release-urile */ }
+    for (const a of (art.artifacts || []).filter(a => !a.expired).slice(0, 5))
+      rez.rezultate.push({ nume: `${a.name} (Artifacts, ${Math.max(1, Math.round(a.size_in_bytes / 1048576))} MB)`, url: x.html_url + '#artifacts', fisiere: [] });
   }
   return rez;
 }
