@@ -16,6 +16,7 @@ Exemple:
     python3 tools/mareste_4k.py mareste clip.mp4 --metoda ai --ai-viteza rapid -o r.mp4   # AI din 960x540 (de ~3x mai rapid, mai puțin clar)
     python3 tools/mareste_4k.py verifica clip_4k.mp4                                        # rezoluție, maxrate, claritate (ffprobe)
     python3 tools/mareste_4k.py compara clip.mp4 clip_4k.mp4 clip_4k_ai.mp4 -o foaie.png     # aceeași bucată, una lângă alta
+    python3 tools/mareste_4k.py poza poza.jpg -o poza_4k.jpg                                 # o poză la 3840x2160 (AI dacă e instalat)
 
 Pentru --metoda ai: pip install onnxruntime onnx numpy (modelul, ~4,5 MB, se descarcă o dată și se verifică prin sha256).
 """
@@ -247,6 +248,53 @@ def mareste_ai(src, out, info, a):
         die(f"mărirea AI a eșuat (decodare {rc_d}, codare {rc_e}, {n} cadre)")
 
 
+def mareste_poza(src, out, metoda="ai", amestec=0.85, vertical=None):
+    """O poză la 4K (3840x2160 sau 2160x3840), tăiată la 16:9 / 9:16 din centru.
+    metoda ai = Real-ESRGAN (dacă onnxruntime lipsește, trece singură pe lanczos și spune asta)."""
+    from PIL import Image, ImageFilter, ImageOps
+    import numpy as np
+    im = Image.open(src).convert("RGB")
+    if vertical is None:
+        vertical = im.height > im.width
+    W, H = (2160, 3840) if vertical else (3840, 2160)
+    folosit = "lanczos"
+    if metoda == "ai":
+        try:
+            import onnxruntime  # noqa: F401
+            sess = model_ai()
+            # modelul lucrează pe cel mult ~1080p la latura scurtă (x4 = peste 4K), apoi coboară exact la 4K
+            sc = min(1.0, 1080 / min(im.size))
+            mic = im.resize((max(2, int(im.width * sc)), max(2, int(im.height * sc))), Image.LANCZOS) if sc < 1 else im
+            ai = Image.fromarray(ruleaza_ai(sess, np.asarray(mic)))
+            ai = ImageOps.fit(ai, (W, H), Image.LANCZOS)
+            lz = ImageOps.fit(im, (W, H), Image.LANCZOS)
+            am = max(0.0, min(1.0, amestec))
+            rez = Image.blend(lz, ai, am)
+            folosit = "ai"
+        except ImportError:
+            log("onnxruntime lipsește: măresc poza cu lanczos (pip install onnxruntime onnx numpy pentru AI)")
+    if folosit == "lanczos":
+        rez = ImageOps.fit(im, (W, H), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=1.2, percent=60, threshold=2))
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.stem + ".lucru" + out.suffix)
+    try:
+        rez.save(tmp, quality=95, subsampling=0) if out.suffix.lower() in (".jpg", ".jpeg") else rez.save(tmp)
+        tmp.replace(out)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return {"fisier": str(out), "latime": W, "inaltime": H, "metoda": folosit}
+
+
+def verifica_poza(f):
+    from PIL import Image
+    with Image.open(f) as im:
+        w, h = im.size
+    ok = (w, h) in ((3840, 2160), (2160, 3840))
+    return {"fisier": str(f), "latime": w, "inaltime": h, "ok": ok,
+            "probleme": [] if ok else [f"{w}x{h} nu e 4K (3840x2160 sau 2160x3840)"]}
+
+
 # ----------------------------------------------------------------------------
 # Verificare și comparare
 # ----------------------------------------------------------------------------
@@ -346,7 +394,19 @@ def main():
     c.add_argument("-o", "--out", default="compara_4k.png")
     c.add_argument("--la", type=float, default=2.0, help="secunda din clip")
     c.add_argument("--zona", default="640x360")
+    p = sub.add_parser("poza", help="mărește o poză la 4K (3840x2160 / 2160x3840)")
+    p.add_argument("src")
+    p.add_argument("-o", "--out", required=True)
+    p.add_argument("--metoda", choices=["ai", "lanczos"], default="ai")
+    p.add_argument("--amestec", type=float, default=0.85)
+    p.add_argument("--vertical", action="store_true", help="9:16 (altfel după forma pozei)")
     a = ap.parse_args()
+
+    if a.cmd == "poza":
+        if not Path(a.src).exists():
+            die(f"nu există {a.src}")
+        print(json.dumps(mareste_poza(a.src, a.out, a.metoda, a.amestec, True if a.vertical else None), ensure_ascii=False))
+        return
 
     for unealta in ("ffmpeg", "ffprobe"):
         if not shutil.which(unealta):
