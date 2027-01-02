@@ -91,6 +91,8 @@ export function decide(mod, reguli, nume, args) {
   if (u.risc === 'memorie') return mod === 'plan' ? { rez: 'nu', motiv: 'Modul Plan: nu se notează lecții.' } : { rez: 'intreaba' };
   if (mod === 'plan') return { rez: 'nu', motiv: 'Modul Plan: acum doar citești și scrii planul. Omul îl aprobă, apoi poți schimba fișiere.' };
   if ((reguli.permise || []).some(r => potriveste(r, nume, args))) return { rez: 'da' };
+  // o adresă cu parametri sau foarte lungă poate duce date afară: și în Automat întreabă
+  if (nume === 'citeste_pagina' && (/[?#]/.test(String(args.url || '')) || String(args.url || '').length > 200)) return { rez: 'intreaba' };
   // roboții pornesc lucrări pe GitHub (minute, publicări): și în Automat întreabă, dacă nu ai o regulă pentru ei
   if (mod === 'automat' && u.risc !== 'robot') return { rez: 'da' };
   if (mod === 'editari' && u.risc === 'editare') return { rez: 'da' };

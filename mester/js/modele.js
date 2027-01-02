@@ -38,7 +38,10 @@ function laGemini(istoric) {
   for (const x of c) { const u = unit[unit.length - 1]; if (u && u.role === x.role && x.role === 'user') u.parts = [...u.parts, ...x.parts]; else unit.push({ role: x.role, parts: [...x.parts] }); }
   return unit;
 }
+// verificarea „doar gratuit” stă chiar lângă fetch: nicio cale (reîncercare, rutare, rezumat) nu o poate ocoli
+function doarGratuit(cfg) { const g = eGratuit(cfg); if (!g.ok) throw Object.assign(new Error(g.motiv), { gratuit: false }); }
 async function gemini(cfg, { sistem, istoric, unelte, semnal }) {
+  doarGratuit(cfg);
   const model = (cfg.model || FURNIZORI.gemini.model).replace(/^models\//, '');
   const corp = { systemInstruction: { parts: [{ text: sistem }] }, contents: laGemini(istoric), generationConfig: { temperature: 0.4 } };
   if (unelte.length) corp.tools = [{ functionDeclarations: scheme(unelte) }];
@@ -64,6 +67,7 @@ function laOpenAI(sistem, istoric) {
   return m;
 }
 async function openai(cfg, { sistem, istoric, unelte, semnal }) {
+  doarGratuit(cfg);
   const baza = (cfg.adresa || FURNIZORI.openai.adresa).replace(/\/+$/, '');
   const corp = { model: cfg.model || FURNIZORI.openai.model, messages: laOpenAI(sistem, istoric), temperature: 0.4 };
   if (unelte.length) corp.tools = scheme(unelte).map(f => ({ type: 'function', function: f }));
@@ -144,7 +148,8 @@ export function greutate(text = '') {
 // Modelul pentru un nivel: doar la Gemini, doar când omul a lăsat rutarea pornită și nu e deja pe lite.
 export function modelPentru(cfg, nivel) {
   if (cfg.furnizor !== 'gemini' || cfg.ruteaza === false || nivel !== 'usor' || /lite/.test(cfg.model || '')) return cfg;
-  return { ...cfg, model: MODEL_REZERVA_GEMINI, modelPuternic: cfg.model || FURNIZORI.gemini.model };
+  const puternic = cfg.model || FURNIZORI.gemini.model;
+  return { ...cfg, model: MODEL_REZERVA_GEMINI, ...(eGratuit({ ...cfg, model: puternic }).ok ? { modelPuternic: puternic } : {}) };
 }
 
 export async function listaModele(cfg) {

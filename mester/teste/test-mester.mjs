@@ -357,7 +357,15 @@ await test('doar gratuit: modelele cu plată sunt refuzate înainte să plece ce
   const p = await pagina();
   const ok = await p.evaluate(async () => { const m = await import('./js/modele.js'); return [['gemini', '', 'gemini-flash-lite-latest'], ['openai', 'https://openrouter.ai/api/v1', 'openrouter/free'], ['openai', 'https://api.groq.com/openai/v1', 'llama-3.3-70b'], ['openai', 'http://localhost:11434/v1', 'qwen']].map(([furnizor, adresa, model]) => m.eGratuit({ furnizor, adresa, model }).ok); });
   asigura(ok.every(Boolean), 'modele gratuite refuzate: ' + ok);
+  const d = await p.evaluate(async () => { const u = await import('./js/unelte.js'); return [u.decide('automat', {}, 'citeste_pagina', { url: 'https://x.ro/?d=secret' }).rez, u.decide('automat', {}, 'citeste_pagina', { url: 'https://x.ro/docs' }).rez]; });
+  asigura(d[0] === 'intreaba' && d[1] === 'da', 'adresa cu parametri nu cere acord în Automat: ' + d);
   await p.context().close();
+  // modelul ales e cu plată, rutarea trimite pe lite, lite se umple: ultima încercare NU pleacă spre modelul cu plată
+  const L = { status: 429, body: { error: { message: 'quota' } } }; const c = [];
+  const p2 = await pagina({ cfg: { furnizor: 'gemini', cheie: 'k', model: 'gemini-2.5-pro', pauze: [10, 10, 10] }, ruta: gemini([L, L, L, L, [{ text: 'x' }]], c) });
+  await scrie(p2, 'salut'); await liber(p2);
+  asigura(c.length > 0 && c.every(x => !x.url.includes('pro')), 'a plecat spre modelul cu plată: ' + c.map(x => x.url.split('/').pop()).join());
+  await p2.context().close();
 });
 
 await test('echipa pornește singură la sarcinile mari, cu cercetător și oprire la limita de cereri', async () => {
@@ -367,8 +375,8 @@ await test('echipa pornește singură la sarcinile mari, cu cercetător și opri
     [{ text: 'Echipa a început.' }],
     [fc('citeste_fisier', { cale: '/exemplu/salut.js' })],
   ], cereri) });
-  await scrie(p, 'repară butonul'); await liber(p);
-  asigura(!(cereri[0].corp.contents.at(-1).parts[0].text || '').includes('planificator'), 'echipa a pornit la o sarcină mică');
+  await scrie(p, 'De ce apare mesajul acesta în consolă când apăs butonul de salvare, după ce am schimbat funcția salut, oare de la ce poate fi, ce zici, ai vreo idee?'); await liber(p);
+  asigura(!(cereri[0].corp.contents.at(-1).parts[0].text || '').includes('planificator'), 'echipa a pornit la o întrebare');
   await scrie(p, 'Adaugă o pagină de contact în /site, apoi leagă-o din meniu, apoi scrie un test pentru formular'); await liber(p);
   asigura((await p.textContent('.mesaje')).includes('Sarcină mare: pornește echipa'), 'echipa nu a pornit singură');
   const t = cereri[1].corp.contents.at(-1).parts.map(x => x.text || '').join('');

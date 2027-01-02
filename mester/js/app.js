@@ -226,13 +226,13 @@ $('#dlgSetari').addEventListener('close', () => {
   arataRoboti();
   const linii = (t) => t.split('\n').map(s => s.trim()).filter(Boolean);
   cfg.permise = linii($('#sPermise').value); cfg.interzise = linii($('#sInterzise').value); cfg.ruteaza = $('#sRuteaza').checked; cfg.echipaSingura = $('#sEchipa').checked; cfg.limitaCereri = Math.min(200, Math.max(5, parseInt($('#sLimita').value, 10) || 40));
-  const g = eGratuit(cfgModel()); if (!g.ok) alert(g.motiv);
+  const g = eGratuit(cfgModel()); if (!g.ok) { cfg.model = ''; alert(g.motiv + '\n\nAm pus înapoi modelul gratuit implicit.'); }
   salveazaCfg(); arataModel(); toast('Setările sunt salvate în acest browser.');
 });
 $('#btnModele').onclick = async () => {
   const b = $('#btnModele'); b.textContent = 'Caut…';
   const f = sF.value; const c = { furnizor: f, cheie: $('#sCheie').value.trim(), adresa: $('#sAdresa').value.trim() };
-  try { const l = await listaModele(c); $('#listaModele').innerHTML = l.map(m => `<option value="${scapa(m)}">`).join(''); b.textContent = l.length + ' modele'; $('#sModel').focus(); }
+  try { const l = await listaModele(c); $('#listaModele').innerHTML = l.map(m => `<option value="${scapa(m)}">`).join(''); b.textContent = l.length + ' modele gratuite'; if (!l.length) { const g = eGratuit({ ...c, model: '?' }); alert(g.ok ? 'Nu am găsit niciun model gratuit aici.' : g.motiv); } $('#sModel').focus(); }
   catch (e) { b.textContent = 'Arată modelele'; alert(e.message); }
 };
 
@@ -409,9 +409,12 @@ $('#compune').addEventListener('submit', async (e) => {
   if (sarcinaMare(text)) { adaugaMesaj('sistem', 'Sarcină mare: pornește echipa (planificator → lucru → verificator), doar cu modele gratuite. O oprești din Setări.'); return trimite(TEXT_ECHIPA.replace('$SARCINA', () => text), text, 'greu'); }
   trimite(text);
 });
+// O sarcină e „mare” când cere mai mulți pași de lucru, nu doar când e lungă: întrebările, codul lipit și răspunsurile scurte nu pornesc echipa.
 function sarcinaMare(t) {
   if (cfg.echipaSingura === false || cfg.furnizor === 'demo' || cfg.mod === 'plan' || greutate(t).nivel !== 'greu') return false;
-  return t.length >= 140 || /\b(apoi|dup[ăa] aceea|la final|pas cu pas)\b/i.test(t) || t.split(/[,;\n]/).filter(x => x.trim().length > 3).length >= 3;
+  if (/\?\s*$/.test(t) || t.includes('```') || /^(da|ok|nu|bine|sigur)\b/i.test(t.trim()) || t.length < 50) return false;
+  const semne = [/\b(apoi|dup[ăa] aceea|la final|pas cu pas)\b/i.test(t), /^\s*\d+[.)]\s/m.test(t), t.split(/[,;\n]/).filter(x => x.trim().length > 12).length >= 3, t.length > 300].filter(Boolean).length;
+  return semne >= 2 || (semne >= 1 && /\b(apoi|dup[ăa] aceea)\b/i.test(t) && t.split(/\bapoi\b/i).length >= 3);
 }
 function opreste() { motor.opreste(); motor._renunta?.(); }
 
