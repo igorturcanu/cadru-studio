@@ -160,7 +160,7 @@ const taie = (t, max = 30000) => t.length > max ? t.slice(0, max) + `\n… [tăi
 export function curataLectie(t) {
   const x = String(t || '').replace(/\s+/g, ' ').replace(/[`\[\]<>]/g, '').trim().slice(0, 200);
   // prefixele cunoscute se caută și în textul fără spații (o cheie tăiată în bucăți); șirul lung doar dacă amestecă cifre cu litere
-  const prefix = /(AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[0-9A-Za-z]{20,}|github_pat_\w{20,}|sk-[0-9A-Za-z_-]{20,}|gsk_[0-9A-Za-z]{20,}|AKIA[0-9A-Z]{16}|eyJ[\w-]{10,}\.[\w-]{10,})/;
+  const prefix = /(AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[0-9A-Za-z]{20,}|github_pat_\w{20,}|(?<![A-Za-z])sk-[0-9A-Za-z_-]{20,}|gsk_[0-9A-Za-z]{20,}|AKIA[0-9A-Z]{16}|eyJ[\w-]{10,}\.[\w-]{10,})/;
   const altele = /(PRIVATE KEY|Bearer\s+\S{20,}|(?=[A-Za-z_-]*\d)(?=\d*[A-Za-z])[0-9A-Za-z_-]{32,})/;
   return prefix.test(x) || prefix.test(x.replace(/[\s.]/g, '')) || altele.test(x) ? '' : x;
 }
