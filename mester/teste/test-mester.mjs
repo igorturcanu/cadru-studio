@@ -314,9 +314,9 @@ await test('Ruflo în Meșter: rutare după greutate, lecții care se țin minte
   asigura((await fisier(p, '/de-pe-lite.js')) === null, 'scrierea cerută de modelul ușor a rulat');
   await scrie(p, 'da, continuă'); await liber(p);
   asigura(!cereri[8].url.includes('lite'), '„da” a trimis lucrarea pe lite');
-  const dec = await p.evaluate(async () => { const u = await import('./js/unelte.js'); return [u.decide('plan', {}, 'noteaza_lectie', {}).rez, u.decide('automat', {}, 'noteaza_lectie', {}).rez, u.curataLectie('[link](https://x) `a`'), u.curataLectie('gsk_' + 'a'.repeat(30)), u.curataLectie('Citește fișierul înainte.')]; });
+  const dec = await p.evaluate(async () => { const u = await import('./js/unelte.js'); return [u.decide('plan', {}, 'noteaza_lectie', {}).rez, u.decide('automat', {}, 'noteaza_lectie', {}).rez, u.curataLectie('[link](https://x) `a`'), u.curataLectie('gsk_' + 'a'.repeat(30)), u.curataLectie('Citește fișierul înainte.'), ...['Verifica fisierul inainte de a scrie peste el', 'Nu folosi innerHTML pentru textul venit de la utilizator', 'Citește fișierul înainte de a-l modifica cu editeaza_fisier'].map(u.curataLectie), u.curataLectie('ab12cd34ef56gh78ij90kl12mn34op56qr'), u.curataLectie('cheia AIza Sy12 3456 7890 1234 5678 9012 34')]; });
   asigura(dec[0] === 'nu' && dec[1] === 'intreaba', 'permisiunea lecțiilor: ' + dec);
-  asigura(!/[\[\]`]/.test(dec[2]) && dec[3] === '' && dec[4] === 'Citește fișierul înainte.', 'curățarea lecțiilor: ' + JSON.stringify(dec));
+  asigura(!/[\[\]`]/.test(dec[2]) && dec[3] === '' && dec[4] === 'Citește fișierul înainte.' && dec.slice(5, 8).every(x => x.length > 20) && dec[8] === '' && dec[9] === '', 'curățarea lecțiilor: ' + JSON.stringify(dec));
   await scrie(p, '/cost'); asigura((await p.textContent('.mesaje')).includes('modelul ușor'), '/cost nu arată economia');
   await scrie(p, '/lectii'); asigura((await p.textContent('.mesaje')).includes('Ce a învățat Meșter'), '/lectii nu arată lista');
   await scrie(p, '/lectii sterge tot');
