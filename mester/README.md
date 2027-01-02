@@ -29,8 +29,12 @@ Butonul **Instalează** (sau meniul browserului: Android „Instalează aplicaț
 - Merge pe tabletă și telefon, fără instalare de programe și fără cont plătit.
 Ce NU are (sincer): un calculator adevărat sub el (git, python, npm, teste reale de server), căutare Google, și modelele gratuite sunt mai slabe decât cele din Claude Code.
 
+## Doar gratuit
+Meșter trimite cereri doar la modele gratuite: Gemini flash / flash-lite / gemma (cheie din AI Studio, fără facturare pornită), OpenRouter `openrouter/free` sau modele `:free`, Groq, Cerebras, GitHub Models, Mistral și Ollama pe calculator. Orice alt model sau serviciu e refuzat înainte să plece cererea, iar „Arată modelele” listează doar modelele gratuite. La limita gratuită (429) Meșter așteaptă și încearcă alt model gratuit, niciodată unul cu plată. O lucrare se oprește după 40 de cereri la model (se schimbă în Setări, 5-200), ca să nu umple cota pe zi.
+
 ## Echipă, rutare și lecții (idei din Ruflo, făcute pe gratuit)
-- **Alege singur modelul** (Setări, pornit implicit, doar la Gemini): întrebările scurte de citit, căutat sau explicat merg pe `gemini-flash-lite-latest`, cu limita lui gratuită separată; tot ce schimbă sau verifică cod rămâne pe modelul tău. Dacă pe lite ceva nu merge (un instrument dă eroare), trece singur pe modelul puternic. Subagentul explorator merge tot pe lite. `/cost` arată cât a mers pe modelul ușor.
+- **Alege singur modelul** (Setări, pornit implicit, doar la Gemini): întrebările scurte de citit, căutat sau explicat merg pe `gemini-flash-lite-latest`, cu limita lui gratuită separată; tot ce schimbă sau verifică cod rămâne pe modelul tău. Dacă pe lite ceva nu merge (un instrument dă eroare), trece singur pe modelul puternic. Subagentul explorator merge tot pe lite. `/cost` arată cât a mers pe modelul gratuit lite și câte cereri a folosit lucrarea.
+- **Echipa care lucrează singură** (Setări, pornită implicit): la o sarcină mare (lungă, cu mai mulți pași sau cu „apoi”) echipa pornește singură. Tot doar cu modele gratuite și cu oprire la limita de cereri. Subagentul nou `cercetator` citește pagini https (documentație) și întoarce un rezumat cu surse.
 - **`/echipa sarcina`**: Meșter lucrează ca șef de echipă: planificatorul face planul, Meșter face pașii, verificatorul verifică, iar la „NU” repară și verifică încă o dată (cel mult de 2 ori).
 - **Lecții** (`noteaza_lectie`): când ceva nu merge din prima și găsește calea bună, Meșter notează o propoziție; o primește la fiecare lucrare, în toate proiectele (cel mult 30, în acest browser). Le vezi cu `/lectii` și le ștergi cu `/lectii sterge 2` sau `/lectii sterge tot`. Ce seamănă a cheie sau token nu se salvează.
 

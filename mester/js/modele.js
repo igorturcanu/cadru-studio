@@ -16,7 +16,7 @@ async function cerere(url, opt, semnal) {
   if (!r.ok) {
     const m = j?.error?.message || j?.message || text.slice(0, 300);
     let x;
-    if (r.status === 429) x = new Error('Limita gratuită s-a umplut pentru moment (429). Așteaptă un minut sau alege alt model. ' + m);
+    if (r.status === 429) x = new Error('Limita gratuită s-a umplut pentru moment (429). Nu trec pe nimic cu plată: așteaptă un minut (sau până mâine, la limita pe zi) ori alege alt model gratuit. ' + m);
     else if (r.status === 401 || r.status === 403) x = new Error('Cheia nu e bună sau nu are voie la acest model (' + r.status + '). ' + m);
     else x = new Error(`Modelul a răspuns ${r.status}: ${m}`);
     x.status = r.status; x.reincearca = r.status === 429 || r.status >= 500; throw x;
@@ -98,8 +98,21 @@ async function demo(cfg, { istoric }) {
 // Reîncercare automată la limită (429), la erori de server (5xx) și la internet căzut: așteaptă din ce în ce mai mult,
 // iar la Gemini, la ultima încercare, trece pe modelul „lite” (are limita lui separată).
 export const MODEL_REZERVA_GEMINI = 'gemini-flash-lite-latest';
+// Doar gratuit (regula lui Igor): Meșter nu trimite nimic spre un model sau un serviciu care poate cere bani.
+// Gemini: doar familiile flash / flash-lite / gemma (au cotă gratuită în AI Studio). OpenRouter: doar modelele „:free”
+// sau ruterul „openrouter/free”. Alte servicii: doar cele cu cotă gratuită (Groq, Cerebras, GitHub Models, Mistral) și Ollama pe calculator.
+export const SERVICII_GRATUITE = ['api.groq.com', 'api.cerebras.ai', 'models.github.ai', 'models.inference.ai.azure.com', 'api.mistral.ai', 'localhost', '127.0.0.1'];
+export function eGratuit(cfg) {
+  if (cfg.furnizor === 'demo') return { ok: true };
+  const model = String(cfg.model || FURNIZORI[cfg.furnizor]?.model || '').replace(/^models\//, '');
+  if (cfg.furnizor === 'gemini') return /flash|gemma/i.test(model) && !/image|tts|live|veo|imagen/i.test(model) ? { ok: true } : { ok: false, motiv: `„${model}” nu are sigur cotă gratuită. Meșter folosește doar modele gratuite: alege gemini-flash-latest, gemini-flash-lite-latest sau un model gemma.` };
+  let gazda = ''; try { gazda = new URL(cfg.adresa || FURNIZORI.openai.adresa).hostname; } catch { return { ok: false, motiv: 'Adresa serviciului nu e bună.' }; }
+  if (gazda === 'openrouter.ai') return model === 'openrouter/free' || /:free$/.test(model) ? { ok: true } : { ok: false, motiv: `Pe OpenRouter „${model}” e cu plată. Meșter folosește doar modele gratuite: alege openrouter/free sau un model care se termină în „:free”.` };
+  return SERVICII_GRATUITE.includes(gazda) ? { ok: true } : { ok: false, motiv: `${gazda} poate cere bani. Meșter lucrează doar cu servicii gratuite: OpenRouter (:free), Groq, Cerebras, GitHub Models, Mistral sau Ollama pe calculatorul tău.` };
+}
 export async function trimite(cfg, cerereModel, laReincercare = () => {}) {
   if (cfg.furnizor === 'demo') return demo(cfg, cerereModel);
+  const g = eGratuit(cfg); if (!g.ok) throw Object.assign(new Error(g.motiv), { gratuit: false });
   if (!cfg.cheie && cfg.furnizor === 'gemini') throw new Error('Lipsește cheia Gemini. Deschide Setări și pune cheia gratuită din AI Studio.');
   const pauze = cfg.pauze || [3000, 8000, 20000];
   for (let i = 0; ; i++) {
@@ -137,11 +150,11 @@ export function modelPentru(cfg, nivel) {
 export async function listaModele(cfg) {
   if (cfg.furnizor === 'gemini') {
     const j = await cerere('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': cfg.cheie } });
-    return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''));
+    return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, '')).filter(m => eGratuit({ ...cfg, model: m }).ok);
   }
   if (cfg.furnizor === 'openai') {
     const j = await cerere((cfg.adresa || FURNIZORI.openai.adresa).replace(/\/+$/, '') + '/models', { headers: cfg.cheie ? { authorization: 'Bearer ' + cfg.cheie } : {} });
-    return (j.data || []).map(m => m.id).sort((a, b) => (b.includes(':free') - a.includes(':free')) || a.localeCompare(b));
+    return (j.data || []).map(m => m.id).filter(m => eGratuit({ ...cfg, model: m }).ok).sort((a, b) => a.localeCompare(b));
   }
   return ['demo'];
 }
