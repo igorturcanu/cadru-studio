@@ -23,6 +23,8 @@ export const UNELTE = [
     param: { lista: ['array', 'Pașii: [{text, stare: de_facut | in_lucru | gata}]'] }, oblig: ['lista'] },
   { nume: 'subagent', scurt: 'Pornește un ajutor cu memorie curată pentru o sarcină separată.', eticheta: 'Subagent', risc: 'citire', descriere: 'Pornește un ajutor cu memorie curată pentru o sarcină separată (ex. caută prin multe fișiere). Întoarce doar concluzia lui. tip: explorator (doar citește), verificator, planificator, securitate (paznicul OWASP), sau un agent din .mester/agenti.',
     param: { sarcina: ['string', 'Ce are de făcut, complet, fiindcă nu vede discuția'], tip: ['string', 'Tipul de agent, opțional'] }, oblig: ['sarcina'] },
+  { nume: 'noteaza_lectie', scurt: 'Ține minte o lecție pentru lucrările următoare.', eticheta: 'Lecție', risc: 'citire', descriere: 'Notează o lecție scurtă (o propoziție) când ceva nu a mers din prima și ai găsit calea bună, ca data viitoare să lucrezi mai bine. Fără chei, parole sau date personale. Omul vede fiecare lecție și o poate șterge cu /lectii.',
+    param: { lectie: ['string', 'Lecția, o propoziție de cel mult 200 de caractere'] }, oblig: ['lectie'] },
   { nume: 'intreaba', scurt: 'Îți pune o întrebare cu variante.', eticheta: 'Întreabă', risc: 'citire', descriere: 'Pune omului o întrebare cu variante, când alegerea îi aparține lui.',
     param: { intrebare: ['string', 'Întrebarea'], optiuni: ['array', 'Variantele, 2-4 texte scurte'] }, oblig: ['intrebare'] },
   { nume: 'citeste_pagina', scurt: 'Citește textul unei pagini web.', eticheta: 'Pagină web', risc: 'retea', descriere: 'Descarcă o pagină web (https) și întoarce textul ei. Multe site-uri nu se lasă citite din browser (CORS).',
@@ -151,6 +153,11 @@ const linieRulare = (x) => `- ${x.nume}: ${x.stare} · pornit ${new Date(x.porni
 const taie = (t, max = 30000) => t.length > max ? t.slice(0, max) + `\n… [tăiat: încă ${t.length - max} caractere]` : t;
 
 // ---- executarea ----
+// O lecție e text de la model: un singur rând, scurt, fără ce seamănă a cheie (nu o lăsăm să ajungă în memorie).
+export function curataLectie(t) {
+  const x = String(t || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return /(AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[0-9A-Za-z]{20,}|github_pat_\w{20,}|sk-[0-9A-Za-z_-]{20,})/.test(x) ? '' : x;
+}
 export async function executa(ctx, nume, args) {
   const { fs } = ctx; const C = (p) => normal(p || '.', fs.cwd);
   switch (nume) {
@@ -186,6 +193,7 @@ export async function executa(ctx, nume, args) {
     case 'terminal': { const inainte = fs.instantaneu(); ctx.inainteTot(inainte); const r = await ctx.terminal.ruleaza(String(args.comanda || '')); return taie((r.iesire || '(fără ieșire)') + (r.cod ? `\n[cod de ieșire ${r.cod}]` : '')); }
     case 'sarcini': { const l = Array.isArray(args.lista) ? args.lista : []; ctx.laSarcini(l.map(x => ({ text: String(x.text || x), stare: ['de_facut', 'in_lucru', 'gata'].includes(x.stare) ? x.stare : 'de_facut' }))); return 'Lista de sarcini e la zi.'; }
     case 'intreaba': return await ctx.intreaba(String(args.intrebare || ''), (args.optiuni || []).map(String).slice(0, 4));
+    case 'noteaza_lectie': { const t = curataLectie(args.lectie); if (!t) throw new Error('Nu am notat lecția: e goală sau seamănă a cheie/token. Scrie-o fără date secrete.'); if (!ctx.lectie) return 'Aici nu se pot nota lecții.'; ctx.lectie(t); return 'Am notat lecția: ' + t; }
     case 'subagent': return await ctx.subagent(String(args.sarcina || ''), args.tip ? String(args.tip) : 'explorator');
     case 'citeste_pagina': {
       const u = String(args.url || ''); if (!/^https:\/\//i.test(u)) throw new Error('Doar adrese https://');

@@ -20,7 +20,7 @@ try { cfg = { ...CFG_IMPLICIT, ...JSON.parse(localStorage.getItem('mester:cfg') 
 const salveazaCfg = () => localStorage.setItem('mester:cfg', JSON.stringify(cfg));
 if (!FURNIZORI[cfg.furnizor]) cfg.furnizor = 'demo';
 if (!['intreaba', 'editari', 'plan', 'automat'].includes(cfg.mod)) cfg.mod = 'intreaba';
-const cfgModel = () => ({ furnizor: cfg.furnizor, cheie: cfg.furnizor === 'gemini' ? cfg.cheie : cfg.cheieOpenai || '', model: cfg.model || FURNIZORI[cfg.furnizor].model, adresa: cfg.adresa, ...(cfg.pauze ? { pauze: cfg.pauze } : {}) });
+const cfgModel = () => ({ furnizor: cfg.furnizor, cheie: cfg.furnizor === 'gemini' ? cfg.cheie : cfg.cheieOpenai || '', model: cfg.model || FURNIZORI[cfg.furnizor].model, adresa: cfg.adresa, ruteaza: cfg.ruteaza !== false, ...(cfg.pauze ? { pauze: cfg.pauze } : {}) });
 
 // ---------- spațiul de lucru ----------
 const fs = new Spatiu(cfg.spatiu);
@@ -214,7 +214,7 @@ function arataCampuri() {
 sF.onchange = arataCampuri;
 function deschideSetari() {
   sF.value = cfg.furnizor; arataCampuri(); $('#sModel').value = cfg.model; $('#sAdresa').value = cfg.adresa; $('#sToken').value = cfg.token;
-  $('#sPermise').value = cfg.permise.join('\n'); $('#sInterzise').value = cfg.interzise.join('\n'); $('#dlgSetari').showModal();
+  $('#sPermise').value = cfg.permise.join('\n'); $('#sInterzise').value = cfg.interzise.join('\n'); $('#sRuteaza').checked = cfg.ruteaza !== false; $('#dlgSetari').showModal();
 }
 $('#btnSetari').onclick = deschideSetari; $('#btnModel').onclick = deschideSetari;
 $('#dlgSetari').addEventListener('close', () => {
@@ -224,7 +224,7 @@ $('#dlgSetari').addEventListener('close', () => {
   cfg.model = schimbat && $('#sModel').value === cfg.model ? '' : $('#sModel').value.trim(); cfg.adresa = $('#sAdresa').value.trim(); cfg.token = $('#sToken').value.trim();
   arataRoboti();
   const linii = (t) => t.split('\n').map(s => s.trim()).filter(Boolean);
-  cfg.permise = linii($('#sPermise').value); cfg.interzise = linii($('#sInterzise').value);
+  cfg.permise = linii($('#sPermise').value); cfg.interzise = linii($('#sInterzise').value); cfg.ruteaza = $('#sRuteaza').checked;
   salveazaCfg(); arataModel(); toast('Setările sunt salvate în acest browser.');
 });
 $('#btnModele').onclick = async () => {
@@ -247,6 +247,8 @@ const COMENZI = [
   ['setari', 'Deschide setările'],
   ['instrumente', 'Lista instrumentelor (partea 1)'],
   ['agenti', 'Subagenții disponibili'],
+  ['echipa', 'Echipa: planificator → lucru → verificator → reparare: /echipa sarcina'],
+  ['lectii', 'Ce a învățat Meșter din lucrările trecute (/lectii sterge 2, /lectii sterge tot)'],
   ['securitate', 'Paznicul de securitate: verifică proiectul (chei, injecții, workflow-uri)'],
   ['comenzi', 'Comenzile tale din .mester/comenzi'],
   ['permisiuni', 'Ce e permis și interzis acum'],
@@ -296,6 +298,16 @@ async function comanda(linie) {
     case 'comenzi': { const l = comenziProprii(); adaugaMesaj('model', l.length ? '## Comenzile tale\n' + l.map(([n, d, f]) => `- \`/${n}\`: ${d} (${f})`).join('\n') + '\n\nO comandă nouă = un fișier `/.mester/comenzi/nume.md`. `$ARGUMENTE` se înlocuiește cu ce scrii după comandă.' : 'Nu ai comenzi proprii. Fă un fișier /.mester/comenzi/nume.md.'); return; }
     case 'permisiuni': adaugaMesaj('model', `## Permisiuni\n- Mod: **${MODURI.find(x => x.id === cfg.mod).nume}**\n- Permise mereu: ${cfg.permise.map(x => '`' + x + '`').join(', ') || 'niciuna'}\n- Permise în sesiune: ${motor.sesiuneaPermise.map(x => '`' + x + '`').join(', ') || 'niciuna'}\n- Interzise: ${cfg.interzise.map(x => '`' + x + '`').join(', ') || 'niciuna'}\n\nLe schimbi în Setări.`); return;
     case 'memorie-globala': return deschideMemorieGlobala();
+    case 'echipa': case 'echipă': {
+      if (!arg) return adaugaMesaj('sistem', 'Scrie și sarcina: /echipa adaugă un buton de temă întunecată în /site/index.html');
+      if (cfg.furnizor === 'demo') return adaugaMesaj('sistem', 'Echipa are nevoie de un model adevărat (Setări).');
+      return trimite(TEXT_ECHIPA.replace('$SARCINA', arg), '/echipa ' + arg, 'greu');
+    }
+    case 'lectii': case 'lecții': {
+      const l = lectii(); const m = arg.match(/^(?:sterge|șterge)\s+(tot|\d+)$/i);
+      if (m) { const rest = m[1].toLowerCase() === 'tot' ? [] : l.filter((_, i) => i !== Number(m[1]) - 1); localStorage.setItem('mester:lectii', JSON.stringify(rest)); return adaugaMesaj('sistem', `Lecții șterse: ${l.length - rest.length}. Au rămas: ${rest.length}.`); }
+      return adaugaMesaj('model', l.length ? '## Ce a învățat Meșter\n' + l.map((x, i) => `${i + 1}. ${x.text} *(${new Date(x.ora).toLocaleDateString('ro-RO')})*`).join('\n') + '\n\nLe primește la fiecare lucrare, în toate proiectele. Una greșită o ștergi cu `/lectii sterge 2`.' : 'Încă nu am lecții. Le notez singur când ceva nu merge din prima și găsesc calea bună.');
+    }
     case 'vezi': case 'preview': { const c = normal(arg || '/index.html'); if (!fs.fis.has(c)) return adaugaMesaj('sistem', 'Nu există ' + c + '. Scrie /vezi /cale/pagina.html'); return vedePagina(c); }
     case 'memorie': case 'memory': if (!fs.fis.has('/MESTER.md')) fs.scrie('/MESTER.md', SEMINTE['/MESTER.md']); deschideFisier('/MESTER.md'); return;
     case 'securitate': {
@@ -305,7 +317,7 @@ async function comanda(linie) {
       return trimite('Folosește subagentul securitate (tip: securitate) ca să verifice proiectul. Paznicul local a găsit (fără AI):\n\n' + raport.slice(0, 6000) + '\n\nApoi spune-mi pe scurt ce e de reparat întâi. Nu repara nimic fără să-mi ceri voie.');
     }
     case 'init': return trimite('Citește proiectul (structura, fișierele principale, cum se rulează) și scrie sau actualizează /MESTER.md: pe scurt ce face proiectul, unde e codul important, cum se testează și regulile de lucru. Păstrează regulile care există deja în MESTER.md.');
-    case 'cost': adaugaMesaj('sistem', `Tokeni în această discuție: ${motor.tokeni.intrare} trimiși, ${motor.tokeni.iesire} primiți. Ultimul mesaj a avut ${motor.ultimContext || 0} tokeni de context. Cu o cheie gratuită nu plătești nimic; contează doar limitele pe minut și pe zi.`); return;
+    case 'cost': adaugaMesaj('sistem', `Tokeni în această discuție: ${motor.tokeni.intrare} trimiși, ${motor.tokeni.iesire} primiți${motor.tokeniUsor ? `; ${motor.tokeniUsor} dintre ei au mers pe modelul ușor (${Math.round(100 * motor.tokeniUsor / Math.max(1, motor.tokeni.intrare + motor.tokeni.iesire))}%), cu limita lui separată` : ''}. Ultimul mesaj a avut ${motor.ultimContext || 0} tokeni de context. Cu o cheie gratuită nu plătești nimic; contează doar limitele pe minut și pe zi.`); return;
     case 'fisiere': adaugaMesaj('sistem', (await terminal.ruleaza('tree /')).iesire); return;
     case 'spatiu': { if (!arg) return adaugaMesaj('sistem', 'Spațiul curent: ' + fs.nume + '. Scrie /spatiu nume ca să treci în altul (se creează dacă nu există).'); await fs.salveaza(); cfg.spatiu = arg.replace(/[^\w.-]/g, '-'); salveazaCfg(); location.reload(); return; }
     case 'depozit': {
@@ -347,7 +359,7 @@ function verificaStraine() {
 
 // ---------- trimiterea ----------
 const istoricIntrare = []; let pozIstoric = -1; let noteTerminal = [];
-async function trimite(text, afisat) {
+async function trimite(text, afisat, nivel) {
   if (motor.lucreaza) return;
   // @fișiere: le punem la sfârșitul mesajului
   const atasate = [...new Set([...text.matchAll(/@(\/?[\w./-]+)/g)].map(m => normal(m[1])))].filter(c => fs.fis.has(c));
@@ -357,7 +369,7 @@ async function trimite(text, afisat) {
   adaugaMesaj('om', afisat || text);
   if (!sesiune.titlu) sesiune.titlu = (afisat || text).slice(0, 70);
   const inainte = fs.instantaneu();
-  await motor.trimiteOm(pentruModel);
+  await motor.trimiteOm(pentruModel, null, nivel);
   if (!motor.ac.signal.aborted) arataUrmatori(inainte);
   if (cfg.mod === 'plan' && !motor.ac.signal.aborted && motor.istoric.at(-1)?.rol === 'model') arataAprobaPlan();
   await salveazaSesiune();
@@ -536,6 +548,23 @@ $('#fisVezi').onclick = () => { const c = $('#dlgFisier').dataset.cale; if (c ==
 
 // ---------- memoria pentru toate proiectele ----------
 const memorieGlobala = () => localStorage.getItem('mester:memorie-globala') || '';
+// Lecțiile (memoria care învață, idee din Ruflo): note scurte scrise de Meșter după o greșeală reparată, pentru toate proiectele.
+function lectii() { try { const l = JSON.parse(localStorage.getItem('mester:lectii') || '[]'); return Array.isArray(l) ? l.filter(x => x && typeof x.text === 'string') : []; } catch { return []; } }
+function adaugaLectie(t) {
+  const l = lectii().filter(x => x.text.toLowerCase() !== t.toLowerCase()); l.push({ text: t, ora: Date.now() });
+  localStorage.setItem('mester:lectii', JSON.stringify(l.slice(-30)));
+  adaugaMesaj('sistem', '📝 Lecție ținută minte: ' + t + ' (le vezi și le ștergi cu /lectii)');
+}
+const textLectii = () => lectii().map(x => '- ' + x.text).join('\n');
+const TEXT_ECHIPA = `Lucrează ca șef de echipă pentru sarcina de mai jos, în acești pași, cu lista de sarcini la zi:
+1. Pornește subagentul planificator cu toată sarcina (el nu vede discuția). Din planul lui fă lista de sarcini.
+2. Fă pașii planului tu, unul câte unul (pentru căutări lungi poți porni subagentul explorator).
+3. Pornește subagentul verificator: spune-i ce trebuia făcut și ce fișiere ai schimbat.
+4. Dacă verificatorul spune „Bun de predat: NU”, repară ce a găsit și pornește-l încă o dată (cel mult de 2 ori).
+5. Dacă ai reparat ceva, notează o lecție scurtă cu noteaza_lectie.
+6. La final: ce s-a făcut, verdictul verificatorului și 2-3 îmbunătățiri.
+
+Sarcina: $SARCINA`;
 function deschideMemorieGlobala() {
   const d = $('#dlgFisier'); $('#fisTitlu').textContent = 'Memoria pentru toate proiectele';
   $('#fisText').value = memorieGlobala() || '# Regulile mele pentru toate proiectele\n\n- Răspunde în română.\n'; d.dataset.cale = '::globala'; $('#fisVezi').hidden = true; d.showModal();
@@ -706,7 +735,7 @@ async function porneste() {
   fs.laSchimbare = () => { clearTimeout(porneste._t); porneste._t = setTimeout(actualizeazaArbore, 150); };
   motor = new Motor({
     fs, terminal, cfg: cfgModel, mod: () => cfg.mod, reguli: () => ({ permise: cfg.permise, interzise: cfg.interzise }),
-    neaprobat, globala: memorieGlobala, tokenGithub: () => cfg.token, ui: { mesaj: adaugaMesaj, unealta: (a, u) => { const c = cardUnealta(a, u); c.dataset.id = a.id; return c; }, rezultat: rezultatUnealta, aproba, intreaba: intreabaOm, sarcini: arataSarcini, stare, robot: () => setTimeout(arataRulari, 500) },
+    neaprobat, globala: memorieGlobala, lectii: textLectii, tokenGithub: () => cfg.token, ui: { mesaj: adaugaMesaj, unealta: (a, u) => { const c = cardUnealta(a, u); c.dataset.id = a.id; return c; }, rezultat: rezultatUnealta, aproba, intreaba: intreabaOm, sarcini: arataSarcini, stare, lectie: adaugaLectie, robot: () => setTimeout(arataRulari, 500) },
   });
   window.mester = { fs, motor, terminal, cfg: () => cfg }; // pentru teste și pentru cei curioși
   try { const r = await fetch('proiecte.json'); if (r.ok) PROIECTE = (await r.json()).proiecte || []; } catch (e) { console.warn('Nu pot citi proiecte.json:', e.message); }

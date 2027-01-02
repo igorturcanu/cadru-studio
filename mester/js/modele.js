@@ -104,15 +104,34 @@ export async function trimite(cfg, cerereModel, laReincercare = () => {}) {
   const pauze = cfg.pauze || [3000, 8000, 20000];
   for (let i = 0; ; i++) {
     const c = { ...cfg };
-    if (i === pauze.length && i > 0 && c.furnizor === 'gemini' && !/lite/.test(c.model || '')) c.model = MODEL_REZERVA_GEMINI;
+    // la ultima încercare schimbăm modelul: de pe cel puternic pe lite, sau de pe lite (ales de rutare) înapoi pe cel puternic
+    if (i === pauze.length && i > 0 && c.furnizor === 'gemini') c.model = /lite/.test(c.model || '') ? (c.modelPuternic || c.model) : MODEL_REZERVA_GEMINI;
     try { return await (c.furnizor === 'openai' ? openai(c, cerereModel) : gemini(c, cerereModel)); }
     catch (e) {
       if (!e.reincearca || i >= pauze.length || cerereModel.semnal?.aborted) throw e;
-      const ms = pauze[i]; const urm = i + 1 === pauze.length && c.furnizor === 'gemini' && !/lite/.test(c.model || '') ? ` cu ${MODEL_REZERVA_GEMINI}` : '';
+      const ms = pauze[i]; const alt = /lite/.test(c.model || '') ? c.modelPuternic : MODEL_REZERVA_GEMINI;
+      const urm = i + 1 === pauze.length && c.furnizor === 'gemini' && alt ? ` cu ${alt}` : '';
       laReincercare(`${e.status === 429 ? 'Limita gratuită s-a umplut' : 'Modelul nu răspunde'}. Încerc din nou${urm} peste ${Math.round(ms / 1000)} s (${i + 1}/${pauze.length})…`);
       await new Promise((ok, rau) => { const t = setTimeout(ok, ms); cerereModel.semnal?.addEventListener('abort', () => { clearTimeout(t); rau(Object.assign(new Error('Oprit'), { name: 'AbortError' })); }, { once: true }); });
     }
   }
+}
+
+// Rutare după greutate (idee din Ruflo, adusă la modelele gratuite): întrebările scurte de citit, căutat sau explicat
+// merg la modelul „lite” (are limita lui gratuită, separată); tot ce schimbă cod rămâne pe modelul ales de om.
+const USOR = /^(?:cite[șs]te|arat[ăa]|listeaz[ăa]|caut[ăa]|g[ăa]se[șs]te|unde|ce |care|c[âa]te|explic[ăa]|rezum[ăa]|tradu|spune-mi|salut|bun[ăa]|mul[țt]umesc|ok\b|da\b|nu\b)/i;
+const GREU = /(repar|schimb|modific|adaug|scrie|creeaz|construie|f[ăa] |refactor|rescrie|[șs]terge|mut[ăa]|redenume|test|eroare|bug|securit|arhitect|plan|optimiz|toate fi[șs]ierele|mai multe fi[șs]iere|nu merge)/i;
+export function greutate(text = '') {
+  const t = String(text).trim();
+  if (t.length > 200) return { nivel: 'greu', motiv: 'mesaj lung' };
+  if (GREU.test(t)) return { nivel: 'greu', motiv: 'schimbă sau verifică cod' };
+  if (USOR.test(t)) return { nivel: 'usor', motiv: 'întrebare scurtă' };
+  return { nivel: 'greu', motiv: 'nesigur, aleg modelul puternic' };
+}
+// Modelul pentru un nivel: doar la Gemini, doar când omul a lăsat rutarea pornită și nu e deja pe lite.
+export function modelPentru(cfg, nivel) {
+  if (cfg.furnizor !== 'gemini' || cfg.ruteaza === false || nivel !== 'usor' || /lite/.test(cfg.model || '')) return cfg;
+  return { ...cfg, model: MODEL_REZERVA_GEMINI, modelPuternic: cfg.model || FURNIZORI.gemini.model };
 }
 
 export async function listaModele(cfg) {
