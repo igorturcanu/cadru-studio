@@ -29,6 +29,11 @@ Butonul **Instalează** (sau meniul browserului: Android „Instalează aplicaț
 - Merge pe tabletă și telefon, fără instalare de programe și fără cont plătit.
 Ce NU are (sincer): un calculator adevărat sub el (git, python, npm, teste reale de server), căutare Google, și modelele gratuite sunt mai slabe decât cele din Claude Code.
 
+## Echipă, rutare și lecții (idei din Ruflo, făcute pe gratuit)
+- **Alege singur modelul** (Setări, pornit implicit, doar la Gemini): întrebările scurte de citit, căutat sau explicat merg pe `gemini-flash-lite-latest`, cu limita lui gratuită separată; tot ce schimbă sau verifică cod rămâne pe modelul tău. Dacă pe lite ceva nu merge (un instrument dă eroare), trece singur pe modelul puternic. Subagentul explorator merge tot pe lite. `/cost` arată cât a mers pe modelul ușor.
+- **`/echipa sarcina`**: Meșter lucrează ca șef de echipă: planificatorul face planul, Meșter face pașii, verificatorul verifică, iar la „NU” repară și verifică încă o dată (cel mult de 2 ori).
+- **Lecții** (`noteaza_lectie`): când ceva nu merge din prima și găsește calea bună, Meșter notează o propoziție; o primește la fiecare lucrare, în toate proiectele (cel mult 30, în acest browser). Le vezi cu `/lectii` și le ștergi cu `/lectii sterge 2` sau `/lectii sterge tot`. Ce seamănă a cheie sau token nu se salvează.
+
 ## Modelul (doar variante gratuite)
 - **Google Gemini**: cheie gratuită din [AI Studio](https://aistudio.google.com/apikey). Implicit `gemini-flash-latest` (numele se ține singur la zi); butonul „Arată modelele” din Setări le listează pe toate.
 - **Compatibil OpenAI**: [OpenRouter](https://openrouter.ai/keys) cu `openrouter/free` (alege singur un model gratuit care știe instrumente), Groq, sau Ollama pe calculator (`http://localhost:11434/v1`).
