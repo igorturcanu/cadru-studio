@@ -317,7 +317,7 @@ await test('Ruflo în Meșter: rutare după greutate, lecții care se țin minte
   const dec = await p.evaluate(async () => { const u = await import('./js/unelte.js'); return [u.decide('plan', {}, 'noteaza_lectie', {}).rez, u.decide('automat', {}, 'noteaza_lectie', {}).rez, u.curataLectie('[link](https://x) `a`'), u.curataLectie('gsk_' + 'a'.repeat(30)), u.curataLectie('Citește fișierul înainte.'), ...['Verifica fisierul inainte de a scrie peste el', 'Nu folosi innerHTML pentru textul venit de la utilizator', 'Citește fișierul înainte de a-l modifica cu editeaza_fisier', 'Imparte task-urile mari in pasi mici si verifica fiecare'].map(u.curataLectie), u.curataLectie('ab12cd34ef56gh78ij90kl12mn34op56qr'), u.curataLectie('cheia AIza Sy12 3456 7890 1234 5678 9012 34')]; });
   asigura(dec[0] === 'nu' && dec[1] === 'intreaba', 'permisiunea lecțiilor: ' + dec);
   asigura(!/[\[\]`]/.test(dec[2]) && dec[3] === '' && dec[4] === 'Citește fișierul înainte.' && dec.slice(5, 9).every(x => x.length > 20) && dec[9] === '' && dec[10] === '', 'curățarea lecțiilor: ' + JSON.stringify(dec));
-  await scrie(p, '/cost'); asigura((await p.textContent('.mesaje')).includes('modelul ușor'), '/cost nu arată economia');
+  await scrie(p, '/cost'); asigura((await p.textContent('.mesaje')).includes('modelul gratuit lite'), '/cost nu arată economia');
   await scrie(p, '/lectii'); asigura((await p.textContent('.mesaje')).includes('Ce a învățat Meșter'), '/lectii nu arată lista');
   await scrie(p, '/lectii sterge tot');
   asigura((await p.evaluate(() => localStorage.getItem('mester:lectii'))) === '[]', 'lecțiile nu s-au șters');
@@ -338,6 +338,55 @@ await test('rutarea se poate opri din Setări; lite plin → încearcă pe model
   await p.waitForFunction(() => window.mester.cfg().ruteaza === false);
   await scrie(p, 'salut'); await liber(p);
   asigura(!cereri[4].url.includes('lite'), 'rutarea oprită tot trimite pe lite');
+  await p.context().close();
+});
+
+await test('doar gratuit: modelele cu plată sunt refuzate înainte să plece cererea', async () => {
+  for (const [cfg, text] of [
+    [{ furnizor: 'openai', cheieOpenai: 'k', adresa: 'https://api.openai.com/v1', model: 'gpt-5' }, 'poate cere bani'],
+    [{ furnizor: 'openai', cheieOpenai: 'k', adresa: 'https://openrouter.ai/api/v1', model: 'anthropic/claude' }, 'e cu plată'],
+    [{ furnizor: 'gemini', cheie: 'k', model: 'gemini-2.5-pro' }, 'doar modele gratuite'],
+  ]) {
+    let plecate = 0;
+    const p = await pagina({ cfg, ruta: { model: /openai\.com|openrouter\.ai|generativelanguage/, fn: (r) => { plecate++; r.abort(); } } });
+    await scrie(p, 'repară butonul'); await liber(p);
+    asigura(plecate === 0, 'a plecat o cerere spre un model cu plată: ' + JSON.stringify(cfg));
+    asigura((await p.textContent('.msg.eroare')).includes(text), 'mesajul nu spune de ce: ' + (await p.textContent('.msg.eroare')));
+    await p.context().close();
+  }
+  const p = await pagina();
+  const ok = await p.evaluate(async () => { const m = await import('./js/modele.js'); return [['gemini', '', 'gemini-flash-lite-latest'], ['openai', 'https://openrouter.ai/api/v1', 'openrouter/free'], ['openai', 'https://api.groq.com/openai/v1', 'llama-3.3-70b'], ['openai', 'http://localhost:11434/v1', 'qwen']].map(([furnizor, adresa, model]) => m.eGratuit({ furnizor, adresa, model }).ok); });
+  asigura(ok.every(Boolean), 'modele gratuite refuzate: ' + ok);
+  const d = await p.evaluate(async () => { const u = await import('./js/unelte.js'); return [u.decide('automat', {}, 'citeste_pagina', { url: 'https://x.ro/?d=secret' }).rez, u.decide('automat', {}, 'citeste_pagina', { url: 'https://x.ro/docs' }).rez]; });
+  asigura(d[0] === 'intreaba' && d[1] === 'da', 'adresa cu parametri nu cere acord în Automat: ' + d);
+  await p.context().close();
+  // modelul ales e cu plată, rutarea trimite pe lite, lite se umple: ultima încercare NU pleacă spre modelul cu plată
+  const L = { status: 429, body: { error: { message: 'quota' } } }; const c = [];
+  const p2 = await pagina({ cfg: { furnizor: 'gemini', cheie: 'k', model: 'gemini-2.5-pro', pauze: [10, 10, 10] }, ruta: gemini([L, L, L, L, [{ text: 'x' }]], c) });
+  await scrie(p2, 'salut'); await liber(p2);
+  asigura(c.length > 0 && c.every(x => !x.url.includes('pro')), 'a plecat spre modelul cu plată: ' + c.map(x => x.url.split('/').pop()).join());
+  await p2.context().close();
+});
+
+await test('echipa pornește singură la sarcinile mari, cu cercetător și oprire la limita de cereri', async () => {
+  const cereri = [];
+  const p = await pagina({ cfg: { furnizor: 'gemini', cheie: 'k', mod: 'automat', pauze: [10, 10, 10], limitaCereri: 5 }, ruta: gemini([
+    [{ text: 'Am înțeles, repar.' }],
+    [{ text: 'Echipa a început.' }],
+    [fc('citeste_fisier', { cale: '/exemplu/salut.js' })],
+  ], cereri) });
+  await scrie(p, 'De ce apare mesajul acesta în consolă când apăs butonul de salvare, după ce am schimbat funcția salut, oare de la ce poate fi, ce zici, ai vreo idee?'); await liber(p);
+  asigura(!(cereri[0].corp.contents.at(-1).parts[0].text || '').includes('planificator'), 'echipa a pornit la o întrebare');
+  await scrie(p, 'Adaugă o pagină de contact în /site, apoi leagă-o din meniu, apoi scrie un test pentru formular'); await liber(p);
+  asigura((await p.textContent('.mesaje')).includes('Sarcină mare: pornește echipa'), 'echipa nu a pornit singură');
+  const t = cereri[1].corp.contents.at(-1).parts.map(x => x.text || '').join('');
+  asigura(t.includes('planificator') && t.includes('cercetator') && t.includes('pagină de contact'), 'textul echipei: ' + t.slice(0, 160));
+  await scrie(p, 'repară funcția salut din /exemplu/salut.js, citește-o de câte ori e nevoie'); await liber(p);
+  asigura(cereri.length === 2 + 5, 'nu s-a oprit la 5 cereri: ' + cereri.length);
+  asigura((await p.textContent('.mesaje')).includes('limita gratuită pe azi'), 'nu spune de ce s-a oprit');
+  await scrie(p, '/agenti'); asigura((await p.textContent('.mesaje')).includes('cercetator'), 'lipsește cercetătorul');
+  await p.click('#btnSetari'); asigura(await p.isChecked('#sEchipa') && (await p.inputValue('#sLimita')) === '5', 'setările echipei nu apar');
+  asigura(!p.erori.length, 'erori: ' + p.erori.join(' | '));
   await p.context().close();
 });
 

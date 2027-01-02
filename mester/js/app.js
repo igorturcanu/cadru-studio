@@ -2,7 +2,7 @@
 import { Spatiu, normal, dbIa, dbPune } from './fs.js';
 import { Terminal } from './shell.js';
 import { UNELTE, NIVELURI, MODURI, comenziDin } from './unelte.js';
-import { FURNIZORI, listaModele } from './modele.js';
+import { FURNIZORI, listaModele, eGratuit, greutate } from './modele.js';
 import { Motor, citesteAgenti } from './motor.js';
 import { md, scapa } from './markdown.js';
 import { faZip } from './zip.js';
@@ -20,7 +20,7 @@ try { cfg = { ...CFG_IMPLICIT, ...JSON.parse(localStorage.getItem('mester:cfg') 
 const salveazaCfg = () => localStorage.setItem('mester:cfg', JSON.stringify(cfg));
 if (!FURNIZORI[cfg.furnizor]) cfg.furnizor = 'demo';
 if (!['intreaba', 'editari', 'plan', 'automat'].includes(cfg.mod)) cfg.mod = 'intreaba';
-const cfgModel = () => ({ furnizor: cfg.furnizor, cheie: cfg.furnizor === 'gemini' ? cfg.cheie : cfg.cheieOpenai || '', model: cfg.model || FURNIZORI[cfg.furnizor].model, adresa: cfg.adresa, ruteaza: cfg.ruteaza !== false, ...(cfg.pauze ? { pauze: cfg.pauze } : {}) });
+const cfgModel = () => ({ furnizor: cfg.furnizor, cheie: cfg.furnizor === 'gemini' ? cfg.cheie : cfg.cheieOpenai || '', model: cfg.model || FURNIZORI[cfg.furnizor].model, adresa: cfg.adresa, ruteaza: cfg.ruteaza !== false, limitaCereri: cfg.limitaCereri || 40, ...(cfg.pauze ? { pauze: cfg.pauze } : {}) });
 
 // ---------- spațiul de lucru ----------
 const fs = new Spatiu(cfg.spatiu);
@@ -215,7 +215,7 @@ function arataCampuri() {
 sF.onchange = arataCampuri;
 function deschideSetari() {
   sF.value = cfg.furnizor; arataCampuri(); $('#sModel').value = cfg.model; $('#sAdresa').value = cfg.adresa; $('#sToken').value = cfg.token;
-  $('#sPermise').value = cfg.permise.join('\n'); $('#sInterzise').value = cfg.interzise.join('\n'); $('#sRuteaza').checked = cfg.ruteaza !== false; $('#dlgSetari').showModal();
+  $('#sPermise').value = cfg.permise.join('\n'); $('#sInterzise').value = cfg.interzise.join('\n'); $('#sRuteaza').checked = cfg.ruteaza !== false; $('#sEchipa').checked = cfg.echipaSingura !== false; $('#sLimita').value = cfg.limitaCereri || 40; $('#dlgSetari').showModal();
 }
 $('#btnSetari').onclick = deschideSetari; $('#btnModel').onclick = deschideSetari;
 $('#dlgSetari').addEventListener('close', () => {
@@ -225,13 +225,15 @@ $('#dlgSetari').addEventListener('close', () => {
   cfg.model = schimbat && $('#sModel').value === cfg.model ? '' : $('#sModel').value.trim(); cfg.adresa = $('#sAdresa').value.trim(); cfg.token = $('#sToken').value.trim();
   arataRoboti();
   const linii = (t) => t.split('\n').map(s => s.trim()).filter(Boolean);
-  cfg.permise = linii($('#sPermise').value); cfg.interzise = linii($('#sInterzise').value); cfg.ruteaza = $('#sRuteaza').checked;
+  cfg.permise = linii($('#sPermise').value); cfg.interzise = linii($('#sInterzise').value); cfg.ruteaza = $('#sRuteaza').checked; cfg.echipaSingura = $('#sEchipa').checked; cfg.limitaCereri = Math.min(200, Math.max(5, parseInt($('#sLimita').value, 10) || 40));
+  const g = eGratuit(cfgModel());
+  if (!g.ok) { cfg.model = ''; const g2 = eGratuit(cfgModel()); alert(g.motiv + (g2.ok ? '\n\nAm pus înapoi modelul gratuit implicit.' : '\n\nSchimbă adresa: până atunci Meșter nu trimite nimic.')); }
   salveazaCfg(); arataModel(); toast('Setările sunt salvate în acest browser.');
 });
 $('#btnModele').onclick = async () => {
   const b = $('#btnModele'); b.textContent = 'Caut…';
   const f = sF.value; const c = { furnizor: f, cheie: $('#sCheie').value.trim(), adresa: $('#sAdresa').value.trim() };
-  try { const l = await listaModele(c); $('#listaModele').innerHTML = l.map(m => `<option value="${scapa(m)}">`).join(''); b.textContent = l.length + ' modele'; $('#sModel').focus(); }
+  try { const l = await listaModele(c); $('#listaModele').innerHTML = l.map(m => `<option value="${scapa(m)}">`).join(''); b.textContent = l.length + ' modele gratuite'; if (!l.length) { const g = eGratuit({ ...c, model: '?' }); alert(g.ok ? 'Nu am găsit niciun model gratuit aici.' : g.motiv); } $('#sModel').focus(); }
   catch (e) { b.textContent = 'Arată modelele'; alert(e.message); }
 };
 
@@ -248,7 +250,7 @@ const COMENZI = [
   ['setari', 'Deschide setările'],
   ['instrumente', 'Lista instrumentelor (partea 1)'],
   ['agenti', 'Subagenții disponibili'],
-  ['echipa', 'Echipa: planificator → lucru → verificator → reparare: /echipa sarcina'],
+  ['echipa', 'Echipa: planificator → cercetător → lucru → verificator → reparare: /echipa sarcina (la sarcinile mari pornește și singură)'],
   ['lectii', 'Ce a învățat Meșter din lucrările trecute (/lectii sterge 2, /lectii sterge tot)'],
   ['securitate', 'Paznicul de securitate: verifică proiectul (chei, injecții, workflow-uri)'],
   ['comenzi', 'Comenzile tale din .mester/comenzi'],
@@ -318,7 +320,7 @@ async function comanda(linie) {
       return trimite('Folosește subagentul securitate (tip: securitate) ca să verifice proiectul. Paznicul local a găsit (fără AI):\n\n' + raport.slice(0, 6000) + '\n\nApoi spune-mi pe scurt ce e de reparat întâi. Nu repara nimic fără să-mi ceri voie.');
     }
     case 'init': return trimite('Citește proiectul (structura, fișierele principale, cum se rulează) și scrie sau actualizează /MESTER.md: pe scurt ce face proiectul, unde e codul important, cum se testează și regulile de lucru. Păstrează regulile care există deja în MESTER.md.');
-    case 'cost': adaugaMesaj('sistem', `Tokeni în această discuție: ${motor.tokeni.intrare} trimiși, ${motor.tokeni.iesire} primiți${motor.tokeniUsor ? `; ${motor.tokeniUsor} dintre ei au mers pe modelul ușor (${Math.round(100 * motor.tokeniUsor / Math.max(1, motor.tokeni.intrare + motor.tokeni.iesire))}%), cu limita lui separată` : ''}. Ultimul mesaj a avut ${motor.ultimContext || 0} tokeni de context. Cu o cheie gratuită nu plătești nimic; contează doar limitele pe minut și pe zi.`); return;
+    case 'cost': adaugaMesaj('sistem', `Tokeni în această discuție: ${motor.tokeni.intrare} trimiși, ${motor.tokeni.iesire} primiți${motor.tokeniUsor ? `; ${motor.tokeniUsor} dintre ei au mers pe modelul gratuit lite („ușor”, ${Math.round(100 * motor.tokeniUsor / Math.max(1, motor.tokeni.intrare + motor.tokeni.iesire))}%), cu limita lui separată` : ''}. Ultimul mesaj a avut ${motor.ultimContext || 0} tokeni de context. Meșter trimite doar la modele gratuite (cele cu plată sunt refuzate), deci nu plătești nimic; contează doar limitele pe minut și pe zi. Cereri la model în ultima lucrare: ${motor.cereri} din ${cfg.limitaCereri || 40}.`); return;
     case 'fisiere': adaugaMesaj('sistem', (await terminal.ruleaza('tree /')).iesire); return;
     case 'spatiu': { if (!arg) return adaugaMesaj('sistem', 'Spațiul curent: ' + fs.nume + '. Scrie /spatiu nume ca să treci în altul (se creează dacă nu există).'); await fs.salveaza(); cfg.spatiu = arg.replace(/[^\w.-]/g, '-'); salveazaCfg(); location.reload(); return; }
     case 'depozit': {
@@ -404,8 +406,17 @@ $('#compune').addEventListener('submit', async (e) => {
     const regula = text.slice(1).trim(); const vechi = fs.fis.get('/MESTER.md') || '# Memoria proiectului\n';
     fs.scrie('/MESTER.md', vechi.replace(/\n*$/, '\n') + '- ' + regula + '\n'); actualizeazaArbore(); adaugaMesaj('sistem', 'Am adăugat în MESTER.md: ' + regula); return;
   }
+  // echipa pornește singură la sarcinile mari (gratuit, cu oprire la limită); o oprești din Setări
+  if (sarcinaMare(text)) { adaugaMesaj('sistem', 'Sarcină mare: pornește echipa (planificator → lucru → verificator), doar cu modele gratuite. O oprești din Setări.'); return trimite(TEXT_ECHIPA.replace('$SARCINA', () => text), text, 'greu'); }
   trimite(text);
 });
+// O sarcină e „mare” când cere mai mulți pași de lucru, nu doar când e lungă: întrebările, codul lipit și răspunsurile scurte nu pornesc echipa.
+function sarcinaMare(t) {
+  if (cfg.echipaSingura === false || cfg.furnizor === 'demo' || cfg.mod === 'plan' || greutate(t).nivel !== 'greu') return false;
+  if (/\?\s*$/.test(t) || t.includes('```') || /^(da|ok|nu|bine|sigur)\b/i.test(t.trim()) || t.length < 50) return false;
+  const semne = [/\b(apoi|dup[ăa] aceea|la final|pas cu pas)\b/i.test(t), /^\s*\d+[.)]\s/m.test(t), t.split(/[,;\n]/).filter(x => x.trim().length > 12).length >= 3, t.length > 300].filter(Boolean).length;
+  return semne >= 2 || (semne >= 1 && /\b(apoi|dup[ăa] aceea)\b/i.test(t) && t.split(/\bapoi\b/i).length >= 3);
+}
 function opreste() { motor.opreste(); motor._renunta?.(); }
 
 // ---------- sugestii pentru / și @ ----------
@@ -560,6 +571,7 @@ const textLectii = () => lectii().map(x => '- ' + x.text).join('\n');
 const TEXT_ECHIPA = `Lucrează ca șef de echipă pentru sarcina de mai jos, în acești pași, cu lista de sarcini la zi:
 1. Pornește subagentul planificator cu toată sarcina (el nu vede discuția). Din planul lui fă lista de sarcini.
 2. Fă pașii planului tu, unul câte unul (pentru căutări lungi poți porni subagentul explorator).
+   Dacă sarcina cere informații de pe internet (documentație, exemple), pornește subagentul cercetator.
 3. Pornește subagentul verificator: spune-i ce trebuia făcut și ce fișiere ai schimbat.
 4. Dacă verificatorul spune „Bun de predat: NU”, repară ce a găsit și pornește-l încă o dată (cel mult de 2 ori).
 5. Dacă ai reparat ceva, notează o lecție scurtă cu noteaza_lectie.
