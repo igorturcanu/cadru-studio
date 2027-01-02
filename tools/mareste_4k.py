@@ -248,9 +248,10 @@ def mareste_ai(src, out, info, a):
         die(f"mărirea AI a eșuat (decodare {rc_d}, codare {rc_e}, {n} cadre)")
 
 
-def mareste_poza(src, out, metoda="ai", amestec=0.85, vertical=None):
+def mareste_poza(src, out, metoda="ai", amestec=0.85, vertical=None, sess=None):
     """O poză la 4K (3840x2160 sau 2160x3840), tăiată la 16:9 / 9:16 din centru.
-    metoda ai = Real-ESRGAN (dacă onnxruntime lipsește, trece singură pe lanczos și spune asta)."""
+    metoda ai = Real-ESRGAN (dacă onnxruntime sau modelul lipsesc, trece singură pe lanczos și spune asta).
+    sess: o sesiune model_ai() deja încărcată, ca să nu se reîncarce la fiecare poză."""
     from PIL import Image, ImageFilter, ImageOps
     import numpy as np
     im = Image.open(src).convert("RGB")
@@ -261,7 +262,7 @@ def mareste_poza(src, out, metoda="ai", amestec=0.85, vertical=None):
     if metoda == "ai":
         try:
             import onnxruntime  # noqa: F401
-            sess = model_ai()
+            sess = sess or model_ai()
             # modelul lucrează pe cel mult ~1080p la latura scurtă (x4 = peste 4K), apoi coboară exact la 4K
             sc = min(1.0, 1080 / min(im.size))
             mic = im.resize((max(2, int(im.width * sc)), max(2, int(im.height * sc))), Image.LANCZOS) if sc < 1 else im
@@ -271,8 +272,8 @@ def mareste_poza(src, out, metoda="ai", amestec=0.85, vertical=None):
             am = max(0.0, min(1.0, amestec))
             rez = Image.blend(lz, ai, am)
             folosit = "ai"
-        except ImportError:
-            log("onnxruntime lipsește: măresc poza cu lanczos (pip install onnxruntime onnx numpy pentru AI)")
+        except (ImportError, OSError, SystemExit) as e:   # fără pachet, fără rețea la model sau model greșit
+            log(f"AI indisponibil ({e or 'onnxruntime lipsește'}): măresc poza cu lanczos")
     if folosit == "lanczos":
         rez = ImageOps.fit(im, (W, H), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=1.2, percent=60, threshold=2))
     out = Path(out)

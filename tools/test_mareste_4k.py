@@ -135,6 +135,11 @@ def main():
                            capture_output=True, text=True)
         ok(r.returncode == 0 and json.loads(r.stdout)["ok"], "AI: clip de 0,2 s iese 4K și trece verificarea"
            + ("" if r.returncode == 0 else ": " + r.stderr[-300:]))
+        from PIL import Image
+        Image.fromarray(np.full((36, 64, 3), (30, 140, 90), np.uint8)).save(d / "mica.png")
+        rp = m.mareste_poza(d / "mica.png", d / "mica_4k.jpg", "ai", sess=sess)
+        with Image.open(d / "mica_4k.jpg") as im4:
+            ok(rp["metoda"] == "ai" and im4.size == (3840, 2160), "AI: o poză de 64x36 iese 3840x2160 cu Real-ESRGAN")
     else:
         print("sar peste AI (pip install onnxruntime onnx numpy)")
 

@@ -14,7 +14,7 @@ Tot ce iese e în --dir: poze_4k/, clipuri_4k/, raport.json. Nimic cu plată, ni
 
 Exemple:
     python3 tools/robot_4k.py --tema "lac de munte la răsărit" --poze 6 --clipuri 2 --dir iesire_4k
-    python3 tools/robot_4k.py --clip clip_1080p.mp4 --metoda ai --secunde 8 --dir iesire_4k
+    python3 tools/robot_4k.py --clip clip_1080p.mp4 --metoda ai --secunde-clip 8 --dir iesire_4k
     python3 tools/robot_4k.py --poze-gata pozele_mele/ --clipuri 3 --dir iesire_4k      # pozele tale, fără generare
     python3 tools/robot_4k.py --test
 """
@@ -26,6 +26,14 @@ sys.path.insert(0, str(AICI))
 import mareste_4k as m4k  # noqa: E402
 
 POZE_EXT = (".jpg", ".jpeg", ".png", ".webp")
+CHEI = ("CF_", "HF_TOKEN", "POLLINATIONS", "PEXELS", "UNSPLASH", "PIXABAY", "GEMINI", "GEMENI")
+
+
+def env_fara_chei():
+    """Mediul pentru ffmpeg și mărire: fără cheile generatoarelor (doar robotul foto le primește)."""
+    return {k: v for k, v in os.environ.items() if not k.startswith(CHEI)}
+
+
 INTERZISE = ("youtube.", "youtu.be", "tiktok.", "instagram.", "facebook.")
 
 
@@ -41,9 +49,24 @@ def _sigur(url):
     if any(d in p.hostname for d in INTERZISE):
         raise ValueError("nu descarc de pe YouTube/TikTok/Instagram/Facebook (drepturi de autor); dă un link direct către clipul tău")
     for info in socket.getaddrinfo(p.hostname, 443):
-        ip = ipaddress.ip_address(info[4][0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
-            raise ValueError("linkul duce la o adresă internă; nu-l descarc")
+        _ip_public(info[4][0])
+
+
+def _ip_public(adresa):
+    ip = ipaddress.ip_address(adresa.split("%")[0])
+    if not ip.is_global or ip.is_multicast:
+        raise ValueError("linkul duce la o adresă internă; nu-l descarc")
+
+
+def _ip_conectat(r):
+    """După conectare, verific și adresa la care s-a legat de fapt (numele poate răspunde altfel a doua oară)."""
+    if urllib.request.getproxies().get("https"):   # printr-un proxy, conexiunea e la proxy, nu la site
+        return
+    try:
+        sock = r.fp.raw._sock
+    except AttributeError:
+        return
+    _ip_public(sock.getpeername()[0])
 
 
 class _Redir(urllib.request.HTTPRedirectHandler):
@@ -60,6 +83,7 @@ def descarca(url, dest, limita=1 << 30):
     tmp = Path(str(dest) + ".lucru")
     try:
         with op.open(req, timeout=120) as r, open(tmp, "wb") as f:
+            _ip_conectat(r)
             while b := r.read(1 << 20):
                 n += len(b)
                 if n > limita:
@@ -92,26 +116,39 @@ def genereaza_poze(tema, n, vertical, d, stil=None):
 
 
 def poze_din_dosar(d):
+    if not Path(d).is_dir():
+        raise ValueError(f"dosarul {d} nu există")
     return [(p, "poza ta") for p in sorted(Path(d).iterdir()) if p.suffix.lower() in POZE_EXT]
 
 
-def mareste_poze(poze, d, vertical, metoda="ai"):
+def mareste_poze(poze, d, vertical, metoda="ai", probleme=None):
     d.mkdir(parents=True, exist_ok=True)
     iesite = []
+    sess = None
+    if metoda == "ai":
+        try:
+            sess = m4k.model_ai()                      # o singură încărcare pentru toate pozele
+        except (ImportError, OSError, SystemExit) as e:
+            log(f"   ! modelul AI nu se poate încărca ({e}); pozele se măresc cu lanczos")
+            metoda = "lanczos"
+            if probleme is not None:
+                probleme.append(f"AI indisponibil, poze mărite cu lanczos: {e}")
     for i, (p, credit) in enumerate(poze, 1):
         log(f"2/4 Măresc poza {i}/{len(poze)} la 4K ({metoda}): {p.name}")
         out = d / f"poza_{i:02d}_4k.jpg"
         try:
-            r = m4k.mareste_poza(p, out, metoda, vertical=vertical)
-        except Exception as e:                      # o poză stricată nu oprește restul
+            r = m4k.mareste_poza(p, out, metoda, vertical=vertical, sess=sess)
+        except Exception as e:                      # o poză stricată nu oprește restul, dar apare în raport
             log(f"   ! {p.name}: {e}")
+            if probleme is not None:
+                probleme.append(f"{p.name}: {e}")
             continue
         r["sursa"], r["credit"] = str(p), credit
         iesite.append(r)
     return iesite
 
 
-def zoom_simplu(poza, out, secunde, W, H, zoom=0.06):
+def zoom_simplu(poza, out, secunde, zoom=0.06):
     """Apropiere lentă, cu pornire și oprire lină. Filtrul perspective interpolează sub-pixel,
     deci imaginea nu tremură ca la zoompan (aceeași metodă ca make_video.py)."""
     cadre = int(secunde * 30)
@@ -120,13 +157,12 @@ def zoom_simplu(poza, out, secunde, W, H, zoom=0.06):
     vf = (f"format=yuv444p,perspective=x0='{mx}':y0='{my}':x1='W-{mx}':y1='{my}':x2='{mx}':y2='H-{my}':"
           f"x3='W-{mx}':y3='H-{my}':interpolation=cubic:eval=frame,format=yuv420p")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-framerate", "30", "-i", str(poza), "-vf", vf,
-                    "-frames:v", str(cadre), "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", str(out)], check=True)
+                    "-frames:v", str(cadre), "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", str(out)], check=True, env=env_fara_chei())
 
 
 def clip_din_poza(poza, out, secunde, efect="", camera="apropiere"):
     """Tablou viu 4K din poză, recodat cu regula canalului. Întoarce raportul de verificare."""
     brut = out.with_name(out.stem + ".brut.mp4")
-    W, H = m4k.verifica_poza(poza)["latime"], m4k.verifica_poza(poza)["inaltime"]
     metoda = "apropiere lentă"
     if efect:                                    # efectele desenate sunt opționale: pe pietre păsările par lipite
         try:
@@ -136,11 +172,12 @@ def clip_din_poza(poza, out, secunde, efect="", camera="apropiere"):
         except Exception as e:
             log(f"   ! tabloul viu a căzut ({e}); fac apropiere lentă simplă")
     if metoda == "apropiere lentă":
-        zoom_simplu(poza, brut, secunde, W, H)
+        zoom_simplu(poza, brut, secunde)
     try:
         # deja 4K: doar recodare cu maxrate (fără deband/claritate; granulație mică pentru cer)
         subprocess.run([sys.executable, str(AICI / "mareste_4k.py"), "mareste", str(brut), "-o", str(out),
-                        "--claritate", "0", "--granulatie", "1", "--fara-deband"], check=True, capture_output=True, text=True)
+                        "--claritate", "0", "--granulatie", "1", "--fara-deband"], check=True, capture_output=True, text=True,
+                       env=env_fara_chei())
     except subprocess.CalledProcessError as e:
         raise RuntimeError((e.stderr or "")[-400:] or "recodarea a eșuat")
     finally:
@@ -154,7 +191,7 @@ def mareste_clip(src, out, metoda, secunde):
     cmd = [sys.executable, str(AICI / "mareste_4k.py"), "mareste", str(src), "-o", str(out), "--metoda", metoda]
     if secunde:
         cmd += ["--secunde", str(secunde)]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, env=env_fara_chei())
     sys.stderr.write(r.stderr[-2000:])
     if r.returncode:
         raise RuntimeError("mărirea clipului a eșuat: " + (r.stderr.strip().splitlines() or ["?"])[-1])
@@ -169,14 +206,17 @@ def ruleaza(a):
     rap = {"tema": a.tema, "poze": [], "clipuri": [], "clip_marit": None, "probleme": []}
     poze = []
     if a.poze_gata:
-        poze = poze_din_dosar(a.poze_gata)
+        try:
+            poze = poze_din_dosar(a.poze_gata)
+        except ValueError as e:
+            rap["probleme"].append(str(e))
     elif a.tema and a.poze > 0:
         try:
             poze = genereaza_poze(a.tema, a.poze, a.vertical, d / "baza", a.stil)
         except Exception as e:
             rap["probleme"].append(f"poze: {e}")
     if poze:
-        rap["poze"] = mareste_poze(poze, d / "poze_4k", a.vertical or None, a.metoda_poze)
+        rap["poze"] = mareste_poze(poze, d / "poze_4k", a.vertical or None, a.metoda_poze, rap["probleme"])
         for p in rap["poze"]:
             v = m4k.verifica_poza(p["fisier"])
             p["ok"] = v["ok"]
@@ -195,17 +235,18 @@ def ruleaza(a):
             rap["probleme"].append(f"{out.name}: {e}")
     if a.clip:
         log("4/4 Măresc clipul tău la 4K")
+        descarcat = d / "intrare.bin"
         try:
             src = Path(a.clip)
             if a.clip.startswith("https://"):
-                src = descarca(a.clip, d / "intrare.bin")
+                src = descarca(a.clip, descarcat)
             out = d / "clipuri_4k" / "clipul_tau_4k.mp4"
             out.parent.mkdir(parents=True, exist_ok=True)
             rap["clip_marit"] = mareste_clip(src, out, a.metoda, a.secunde_clip)
-            if src.name == "intrare.bin":
-                src.unlink(missing_ok=True)
         except Exception as e:
             rap["probleme"].append(f"clipul tău: {e}")
+        finally:
+            descarcat.unlink(missing_ok=True)
     rap["secunde_lucru"] = round(time.time() - t0)
     facut = len(rap["poze"]) + len(rap["clipuri"]) + (1 if rap["clip_marit"] else 0)
     bune = (sum(p.get("ok", False) for p in rap["poze"]) + sum(c["ok"] for c in rap["clipuri"])
@@ -281,6 +322,39 @@ def test():
                 raise AssertionError(f"trebuia refuzat: {rau}")
             except ValueError:
                 pass
+        ok += 1
+        # adrese care nu sunt publice (și CGNAT 100.64/10) sunt refuzate
+        for rau in ("100.64.1.1", "169.254.169.254", "10.0.0.1", "::1", "fd00::1"):
+            try:
+                _ip_public(rau)
+                raise AssertionError(f"trebuia refuzat: {rau}")
+            except ValueError:
+                pass
+        _ip_public("8.8.8.8")
+        ok += 1
+        # o poză stricată apare în raport, nu doar în jurnal; un dosar lipsă dă mesaj, nu traceback
+        (t / "rele").mkdir()
+        (t / "rele" / "x.jpg").write_bytes(b"nu e poza")
+        r4 = ruleaza(argparse.Namespace(**{**vars(ns), "poze_gata": str(t / "rele"), "clipuri": 0, "dir": str(t / "o4")}))
+        assert not r4["ok"] and any("x.jpg" in p for p in r4["probleme"]), r4
+        r5 = ruleaza(argparse.Namespace(**{**vars(ns), "poze_gata": str(t / "lipsa"), "clipuri": 0, "dir": str(t / "o5")}))
+        assert not r5["ok"] and any("nu există" in p for p in r5["probleme"]), r5
+        ok += 1
+        # fără model AI (descărcare picată): trece pe lanczos și o spune
+        vechi = m4k.model_ai
+        def fara_retea():
+            raise OSError("fără rețea")
+        m4k.model_ai = fara_retea
+        try:
+            r6 = ruleaza(argparse.Namespace(**{**vars(ns), "metoda_poze": "ai", "clipuri": 0, "dir": str(t / "o6")}))
+        finally:
+            m4k.model_ai = vechi
+        assert len(r6["poze"]) == 2 and all(p["metoda"] == "lanczos" for p in r6["poze"]), r6
+        assert any("lanczos" in p for p in r6["probleme"]), r6
+        ok += 1
+        os.environ["CF_API_TOKEN"] = "x"
+        assert "CF_API_TOKEN" not in env_fara_chei()
+        del os.environ["CF_API_TOKEN"]
         ok += 1
         # fără nimic de făcut: raportul spune că nu e ok
         r3 = ruleaza(argparse.Namespace(**{**vars(ns), "poze_gata": None, "clipuri": 0, "dir": str(t / "o3")}))
